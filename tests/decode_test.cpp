@@ -58,6 +58,16 @@ std::string CaseName(const ::testing::TestParamInfo<VideoCase>& info)
     return name;
 }
 
+// How many frames of a .ts file Windows hands over. Most versions keep the last one for themselves.
+size_t CountDelivered(const std::filesystem::path& path)
+{
+    const auto stream = ReadCompressed(OpenReader(path).get(), kFirstVideo);
+    return std::ranges::count_if(stream.samples, [](const auto& sample) {
+        LONGLONG time = 0;
+        return sample->GetSampleTime(&time) == S_OK; // large frames come in pieces, and only the first has a time
+    });
+}
+
 class VideoFile : public ::testing::TestWithParam<VideoCase>
 {
 };
@@ -69,21 +79,22 @@ TEST_P(VideoFile, MatchesIndependentDecoder)
     {
         GTEST_SKIP() << "the checksums come from a 64-bit program";
     }
-    auto expected = ReadChecksums(test.file);
+    const auto expected = ReadChecksums(test.file);
     const auto path = MediaPath(test.file);
-    if (path.extension() == ".ts")
-    {
-        // The TS source of most versions of Windows keeps the last frame of a file for itself.
-        const auto stream = ReadCompressed(OpenReader(path).get(), kFirstVideo);
-        ASSERT_GE(stream.samples.size() + 1, expected.size());
-        expected.resize(std::min(expected.size(), stream.samples.size()));
-    }
+    const size_t delivered = path.extension() == ".ts" ? CountDelivered(path) : expected.size();
+    ASSERT_TRUE(delivered == expected.size() || delivered + 1 == expected.size());
     const Video video = DecodeVideo(OpenReader(path, {.ourSource = test.ourSource}).get(), test.subtype);
 
-    ASSERT_EQ(video.pictures.size(), expected.size());
-    for (size_t i = 0; i < expected.size(); ++i)
+    ASSERT_EQ(video.pictures.size(), delivered);
+    size_t position = 0; // in the expected pictures
+    for (size_t i = 0; i < delivered; ++i, ++position)
     {
-        ASSERT_EQ(Md5(video.pictures[i].data), expected[i]) << "picture " << i << " is different";
+        const std::string checksum = Md5(video.pictures[i].data);
+        if (checksum != expected[position] && position - i < expected.size() - delivered)
+        {
+            ++position; // the last frame of the file, which need not be the last one shown
+        }
+        ASSERT_EQ(checksum, expected[position]) << "picture " << i << " is different";
         if (i > 0)
         {
             ASSERT_GT(video.pictures[i].time, video.pictures[i - 1].time) << "picture " << i << " is out of order";
