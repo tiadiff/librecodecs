@@ -2,6 +2,7 @@
 
 #include "codecs/codec_table.h"
 #include "commands.h"
+#include "setup/registration.h"
 
 #include <mfreadwrite.h>
 
@@ -22,7 +23,9 @@ std::wstring NameOf(MediaKind kind, const GUID& subtype)
         const std::string_view name = known->codec->displayName;
         return {name.begin(), name.end()};
     }
-    if (subtype == MFAudioFormat_PCM || subtype == MFAudioFormat_Float)
+    // Some sources decode on their own.
+    if (const auto uncompressed = lc::OutputSubtypes(kind);
+        std::ranges::find(uncompressed, subtype) != uncompressed.end())
     {
         return L"uncompressed";
     }
@@ -208,6 +211,11 @@ int Probe(Arguments arguments)
         const HRESULT result = reader->GetNativeMediaType(stream, 0, &type);
         if (result == MF_E_INVALIDSTREAMNUMBER)
         {
+            if (stream == 0)
+            {
+                fwprintf(stderr, L"Windows opens this file itself, but has no name for what is in it.\n");
+                success = false;
+            }
             break;
         }
         THROW_IF_FAILED(result);
