@@ -6,6 +6,7 @@
 #include "common/guids.h"
 #include "setup/containers.h"
 #include "setup/registration.h"
+#include "setup/support.h"
 
 #include <gtest/gtest.h>
 #include <wil/registry.h>
@@ -48,6 +49,8 @@ TEST(CodecTable, IsUnambiguous)
         const auto subtypes = lc::SubtypesOf(codec);
         ASSERT_FALSE(subtypes.empty()) << codec.id;
         EXPECT_EQ(subtypes[0].guid, lc::PreferredSubtype(codec));
+        EXPECT_EQ(std::ranges::count_if(subtypes, lc::IsPrivate), 1) << codec.id;
+        EXPECT_TRUE(lc::IsPrivate(subtypes.back())) << codec.id;
         for (const lc::Subtype& subtype : subtypes)
         {
             EXPECT_TRUE(guids[codec.kind].insert(subtype.guid).second)
@@ -87,6 +90,26 @@ TEST(CodecTable, KnowsTheNamesOfWindows)
     // The same number means something else for the other kind.
     EXPECT_EQ(lc::FindSubtype(lc::MediaKind::Audio, MFVideoFormat_HEVC), nullptr);
     EXPECT_EQ(lc::FindSubtype(lc::MediaKind::Video, MFVideoFormat_NV12), nullptr);
+}
+
+// Windows decodes AAC, but not all of it, and MP3. It knows one name for DV, and QuickTime files use another.
+TEST(Support, AsksForWhatNobodyElseDecodes)
+{
+    const auto subtypes = lc::SubtypesToAdd();
+    const auto contains = [&](lc::MediaKind kind, const GUID& guid) {
+        return std::ranges::any_of(
+            subtypes, [&](const lc::Subtype& subtype) { return subtype.codec->kind == kind && subtype.guid == guid; });
+    };
+    GUID quickTimeDv = MFMPEG4Format_Base;
+    quickTimeDv.Data1 = MAKEFOURCC('p', 'c', 'v', 'd');
+    EXPECT_TRUE(contains(lc::MediaKind::Video, quickTimeDv));
+    EXPECT_TRUE(contains(lc::MediaKind::Audio, MFAudioFormat_AAC));
+    EXPECT_FALSE(contains(lc::MediaKind::Audio, MFAudioFormat_MP3));
+    EXPECT_FALSE(contains(lc::MediaKind::Video, MFVideoFormat_H264));
+    for (const lc::Codec& codec : lc::Codecs())
+    {
+        EXPECT_TRUE(contains(codec.kind, lc::SubtypesOf(codec).back().guid)) << codec.id << " from our own source";
+    }
 }
 
 TEST(Containers, AreWellFormed)
@@ -148,7 +171,7 @@ protected:
         lc::Registration registration{.library = L"C:\\Test\\librecodecs.dll"};
         for (const lc::Codec& codec : lc::Codecs())
         {
-            registration.codecs.push_back(&codec);
+            std::ranges::copy(lc::SubtypesOf(codec), std::back_inserter(registration.subtypes));
         }
         return registration;
     }
@@ -217,9 +240,12 @@ TEST_F(RegistrationTest, ApprovesDecodersForTheUser)
     const auto preferred = [&](const GUID& subtype) {
         return wil::reg::try_get_value_string(HKEY_CURRENT_USER, kPreferred, nameOf(subtype).c_str()).value_or(L"");
     };
-    const auto approve = [] {
-        lc::ApproveDecoders({lc::FindCodec("hevc"), lc::FindCodec("av1"), lc::FindCodec("dts"), lc::FindCodec("aac")});
-    };
+    std::vector<lc::Subtype> subtypes;
+    for (const char* codec : {"hevc", "av1", "dts", "aac"})
+    {
+        std::ranges::copy(lc::SubtypesOf(*lc::FindCodec(codec)), std::back_inserter(subtypes));
+    }
+    const auto approve = [&] { lc::ApproveDecoders(subtypes); };
     approve();
     EXPECT_EQ(preferred(MFVideoFormat_HEVC), nameOf(lc::CLSID_VideoDecoder));
     EXPECT_EQ(preferred(MFVideoFormat_AV1), nameOf(lc::CLSID_VideoDecoder));
@@ -240,11 +266,12 @@ TEST_F(RegistrationTest, ApprovesDecodersForTheUser)
 
 TEST_F(RegistrationTest, TakesOnlyWhatIsAskedFor)
 {
-    lc::Registration registration{.library = L"C:\\Test\\librecodecs.dll"};
-    registration.codecs = {lc::FindCodec("hevc")};
-    const auto subtypes = lc::InputSubtypes(lc::MediaKind::Video, registration.codecs);
+    const lc::Subtype* hevc = lc::FindSubtype(lc::MediaKind::Video, MFVideoFormat_HEVC);
+    ASSERT_TRUE(hevc);
+    const auto subtypes = lc::InputSubtypes(lc::MediaKind::Video, {*hevc});
     const auto contains = [&](const GUID& guid) { return std::ranges::find(subtypes, guid) != subtypes.end(); };
     EXPECT_TRUE(contains(MFVideoFormat_HEVC));
+    EXPECT_FALSE(contains(MFVideoFormat_HEVC_ES)) << "another name for the same format";
     EXPECT_FALSE(contains(MFVideoFormat_H264));
     // What our own media source delivers can always be decoded.
     GUID privateH264 = lc::PrivateVideoFormat_Base;

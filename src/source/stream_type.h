@@ -11,12 +11,7 @@ namespace lc
 // from the form used in MP4, Matroska and FLV files, or null when it is not needed.
 BitstreamFilterPtr CreateBitstreamFilter(const AVStream& stream);
 
-// The type of a stream, or null when neither Windows nor LibreCodecs can decode it.
-wil::com_ptr<IMFMediaType> CreateStreamType(AVFormatContext& context, AVStream& stream,
-                                            const AVCodecParameters& parameters);
-
-// The inverse of VorbisHeadersToXiphLacing().
-std::vector<uint8_t> XiphLacingToVorbisHeaders(std::span<const uint8_t> extradata, uint32_t channels,
-                                               uint32_t sampleRate);
+// The type of a stream after the filter, if there is one. Null when neither Windows nor LibreCodecs can decode it.
+wil::com_ptr<IMFMediaType> CreateStreamType(AVFormatContext& context, AVStream& stream, const AVBSFContext* filter);
 
 } // namespace lc

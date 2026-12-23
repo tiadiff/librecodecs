@@ -14,8 +14,12 @@ if(DEFINED ENV{VSINSTALLDIR} AND NOT DEFINED ENV{VCPKG_VISUAL_STUDIO_PATH})
     set(ENV{VCPKG_VISUAL_STUDIO_PATH} "${_vs_path}")
 endif()
 
+# The version is in one place only.
+file(READ vcpkg.json manifest)
+string(JSON version GET "${manifest}" version)
+
 project(LibreCodecs
-    VERSION 0.1.0
+    VERSION ${version}
     DESCRIPTION "Open source codec pack for Windows"
     HOMEPAGE_URL "https://github.com/tiadiff/librecodecs"
     LANGUAGES CXX RC
@@ -77,6 +81,8 @@ add_library(lc_core STATIC
     src/codecs/color.h
     src/codecs/packet_reader.cpp
     src/codecs/packet_reader.h
+    src/codecs/palette.cpp
+    src/codecs/palette.h
     src/codecs/stream_format.cpp
     src/codecs/stream_format.h
     src/codecs/video_decoder.cpp

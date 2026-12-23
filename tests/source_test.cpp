@@ -2,6 +2,8 @@
 
 #include "pch.h"
 
+#include "codecs/codec_table.h"
+#include "codecs/stream_format.h"
 #include "common/input_stream.h"
 #include "support/media.h"
 
@@ -130,7 +132,7 @@ const ContainerCase kContainers[] = {
     {"huffyuv.avi", 1, 0.13, true},        {"mpeg2.mpg", 1, 1.0, true},
     {"av1-main.ivf", 1, 1.0, true},        {"hevc-main.hevc", 1, 0, false},
     {"dts-51.dts", 1, 1.0, true},          {"vorbis.ogg", 1, 1.0, true},
-    {"wavpack.wv", 1, 1.0, true},
+    {"wavpack.wv", 1, 1.0, true},          {"mpeg2-422.mxf", 1, 0.5, true},
 };
 
 class ContainerFile : public ::testing::TestWithParam<ContainerCase>
@@ -313,6 +315,25 @@ TEST(MediaSource, KnowsTheOrientationOfPhones)
     EXPECT_EQ(rotation[true], rotation[false]);
 }
 
+// The decoders of Windows are asked first. They accept such streams too, and fail when it is too late.
+TEST(MediaSource, KeepsWhatOthersCannotDecode)
+{
+    const auto subtypeOf = [](const char* file) {
+        wil::com_ptr<IMFMediaType> type;
+        THROW_IF_FAILED(OpenReader(MediaPath(file), {.ourSource = true})->GetNativeMediaType(kFirstVideo, 0, &type));
+        GUID subtype{};
+        THROW_IF_FAILED(type->GetGUID(MF_MT_SUBTYPE, &subtype));
+        return subtype;
+    };
+    const auto onlyOurs = [](const char* codec) { return lc::SubtypesOf(*lc::FindCodec(codec)).back().guid; };
+    EXPECT_EQ(subtypeOf("h264.flv"), MFVideoFormat_H264);
+    EXPECT_EQ(subtypeOf("h264-422-10.mxf"), onlyOurs("h264"));
+    EXPECT_EQ(subtypeOf("mpeg2.mpg"), lc::PreferredSubtype(*lc::FindCodec("mpeg2")));
+    EXPECT_EQ(subtypeOf("mpeg2-422.mxf"), onlyOurs("mpeg2"));
+    EXPECT_EQ(subtypeOf("hevc-main10-hdr.mp4"), MFVideoFormat_HEVC);
+    EXPECT_EQ(subtypeOf("hevc-422-10.mp4"), onlyOurs("hevc"));
+}
+
 TEST(MediaSource, GoesAwayAfterShutdown)
 {
     auto source = OpenSource("movie-flv.flv");
@@ -381,6 +402,28 @@ TEST(InputStream, EndsWhereTheDataEnds)
     EXPECT_FALSE(avio_feof(context));
 }
 
+// What a QuickTime file says about its colours, cut off at every place.
+TEST(SampleEntry, MayEndAnywhere)
+{
+    const std::vector<uint8_t> file = ReadFile(MediaPath("smc.mov"));
+    constexpr std::string_view kName = "stsd";
+    const auto name = std::search(file.begin(), file.end(), kName.begin(), kName.end());
+    ASSERT_NE(name, file.end());
+    const auto start = static_cast<size_t>(name - file.begin()) - 4;
+    const size_t size = size_t{file[start + 2]} << 8 | file[start + 3];
+    const auto description = std::span(file).subspan(start, size);
+    const auto entry = lc::FindSampleEntry(description, 0);
+    ASSERT_GT(entry.size(), 2000u);
+    EXPECT_TRUE(lc::FindSampleEntry(description, 1).empty()) << "there is only one";
+    for (size_t length = 0; length <= entry.size(); ++length)
+    {
+        const std::vector<uint8_t> part(entry.begin(), entry.begin() + static_cast<ptrdiff_t>(length));
+        EXPECT_TRUE(lc::FindSampleEntry(part, 0).size() <= length);
+        const lc::QuickTimeColors colors = lc::ReadQuickTimeColors(part, AV_CODEC_ID_SMC);
+        EXPECT_EQ(colors.palette.size(), length < 86 ? 0u : 256u) << length;
+    }
+}
+
 class DamagedFile : public ::testing::TestWithParam<const char*>
 {
 };
@@ -435,7 +478,8 @@ INSTANTIATE_TEST_SUITE_P(Media, DamagedFile,
                                            "vp9-profile0.webm", "vp8.webm", "mpeg2.ts", "mpeg2.mpg", "prores-422hq.mov",
                                            "dnxhr-hq.mxf", "ffv1.mkv", "theora.ogv", "sorenson.flv", "h264.flv",
                                            "xvid.avi", "utvideo-rgb.avi", "cinepak.avi", "rv20.rm",
-                                           "movie-hevc-eac3.mkv", "movie-flv.flv"),
+                                           "movie-hevc-eac3.mkv", "movie-flv.flv", "mpeg2-422.mxf", "h264-422-10.mxf",
+                                           "prores-interlaced.mov", "qtrle.mov", "smc.mov", "dv.mov"),
                          [](const auto& info) {
                              std::string name = info.param;
                              std::ranges::replace_if(

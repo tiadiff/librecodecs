@@ -47,7 +47,7 @@ private:
     void Upload(const AVFrame& frame, const TextureTarget& target);
     void CopyTexture(const AVFrame& frame, const TextureTarget& target);
     void ConvertTexture(const AVFrame& frame, const TextureTarget& target);
-    void ConvertPicture(const AVFrame& frame, uint8_t* const planes[4], const int strides[4]);
+    void ConvertPicture(const AVFrame& original, uint8_t* const planes[4], const int strides[4]);
     void CreateStagingTextures();
 
     OutputFormat m_format{};

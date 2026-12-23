@@ -94,20 +94,28 @@ void PacketReader::Read(IMFSample* sample, std::deque<PacketPtr>& packets)
     {
         return;
     }
-    THROW_HR_IF(MF_E_INVALID_STREAM_DATA, size > INT_MAX - AV_INPUT_BUFFER_PADDING_SIZE);
+    THROW_HR_IF(MF_E_INVALID_STREAM_DATA, size > INT_MAX / 2);
     const SampleTimes times = ReadTimes(sample);
 
     if (!m_parser)
     {
         PacketPtr packet = AllocatePacket();
-        ThrowIfAvFailed(av_new_packet(packet.get(), static_cast<int>(size)));
-        CopySample(sample, packet->data, size);
+        const std::vector<uint8_t>& header = m_format.packetHeader;
+        ThrowIfAvFailed(av_new_packet(packet.get(), static_cast<int>(header.size() + size)));
+        std::ranges::copy(header, packet->data);
+        CopySample(sample, packet->data + header.size(), size);
         packet->pts = times.pts;
         packet->dts = times.dts;
         packet->duration = times.duration;
         if (MFGetAttributeUINT32(sample, MFSampleExtension_CleanPoint, FALSE))
         {
             packet->flags |= AV_PKT_FLAG_KEY;
+        }
+        if (!m_format.palette.empty())
+        {
+            uint8_t* palette = av_packet_new_side_data(packet.get(), AV_PKT_DATA_PALETTE, AVPALETTE_SIZE);
+            THROW_IF_NULL_ALLOC(palette);
+            memcpy(palette, m_format.palette.data(), AVPALETTE_SIZE);
         }
         packets.push_back(std::move(packet));
         return;

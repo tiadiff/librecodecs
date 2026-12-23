@@ -18,6 +18,11 @@ constexpr auto Audio = MediaKind::Audio;
 constexpr GUID kH264ElementaryStream = {0x3f40f4f0, 0x5622, 0x4ff8, 0xb6, 0xd8, 0xa1, 0x7a, 0x58, 0x4b, 0xee, 0x5e};
 // {E06D8026-DB46-11CF-B4D1-00805F6CBBEA} MEDIASUBTYPE_MPEG2_VIDEO, also MFVideoFormat_MPEG2
 constexpr GUID kMpeg2Video = {0xe06d8026, 0xdb46, 0x11cf, 0xb4, 0xd1, 0x00, 0x80, 0x5f, 0x6c, 0xbb, 0xea};
+// BI_RLE8 and BI_RLE4 as subtypes
+constexpr GUID kRle8 = {1, 0x0000, 0x0010, 0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71};
+constexpr GUID kRle4 = {2, 0x0000, 0x0010, 0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71};
+// {E06D8032-DB46-11CF-B4D1-00805F6CBBEA} MEDIASUBTYPE_DVD_LPCM_AUDIO
+constexpr GUID kDvdPcm = {0xe06d8032, 0xdb46, 0x11cf, 0xb4, 0xd1, 0x00, 0x80, 0x5f, 0x6c, 0xbb, 0xea};
 // {EB27CEC4-163E-4CA3-8B74-8E25F91B517E} MEDIASUBTYPE_DOLBY_TRUEHD
 constexpr GUID kDolbyTrueHd = {0xeb27cec4, 0x163e, 0x4ca3, 0x8b, 0x74, 0x8e, 0x25, 0xf9, 0x1b, 0x51, 0x7e};
 
@@ -159,7 +164,7 @@ const std::vector<Row>& Rows()
         {.codec = {"indeo3", "Intel Indeo 3", Video, AV_CODEC_ID_INDEO3, false}, .riff = "IV31|iv31|IV32|iv32", .mp4 = "IV31|IV32"},
         {.codec = {"indeo2", "Intel Indeo 2", Video, AV_CODEC_ID_INDEO2, false}, .riff = "RT21"},
         {.codec = {"msvideo1", "Microsoft Video 1", Video, AV_CODEC_ID_MSVIDEO1, false}, .riff = "MSVC|msvc|CRAM|cram|WHAM|wham"},
-        {.codec = {"msrle", "Microsoft RLE", Video, AV_CODEC_ID_MSRLE, false}, .riff = "mrle"},
+        {.codec = {"msrle", "Microsoft RLE", Video, AV_CODEC_ID_MSRLE, false}, .riff = "mrle", .guids = {kRle8, kRle4}},
         {.codec = {"tscc", "TechSmith Screen Capture", Video, AV_CODEC_ID_TSCC, false}, .riff = "tscc|TSCC"},
         {.codec = {"tscc2", "TechSmith Screen Codec 2", Video, AV_CODEC_ID_TSCC2, false}, .riff = "TSC2", .mp4 = "tsc2"},
         {.codec = {"zmbv", "DOSBox Capture", Video, AV_CODEC_ID_ZMBV, false}, .riff = "ZMBV"},
@@ -186,7 +191,7 @@ const std::vector<Row>& Rows()
         // --- General purpose audio -------------------------------------------------------------------
         {.codec = {"vorbis", "Vorbis", Audio, AV_CODEC_ID_VORBIS}, .guids = {MFAudioFormat_Vorbis}},
         {.codec = {"opus", "Opus", Audio, AV_CODEC_ID_OPUS, false, true}, .waveTags = {WAVE_FORMAT_OPUS}},
-        {.codec = {"flac", "FLAC", Audio, AV_CODEC_ID_FLAC}, .mp4 = "fLaC", .waveTags = {WAVE_FORMAT_FLAC}},
+        {.codec = {"flac", "FLAC", Audio, AV_CODEC_ID_FLAC, false, true}, .mp4 = "fLaC", .waveTags = {WAVE_FORMAT_FLAC}},
         {.codec = {"alac", "Apple Lossless", Audio, AV_CODEC_ID_ALAC}, .mp4 = "alac", .waveTags = {WAVE_FORMAT_ALAC}},
         {.codec = {"aac", "AAC", Audio, AV_CODEC_ID_AAC, false, true},
          .waveTags = {WAVE_FORMAT_MPEG_HEAAC, WAVE_FORMAT_RAW_AAC1}},
@@ -243,7 +248,7 @@ const std::vector<Row>& Rows()
         {.codec = {"pcm_alaw", "G.711 A-law", Audio, AV_CODEC_ID_PCM_ALAW}, .waveTags = {WAVE_FORMAT_ALAW}},
         {.codec = {"pcm_mulaw", "G.711 mu-law", Audio, AV_CODEC_ID_PCM_MULAW}, .waveTags = {WAVE_FORMAT_MULAW}},
         {.codec = {"pcm_bluray", "PCM (Blu-ray)", Audio, AV_CODEC_ID_PCM_BLURAY}},
-        {.codec = {"pcm_dvd", "PCM (DVD)", Audio, AV_CODEC_ID_PCM_DVD}},
+        {.codec = {"pcm_dvd", "PCM (DVD)", Audio, AV_CODEC_ID_PCM_DVD}, .guids = {kDvdPcm}},
         {.codec = {"pcm_s8", "PCM 8-bit signed", Audio, AV_CODEC_ID_PCM_S8}},
         {.codec = {"pcm_u8", "PCM 8-bit", Audio, AV_CODEC_ID_PCM_U8}},
         {.codec = {"pcm_s16le", "PCM 16-bit", Audio, AV_CODEC_ID_PCM_S16LE}},
@@ -266,8 +271,9 @@ const std::vector<Row>& Rows()
         {.codec = {"adpcm_ima_amv", "IMA ADPCM (AMV)", Audio, AV_CODEC_ID_ADPCM_IMA_AMV}},
         {.codec = {"adpcm_swf", "Flash ADPCM", Audio, AV_CODEC_ID_ADPCM_SWF}},
         {.codec = {"adpcm_yamaha", "Yamaha ADPCM", Audio, AV_CODEC_ID_ADPCM_YAMAHA}, .waveTags = {WAVE_FORMAT_YAMAHA_ADPCM}},
-        {.codec = {"adpcm_g722", "G.722", Audio, AV_CODEC_ID_ADPCM_G722}},
-        {.codec = {"adpcm_g726", "G.726", Audio, AV_CODEC_ID_ADPCM_G726}, .waveTags = {WAVE_FORMAT_G726_ADPCM}},
+        {.codec = {"adpcm_g722", "G.722", Audio, AV_CODEC_ID_ADPCM_G722}, .waveTags = {WAVE_FORMAT_G722_ADPCM, 0x028f}},
+        {.codec = {"adpcm_g726", "G.726", Audio, AV_CODEC_ID_ADPCM_G726},
+         .waveTags = {WAVE_FORMAT_G726_ADPCM, 0x0045, WAVE_FORMAT_G721_ADPCM, WAVE_FORMAT_G723_ADPCM}},
     };
     // clang-format on
     return rows;
@@ -394,6 +400,12 @@ std::vector<Subtype> SubtypesOf(const Codec& codec)
         }
     }
     return result;
+}
+
+bool IsPrivate(const Subtype& subtype) noexcept
+{
+    const GUID& base = subtype.codec->kind == Video ? PrivateVideoFormat_Base : PrivateAudioFormat_Base;
+    return WithData1(base, subtype.guid.Data1) == subtype.guid;
 }
 
 GUID PreferredSubtype(const Codec& codec) noexcept

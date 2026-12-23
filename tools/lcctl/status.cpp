@@ -56,8 +56,8 @@ void ShowFormats(MediaKind kind, bool all)
     {
         if (codec.kind == kind && (all || IsCommon(codec.id)))
         {
-            const lc::FormatSupport support = lc::QuerySupport(codec);
-            wprintf(L"%-36hs %ls\n", codec.displayName, support.active ? support.active->name.c_str() : L"-");
+            const std::optional<lc::DecoderInfo> decoder = lc::FindActiveDecoder(codec);
+            wprintf(L"%-36hs %ls\n", codec.displayName, decoder ? decoder->name.c_str() : L"-");
         }
     }
 }

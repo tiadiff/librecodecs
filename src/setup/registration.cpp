@@ -175,23 +175,23 @@ void RegisterClass(const View& view, const ComponentClass& component, const std:
 }
 
 void RegisterTransform(const View& view, const ComponentClass& component, MediaKind kind,
-                       const std::vector<const Codec*>& codecs)
+                       const std::vector<Subtype>& subtypes)
 {
     // MFTRegister() writes the same, but only for all users.
     const std::wstring id = ToText(component.clsid, false);
     const wil::unique_hkey key = view.Create(Join({kTransformsKey, id}));
     wil::reg::set_value_string(key.get(), nullptr, component.name);
     wil::reg::set_value_dword(key.get(), L"MFTFlags", MFT_ENUM_FLAG_SYNCMFT);
-    const auto setTypes = [&](const wchar_t* name, std::span<const GUID> subtypes) {
+    const auto setTypes = [&](const wchar_t* name, std::span<const GUID> guids) {
         std::vector<MFT_REGISTER_TYPE_INFO> types;
-        for (const GUID& subtype : subtypes)
+        for (const GUID& guid : guids)
         {
-            types.push_back({MajorType(kind), subtype});
+            types.push_back({MajorType(kind), guid});
         }
         THROW_IF_WIN32_ERROR(RegSetValueExW(key.get(), name, 0, REG_BINARY, reinterpret_cast<const BYTE*>(types.data()),
                                             static_cast<DWORD>(types.size() * sizeof(types[0]))));
     };
-    setTypes(L"InputTypes", InputSubtypes(kind, codecs));
+    setTypes(L"InputTypes", InputSubtypes(kind, subtypes));
     setTypes(L"OutputTypes", OutputSubtypes(kind));
     view.Create(Join({kTransformsKey, L"Categories", ToText(CategoryOf(kind), false), id}));
 }
@@ -362,7 +362,7 @@ void UnregisterFileTypes(const View& view)
 
 } // namespace
 
-std::vector<GUID> InputSubtypes(MediaKind kind, const std::vector<const Codec*>& codecs)
+std::vector<GUID> InputSubtypes(MediaKind kind, const std::vector<Subtype>& subtypes)
 {
     std::vector<GUID> result;
     for (const Codec& codec : Codecs())
@@ -371,15 +371,14 @@ std::vector<GUID> InputSubtypes(MediaKind kind, const std::vector<const Codec*>&
         {
             continue;
         }
-        const auto subtypes = SubtypesOf(codec);
-        if (std::ranges::find(codecs, &codec) != codecs.end())
+        for (const Subtype& subtype : SubtypesOf(codec))
         {
-            std::ranges::transform(subtypes, std::back_inserter(result), &Subtype::guid);
-        }
-        else
-        {
-            // The media source of LibreCodecs relies on the private subtype, which comes last.
-            result.push_back(subtypes.back().guid);
+            const bool isWanted = std::ranges::any_of(
+                subtypes, [&](const Subtype& wanted) { return wanted.codec == &codec && wanted.guid == subtype.guid; });
+            if (isWanted || IsPrivate(subtype))
+            {
+                result.push_back(subtype.guid);
+            }
         }
     }
     return result;
@@ -413,8 +412,8 @@ void Register(Scope scope, const Registration& registration)
             RegisterClass(view, *component, library);
         }
         RegisterImageDecoder(view);
-        RegisterTransform(view, kVideoDecoder, MediaKind::Video, registration.codecs);
-        RegisterTransform(view, kAudioDecoder, MediaKind::Audio, registration.codecs);
+        RegisterTransform(view, kVideoDecoder, MediaKind::Video, registration.subtypes);
+        RegisterTransform(view, kAudioDecoder, MediaKind::Audio, registration.subtypes);
         for (const Container& container : Containers())
         {
             RegisterContainer(view, container);
@@ -486,28 +485,24 @@ std::optional<std::filesystem::path> RegisteredLibrary(Scope scope)
     return path ? std::optional<std::filesystem::path>(*path) : std::nullopt;
 }
 
-void ApproveDecoders(const std::vector<const Codec*>& codecs)
+void ApproveDecoders(const std::vector<Subtype>& subtypes)
 {
     WithdrawDecoders();
     for (const View& view : ViewsOf(Scope::CurrentUser))
     {
         const wil::unique_hkey key = view.Create(kPreferredKey);
-        for (const Codec* codec : codecs)
+        for (const Subtype& subtype : subtypes)
         {
-            if (codec->isLimitedInWindows)
+            if (subtype.codec->isLimitedInWindows || IsPrivate(subtype))
             {
-                continue; // the decoder of Windows stays the first choice
+                continue; // the decoder of Windows stays the first choice, or nobody else asks for it
             }
-            const GUID& clsid = codec->kind == MediaKind::Video ? CLSID_VideoDecoder : CLSID_AudioDecoder;
-            const auto subtypes = SubtypesOf(*codec);
-            // The last one is private, nobody else asks for it.
-            for (const Subtype& subtype : std::span(subtypes).first(subtypes.size() - 1))
+            const std::wstring name = ToText(subtype.guid, true);
+            if (!wil::reg::try_get_value_string(key.get(), name.c_str())) // the choice of another program stays
             {
-                const std::wstring name = ToText(subtype.guid, true);
-                if (!wil::reg::try_get_value_string(key.get(), name.c_str())) // the choice of another program stays
-                {
-                    wil::reg::set_value_string(key.get(), name.c_str(), ToText(clsid, true).c_str());
-                }
+                const bool isVideo = subtype.codec->kind == MediaKind::Video;
+                const std::wstring decoder = ToText(isVideo ? CLSID_VideoDecoder : CLSID_AudioDecoder, true);
+                wil::reg::set_value_string(key.get(), name.c_str(), decoder.c_str());
             }
         }
     }

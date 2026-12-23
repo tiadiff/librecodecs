@@ -29,6 +29,7 @@ FramePtr Scale(const AVFrame& frame, AVPixelFormat format, int width, int height
 
     FramePtr source(av_frame_clone(&frame));
     THROW_IF_NULL_ALLOC(source.get());
+    source->flags &= ~AV_FRAME_FLAG_INTERLACED; // a still picture shows both fields at once
     FramePtr target = AllocateFrame();
     target->format = format;
     target->width = width;

@@ -48,8 +48,11 @@ const Codec* FindCodec(AVCodecID id) noexcept;
 // Finds the codec behind a compressed media subtype; null when it is not one of ours.
 const Subtype* FindSubtype(MediaKind kind, const GUID& guid) noexcept;
 
-// All subtypes of a codec. The first one is the subtype Windows components use most.
+// All subtypes of a codec. The first one is the subtype Windows components use most. The last one is private: only
+// our media source delivers it, and only our decoders take it.
 std::vector<Subtype> SubtypesOf(const Codec& codec);
+
+bool IsPrivate(const Subtype& subtype) noexcept;
 
 // The subtype Windows itself uses for the codec, or a private one when there is none.
 GUID PreferredSubtype(const Codec& codec) noexcept;

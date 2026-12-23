@@ -2,6 +2,7 @@
 
 #include "pch.h"
 
+#include "codecs/codec_table.h"
 #include "common/guids.h"
 #include "support/media.h"
 
@@ -41,6 +42,7 @@ const SoundCase kSounds[] = {
     {"truehd-51.mkv", true, kSide51}, {"opus-51.mkv", true, kBack51},        {"vorbis-51.mkv", true, kBack51, 0.237},
     {"vorbis.ogg", false, kMono},     {"vorbis.mkv", false, kMono},          {"opus.mkv", false, kMono},
     {"opus.ogg", false, kMono},       {"wavpack.wv", false, kMono},          {"tta.tta", false, kMono},
+    {"dvd-pcm.mpg", false, kMono},
 };
 
 std::string CaseName(const ::testing::TestParamInfo<SoundCase>& info)
@@ -170,6 +172,33 @@ TEST(AudioDecoder, MixesForTwoSpeakers)
     // The center is on both sides, a bit quieter.
     EXPECT_NEAR(Amplitude(samples, 0, 2, 440, 48000) / left, 0.707, 0.02);
     EXPECT_NEAR(Amplitude(samples, 1, 2, 440, 48000) / left, 0.707, 0.02);
+}
+
+// Windows removes the description in front of every packet and puts it into the type.
+TEST(AudioDecoder, UnderstandsDvdsTheWayWindowsReadsThem)
+{
+    const auto reader = OpenReader(MediaPath("dvd-pcm.mpg"), {.ourSource = true});
+    const CompressedStream stream =
+        ReadCompressed(reader.get(), static_cast<DWORD>(MF_SOURCE_READER_FIRST_AUDIO_STREAM));
+    const auto type = MakeType(MFMediaType_Audio, lc::PreferredSubtype(*lc::FindCodec("pcm_dvd")));
+    ASSERT_HRESULT_SUCCEEDED(type->SetUINT32(MF_MT_AUDIO_NUM_CHANNELS, 1));
+    ASSERT_HRESULT_SUCCEEDED(type->SetUINT32(MF_MT_AUDIO_SAMPLES_PER_SECOND, 48000));
+    ASSERT_HRESULT_SUCCEEDED(type->SetUINT32(MF_MT_AUDIO_BITS_PER_SAMPLE, 16));
+
+    TransformRunner complete(CreateComponent<IMFTransform>(lc::CLSID_AudioDecoder), stream.type.get(),
+                             MFAudioFormat_Float);
+    TransformRunner stripped(CreateComponent<IMFTransform>(lc::CLSID_AudioDecoder), type.get(), MFAudioFormat_Float);
+    for (const auto& sample : stream.samples)
+    {
+        complete.Send(sample.get());
+        const std::vector<uint8_t> data = Contents(sample.get());
+        stripped.Send(MakeSample(std::span(data).subspan(3)).get());
+    }
+    complete.Drain();
+    stripped.Drain();
+    const std::vector<float> expected = Join(complete.samples);
+    EXPECT_GT(expected.size(), 40000u);
+    EXPECT_EQ(Join(stripped.samples), expected);
 }
 
 TEST(AudioDecoder, DeliversPcm)

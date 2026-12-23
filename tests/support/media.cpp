@@ -513,7 +513,23 @@ std::vector<uint8_t> Contents(IMFSample* sample)
     return {data, data + length};
 }
 
-std::vector<uint8_t> ToNv12(IMFMediaType* type, std::span<const uint8_t> data)
+wil::com_ptr<IMFSample> MakeSample(std::span<const uint8_t> data)
+{
+    const auto length = static_cast<DWORD>(data.size());
+    wil::com_ptr<IMFMediaBuffer> buffer;
+    THROW_IF_FAILED(MFCreateMemoryBuffer(length, &buffer));
+    BYTE* target = nullptr;
+    THROW_IF_FAILED(buffer->Lock(&target, nullptr, nullptr));
+    std::ranges::copy(data, target);
+    THROW_IF_FAILED(buffer->Unlock());
+    THROW_IF_FAILED(buffer->SetCurrentLength(length));
+    wil::com_ptr<IMFSample> sample;
+    THROW_IF_FAILED(MFCreateSample(&sample));
+    THROW_IF_FAILED(sample->AddBuffer(buffer.get()));
+    return sample;
+}
+
+std::vector<uint8_t> ToNv12(IMFMediaType* type, std::span<const uint8_t> data, bool interlaced)
 {
     GUID subtype{};
     UINT32 frameWidth = 0;
@@ -530,11 +546,12 @@ std::vector<uint8_t> ToNv12(IMFMediaType* type, std::span<const uint8_t> data)
     std::vector<uint8_t> red(width * height);
     for (size_t y = 0; y < height; ++y)
     {
+        const size_t chromaRow = interlaced ? y / 4 * 2 + y % 2 : y / 2;
         for (size_t x = 0; x < width; ++x)
         {
             const size_t i = y * width + x;
-            const size_t chroma = width * height + y / 2 * width + (x & ~size_t{1});
-            const size_t planar = width * height + y / 2 * (width / 2) + x / 2;
+            const size_t chroma = width * height + chromaRow * width + (x & ~size_t{1});
+            const size_t planar = width * height + chromaRow * (width / 2) + x / 2;
             const size_t quarter = width * height / 4;
             const size_t packed = 2 * y * width + 2 * (x & ~size_t{1});
             if (subtype == MFVideoFormat_NV12)
@@ -586,15 +603,17 @@ std::vector<uint8_t> ToNv12(IMFMediaType* type, std::span<const uint8_t> data)
     }
 
     std::vector<uint8_t> result = luma;
-    for (size_t y = 0; y < height; y += 2)
+    for (size_t row = 0; row < height / 2; ++row)
     {
+        const size_t y = interlaced ? row / 2 * 4 + row % 2 : row * 2;
+        const size_t next = interlaced ? 2 * width : width;
         for (size_t x = 0; x < width; x += 2)
         {
             for (const std::vector<uint8_t>* plane : {&blue, &red})
             {
                 const size_t i = y * width + x;
                 result.push_back(static_cast<uint8_t>(
-                    ((*plane)[i] + (*plane)[i + 1] + (*plane)[i + width] + (*plane)[i + width + 1] + 2) / 4));
+                    ((*plane)[i] + (*plane)[i + 1] + (*plane)[i + next] + (*plane)[i + next + 1] + 2) / 4));
             }
         }
     }

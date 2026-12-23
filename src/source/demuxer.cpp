@@ -69,11 +69,10 @@ void Demuxer::AddTrack(AVStream& stream)
     Track track;
     track.index = stream.index;
     track.filter = CreateBitstreamFilter(stream);
-    const AVCodecParameters& parameters = track.filter ? *track.filter->par_out : *stream.codecpar;
-    wil::com_ptr<IMFMediaType> type = CreateStreamType(*m_context, stream, parameters);
+    wil::com_ptr<IMFMediaType> type = CreateStreamType(*m_context, stream, track.filter.get());
     if (!type)
     {
-        Log(LogLevel::Info, "skipping a stream with the codec %s", avcodec_get_name(parameters.codec_id));
+        Log(LogLevel::Info, "skipping a stream with the codec %s", avcodec_get_name(stream.codecpar->codec_id));
         return;
     }
     m_streams.push_back({

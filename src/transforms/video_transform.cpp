@@ -134,6 +134,10 @@ void VideoTransform::BeginStream(IMFMediaType* type)
     }
     if (m_announced.pixelFormat == AV_PIX_FMT_NONE)
     {
+        m_announced.pixelFormat = m_stream.pixelFormat;
+    }
+    if (m_announced.pixelFormat == AV_PIX_FMT_NONE)
+    {
         m_announced.pixelFormat = IsHdr(m_announced.color) ? AV_PIX_FMT_YUV420P10LE : AV_PIX_FMT_YUV420P;
     }
 }

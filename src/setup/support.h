@@ -13,20 +13,17 @@ struct DecoderInfo
     bool isOurs = false;
 };
 
-struct FormatSupport
-{
-    // The decoder an application gets when it asks for the format; none if nothing usable is installed.
-    std::optional<DecoderInfo> active;
-    // Whether a decoder that does not belong to LibreCodecs works.
-    bool otherWorks = false;
-};
+// The decoder an application gets when it asks for a format; none if nothing usable is installed. Decoders are not
+// only looked up but created: Windows lists some that refuse to work, like the MPEG-2 decoder in the Home editions,
+// and "decoders" that only repack surround sound for digital outputs.
+std::optional<DecoderInfo> FindActiveDecoder(const Codec& codec);
 
-// Decoders are not only looked up but created: Windows lists some that refuse to work, like the MPEG-2
-// decoder in the Home editions, and "decoders" that only repack surround sound for digital outputs.
-FormatSupport QuerySupport(const Codec& codec);
+// The subtypes Windows needs us for: those that nobody decodes, or not every stream. Where the Store has provided a
+// decoder, that is still asked first, and ours takes over when it is gone.
+std::vector<Subtype> SubtypesToAdd();
 
-// The codecs Windows needs us for: those it does not have, or whose decoder does not take every stream.
-std::vector<const Codec*> CodecsToAdd();
+// The ones among them that nobody else decodes for the current user.
+std::vector<Subtype> SubtypesToApprove();
 
 struct GpuSupport
 {

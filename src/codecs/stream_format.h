@@ -4,6 +4,7 @@
 
 #include "codecs/codec_table.h"
 #include "codecs/color.h"
+#include "codecs/palette.h"
 
 namespace lc
 {
@@ -22,8 +23,10 @@ struct StreamFormat
     AVRational frameRate{0, 1};
     AVRational pixelAspect{0, 1};
     uint32_t rotation = 0;
+    AVPixelFormat pixelFormat = AV_PIX_FMT_NONE; // only known when the stream comes from our own source
     ColorDescription color;
     HdrMetadata hdr;
+    Palette palette;
 
     // Audio
     int sampleRate = 0;
@@ -31,6 +34,7 @@ struct StreamFormat
     uint32_t channelMask = 0;
     int blockAlign = 0;
     int64_t bitRate = 0;
+    std::vector<uint8_t> packetHeader; // belongs in front of every sample
 };
 
 // Throws MF_E_INVALIDMEDIATYPE when the type is not one LibreCodecs can decode.
@@ -43,7 +47,10 @@ void ApplyStreamFormat(const StreamFormat& format, AVCodecContext& context);
 // Returns an empty vector when the data does not have that layout.
 std::vector<uint8_t> VorbisHeadersToXiphLacing(std::span<const uint8_t> userData);
 
-// The configuration boxes of the current entry of an MP4 sample description box ('stsd').
-std::vector<uint8_t> ExtractSampleEntryBoxes(std::span<const uint8_t> sampleDescription, uint32_t entryIndex);
+// An entry of an MP4 sample description box ('stsd'); empty when there is none.
+std::span<const uint8_t> FindSampleEntry(std::span<const uint8_t> sampleDescription, uint32_t entryIndex);
+
+// The configuration boxes of an entry for video.
+std::vector<uint8_t> ExtractSampleEntryBoxes(std::span<const uint8_t> sampleEntry);
 
 } // namespace lc

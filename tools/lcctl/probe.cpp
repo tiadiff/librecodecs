@@ -84,8 +84,9 @@ wil::com_ptr<IMFDXGIDeviceManager> CreateDeviceManager()
 HRESULT SelectDecoder(IMFSourceReader* reader, DWORD stream, const GUID& major)
 {
     const std::vector<GUID> formats =
-        major == MFMediaType_Video ? std::vector<GUID>{MFVideoFormat_NV12, MFVideoFormat_P010, MFVideoFormat_RGB32}
-                                   : std::vector<GUID>{MFAudioFormat_Float, MFAudioFormat_PCM};
+        major == MFMediaType_Video
+            ? std::vector<GUID>{MFVideoFormat_NV12, MFVideoFormat_P010, MFVideoFormat_YUY2, MFVideoFormat_RGB32}
+            : std::vector<GUID>{MFAudioFormat_Float, MFAudioFormat_PCM};
     HRESULT result = E_FAIL;
     for (const GUID& format : formats)
     {

@@ -324,7 +324,8 @@ TEST(Thumbnail, KeepsTransparency)
 
 TEST(Thumbnail, WorksForVideo)
 {
-    for (const char* name : {"sorenson.flv", "dnxhr-hq.mxf", "hevc-main.hevc", "av1-main.ivf", "rv20.rm", "theora.ogv"})
+    for (const char* name :
+         {"sorenson.flv", "dnxhr-hq.mxf", "mpeg2-422.mxf", "hevc-main.hevc", "av1-main.ivf", "rv20.rm", "theora.ogv"})
     {
         const Bitmap bitmap = MakeThumbnail(name, 160);
         EXPECT_EQ(std::max(bitmap.width, bitmap.height), 160u) << name;

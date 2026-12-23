@@ -11,7 +11,7 @@ namespace lcctl
 
 // Turns the folder of the decoders into an app package that offers them to Store apps. Has to be called
 // by someone who may write to the folder.
-void CreatePackage(const std::filesystem::path& folder, const std::vector<const lc::Codec*>& codecs);
+void CreatePackage(const std::filesystem::path& folder, const std::vector<lc::Subtype>& subtypes);
 
 // Installs the package for the current user; the folder has to stay where it is. Returns the error if there
 // was one. ERROR_INSTALL_POLICY_FAILURE means that Windows only accepts signed packages, because its

@@ -11,6 +11,7 @@
 #include <wil/token_helpers.h>
 
 #include <cstdio>
+#include <fstream>
 
 namespace lcctl
 {
@@ -105,6 +106,17 @@ void DeleteProgram(const fs::path& folder)
     DeleteFolderIfEmpty(folder);
 }
 
+// Unlike fs::copy_file(), this does not take along that a file comes from the internet. Windows would warn about
+// LibreCodecs every time then, even when it is removed.
+void CopyContent(const fs::path& source, const fs::path& target)
+{
+    std::ifstream input(source, std::ios::binary);
+    std::ofstream output(target, std::ios::binary | std::ios::trunc);
+    output << input.rdbuf();
+    THROW_HR_IF_MSG(HRESULT_FROM_WIN32(ERROR_WRITE_FAULT), !input || !output.flush(), "cannot copy %ls",
+                    source.c_str());
+}
+
 void CopyProgram(const fs::path& source, const fs::path& target)
 {
     for (const wchar_t* file : kProgramFiles)
@@ -113,7 +125,7 @@ void CopyProgram(const fs::path& source, const fs::path& target)
         {
             fs::create_directories((target / file).parent_path());
             DeleteOrMoveAway(target / file);
-            fs::copy_file(source / file, target / file);
+            CopyContent(source / file, target / file);
         }
     }
 }
@@ -200,13 +212,13 @@ void InstallProgram(Scope scope, const fs::path& source, const fs::path& folder)
     {
         CopyProgram(source, folder);
     }
-    lc::Registration registration{.library = folder / kLibrary, .codecs = lc::CodecsToAdd()};
+    lc::Registration registration{.library = folder / kLibrary, .subtypes = lc::SubtypesToAdd()};
     if (fs::exists(folder / L"x86" / kLibrary))
     {
         registration.library32 = folder / L"x86" / kLibrary;
     }
     lc::Register(scope, registration);
-    CreatePackage(folder, registration.codecs);
+    CreatePackage(folder, registration.subtypes);
     ListAsInstalledApp(scope, folder);
 }
 
@@ -225,7 +237,7 @@ void UninstallProgram(Scope scope)
 // What Windows keeps for every user separately, even if the decoders are there for all of them.
 void SetUpForUser(const fs::path& folder)
 {
-    lc::ApproveDecoders(lc::CodecsToAdd());
+    lc::ApproveDecoders(lc::SubtypesToApprove());
     ReportStoreApps(InstallPackage(folder));
     wprintf(L"\nPrograms that are already running notice it after a restart.\n");
 }

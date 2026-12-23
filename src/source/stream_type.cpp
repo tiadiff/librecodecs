@@ -57,31 +57,51 @@ uint32_t RawVideoTag(const AVCodecParameters& parameters) noexcept
                                      : avcodec_pix_fmt_to_codec_tag(static_cast<AVPixelFormat>(parameters.format));
 }
 
-GUID VideoSubtype(const AVCodecParameters& parameters)
+bool Is420(const AVCodecParameters& parameters, int maximumDepth) noexcept
+{
+    const AVPixFmtDescriptor* format = av_pix_fmt_desc_get(static_cast<AVPixelFormat>(parameters.format));
+    return !format ||
+           (format->log2_chroma_w == 1 && format->log2_chroma_h == 1 && format->comp[0].depth <= maximumDepth);
+}
+
+// Decoders of Windows and others are asked before ours if they know the name of a format. They accept every stream
+// that has it, and when they fail, it is too late to ask another one. So only what they are known to decode well gets
+// a name they know. That is of use for programs that pass a stream on as it is.
+bool CanOthersDecode(const AVCodecParameters& parameters, bool isConverted) noexcept
 {
     switch (parameters.codec_id)
     {
-    // Windows has decoders for these, or its own name for them.
     case AV_CODEC_ID_H264:
-        return MFVideoFormat_H264;
+        // They need the headers in the stream, which is only certain when the filter has put them there.
+        return isConverted && Is420(parameters, 8);
     case AV_CODEC_ID_HEVC:
-        return MFVideoFormat_HEVC;
-    case AV_CODEC_ID_MPEG4:
-        return MFVideoFormat_MP4V;
-    case AV_CODEC_ID_MSMPEG4V3:
-        return MFVideoFormat_MP43;
-    case AV_CODEC_ID_MJPEG:
-        return MFVideoFormat_MJPG;
+        return isConverted && Is420(parameters, 10);
+    case AV_CODEC_ID_AV1:
+    case AV_CODEC_ID_VP9:
+        return Is420(parameters, 10);
+    case AV_CODEC_ID_MPEG1VIDEO:
+    case AV_CODEC_ID_MPEG2VIDEO:
+    case AV_CODEC_ID_VP8:
+        return Is420(parameters, 8);
     default:
-        const Codec* codec = FindCodec(parameters.codec_id);
-        return codec && codec->kind == MediaKind::Video ? PreferredSubtype(*codec) : GUID_NULL;
+        return false;
     }
 }
 
-wil::com_ptr<IMFMediaType> CreateVideoType(AVFormatContext& context, AVStream& stream,
-                                           const AVCodecParameters& parameters)
+GUID VideoSubtype(const AVCodecParameters& parameters, bool isConverted)
 {
-    const GUID subtype = VideoSubtype(parameters);
+    const Codec* codec = FindCodec(parameters.codec_id);
+    if (!codec || codec->kind != MediaKind::Video)
+    {
+        return GUID_NULL;
+    }
+    return CanOthersDecode(parameters, isConverted) ? PreferredSubtype(*codec) : SubtypesOf(*codec).back().guid;
+}
+
+wil::com_ptr<IMFMediaType> CreateVideoType(AVFormatContext& context, AVStream& stream,
+                                           const AVCodecParameters& parameters, bool isConverted)
+{
+    const GUID subtype = VideoSubtype(parameters, isConverted);
     if (subtype == GUID_NULL || parameters.width <= 0 || parameters.height <= 0)
     {
         return nullptr;
@@ -140,6 +160,11 @@ wil::com_ptr<IMFMediaType> CreateVideoType(AVFormatContext& context, AVStream& s
     if (parameters.bits_per_coded_sample > 0)
     {
         THROW_IF_FAILED(type->SetUINT32(MT_BITS_PER_CODED_SAMPLE, parameters.bits_per_coded_sample));
+    }
+    // Otherwise the decoder would only notice with the first picture that there are 10 bits, for example.
+    if (const char* format = av_get_pix_fmt_name(static_cast<AVPixelFormat>(parameters.format)))
+    {
+        SetBlob(type.get(), MT_PIXEL_FORMAT, {reinterpret_cast<const uint8_t*>(format), strlen(format)});
     }
     return type;
 }
@@ -207,28 +232,19 @@ AudioDescription DescribeAudio(const AVCodecParameters& parameters)
         break;
     }
 
-    case AV_CODEC_ID_VORBIS:
-        description.subtype = MFAudioFormat_Vorbis;
-        description.userData = XiphLacingToVorbisHeaders(extradata, channels, parameters.sample_rate);
-        description.bitsPerSample = 32;
-        break;
-
-    case AV_CODEC_ID_OPUS:
-        description.subtype = MFAudioFormat_Opus;
-        description.bitsPerSample = 16;
-        break;
-
-    case AV_CODEC_ID_FLAC:
-    case AV_CODEC_ID_ALAC:
-        // The decoders of Windows expect headers in a layout of their own; ours takes them as they are.
-        description.subtype = PrivateAudioFormat_Base;
-        description.subtype.Data1 = static_cast<uint32_t>(parameters.codec_id);
+    // Programs know the names of these, and may want to pass them on to an amplifier.
+    case AV_CODEC_ID_AC3:
+    case AV_CODEC_ID_EAC3:
+    case AV_CODEC_ID_TRUEHD:
+    case AV_CODEC_ID_DTS:
+        description.subtype = PreferredSubtype(*FindCodec(parameters.codec_id));
         break;
 
     default:
+        // Decoders of others have wishes about headers and times that these streams do not fulfil.
         if (const Codec* codec = FindCodec(parameters.codec_id); codec && codec->kind == MediaKind::Audio)
         {
-            description.subtype = PreferredSubtype(*codec);
+            description.subtype = SubtypesOf(*codec).back().guid;
         }
         break;
     }
@@ -317,47 +333,11 @@ BitstreamFilterPtr CreateBitstreamFilter(const AVStream& stream)
     return filter;
 }
 
-wil::com_ptr<IMFMediaType> CreateStreamType(AVFormatContext& context, AVStream& stream,
-                                            const AVCodecParameters& parameters)
+wil::com_ptr<IMFMediaType> CreateStreamType(AVFormatContext& context, AVStream& stream, const AVBSFContext* filter)
 {
-    return parameters.codec_type == AVMEDIA_TYPE_VIDEO ? CreateVideoType(context, stream, parameters)
+    const AVCodecParameters& parameters = filter ? *filter->par_out : *stream.codecpar;
+    return parameters.codec_type == AVMEDIA_TYPE_VIDEO ? CreateVideoType(context, stream, parameters, filter != nullptr)
                                                        : CreateAudioType(parameters);
-}
-
-std::vector<uint8_t> XiphLacingToVorbisHeaders(std::span<const uint8_t> extradata, uint32_t channels,
-                                               uint32_t sampleRate)
-{
-    if (extradata.empty() || extradata[0] != 2)
-    {
-        return {extradata.begin(), extradata.end()};
-    }
-    uint32_t sizes[3] = {};
-    size_t position = 1;
-    for (int i = 0; i < 2; ++i)
-    {
-        uint8_t byte = 0;
-        do
-        {
-            if (position >= extradata.size())
-            {
-                return {};
-            }
-            byte = extradata[position++];
-            sizes[i] += byte;
-        } while (byte == 255);
-    }
-    const size_t available = extradata.size() - position;
-    if (size_t{sizes[0]} + sizes[1] >= available)
-    {
-        return {};
-    }
-    sizes[2] = static_cast<uint32_t>(available - sizes[0] - sizes[1]);
-
-    const uint32_t fields[6] = {channels, sampleRate, 32, sizes[0], sizes[1], sizes[2]};
-    std::vector<uint8_t> result(sizeof(fields));
-    memcpy(result.data(), fields, sizeof(fields));
-    result.insert(result.end(), extradata.begin() + position, extradata.end());
-    return result;
 }
 
 } // namespace lc

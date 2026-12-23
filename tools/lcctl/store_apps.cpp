@@ -69,14 +69,14 @@ std::string DescribeSubtypes(const char* element, std::span<const GUID> subtypes
     return lines;
 }
 
-std::string CreateManifest(const std::vector<const lc::Codec*>& codecs)
+std::string CreateManifest(const std::vector<lc::Subtype>& subtypes)
 {
     std::string manifest(LoadResourceData(IDR_PACKAGE_MANIFEST));
     Fill(manifest, "version", LIBRECODECS_VERSION ".0");
     Fill(manifest, "architecture", sizeof(void*) == 8 ? "x64" : "x86");
-    Fill(manifest, "videoInputs", DescribeSubtypes("InputType", lc::InputSubtypes(lc::MediaKind::Video, codecs)));
+    Fill(manifest, "videoInputs", DescribeSubtypes("InputType", lc::InputSubtypes(lc::MediaKind::Video, subtypes)));
     Fill(manifest, "videoOutputs", DescribeSubtypes("OutputType", lc::OutputSubtypes(lc::MediaKind::Video)));
-    Fill(manifest, "audioInputs", DescribeSubtypes("InputType", lc::InputSubtypes(lc::MediaKind::Audio, codecs)));
+    Fill(manifest, "audioInputs", DescribeSubtypes("InputType", lc::InputSubtypes(lc::MediaKind::Audio, subtypes)));
     Fill(manifest, "audioOutputs", DescribeSubtypes("OutputType", lc::OutputSubtypes(lc::MediaKind::Audio)));
     return manifest;
 }
@@ -144,9 +144,9 @@ bool HasApprovedDecoder(const GUID& subtype)
 
 } // namespace
 
-void CreatePackage(const std::filesystem::path& folder, const std::vector<const lc::Codec*>& codecs)
+void CreatePackage(const std::filesystem::path& folder, const std::vector<lc::Subtype>& subtypes)
 {
-    WriteFile(folder / kManifest, CreateManifest(codecs));
+    WriteFile(folder / kManifest, CreateManifest(subtypes));
     WriteFile(folder / L"Assets" / L"Logo.png", LoadResourceData(IDR_PACKAGE_LOGO));
     AllowSandboxedProcesses(folder);
 }

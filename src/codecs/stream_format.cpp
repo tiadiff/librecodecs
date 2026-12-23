@@ -44,7 +44,7 @@ bool IsMeaningful(const std::vector<uint8_t>& header) noexcept
     return std::ranges::any_of(header, [](uint8_t byte) { return byte != 0; });
 }
 
-std::vector<uint8_t> ReadVideoExtradata(IMFMediaType* type)
+std::vector<uint8_t> ReadVideoExtradata(IMFMediaType* type, std::span<const uint8_t> sampleEntry)
 {
     if (auto header = ReadBlob(type, MF_MT_MPEG_SEQUENCE_HEADER); IsMeaningful(header))
     {
@@ -54,11 +54,47 @@ std::vector<uint8_t> ReadVideoExtradata(IMFMediaType* type)
     {
         return userData;
     }
-    if (const auto description = ReadBlob(type, MF_MT_MPEG4_SAMPLE_DESCRIPTION); !description.empty())
+    return ExtractSampleEntryBoxes(sampleEntry);
+}
+
+// Every packet of PCM on a DVD starts with a description. The source of Windows removes it, after it has put what it
+// says into the type.
+std::vector<uint8_t> MakeDvdPcmHeader(const StreamFormat& format)
+{
+    constexpr int kBits[] = {16, 20, 24};
+    constexpr int kRates[] = {48000, 96000, 44100, 32000};
+    const auto bits = std::ranges::find(kBits, format.bitsPerCodedSample);
+    const auto rate = std::ranges::find(kRates, format.sampleRate);
+    THROW_HR_IF(MF_E_INVALIDMEDIATYPE,
+                bits == std::end(kBits) || rate == std::end(kRates) || format.channels < 1 || format.channels > 8);
+    const auto description = (bits - std::begin(kBits)) << 6 | (rate - std::begin(kRates)) << 4 | (format.channels - 1);
+    return {0, static_cast<uint8_t>(description), 0x80};
+}
+
+// How many bits a pixel has, and what they mean if there are too few for a colour.
+void ReadColors(IMFMediaType* type, std::span<const uint8_t> sampleEntry, StreamFormat& format)
+{
+    if (!sampleEntry.empty())
     {
-        return ExtractSampleEntryBoxes(description, MFGetAttributeUINT32(type, MF_MT_MPEG4_CURRENT_SAMPLE_ENTRY, 0));
+        QuickTimeColors colors = ReadQuickTimeColors(sampleEntry, format.codec->avCodecId);
+        format.palette = std::move(colors.palette);
+        if (format.bitsPerCodedSample == 0)
+        {
+            format.bitsPerCodedSample = colors.depth;
+        }
     }
-    return {};
+    if (format.bitsPerCodedSample == 0)
+    {
+        // {C496F370-2F8B-4F51-AE46-9CFC1BC82A47}: undocumented, biBitCount of the AVI source.
+        constexpr GUID kAviBitCount = {0xc496f370, 0x2f8b, 0x4f51, 0xae, 0x46, 0x9c, 0xfc, 0x1b, 0xc8, 0x2a, 0x47};
+        format.bitsPerCodedSample = static_cast<int>(MFGetAttributeUINT32(type, kAviBitCount, 0));
+    }
+    if (format.palette.empty() && format.bitsPerCodedSample <= 8)
+    {
+        format.palette = ReadAviPalette(ReadBlob(type, MF_MT_PALETTE));
+    }
+    const auto pixelFormat = ReadBlob(type, MT_PIXEL_FORMAT);
+    format.pixelFormat = av_get_pix_fmt(std::string(pixelFormat.begin(), pixelFormat.end()).c_str());
 }
 
 std::vector<uint8_t> ReadAudioExtradata(IMFMediaType* type, const Codec& codec, const GUID& subtype)
@@ -109,11 +145,10 @@ std::vector<uint8_t> VorbisHeadersToXiphLacing(std::span<const uint8_t> userData
     return result;
 }
 
-std::vector<uint8_t> ExtractSampleEntryBoxes(std::span<const uint8_t> sampleDescription, uint32_t entryIndex)
+std::span<const uint8_t> FindSampleEntry(std::span<const uint8_t> sampleDescription, uint32_t entryIndex)
 {
     // 'stsd': size, type, version and flags, entry count; then the entries, each one a box.
     constexpr size_t kDescriptionHeader = 16;
-    constexpr size_t kVisualSampleEntry = 86;
     size_t position = kDescriptionHeader;
     for (uint32_t index = 0;; ++index)
     {
@@ -128,15 +163,21 @@ std::vector<uint8_t> ExtractSampleEntryBoxes(std::span<const uint8_t> sampleDesc
         }
         if (index == entryIndex)
         {
-            if (size <= kVisualSampleEntry)
-            {
-                return {};
-            }
-            const auto boxes = sampleDescription.subspan(position + kVisualSampleEntry, size - kVisualSampleEntry);
-            return {boxes.begin(), boxes.end()};
+            return sampleDescription.subspan(position, size);
         }
         position += size;
     }
+}
+
+std::vector<uint8_t> ExtractSampleEntryBoxes(std::span<const uint8_t> sampleEntry)
+{
+    constexpr size_t kVisualSampleEntry = 86;
+    if (sampleEntry.size() <= kVisualSampleEntry)
+    {
+        return {};
+    }
+    const auto boxes = sampleEntry.subspan(kVisualSampleEntry);
+    return {boxes.begin(), boxes.end()};
 }
 
 StreamFormat ReadStreamFormat(IMFMediaType* type)
@@ -193,13 +234,11 @@ StreamFormat ReadStreamFormat(IMFMediaType* type)
         format.rotation = MFGetAttributeUINT32(type, MF_MT_VIDEO_ROTATION, 0);
         format.color = ReadColor(type);
         format.hdr = ReadHdr(type);
-        format.extradata = ReadVideoExtradata(type);
-        if (format.bitsPerCodedSample == 0)
-        {
-            // {C496F370-2F8B-4F51-AE46-9CFC1BC82A47}: undocumented, biBitCount of the AVI source.
-            constexpr GUID kAviBitCount = {0xc496f370, 0x2f8b, 0x4f51, 0xae, 0x46, 0x9c, 0xfc, 0x1b, 0xc8, 0x2a, 0x47};
-            format.bitsPerCodedSample = static_cast<int>(MFGetAttributeUINT32(type, kAviBitCount, 0));
-        }
+        const auto description = ReadBlob(type, MF_MT_MPEG4_SAMPLE_DESCRIPTION);
+        const auto sampleEntry =
+            FindSampleEntry(description, MFGetAttributeUINT32(type, MF_MT_MPEG4_CURRENT_SAMPLE_ENTRY, 0));
+        format.extradata = ReadVideoExtradata(type, sampleEntry);
+        ReadColors(type, sampleEntry, format);
     }
     else
     {
@@ -214,6 +253,10 @@ StreamFormat ReadStreamFormat(IMFMediaType* type)
         }
         THROW_HR_IF(MF_E_INVALIDMEDIATYPE, format.sampleRate < 0 || format.channels < 0 || format.channels > 64);
         format.extradata = ReadAudioExtradata(type, *format.codec, subtypeGuid);
+        if (format.codec->avCodecId == AV_CODEC_ID_PCM_DVD && !IsPrivate(*subtype))
+        {
+            format.packetHeader = MakeDvdPcmHeader(format);
+        }
     }
     return format;
 }

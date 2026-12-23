@@ -22,6 +22,8 @@ $pattern = 'testsrc2=size=320x180:rate=30:duration=1'
 $tone = 'sine=frequency=440:sample_rate=48000:duration=1'
 $surround = 'aevalsrc=0.2*sin(2*PI*220*t)|0.2*sin(2*PI*330*t)|0.2*sin(2*PI*440*t)|0.2*sin(2*PI*60*t)|0.2*sin(2*PI*550*t)|0.2*sin(2*PI*660*t):c=5.1:s=48000:d=1'
 
+$palette = 'split[a][b];[a]palettegen[p];[b][p]paletteuse'
+
 $x265 = @('-c:v', 'libx265', '-preset', 'medium', '-x265-params', 'log-level=error:keyint=15:bframes=3:pools=1:frame-threads=1')
 $aom = @('-c:v', 'libaom-av1', '-cpu-used', '6', '-crf', '30', '-g', '15', '-threads', '1')
 $vpx9 = @('-c:v', 'libvpx-vp9', '-crf', '32', '-b:v', '0', '-g', '15', '-threads', '1')
@@ -45,9 +47,14 @@ $video = [ordered]@{
     'vp8.webm'              = @('-c:v', 'libvpx', '-crf', '20', '-b:v', '500k', '-threads', '1', '-pix_fmt', 'yuv420p')
     'mpeg2.ts'              = @('-c:v', 'mpeg2video', '-q:v', '4', '-bf', '2', '-g', '12', '-pix_fmt', 'yuv420p')
     'mpeg2.mpg'             = @('-c:v', 'mpeg2video', '-q:v', '4', '-bf', '2', '-g', '12', '-pix_fmt', 'yuv420p')
-    'mpeg2-interlaced.ts'   = @('-vf', 'tinterlace=interleave_top,fieldorder=tff', '-c:v', 'mpeg2video', '-q:v', '4', '-flags', '+ildct+ilme', '-pix_fmt', 'yuv420p')
+    'mpeg2-interlaced.ts'   = @('-vf', 'tinterlace=interleave_top,setfield=tff', '-c:v', 'mpeg2video', '-q:v', '4', '-flags:v', '+bitexact+ildct+ilme', '-pix_fmt', 'yuv420p')
     'mpeg1.mpg'             = @('-c:v', 'mpeg1video', '-q:v', '4', '-pix_fmt', 'yuv420p')
+    # As cameras for television record it.
+    'mpeg2-422.mxf'         = @('-vf', 'tinterlace=interleave_top,setfield=tff,setpts=N/30/TB,fps=30', '-c:v', 'mpeg2video', '-profile:v', '0', '-level:v', '2', '-q:v', '4', '-flags:v', '+bitexact+ildct+ilme', '-pix_fmt', 'yuv422p')
+    'h264-422-10.mxf'       = @('-c:v', 'libx264', '-preset', 'veryfast', '-threads', '1', '-g', '1', '-pix_fmt', 'yuv422p10le', '-frames:v', '6')
     'prores-422hq.mov'      = @('-c:v', 'prores_ks', '-profile:v', '3', '-pix_fmt', 'yuv422p10le', '-frames:v', '6')
+    # The height is not a multiple of 4, like that of television in America.
+    'prores-interlaced.mov' = @('-vf', 'tinterlace=interleave_top,setfield=tff,crop=320:178', '-c:v', 'prores_ks', '-profile:v', '2', '-flags:v', '+bitexact+ildct', '-pix_fmt', 'yuv422p10le', '-frames:v', '6')
     'prores-4444.mov'       = @('-c:v', 'prores_ks', '-profile:v', '4', '-pix_fmt', 'yuva444p10le', '-frames:v', '4')
     'dnxhr-hq.mov'          = @('-c:v', 'dnxhd', '-profile:v', 'dnxhr_hq', '-pix_fmt', 'yuv422p', '-frames:v', '6')
     'dnxhr-hq.mxf'          = @('-c:v', 'dnxhd', '-profile:v', 'dnxhr_hq', '-pix_fmt', 'yuv422p', '-frames:v', '6')
@@ -60,6 +67,11 @@ $video = [ordered]@{
     'sorenson.flv'          = @('-c:v', 'flv', '-q:v', '4', '-pix_fmt', 'yuv420p')
     'h264.flv'              = @('-c:v', 'libx264', '-preset', 'veryfast', '-threads', '1', '-pix_fmt', 'yuv420p')
     'cinepak.avi'           = @('-c:v', 'cinepak', '-pix_fmt', 'rgb24', '-frames:v', '6')
+    'qtrle.mov'             = @('-c:v', 'qtrle', '-pix_fmt', 'rgb24', '-frames:v', '4')
+    # 256 colours, described by the file
+    'smc.mov'               = @('-vf', $palette, '-c:v', 'smc', '-frames:v', '4')
+    'msrle.avi'             = @('-vf', $palette, '-c:v', 'msrle', '-frames:v', '4')
+    'dv.mov'                = @('-vf', 'scale=720:480', '-r', '30000/1001', '-c:v', 'dvvideo', '-pix_fmt', 'yuv411p', '-frames:v', '2')
     'rv20.rm'               = @('-vf', 'scale=352:288', '-c:v', 'rv20', '-q:v', '4', '-pix_fmt', 'yuv420p')
 }
 
@@ -79,6 +91,7 @@ $audio = [ordered]@{
     'opus.ogg'         = @('tone', '-c:a', 'libopus', '-b:a', '64k')
     'wavpack.wv'       = @('tone', '-c:a', 'wavpack')
     'tta.tta'          = @('tone', '-c:a', 'tta')
+    'dvd-pcm.mpg'      = @('tone', '-c:a', 'pcm_dvd', '-f', 'vob')
 }
 
 # Audio and video together: the case a player actually meets.
@@ -97,24 +110,34 @@ $pictures = [ordered]@{
 }
 
 $common = @('-hide_banner', '-loglevel', 'error', '-y', '-fflags', '+bitexact')
-$bitexact = @('-flags:v', '+bitexact', '-flags:a', '+bitexact', '-map_metadata', '-1')
+$bitexact = @('-flags:a', '+bitexact', '-map_metadata', '-1')
 
 function Invoke-FFmpeg([string]$file, [string[]]$arguments) {
     if ($file -notlike $Name) { return }
     $target = Join-Path $OutputDirectory $file
+    # Only the last flags count, so a sample that needs others has to bring all of them.
+    if ($arguments -notcontains '-flags:v') { $arguments += @('-flags:v', '+bitexact') }
     & $FFmpeg @common @arguments @bitexact $target
     if ($LASTEXITCODE -ne 0) { throw "ffmpeg failed for $file" }
     Write-Checksums $file $target
     '{0,-24} {1,8:N0} bytes' -f $file, (Get-Item $target).Length
 }
 
-# Pictures with 4:2:0 chroma can be delivered without any loss, so the tests compare them bit by bit with
-# what this ffmpeg.exe decodes. It is a different build than the one inside LibreCodecs.
+# These pictures can be delivered without any loss, so the tests compare them bit by bit with what this
+# ffmpeg.exe decodes. It is a different build than the one inside LibreCodecs.
 function Write-Checksums([string]$file, [string]$target) {
     if ($file -like 'picture*') { return }
     $probe = Join-Path (Split-Path (Get-Command $FFmpeg).Source) 'ffprobe.exe'
     $format = & $probe -v error -select_streams v:0 -show_entries stream=pix_fmt -of csv=p=0 $target | Select-Object -First 1
-    $delivered = @{ 'yuv420p' = 'nv12'; 'yuv420p10le' = 'p010le' }["$format".Trim(',')]
+    $delivered = @{
+        'yuv420p'     = 'nv12'
+        'yuv420p10le' = 'p010le'
+        'yuv422p'     = 'yuyv422'
+        'yuv422p10le' = 'y210le'
+        'rgb24'       = 'bgr0'
+        'pal8'        = 'bgr0'
+        'gbrp'        = 'bgr0'
+    }["$format".Trim(',')]
     if ($delivered) {
         & $FFmpeg @common -i $target -map 0:v:0 -fps_mode passthrough -pix_fmt $delivered -f framemd5 "$target.framemd5"
         if ($LASTEXITCODE -ne 0) { throw "ffmpeg failed to decode $file" }

@@ -40,6 +40,10 @@ inline constexpr GUID PrivateAudioFormat_Base = {0xb4051e43, 0x278e, 0x45d8, 0x8
 // {46FB8017-4CA0-4A57-941D-1BB97C512252}
 inline constexpr GUID MT_BITS_PER_CODED_SAMPLE = {0x46fb8017, 0x4ca0, 0x4a57, 0x94, 0x1d, 0x1b, 0xb9, 0x7c, 0x51, 0x22, 0x52};
 
+// Blob media type attribute: the name FFmpeg has for the format of the pictures, such as "yuv420p10le".
+// {ACCECF3D-7B81-422B-951A-82026E607D8D}
+inline constexpr GUID MT_PIXEL_FORMAT = {0xaccecf3d, 0x7b81, 0x422b, 0x95, 0x1a, 0x82, 0x02, 0x6e, 0x60, 0x7d, 0x8d};
+
 // clang-format on
 
 } // namespace lc

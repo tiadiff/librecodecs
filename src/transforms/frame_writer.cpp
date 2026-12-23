@@ -96,6 +96,39 @@ bool IsPlanar420(AVPixelFormat format, int depth) noexcept
     }
 }
 
+// Repeats the last column and row of a picture with odd dimensions, since samples need even ones. What comes behind
+// the picture must not be read instead: uncompressed video is in a buffer that ends with the last pixel.
+FramePtr MakeEven(const AVFrame& frame, int width, int height)
+{
+    const auto format = static_cast<AVPixelFormat>(frame.format);
+    FramePtr even = AllocateFrame();
+    even->format = format;
+    even->width = width;
+    even->height = height;
+    ThrowIfAvFailed(av_frame_get_buffer(even.get(), 0));
+    ThrowIfAvFailed(av_frame_copy_props(even.get(), &frame));
+    av_image_copy2(even->data, even->linesize, frame.data, frame.linesize, format, frame.width, frame.height);
+
+    const AVPixFmtDescriptor* descriptor = av_pix_fmt_desc_get(format);
+    for (int plane = 0; plane < av_pix_fmt_count_planes(format); ++plane)
+    {
+        const int shift = plane == 1 || plane == 2 ? descriptor->log2_chroma_h : 0;
+        const int rows = AV_CEIL_RSHIFT(frame.height, shift);
+        const auto bytes = static_cast<size_t>(av_image_get_linesize(format, frame.width, plane));
+        const auto evenBytes = static_cast<size_t>(av_image_get_linesize(format, width, plane));
+        const auto row = [&](int y) { return even->data[plane] + ptrdiff_t{even->linesize[plane]} * y; };
+        for (int y = 0; y < rows; ++y)
+        {
+            memcpy(row(y) + bytes, row(y) + bytes - (evenBytes - bytes), evenBytes - bytes);
+        }
+        for (int y = rows; y < AV_CEIL_RSHIFT(height, shift); ++y)
+        {
+            memcpy(row(y), row(rows - 1), evenBytes);
+        }
+    }
+    return even;
+}
+
 // What the textures of a format are for: everybody reads them, and the video processor writes some.
 UINT BindFlagsFor(ID3D11Device* device, DXGI_FORMAT format)
 {
@@ -455,13 +488,15 @@ void FrameWriter::ConvertTexture(const AVFrame& frame, const TextureTarget& targ
     THROW_IF_FAILED(videoContext->VideoProcessorBlt(m_processor.get(), output.get(), 0, 1, &stream));
 }
 
-void FrameWriter::ConvertPicture(const AVFrame& frame, uint8_t* const planes[4], const int strides[4])
+void FrameWriter::ConvertPicture(const AVFrame& original, uint8_t* const planes[4], const int strides[4])
 {
+    const bool isEven = original.width == m_width && original.height == m_height;
+    const FramePtr even = isEven ? nullptr : MakeEven(original, m_width, m_height);
+    const AVFrame& frame = isEven ? original : *even;
     const auto sourceFormat = static_cast<AVPixelFormat>(frame.format);
     const int chromaWidth = m_width / 2;
     const int chromaHeight = m_height / 2;
 
-    // FFmpeg allocates pictures with room for whole blocks, so reading up to the even size is safe.
     if (m_format.pixelFormat == AV_PIX_FMT_NV12 && IsPlanar420(sourceFormat, 8))
     {
         av_image_copy_plane(planes[0], strides[0], frame.data[0], frame.linesize[0], m_width, m_height);
@@ -491,6 +526,13 @@ void FrameWriter::ConvertPicture(const AVFrame& frame, uint8_t* const planes[4],
         return;
     }
 
+    if (sourceFormat == m_format.pixelFormat)
+    {
+        // Not a job for swscale: when it only has to copy, its threads forget rows of chroma.
+        av_image_copy2(planes, strides, frame.data, frame.linesize, sourceFormat, m_width, m_height);
+        return;
+    }
+
     // Everything else goes through swscale. It should only change the layout and never the meaning of the
     // values, so it does not get to know about high dynamic range and wide gamut: it would map them to
     // something else. RGB is the exception: when it becomes YUV, it is BT.709 like the media type says.
@@ -499,16 +541,23 @@ void FrameWriter::ConvertPicture(const AVFrame& frame, uint8_t* const planes[4],
         m_scaler.reset(sws_alloc_context());
         THROW_IF_NULL_ALLOC(m_scaler.get());
         m_scaler->flags = SWS_BICUBIC | SWS_ACCURATE_RND | SWS_FULL_CHR_H_INT;
-        m_scaler->threads = 0;
     }
+    const AVPixFmtDescriptor* sourceLayout = av_pix_fmt_desc_get(sourceFormat);
+    const AVPixFmtDescriptor* targetLayout = av_pix_fmt_desc_get(m_format.pixelFormat);
+    // As many threads as useful, except for 4:1:0, where they make the same mistake as with copies.
+    m_scaler->threads = sourceLayout->log2_chroma_h > 1 ? 1 : 0;
     FramePtr source(av_frame_clone(&frame));
     THROW_IF_NULL_ALLOC(source.get());
-    source->width = m_width;
-    source->height = m_height;
     source->color_primaries = AVCOL_PRI_UNSPECIFIED;
     source->color_trc = AVCOL_TRC_UNSPECIFIED;
+    if (m_height % (2 << std::max(sourceLayout->log2_chroma_h, targetLayout->log2_chroma_h)) != 0)
+    {
+        // The fields of an interlaced picture are converted separately, but only if each has its own rows of chroma.
+        source->flags &= ~AV_FRAME_FLAG_INTERLACED;
+    }
 
     FramePtr target = AllocateFrame();
+    target->flags = source->flags;
     target->format = m_format.pixelFormat;
     target->width = m_width;
     target->height = m_height;

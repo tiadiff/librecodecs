@@ -118,10 +118,11 @@ struct CompressedStream
 CompressedStream ReadCompressed(IMFSourceReader* reader, DWORD stream);
 
 std::vector<uint8_t> Contents(IMFSample* sample);
+wil::com_ptr<IMFSample> MakeSample(std::span<const uint8_t> data);
 
 // Brings an uncompressed picture to the layout of NV12, so that different ones can be compared. RGB is
-// converted with the matrix for HD video.
-std::vector<uint8_t> ToNv12(IMFMediaType* type, std::span<const uint8_t> data);
+// converted with the matrix for HD video. In an interlaced picture, each field has its own rows of chroma.
+std::vector<uint8_t> ToNv12(IMFMediaType* type, std::span<const uint8_t> data, bool interlaced = false);
 
 // Peak signal-to-noise ratio of 8-bit data, in decibels; 100 for identical data.
 double Psnr(std::span<const uint8_t> first, std::span<const uint8_t> second);
