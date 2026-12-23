@@ -1,0 +1,73 @@
+# LibreCodecs · controllo, installazione e distribuzione
+
+[← LibreCodecs · architettura e integrazione Windows](../docs/README.md)
+
+Percorso dall’utility lcctl agli artefatti di release. Distingue la diagnosi in lettura dalle operazioni che cambiano lo stato del sistema e dalla verifica del pacchetto completo.
+
+*In English: [Installation](../README.md#installation) · [Contributing](../CONTRIBUTING.md)*
+
+**In questa pagina**  
+[Lettura dello stato e modifiche al sistema](#sezione-01) · [Ambiti della registrazione](#sezione-02) · [Dalla sorgente ai binari](#sezione-03) · [CI, confezionamento e rilascio](#sezione-04)
+
+[Avviatore](install.cmd)  ·  [Pacchetti](package.ps1)  ·  [Criteri di contribuzione](../CONTRIBUTING.md)
+
+<a id="sezione-01"></a>
+
+## Lettura dello stato e modifiche al sistema
+
+Il programma di controllo condivide `lc_core` con la DLL. Il dispatcher analizza i comandi, inizializza Media Foundation e distingue errori di sintassi e di esecuzione. Lo stato di un codec in elenco non dimostra che una specifica applicazione passi da quella trasformazione.
+
+| Azione | Cosa si osserva | Confine della prova |
+| --- | --- | --- |
+| `version` | Versioni di LibreCodecs e del backend FFmpeg | Identifica la build chiamata, non la DLL caricata da un altro processo. |
+| `status` e `status --all` | Disponibilità dei formati e fornitori rilevati | La rilevazione considera la creazione del componente. Un inoltro S/PDIF non equivale a un decoder PCM. |
+| `probe` su un campione noto | Richiesta di uscita non compressa al lettore di Windows e tempi di decodifica | Confrontare lo stesso input con e senza `--cpu`. Il confronto non identifica da solo il collo di bottiglia. |
+| `install` o `uninstall` | Cambiamento persistente dello stato di registrazione | Non sono comandi diagnostici. Distinguere installazione per utente e per macchina. |
+
+Il lettore di `probe` riporta la risorsa all’inizio fra stream successivi. Senza il riposizionamento, la lettura di una seconda traccia potrebbe iniziare a metà del contenuto o attendere il prossimo fotogramma chiave. Contare soltanto l’area visibile quando i buffer includono margini di allineamento.
+
+[Dispatcher](lcctl/main.cpp)  ·  [Stato](lcctl/status.cpp)  ·  [Prova di lettura](lcctl/probe.cpp)  ·  [Gestione utente e macchina](lcctl/install.cpp)  ·  [Pacchetto Store](lcctl/store_apps.cpp)
+
+<a id="sezione-02"></a>
+
+## Ambiti della registrazione
+
+- L’installazione per l’utente corrente e quella per tutti gli utenti hanno cartelle e autorizzazioni distinte. Il percorso `--in-place` è previsto solo per l’utente corrente. L’opzione globale è incompatibile con l’uso diretto di una cartella di sviluppo modificabile.
+- In presenza di un’installazione di macchina, la richiesta locale completa le operazioni individuali sulla copia già registrata. Il pacchetto Store e l’elenco dei decoder approvati restano associati all’utente. Non confondere la disponibilità nel desktop con quella in un’app isolata.
+- Il programma di controllo non sostituisce tutti i gestori di sistema. Il servizio consente la decodifica nelle app compatibili, non aggiunge una sorgente arbitraria alle app Store. L’esito delle immagini HEIF dipende anche dal gestore già scelto da Windows.
+- L’avviatore del pacchetto verifica che la DLL sia stata estratta al suo fianco, richiede un’installazione per tutti gli utenti e attende un tasto. Il test di installazione è una prova invasiva da riservare a un ambiente predisposto, non al computer di uso quotidiano.
+
+<a id="sezione-03"></a>
+
+## Dalla sorgente ai binari
+
+```mermaid
+flowchart TD
+V["Manifesto e baseline"] --> B["Toolchain x64 / x86"]
+B --> C["CMake + Ninja"] --> T["CTest se richiesto"]
+T --> D["dist rigenerata"]
+D --> P["Pacchetto, simboli, sorgenti e note"]
+P --> I["Prova su archivio estratto"]
+I --> R["Pubblicazione riservata ai tag"]
+```
+
+Lo [script di build](../build.ps1) richiede un percorso senza spazi, Git e Visual Studio 2022 o successivo con il carico di lavoro C++. Legge la baseline dalla [configurazione vcpkg](../vcpkg-configuration.json), prepara le dipendenze e isola il prompt degli strumenti per ciascuna architettura. Per impostazione predefinita prepara x64 e poi x86 con toolchain incrociata. `-Test` aggiunge CTest. `-SkipX86` cambia il perimetro: lo script di confezionamento completo si aspetta anche i simboli della DLL a 32 bit.
+
+La directory `dist` viene ricreata dalla build, non è una seconda sorgente. La composizione prevista per una build completa comprende il programma x64, la DLL x64, quella x86 nella sottodirectory dedicata, l’avviatore, la licenza e le note sulle dipendenze. Non conservare modifiche manuali nei percorsi generati. Il progetto li esclude dal versionamento.
+
+> [!WARNING]
+> **Non pubblicare la copia locale come release.** Una cartella `dist` può risalire a una build precedente ai sorgenti, o essere incompleta se è stata usata `-SkipX86`. Ricostruire il pacchetto dai sorgenti e verificarne il contenuto prima di distribuirlo.
+
+<a id="sezione-04"></a>
+
+## CI, confezionamento e rilascio
+
+| Passaggio | Invariante da controllare |
+| --- | --- |
+| [Integrazione continua](../.github/workflows/ci.yml) | Su main, richieste di integrazione o esecuzione manuale: matrice Windows 2022/2025, dipendenze in cache, build con test, prova di installazione da dist. La formattazione è un job Linux separato. |
+| [Workflow release](../.github/workflows/release.yml) | Build su Windows 2025 senza la cache condivisa della CI. Per un tag, verificare la corrispondenza con il manifesto e la sezione del registro modifiche. La condizione del job publish è sul tipo di riferimento: per un collaudo manuale senza pubblicare scegliere un branch, non un tag. |
+| [Preparazione degli artefatti](package.ps1) | Ricrea le directory di uscita e dei simboli, comprime il contenuto di dist, separa i PDB, cerca il sorgente FFmpeg scaricato dalla build ed estrae le note della versione. La confezione non ricompila e non completa una dist parziale. |
+| [Prova da archivio](../tests/installation.ps1) | Il workflow di release estrae il pacchetto applicativo, non i simboli. Il test controlla installazione, voce di rimozione, lettura di cinque campioni, disinstallazione e residui noti. |
+| Pubblicazione | Il job separato riceve i file prodotti, crea attestazioni per gli ZIP e allega alla release anche il sorgente FFmpeg. Un’attestazione di provenienza non equivale a una firma Authenticode dei singoli eseguibili. |
+
+La versione di progetto è letta dal [manifesto](../vcpkg.json); il [registro delle versioni](../CHANGELOG.md) e le [note sulle dipendenze](../THIRD-PARTY-NOTICES.txt) fanno parte del controllo di distribuzione. La presenza del workflow non dimostra che una build sia stata eseguita o pubblicata.

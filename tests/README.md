@@ -1,0 +1,64 @@
+# LibreCodecs · suite di regressione multimediale
+
+[← LibreCodecs · architettura e integrazione Windows](../docs/README.md)
+
+La suite GoogleTest verifica separatamente il supporto dei formati, le trasformazioni, la sorgente di riproduzione, la resa delle immagini e la decodifica audio/video. Questa cartella non è un progetto CMake autonomo.
+
+*In English: [Contributing](../CONTRIBUTING.md#tests)*
+
+**In questa pagina**  
+[Dal preset al processo di prova](#sezione-01) · [Che cosa copre ogni gruppo](#sezione-02) · [Campioni, riferimenti e riproducibilità](#sezione-03)
+
+[Target di test](CMakeLists.txt)  ·  [Fixture](media)  ·  [Generatori multimediali](media/generate.ps1)  ·  [Immagini](media/generate_pictures.py)  ·  [Supporto](support/media.cpp)
+
+<a id="sezione-01"></a>
+
+## Dal preset al processo di prova
+
+Configurare la radice con `LIBRECODECS_BUILD_TESTS` attivo. CMake abilita la funzionalità di manifest per GoogleTest, costruisce `lc_tests` e lo rende dipendente dalla DLL del progetto. La build definisce `LC_TEST_MEDIA` per la cartella dei campioni e `LC_TEST_LIBRARY` per la libreria effettiva della configurazione. Non sostituire il percorso con quello di una libreria installata di un’altra architettura.
+
+Il target CTest avvia un unico processo con riepilogo breve per evitare di inizializzare Media Foundation da capo per ogni campione. Un solo risultato aggregato di CTest non significa che esista un solo caso GoogleTest. I preset di test dichiarati sono `x64` e `x86`; i comandi di sviluppo vanno eseguiti dalla radice dopo la corrispondente compilazione.
+
+[installation.ps1](installation.ps1) prova invece il pacchetto finito: lo installa per tutti gli utenti, decodifica alcuni campioni, lo rimuove e controlla che non resti nulla. Modifica il computer e richiede un amministratore: è pensato per le macchine di compilazione.
+
+<a id="sezione-02"></a>
+
+## Che cosa copre ogni gruppo
+
+| Gruppo | Domanda tecnica |
+| --- | --- |
+| Audio | Tono e numero di canali sono coerenti? L’uscita stereo conserva la combinazione attesa? |
+| Decodifica | Il risultato coincide con il decoder indipendente e il percorso accelerato è coerente con la CPU? |
+| Immagini | La resa attesa sopravvive alla lettura parziale e alla richiesta di una miniatura? |
+| Registrazione | La mappa dei decoder è completa e priva di identificatori ambigui? L’elenco dei decoder approvati dall’utente torna com’era dopo la rimozione? |
+| Sorgente | Le tracce vengono descritte, consegnate e terminate con i tempi previsti? |
+| Trasformazioni | Il componente richiede prima i tipi e respinge quelli incompatibili? Offre solo immagini che il dispositivo grafico può contenere? |
+
+I nomi seguenti sono ricavati dalle dichiarazioni `TEST`, `TEST_F` e `TEST_P`. Una dichiarazione parametrica può produrre più casi e un caso può dipendere dai dispositivi disponibili. Nessun esito è stato inferito dai nomi.
+
+| File | Dichiarazioni | Suite e comportamento |
+| --- | --- | --- |
+| [audio_test.cpp](audio_test.cpp) | 4 | `SoundFile.HasTheRightToneOnEveryChannel`, `AudioDecoder.MixesForTwoSpeakers`, `AudioDecoder.UnderstandsDvdsTheWayWindowsReadsThem`, `AudioDecoder.DeliversPcm` |
+| [decode_test.cpp](decode_test.cpp) | 2 | `VideoFile.MatchesIndependentDecoder`, `VideoFile.GpuMatchesCpu` |
+| [image_test.cpp](image_test.cpp) | 11 | `PictureFile.LooksLikeTheOriginal`, `PictureFile.CanBeReadInPieces`, `PictureFile.HasProfileAndMetadata`, `PictureFile.SurvivesDamage`, `ImageDecoder.DeclaresWhatItCanDo`, `ImageDecoder.RefusesOtherFiles`, `ImageDecoder.WorksOnSeveralThreads`, `Thumbnail.ShowsThePicture`, `Thumbnail.KeepsTransparency`, `Thumbnail.WorksForVideo`, `Thumbnail.FailsForOtherFiles` |
+| [setup_test.cpp](setup_test.cpp) | 9 | `CodecTable.HasADecoderForEverything`, `CodecTable.IsUnambiguous`, `CodecTable.KnowsTheNamesOfWindows`, `Support.AsksForWhatNobodyElseDecodes`, `Containers.AreWellFormed`, `RegistrationTest.LeavesNothingBehind`, `RegistrationTest.RespectsOtherPrograms`, `RegistrationTest.ApprovesDecodersForTheUser`, `RegistrationTest.TakesOnlyWhatIsAskedFor` |
+| [source_test.cpp](source_test.cpp) | 15 | `ContainerFile.IsDescribed`, `MediaSource.DeliversEveryFrame`, `MediaSource.ReturnsTheTokenOfTheRequest`, `MediaSource.PausesAndContinues`, `MediaSource.TakesCallsWithoutWaitingForTheEvents`, `MediaSource.SeeksToTheKeyFrameBefore`, `MediaSource.StartsAgainAfterStop`, `MediaSource.SeekingGivesTheSamePictures`, `MediaSource.KnowsTheOrientationOfPhones`, `MediaSource.KeepsWhatOthersCannotDecode`, `MediaSource.GoesAwayAfterShutdown`, `MediaSource.RefusesOtherFiles`, `InputStream.EndsWhereTheDataEnds`, `SampleEntry.MayEndAnywhere`, `DamagedFile.DoesNoHarm` |
+| [transform_test.cpp](transform_test.cpp) | 18 | `VideoTransform.AsksForTypesFirst`, `VideoTransform.RefusesOtherTypes`, `VideoTransform.OnlyTestsWhenAsked`, `VideoTransform.DescribesThePictures`, `VideoTransform.TakesInputOrGivesOutputButNeverRefusesBoth`, `VideoTransform.GoesOnAfterDrain`, `VideoTransform.ForgetsEverythingOnFlush`, `VideoTransform.AnnouncesNewPictureSizes`, `VideoTransform.SkipsDamagedFrames`, `VideoTransform.HasNoDelayWhenAsked`, `VideoTransform.DecodesOnlyKeyFramesForThumbnails`, `VideoTransform.WorksWithAndWithoutDevice`, `VideoTransform.RefusesDevicesThatCannotHoldVideo`, `VideoTransform.OffersWhatTheDeviceCanHold`, `VideoTransform.KnowsTheDepthInAdvance`, `FrameWriter.ReadsNothingBeyondThePicture`, `FrameWriter.CopiesWithoutLoss`, `PictureFormat.AllShowTheSame` |
+
+<a id="sezione-03"></a>
+
+## Campioni, riferimenti e riproducibilità
+
+Le risorse di prova comprendono contenitori e flussi elementari, immagini e file di confronto per i fotogrammi. Conservare insieme il file di input, il riferimento e la procedura di generazione. Una variazione di conversione del colore, intervallo dei valori, profondità o ordinamento dei campioni può cambiare il confronto numerico senza che la traccia non sia stata letta. Prima di rinnovare una baseline spiegare quale variazione è attesa ed effettuare un controllo indipendente.
+
+Per una regressione registrare versione della libreria, architettura, sistema, presenza della GPU, classe di test e formato elaborato. Una prova su CPU non vale come verifica del percorso Direct3D. Non sostituire i campioni con file riservati, non pubblicare materiali non redistribuibili e tenere separati i risultati locali dai file di riferimento versionati.
+
+### Dalle dichiarazioni agli ingressi
+
+La matrice comprende **59 dichiarazioni di regressione**. Non include prove aggiunte solo in locale. La [matrice input–riferimento](media/README.md) separa i casi parametrizzati, le dimensioni attese e la scelta della sorgente. Per le regressioni su MXF e 4:2:2 controllare innanzitutto il sottotipo prodotto da `MediaSource.KeepsWhatOthersCannotDecode`, poi il formato di memoria richiesto al decoder. Un errore in uno stadio non si diagnostica aggiornando i riferimenti dell’altro.
+
+### Cosa prova l’installazione completa
+
+Il [test del pacchetto](installation.ps1) non è parte del semplice confronto fra frame. Su un ambiente isolato predisposto per la CI avvia l’installazione per macchina, verifica la voce di rimozione, prova stato e decodifica di cinque ingressi sintetici (HEVC, AV1, MPEG-2, FLV e DTS) e verifica dopo la rimozione cartella del programma, voce di disinstallazione e classi note nelle due viste controllate. Non certifica l’assenza di ogni traccia in tutti i profili Windows. Un’interruzione anticipata può lasciare il sistema modificato.
+
+Per distinguere la verifica sui binari locali dalla prova sullo ZIP già estratto vedere il [percorso di distribuzione](../tools/README.md). La documentazione deriva dalla lettura delle prove, non da un’esecuzione che abbia modificato la macchina.

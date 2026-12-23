@@ -10,3 +10,4 @@
 /tests/media/*.ps1       -binary text eol=lf
 /tests/media/*.py        -binary text eol=lf
 /tests/media/*.framemd5  -binary text eol=lf
+/tests/media/*.md        -binary text eol=lf

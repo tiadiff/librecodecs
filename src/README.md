@@ -1,0 +1,111 @@
+# LibreCodecs · lettura, negoziazione e uscita video
+
+[← LibreCodecs · architettura e integrazione Windows](../docs/README.md)
+
+Sottotipi e filtri per traccia, palette AVI e QuickTime, trasformazioni, verifica delle texture Direct3D e trasferimento dei fotogrammi al chiamante.
+
+*In English: [Architecture](../docs/architecture.md)*
+
+**In questa pagina**  
+[Le tre scelte che precedono il primo fotogramma](#sezione-01) · [Identificazione dei profili fuori dal caso comune](#sezione-02) · [Video indicizzato: perché un byte non è sempre luminanza](#sezione-03) · [Negoziazione video e disponibilità effettiva del dispositivo](#sezione-04) · [Immagine fissa, miniature e trasparenza](#sezione-05) · [Integrare una nuova voce senza rompere quelle esistenti](#sezione-06)
+
+[Build dei target](../CMakeLists.txt)  ·  [Architettura originale](../docs/architecture.md)  ·  [Contratto della sorgente](../tests/source_test.cpp)  ·  [Trasformazioni in prova](../tests/transform_test.cpp)
+
+<a id="sezione-01"></a>
+
+## Le tre scelte che precedono il primo fotogramma
+
+Un errore di apertura non identifica da solo il componente guasto. Il contenitore deve prima diventare una serie di tracce. Una traccia deve poi avere un tipo che almeno una trasformazione accetta. Solo dopo si sceglie la rappresentazione delle immagini in memoria. Un’applicazione che implementa in proprio una di queste fasi può non passare da questa libreria.
+
+```mermaid
+flowchart TD
+B["File o stream Windows"] --> H{"Chi apre il contenitore?"}
+H -->|Sistema| N["Tracce offerte da Windows"]
+H -->|LibreCodecs| S["Demuxer e StreamType"]
+S --> M["Tipo compresso MF"]
+N --> M
+M --> T["Trasformazione e PacketReader"]
+T --> D["VideoDecoder"]
+D --> W{"Uscita negoziata"}
+W -->|RAM| R["Buffer e piani"]
+W -->|D3D11| G["Texture supportata"]
+```
+
+### Contratti fra moduli
+
+| Punto di lettura | Decisione di progetto | Errore da isolare |
+| --- | --- | --- |
+| [InputStream](common/input_stream.cpp) · [gestore MF](source/byte_stream_handler.cpp) | Fornire i byte al lettore e distinguere la fine effettiva dei dati dalla capacità del buffer. | Letture parziali, fine del file e dipendenza dalla posizione iniziale. |
+| [Demuxer](source/demuxer.cpp) · [MediaSource](source/media_source.cpp) | Descrivere gli stream, selezionarli e associare ogni richiesta al campione prodotto. | Una traccia mancante non si corregge cambiando il formato di uscita del decoder. |
+| [Coda di lavoro](source/work_queue.cpp) · [StreamType](source/stream_type.cpp) | Separare consegna asincrona, descrizione iniziale, rotazione e metadati del formato. | Non scambiare una pausa con un arresto, né un seek con un nuovo file. |
+| [Mappa dei codec](codecs/codec_table.cpp) · [PacketReader](codecs/packet_reader.cpp) | Identificare i sottotipi e adattare il confine dei campioni ai pacchetti per il decoder. | Un input può produrre più dati oppure ritardare l’uscita. |
+| [Contratto della trasformazione](transforms/decoder_transform.cpp) · [Audio](transforms/audio_transform.cpp) | Separare il protocollo MF dalle scelte del backend. | Un drenaggio emette la coda; un flush la scarta. Verificare canali, frequenza e rappresentazione PCM separatamente. |
+| [VideoDecoder](codecs/video_decoder.cpp) · [VideoTransform](transforms/video_transform.cpp) | Decodificare il bitstream e negoziare le uscite; reagire a variazioni effettive di dimensione o sottotipo. | Una texture disponibile non dimostra che il profilo compresso sia accelerato. |
+| [FrameWriter](transforms/frame_writer.cpp) · [Colore](codecs/color.cpp) | Scrivere le superfici o i piani negoziati rispettando passo di riga e metadati. | Non confrontare il padding non visibile, né due layout differenti come sequenze di byte equivalenti. |
+| [Esportazioni COM](dll/exports.cpp) · [Servizio](dll/decoder_service.cpp) | Rendere disponibile la libreria al programma ospite e il servizio al percorso Store. | La riuscita del caricamento desktop non prova l’accesso da un’app Store. |
+
+<a id="sezione-02"></a>
+
+## Identificazione dei profili fuori dal caso comune
+
+La decisione riguarda la sorgente di LibreCodecs. Non riscrive i tipi di un flusso già aperto da un demultiplexer di Windows. Il demultiplexer interno prepara il filtro di bitstream e lo passa a `CreateStreamType`. La scelta `CanOthersDecode` distingue fra sottotipo preferito e sottotipo privato. Accettare un identificatore standard non garantisce infatti che il componente riconosca anche profondità, campionamento e disposizione delle intestazioni.
+
+| Gruppo | Requisito previsto per il sottotipo preferito | Perché va controllato |
+| --- | --- | --- |
+| H.264 | Conversione attiva e verifica 4:2:0 fino a 8 bit | Le intestazioni devono essere disponibili nella forma richiesta. Un MXF 4:2:2 a 10 bit non segue lo stesso percorso di un FLV H.264 compatibile. |
+| HEVC | Conversione attiva e verifica 4:2:0 fino a 10 bit | Main10 4:2:0 e 4:2:2 a 10 bit non ricevono automaticamente lo stesso identificatore. |
+| AV1 e VP9 | Verifica 4:2:0 fino a 10 bit | La scelta non richiede il medesimo filtro usato per H.264 o HEVC. |
+| MPEG-1, MPEG-2 video e VP8 | Verifica 4:2:0 fino a 8 bit | Un flusso MPEG-2 4:2:2 è distinto dal riferimento ordinario. |
+| Altri codec video riconosciuti | La selezione speciale non li affida al percorso comune | La sorgente sceglie l’identificatore privato. Una voce non riconosciuta non diventa decodificabile per questo motivo. |
+
+Se il descrittore pixel non è disponibile, `Is420` lascia passare il controllo sul formato: non è una misura positiva della crominanza. Il requisito di conversione, dove previsto, rimane distinto. Per i casi che non soddisfano il criterio la funzione `VideoSubtype` usa l’ultimo sottotipo della voce. La costruzione della tabella aggiunge l’identificatore privato dopo quelli con nomi di contenitore. Una modifica all’ordine richiede quindi il riesame dei consumatori e dei test.
+
+Il caso `MediaSource.KeepsWhatOthersCannotDecode` confronta le coppie di ingressi selezionando esplicitamente la sorgente interna. Questo prova il contratto voluto dal codice, non che tutte le applicazioni Windows scelgano quella sorgente.
+
+Percorso nei sorgenti: [Demuxer](source/demuxer.cpp)  ·  [Tipo della traccia](source/stream_type.cpp)  ·  [Elenco dei sottotipi](codecs/codec_table.cpp)  ·  [Casi di regressione](../tests/source_test.cpp)
+
+<a id="sezione-03"></a>
+
+## Video indicizzato: perché un byte non è sempre luminanza
+
+Nel [contratto della palette](codecs/palette.h) una tavola completa ha 256 voci nel formato `0xAARRGGBB`. Una tavola assente lascia un vettore vuoto. I pixel indicizzati selezionano un colore: interpretarli sempre come livelli di grigio altera la resa anche quando numero e posizione dei campioni sono corretti.
+
+1. [ReadColors](codecs/stream_format.cpp) cerca la descrizione del campione QuickTime e, se necessario, recupera la profondità dall’attributo fornito dal lettore AVI. Se manca ancora la tavola e la profondità è al massimo 8 bit, consulta `MF_MT_PALETTE`.
+2. [Il lettore di colori](codecs/palette.cpp) tratta le profondità indicizzate di 1, 2, 4 e 8 bit. In QuickTime separa il flag di grigio dalla profondità utile; distingue una tabella esplicita, una scala di grigi e i colori Macintosh. La modalità grigia di Cinepak è un caso separato. La tavola completata viene portata a 256 voci opache.
+3. [PacketReader](codecs/packet_reader.cpp) allega i dati di palette al pacchetto quando il formato ne porta una. In fase di prova separare presenza dell’attributo, interpretazione della profondità, selezione del colore e conversione del frame finale.
+
+### Preferenze e disponibilità non sono sinonimi
+
+Il rilevamento lavora sui sottotipi, non solo sul nome del codec. `SubtypesToAdd` considera sia le limitazioni note sia la disponibilità di un’altra trasformazione funzionante. `SubtypesToApprove` esclude le voci già coperte da un componente Store funzionante. La registrazione delle preferenze per l’utente esclude anche sottotipi privati e codec trattati come limitati sotto Windows, conservando le scelte di terzi già presenti. Un formato decodificabile direttamente dalla sorgente interna non è perciò necessariamente il primo per tutte le applicazioni.
+
+<a id="sezione-04"></a>
+
+## Negoziazione video e disponibilità effettiva del dispositivo
+
+1. `OpenDevice` ottiene il servizio Direct3D dal gestore DXGI. `TextureFormatsOf` tenta la creazione reale di texture 64 × 64; la sola risposta di `CheckFormatSupport` non basta. I candidati comprendono NV12, P010, YUY2, Y210 e formati RGB.
+2. L’assenza di NV12 rende il dispositivo inadatto a questo percorso. La proposta di device manager può essere rifiutata con `MF_E_UNSUPPORTED_D3D_TYPE`: il chiamante deve considerare il percorso di sistema. Non è una prova che il file compresso sia danneggiato.
+3. `OutputFormatsFor` ordina i candidati in funzione del formato decodificato. Per profondità superiori a 8 bit dà priorità a P010; Y210 conserva la crominanza 4:2:2 dove previsto. Per 4:2:0 a profondità elevata Y210 non è la seconda scelta. L’elenco viene ristretto ai formati di texture effettivamente disponibili quando si usa il dispositivo.
+4. `FrameWriter` configura il layout con il tipo selezionato. In NV12 e P010 il piano di crominanza interlacciata UV segue la luminanza, con lo stesso passo di riga. Nei formati planari 4:2:0 il passo della crominanza è dimezzato; YV12 scambia l’ordine fisico dei piani rispetto alle alternative I420/IYUV. Non confondere campi video interlacciati con l’alternanza dei componenti UV.
+5. Per una regressione separare perdita del dispositivo, sottotipo non più disponibile, variazione della risoluzione e semplice discontinuità temporale. Confrontare contatori di immagini, tempi, provenienza della superficie e contenuto visibile prima di giudicare la qualità della conversione.
+
+### Copie e bordi: cosa verificano le prove di FrameWriter
+
+Quando il buffer di destinazione richiede dimensioni pari, la conversione può replicare l’ultima colonna o riga della parte visibile. Il riempimento non autorizza letture dopo l’ultimo pixel della sorgente. I passi di riga possono avere segno e allineamento diversi: una bitmap memorizzata dal basso non equivale a una rotazione della scena.
+
+`ReadsNothingBeyondThePicture` copre rappresentazioni planari, impacchettate, in scala di grigi e RGB anche invertite. `CopiesWithoutLoss` distingue copie in layout equivalenti da conversioni di colore: include I420, NV12, P010, YUY2, Y210 e ARGB32. Il percorso P010 colloca i dieci bit significativi in alto nella parola, diversamente dalla rappresentazione planare a dieci bit del backend. Non confondere tale riallineamento con una modifica della gamma o della matrice cromatica.
+
+<a id="sezione-05"></a>
+
+## Immagine fissa, miniature e trasparenza
+
+Il [lettore HEIF](image/heif_reader.cpp) seleziona i flussi necessari e ricompone le tessere nel rettangolo annunciato. Il bordo codificato può avere riempimento. La [conversione delle immagini](image/picture.cpp) distingue dimensione memorizzata e orientamento finale, tratta l’opacità separata come piano in scala di grigi e distingue immagini ferme e video quando mancano le indicazioni di intervallo. L’adattamento di gamma estesa per lo schermo non equivale a cambiare i pixel del file originale.
+
+In caso di trasparenza persa distinguere [decoder WIC](image/image_decoder.cpp), [provider delle miniature](image/thumbnail_provider.cpp) e gestore effettivamente scelto dal sistema. I test su letture a blocchi, metadati, orientamento e miniature verificano contratti differenti: un’anteprima corretta non esclude un problema in lettura completa.
+
+<a id="sezione-06"></a>
+
+## Integrare una nuova voce senza rompere quelle esistenti
+
+Controllare nell’ordine la [selezione di FFmpeg](../ports/ffmpeg-decoders/components.cmake), gli identificatori di formato, la [mappa dei contenitori](setup/containers.cpp) e le [regole di disponibilità](setup/support.cpp). La [registrazione](setup/registration.cpp) e il servizio per lo Store hanno ambiti distinti. Aggiungere una fixture sintetica e una prova mirata al confine interessato. Lo stesso video in contenitori differenti serve a isolare la lettura; due profili nello stesso contenitore isolano invece la scelta della trasformazione.
+
+Per la regressione consultare [la suite](../tests/README.md) e la [matrice delle fixture](../tests/media/README.md). Queste sono evidenze da lettura statica, non risultati di esecuzione.

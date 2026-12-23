@@ -1,0 +1,102 @@
+# LibreCodecs · campioni sintetici e riferimenti
+
+[← LibreCodecs · suite di regressione multimediale](../README.md)
+
+Matrice dei confronti video con ingresso, riferimento, risoluzione, numero di immagini, percorso di lettura e criterio di precisione. Audio e immagini ferme hanno procedure distinte.
+
+*In English: the comments in [generate.ps1](generate.ps1)*
+
+**In questa pagina**  
+[Cosa misura una fixture](#sezione-01) · [Inventario delle coppie di verifica](#sezione-02) · [Come interpretare una divergenza](#sezione-03) · [Rigenerazione mirata e dipendenze](#sezione-04)
+
+[Video](../decode_test.cpp)  ·  [Audio](../audio_test.cpp)  ·  [Immagini](../image_test.cpp)  ·  [Lettura dei dati](../support/media.cpp)
+
+<a id="sezione-01"></a>
+
+## Cosa misura una fixture
+
+Qui convivono media sintetici, programmi che li producono e riferimenti per il confronto dei fotogrammi decodificati. Non sono tre copie equivalenti del contenuto. Per riprodurre una regressione conservare sia i parametri di generazione sia il flusso originale e il riferimento effettivamente usato dal test. Il nome del codec non basta: contenitore, profilo e formato d’uscita cambiano il tratto di codice attraversato.
+
+Il vettore `kVideoCases` di [decode_test](../decode_test.cpp) contiene **36 ingressi**, di cui 14 richiedono la sorgente interna. Per 24 è indicato `isExact`. Sono presenti 41 riferimenti con il relativo input. La differenza riguarda campioni esterni a questo vettore: non indica file mancanti né casi falliti.
+
+| Uscita MF | Formato prodotto dal generatore | Significato | Casi |
+| --- | --- | --- | --- |
+| NV12 | nv12 | 4:2:0 a 8 bit, luminanza e UV intercalate | 21 |
+| P010 | p010le | 4:2:0 a 10 bit in parole a 16 bit | 3 |
+| YUY2 | yuyv422 | 4:2:2 a 8 bit impacchettato | 3 |
+| Y210 | y210le | 4:2:2 a 10 bit impacchettato | 4 |
+| RGB32 | bgr0 | RGB a 8 bit per componente, un byte non usato | 5 |
+
+<a id="sezione-02"></a>
+
+## Inventario delle coppie di verifica
+
+Gli estremi in pixel e le righe video provengono dai riferimenti salvati, non da una nuova decodifica. **Interna** significa che il test richiede la sorgente di questo progetto. **Percorso ordinario** non impone un particolare decoder. La colonna `isExact` è la scelta del codice per il caso, non il risultato del confronto né una misura di fedeltà visiva.
+
+<details>
+<summary>Apri le 41 coppie input–riferimento</summary>
+
+| Ingresso | Dati attesi | Pixel | Frame di riferimento | Uscita | Sorgente nel test | isExact |
+| --- | --- | --- | --- | --- | --- | --- |
+| [av1-main.ivf](av1-main.ivf) | [riferimento](av1-main.ivf.framemd5) | 320 × 180 | 30 | NV12 | Interna | Sì |
+| [av1-main.mkv](av1-main.mkv) | [riferimento](av1-main.mkv.framemd5) | 320 × 180 | 30 | NV12 | Percorso ordinario | Sì |
+| [av1-main.mp4](av1-main.mp4) | [riferimento](av1-main.mp4.framemd5) | 320 × 180 | 30 | NV12 | Percorso ordinario | Sì |
+| [av1-main10.mp4](av1-main10.mp4) | [riferimento](av1-main10.mp4.framemd5) | 320 × 180 | 30 | P010 | Percorso ordinario | Sì |
+| [cinepak.avi](cinepak.avi) | [riferimento](cinepak.avi.framemd5) | 320 × 180 | 6 | RGB32 | Percorso ordinario | Sì |
+| [dnxhr-hq.mov](dnxhr-hq.mov) | [riferimento](dnxhr-hq.mov.framemd5) | 320 × 180 | 6 | — | Fuori da kVideoCases | — |
+| [dnxhr-hq.mxf](dnxhr-hq.mxf) | [riferimento](dnxhr-hq.mxf.framemd5) | 320 × 180 | 6 | YUY2 | Interna | No |
+| [ffv1.mkv](ffv1.mkv) | [riferimento](ffv1.mkv.framemd5) | 320 × 180 | 6 | NV12 | Interna | Sì |
+| [h264-422-10.mxf](h264-422-10.mxf) | [riferimento](h264-422-10.mxf.framemd5) | 320 × 180 | 6 | Y210 | Interna | Sì |
+| [h264.flv](h264.flv) | [riferimento](h264.flv.framemd5) | 320 × 180 | 30 | — | Fuori da kVideoCases | — |
+| [hevc-422-10.mp4](hevc-422-10.mp4) | [riferimento](hevc-422-10.mp4.framemd5) | 320 × 180 | 30 | Y210 | Percorso ordinario | Sì |
+| [hevc-main.hevc](hevc-main.hevc) | [riferimento](hevc-main.hevc.framemd5) | 320 × 180 | 30 | NV12 | Interna | Sì |
+| [hevc-main.mkv](hevc-main.mkv) | [riferimento](hevc-main.mkv.framemd5) | 320 × 180 | 30 | NV12 | Percorso ordinario | Sì |
+| [hevc-main.mp4](hevc-main.mp4) | [riferimento](hevc-main.mp4.framemd5) | 320 × 180 | 30 | NV12 | Percorso ordinario | Sì |
+| [hevc-main.ts](hevc-main.ts) | [riferimento](hevc-main.ts.framemd5) | 320 × 180 | 30 | NV12 | Percorso ordinario | Sì |
+| [hevc-main10-hdr.mp4](hevc-main10-hdr.mp4) | [riferimento](hevc-main10-hdr.mp4.framemd5) | 320 × 180 | 30 | P010 | Percorso ordinario | Sì |
+| [hevc-rotated.mp4](hevc-rotated.mp4) | [riferimento](hevc-rotated.mp4.framemd5) | 180 × 320 | 30 | — | Fuori da kVideoCases | — |
+| [hevc-small.hevc](hevc-small.hevc) | [riferimento](hevc-small.hevc.framemd5) | 192 × 108 | 10 | — | Fuori da kVideoCases | — |
+| [huffyuv.avi](huffyuv.avi) | [riferimento](huffyuv.avi.framemd5) | 320 × 180 | 4 | YUY2 | Interna | Sì |
+| [movie-av1-opus.webm](movie-av1-opus.webm) | [riferimento](movie-av1-opus.webm.framemd5) | 320 × 180 | 30 | NV12 | Percorso ordinario | Sì |
+| [movie-flv.flv](movie-flv.flv) | [riferimento](movie-flv.flv.framemd5) | 320 × 180 | 30 | NV12 | Interna | No |
+| [movie-hevc-eac3.mkv](movie-hevc-eac3.mkv) | [riferimento](movie-hevc-eac3.mkv.framemd5) | 320 × 180 | 30 | NV12 | Percorso ordinario | Sì |
+| [movie-mpeg2-ac3.ts](movie-mpeg2-ac3.ts) | [riferimento](movie-mpeg2-ac3.ts.framemd5) | 320 × 180 | 30 | NV12 | Percorso ordinario | No |
+| [mpeg1.mpg](mpeg1.mpg) | [riferimento](mpeg1.mpg.framemd5) | 320 × 180 | 30 | NV12 | Interna | No |
+| [mpeg2-422.mxf](mpeg2-422.mxf) | [riferimento](mpeg2-422.mxf.framemd5) | 320 × 180 | 15 | YUY2 | Interna | No |
+| [mpeg2-interlaced.ts](mpeg2-interlaced.ts) | [riferimento](mpeg2-interlaced.ts.framemd5) | 320 × 180 | 15 | NV12 | Percorso ordinario | No |
+| [mpeg2.mpg](mpeg2.mpg) | [riferimento](mpeg2.mpg.framemd5) | 320 × 180 | 30 | NV12 | Interna | No |
+| [mpeg2.ts](mpeg2.ts) | [riferimento](mpeg2.ts.framemd5) | 320 × 180 | 30 | NV12 | Percorso ordinario | No |
+| [msrle.avi](msrle.avi) | [riferimento](msrle.avi.framemd5) | 320 × 180 | 4 | RGB32 | Percorso ordinario | Sì |
+| [prores-422hq.mov](prores-422hq.mov) | [riferimento](prores-422hq.mov.framemd5) | 320 × 180 | 6 | Y210 | Percorso ordinario | No |
+| [prores-interlaced.mov](prores-interlaced.mov) | [riferimento](prores-interlaced.mov.framemd5) | 320 × 178 | 6 | Y210 | Percorso ordinario | No |
+| [qtrle.mov](qtrle.mov) | [riferimento](qtrle.mov.framemd5) | 320 × 180 | 4 | RGB32 | Percorso ordinario | Sì |
+| [rv20.rm](rv20.rm) | [riferimento](rv20.rm.framemd5) | 352 × 288 | 30 | NV12 | Interna | No |
+| [smc.mov](smc.mov) | [riferimento](smc.mov.framemd5) | 320 × 180 | 4 | RGB32 | Percorso ordinario | Sì |
+| [sorenson.flv](sorenson.flv) | [riferimento](sorenson.flv.framemd5) | 320 × 180 | 30 | NV12 | Interna | No |
+| [theora.ogv](theora.ogv) | [riferimento](theora.ogv.framemd5) | 320 × 180 | 10 | NV12 | Interna | Sì |
+| [utvideo-rgb.avi](utvideo-rgb.avi) | [riferimento](utvideo-rgb.avi.framemd5) | 320 × 180 | 4 | RGB32 | Interna | Sì |
+| [vp8.webm](vp8.webm) | [riferimento](vp8.webm.framemd5) | 320 × 180 | 30 | NV12 | Percorso ordinario | Sì |
+| [vp9-profile0.webm](vp9-profile0.webm) | [riferimento](vp9-profile0.webm.framemd5) | 320 × 180 | 30 | NV12 | Percorso ordinario | Sì |
+| [vp9-profile2.webm](vp9-profile2.webm) | [riferimento](vp9-profile2.webm.framemd5) | 320 × 180 | 30 | P010 | Percorso ordinario | Sì |
+| [xvid.avi](xvid.avi) | [riferimento](xvid.avi.framemd5) | 320 × 180 | 30 | — | Fuori da kVideoCases | — |
+
+</details>
+
+<a id="sezione-03"></a>
+
+## Come interpretare una divergenza
+
+1. **Confronto indipendente.** Il generatore usa un’altra build di FFmpeg e converte al formato previsto. La prova confronta i fotogrammi e richiede tempi crescenti. Sulle build a 32 bit i casi non esatti possono essere saltati perché i riferimenti sono generati a 64 bit. È una decisione di copertura, non un esito positivo.
+2. **Transport stream.** Per i TS il numero di immagini fornite dal lettore di Windows è stimato dai campioni con tempo valido. Il controllo ammette una sola immagine in meno rispetto al riferimento e può riallineare la sequenza. Una perdita ulteriore non è coperta da questa eccezione.
+3. **Percorso GPU.** Il confronto fra processore e texture controlla provenienza, tempi e PSNR. I due limiti presenti nella suite sono 100 dB per i casi esatti e 40 dB per gli altri. Una scheda assente o un formato non disponibile possono causare uno skip: registrarlo separatamente dall’esito della CPU.
+4. **Immagini e audio.** Le immagini includono orientamenti, riflessione, tessere, trasparenza e spazio colore. Hanno criteri distinti dal video. Le tracce audio usano toni sintetici, compresi segnali diversi per i canali 5.1: controllare ordine e missaggio oltre alla durata.
+
+<a id="sezione-04"></a>
+
+## Rigenerazione mirata e dipendenze
+
+Il [generatore audio/video](generate.ps1) accetta `-FFmpeg`, `-OutputDirectory` e un selettore `-Name`. Usa anche `ffprobe` per individuare il formato dei pixel. I test non richiedono la rigenerazione di tutti i campioni. Per isolare un cambiamento usare una destinazione di lavoro separata e confrontare il risultato prima di sostituire gli originali.
+
+Il flusso ruotato usa come sorgente [hevc-main.mp4](hevc-main.mp4) nella directory di uscita; il riferimento va predisposto anche se si seleziona solo il derivato. Le immagini AVIF usano il [motivo visivo di riferimento](picture.png). Il [generatore di immagini](generate_pictures.py) richiede Pillow e pillow-heif e costruisce una figura asimmetrica 320 × 240 con gradienti. L’asimmetria rende rilevabili trasposizioni, riflessioni e spostamenti delle tessere.
+
+Per aggiungere una copertura documentare il difetto, il campione minimo riproducibile, il formato di uscita e la suite che lo usa. Evitare materiale di terzi o privato. La matrice riporta dichiarazioni e risorse presenti, non l’esecuzione di GoogleTest o di FFmpeg.
