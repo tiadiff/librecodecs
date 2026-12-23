@@ -1,0 +1,199 @@
+#include "pch.h"
+
+#include "common/input_stream.h"
+
+namespace lc
+{
+namespace
+{
+
+constexpr int kBufferSize = 64 * 1024;
+
+// Enough to recognise the streams of broadcasts, which start in the middle of everything.
+constexpr int64_t kAnalyzeMicroseconds = 5'000'000;
+
+class MediaFoundationInput final : public InputStream
+{
+public:
+    explicit MediaFoundationInput(IMFByteStream* stream) : m_stream(stream)
+    {
+        DWORD capabilities = 0;
+        THROW_IF_FAILED(stream->GetCapabilities(&capabilities));
+        THROW_HR_IF(MF_E_UNSUPPORTED_BYTESTREAM_TYPE, (capabilities & MFBYTESTREAM_IS_READABLE) == 0);
+        const bool seekable = (capabilities & MFBYTESTREAM_IS_SEEKABLE) != 0;
+        if (seekable)
+        {
+            // Another handler may have looked at the stream before.
+            THROW_IF_FAILED(stream->SetCurrentPosition(0));
+        }
+        QWORD length = 0;
+        const bool known = SUCCEEDED(stream->GetLength(&length)) && length != static_cast<QWORD>(-1);
+        Open(known ? static_cast<int64_t>(length) : -1, seekable);
+    }
+
+private:
+    HRESULT ReadBytes(uint8_t* buffer, ULONG size, ULONG* read) noexcept override
+    {
+        return m_stream->Read(buffer, size, read);
+    }
+    HRESULT MoveTo(int64_t position) noexcept override
+    {
+        return m_stream->SetCurrentPosition(static_cast<QWORD>(position));
+    }
+
+    const wil::com_ptr<IMFByteStream> m_stream;
+};
+
+class ComInput final : public InputStream
+{
+public:
+    explicit ComInput(IStream* stream) : m_stream(stream)
+    {
+        STATSTG status{};
+        THROW_IF_FAILED(stream->Stat(&status, STATFLAG_NONAME));
+        THROW_IF_FAILED(MoveTo(0));
+        Open(static_cast<int64_t>(status.cbSize.QuadPart), true);
+    }
+
+private:
+    HRESULT ReadBytes(uint8_t* buffer, ULONG size, ULONG* read) noexcept override
+    {
+        return m_stream->Read(buffer, size, read);
+    }
+    HRESULT MoveTo(int64_t position) noexcept override
+    {
+        LARGE_INTEGER offset{};
+        offset.QuadPart = position;
+        return m_stream->Seek(offset, STREAM_SEEK_SET, nullptr);
+    }
+
+    const wil::com_ptr<IStream> m_stream;
+};
+
+std::string AsciiFileName(const wchar_t* url)
+{
+    std::wstring_view name = url ? url : L"";
+    if (const size_t end = name.find_first_of(L"?#"); end != name.npos)
+    {
+        name = name.substr(0, end);
+    }
+    if (const size_t slash = name.find_last_of(L"/\\"); slash != name.npos)
+    {
+        name = name.substr(slash + 1);
+    }
+    std::string result;
+    for (const wchar_t character : name)
+    {
+        result += character < 128 ? static_cast<char>(character) : '_';
+    }
+    return result;
+}
+
+} // namespace
+
+std::unique_ptr<InputStream> InputStream::Create(IMFByteStream* stream)
+{
+    return std::make_unique<MediaFoundationInput>(stream);
+}
+
+std::unique_ptr<InputStream> InputStream::Create(IStream* stream)
+{
+    return std::make_unique<ComInput>(stream);
+}
+
+InputStream::~InputStream()
+{
+    if (m_context)
+    {
+        av_freep(&m_context->buffer); // FFmpeg may have replaced the one we allocated
+        avio_context_free(&m_context);
+    }
+}
+
+void InputStream::Open(int64_t length, bool seekable)
+{
+    m_length = length;
+    m_seekable = seekable;
+    auto* buffer = static_cast<uint8_t*>(av_malloc(kBufferSize));
+    THROW_IF_NULL_ALLOC(buffer);
+    m_context = avio_alloc_context(buffer, kBufferSize, 0, this, &InputStream::Read, nullptr, &InputStream::Seek);
+    if (!m_context)
+    {
+        av_free(buffer);
+        THROW_HR(E_OUTOFMEMORY);
+    }
+    m_context->seekable = seekable ? AVIO_SEEKABLE_NORMAL : 0;
+}
+
+int InputStream::Read(void* opaque, uint8_t* buffer, int size) noexcept
+{
+    auto* self = static_cast<InputStream*>(opaque);
+    ULONG read = 0;
+    if (!self->m_beyondEnd && FAILED(self->ReadBytes(buffer, static_cast<ULONG>(size), &read)))
+    {
+        return AVERROR(EIO);
+    }
+    if (read == 0)
+    {
+        return AVERROR_EOF;
+    }
+    self->m_position += read;
+    return static_cast<int>(read);
+}
+
+int64_t InputStream::Seek(void* opaque, int64_t offset, int whence) noexcept
+{
+    auto* self = static_cast<InputStream*>(opaque);
+    whence &= ~AVSEEK_FORCE;
+    if (whence == AVSEEK_SIZE)
+    {
+        return self->m_length >= 0 ? self->m_length : AVERROR(ENOSYS);
+    }
+    if (!self->m_seekable)
+    {
+        return AVERROR(ENOSYS);
+    }
+    int64_t target = offset;
+    if (whence == SEEK_CUR)
+    {
+        target += self->m_position;
+    }
+    else if (whence == SEEK_END)
+    {
+        if (self->m_length < 0)
+        {
+            return AVERROR(ENOSYS);
+        }
+        target += self->m_length;
+    }
+    // Damaged files point anywhere. What a stream does beyond its end depends on its kind: the ones in memory
+    // start over after 4 GiB, which looks like a file without an end. So such a position is only remembered.
+    const bool beyondEnd = self->m_length >= 0 && target > self->m_length;
+    if (target < 0 || (!beyondEnd && FAILED(self->MoveTo(target))))
+    {
+        return AVERROR(EINVAL);
+    }
+    self->m_beyondEnd = beyondEnd;
+    self->m_position = target;
+    return target;
+}
+
+FormatContextPtr OpenContainer(InputStream& stream, const wchar_t* name)
+{
+    RedirectFFmpegLog();
+    AVFormatContext* context = avformat_alloc_context();
+    THROW_IF_NULL_ALLOC(context);
+    context->pb = stream.Context();
+    context->flags |= AVFMT_FLAG_CUSTOM_IO;
+    context->max_analyze_duration = kAnalyzeMicroseconds;
+
+    // Some formats are only recognised together with their file name extension.
+    const std::string fileName = AsciiFileName(name);
+    const int result =
+        avformat_open_input(&context, fileName.c_str(), nullptr, nullptr); // frees the context on failure
+    THROW_HR_IF(E_OUTOFMEMORY, result == AVERROR(ENOMEM));
+    THROW_HR_IF_MSG(MF_E_UNSUPPORTED_BYTESTREAM_TYPE, result < 0, "%hs is not a known format", fileName.c_str());
+    return FormatContextPtr(context);
+}
+
+} // namespace lc

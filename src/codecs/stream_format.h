@@ -1,0 +1,49 @@
+#pragma once
+
+// What a decoder has to know about a compressed stream, read from the media type of its source.
+
+#include "codecs/codec_table.h"
+#include "codecs/color.h"
+
+namespace lc
+{
+
+struct StreamFormat
+{
+    const Codec* codec = nullptr;
+    Framing framing = Framing::Units;
+    uint32_t codecTag = 0;
+    int bitsPerCodedSample = 0;
+    std::vector<uint8_t> extradata; // in the layout FFmpeg expects
+
+    // Video. The values are those of the container, which are not always right: the bitstream decides.
+    int width = 0;
+    int height = 0;
+    AVRational frameRate{0, 1};
+    AVRational pixelAspect{0, 1};
+    uint32_t rotation = 0;
+    ColorDescription color;
+    HdrMetadata hdr;
+
+    // Audio
+    int sampleRate = 0;
+    int channels = 0;
+    uint32_t channelMask = 0;
+    int blockAlign = 0;
+    int64_t bitRate = 0;
+};
+
+// Throws MF_E_INVALIDMEDIATYPE when the type is not one LibreCodecs can decode.
+StreamFormat ReadStreamFormat(IMFMediaType* type);
+
+// Fills a decoder context, whose codec has been chosen already.
+void ApplyStreamFormat(const StreamFormat& format, AVCodecContext& context);
+
+// Turns the header layout of MF_MT_USER_DATA for Vorbis (VORBISFORMAT2) into Xiph lacing.
+// Returns an empty vector when the data does not have that layout.
+std::vector<uint8_t> VorbisHeadersToXiphLacing(std::span<const uint8_t> userData);
+
+// The configuration boxes of the current entry of an MP4 sample description box ('stsd').
+std::vector<uint8_t> ExtractSampleEntryBoxes(std::span<const uint8_t> sampleDescription, uint32_t entryIndex);
+
+} // namespace lc

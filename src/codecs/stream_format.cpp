@@ -1,0 +1,257 @@
+#include "pch.h"
+
+#include "codecs/stream_format.h"
+#include "common/guids.h"
+
+namespace lc
+{
+namespace
+{
+
+std::vector<uint8_t> ReadBlob(IMFAttributes* attributes, const GUID& key)
+{
+    UINT32 size = 0;
+    if (FAILED(attributes->GetBlobSize(key, &size)) || size == 0)
+    {
+        return {};
+    }
+    std::vector<uint8_t> blob(size);
+    THROW_IF_FAILED(attributes->GetBlob(key, blob.data(), size, nullptr));
+    return blob;
+}
+
+AVRational ReadRatio(IMFAttributes* attributes, const GUID& key)
+{
+    UINT32 numerator = 0;
+    UINT32 denominator = 0;
+    if (FAILED(MFGetAttributeRatio(attributes, key, &numerator, &denominator)) || numerator == 0 || denominator == 0)
+    {
+        return {0, 1};
+    }
+    AVRational ratio{};
+    av_reduce(&ratio.num, &ratio.den, numerator, denominator, INT_MAX);
+    return ratio;
+}
+
+uint32_t ReadBigEndian32(const uint8_t* data) noexcept
+{
+    return uint32_t{data[0]} << 24 | uint32_t{data[1]} << 16 | uint32_t{data[2]} << 8 | data[3];
+}
+
+// The TS source of Windows announces HEVC streams with a sequence header made of zeros.
+bool IsMeaningful(const std::vector<uint8_t>& header) noexcept
+{
+    return std::ranges::any_of(header, [](uint8_t byte) { return byte != 0; });
+}
+
+std::vector<uint8_t> ReadVideoExtradata(IMFMediaType* type)
+{
+    if (auto header = ReadBlob(type, MF_MT_MPEG_SEQUENCE_HEADER); IsMeaningful(header))
+    {
+        return header;
+    }
+    if (auto userData = ReadBlob(type, MF_MT_USER_DATA); IsMeaningful(userData))
+    {
+        return userData;
+    }
+    if (const auto description = ReadBlob(type, MF_MT_MPEG4_SAMPLE_DESCRIPTION); !description.empty())
+    {
+        return ExtractSampleEntryBoxes(description, MFGetAttributeUINT32(type, MF_MT_MPEG4_CURRENT_SAMPLE_ENTRY, 0));
+    }
+    return {};
+}
+
+std::vector<uint8_t> ReadAudioExtradata(IMFMediaType* type, const Codec& codec, const GUID& subtype)
+{
+    auto userData = ReadBlob(type, MF_MT_USER_DATA);
+    if (codec.avCodecId == AV_CODEC_ID_VORBIS)
+    {
+        if (auto laced = VorbisHeadersToXiphLacing(userData); !laced.empty())
+        {
+            return laced;
+        }
+    }
+    if (codec.avCodecId == AV_CODEC_ID_AAC && subtype == MFAudioFormat_AAC)
+    {
+        // HEAACWAVEINFO has 12 bytes after the WAVEFORMATEX part; the AudioSpecificConfig follows them.
+        constexpr size_t kHeaderSize = 12;
+        userData.erase(userData.begin(), userData.begin() + std::min(kHeaderSize, userData.size()));
+    }
+    return userData;
+}
+
+} // namespace
+
+std::vector<uint8_t> VorbisHeadersToXiphLacing(std::span<const uint8_t> userData)
+{
+    // struct VORBISFORMAT2 { DWORD Channels, SamplesPerSec, BitsPerSample, HeaderSize[3]; } + the headers
+    constexpr size_t kFixedSize = 6 * sizeof(uint32_t);
+    if (userData.size() < kFixedSize)
+    {
+        return {};
+    }
+    uint32_t sizes[3];
+    memcpy(sizes, userData.data() + 3 * sizeof(uint32_t), sizeof(sizes));
+    const uint64_t total = uint64_t{sizes[0]} + sizes[1] + sizes[2];
+    if (sizes[0] == 0 || sizes[2] == 0 || total != userData.size() - kFixedSize)
+    {
+        return {};
+    }
+
+    std::vector<uint8_t> result;
+    result.push_back(2); // number of packets, minus one
+    for (int i = 0; i < 2; ++i)
+    {
+        result.insert(result.end(), sizes[i] / 255, uint8_t{255});
+        result.push_back(static_cast<uint8_t>(sizes[i] % 255));
+    }
+    result.insert(result.end(), userData.begin() + kFixedSize, userData.end());
+    return result;
+}
+
+std::vector<uint8_t> ExtractSampleEntryBoxes(std::span<const uint8_t> sampleDescription, uint32_t entryIndex)
+{
+    // 'stsd': size, type, version and flags, entry count; then the entries, each one a box.
+    constexpr size_t kDescriptionHeader = 16;
+    constexpr size_t kVisualSampleEntry = 86;
+    size_t position = kDescriptionHeader;
+    for (uint32_t index = 0;; ++index)
+    {
+        if (sampleDescription.size() < position + 8)
+        {
+            return {};
+        }
+        const size_t size = ReadBigEndian32(sampleDescription.data() + position);
+        if (size < 8 || size > sampleDescription.size() - position)
+        {
+            return {};
+        }
+        if (index == entryIndex)
+        {
+            if (size <= kVisualSampleEntry)
+            {
+                return {};
+            }
+            const auto boxes = sampleDescription.subspan(position + kVisualSampleEntry, size - kVisualSampleEntry);
+            return {boxes.begin(), boxes.end()};
+        }
+        position += size;
+    }
+}
+
+StreamFormat ReadStreamFormat(IMFMediaType* type)
+{
+    GUID major{};
+    GUID subtypeGuid{};
+    THROW_IF_FAILED_MSG(type->GetMajorType(&major), "media type without major type");
+    THROW_IF_FAILED_MSG(type->GetGUID(MF_MT_SUBTYPE, &subtypeGuid), "media type without subtype");
+    THROW_HR_IF(MF_E_INVALIDMEDIATYPE, major != MFMediaType_Video && major != MFMediaType_Audio);
+
+    const MediaKind kind = major == MFMediaType_Video ? MediaKind::Video : MediaKind::Audio;
+    const Subtype* subtype = FindSubtype(kind, subtypeGuid);
+    THROW_HR_IF_NULL(MF_E_INVALIDMEDIATYPE, subtype);
+
+    StreamFormat format;
+    format.codec = subtype->codec;
+    format.framing = subtype->framing;
+    format.codecTag = MFGetAttributeUINT32(type, MF_MT_ORIGINAL_4CC, 0);
+    format.bitsPerCodedSample = static_cast<int>(MFGetAttributeUINT32(type, MT_BITS_PER_CODED_SAMPLE, 0));
+
+    GUID base = subtypeGuid;
+    base.Data1 = 0;
+    if (format.codecTag == 0 && base == MFVideoFormat_Base)
+    {
+        format.codecTag = subtypeGuid.Data1;
+    }
+    else if (format.codecTag == 0 && base == MFMPEG4Format_Base)
+    {
+        format.codecTag = _byteswap_ulong(subtypeGuid.Data1);
+    }
+
+    if (kind == MediaKind::Video)
+    {
+        UINT32 width = 0;
+        UINT32 height = 0;
+        if (SUCCEEDED(MFGetAttributeSize(type, MF_MT_FRAME_SIZE, &width, &height)))
+        {
+            THROW_HR_IF(MF_E_INVALIDMEDIATYPE, av_image_check_size(width, height, 0, nullptr) < 0);
+        }
+        // The frame size may include padding that is not meant to be seen.
+        MFVideoArea aperture{};
+        if (SUCCEEDED(type->GetBlob(MF_MT_MINIMUM_DISPLAY_APERTURE, reinterpret_cast<UINT8*>(&aperture),
+                                    sizeof(aperture), nullptr)) &&
+            aperture.Area.cx > 0 && aperture.Area.cy > 0 && aperture.Area.cx <= static_cast<LONG>(width) &&
+            aperture.Area.cy <= static_cast<LONG>(height))
+        {
+            width = aperture.Area.cx;
+            height = aperture.Area.cy;
+        }
+        format.width = static_cast<int>(width);
+        format.height = static_cast<int>(height);
+        format.frameRate = ReadRatio(type, MF_MT_FRAME_RATE);
+        format.pixelAspect = ReadRatio(type, MF_MT_PIXEL_ASPECT_RATIO);
+        format.rotation = MFGetAttributeUINT32(type, MF_MT_VIDEO_ROTATION, 0);
+        format.color = ReadColor(type);
+        format.hdr = ReadHdr(type);
+        format.extradata = ReadVideoExtradata(type);
+        if (format.bitsPerCodedSample == 0)
+        {
+            // {C496F370-2F8B-4F51-AE46-9CFC1BC82A47}: undocumented, biBitCount of the AVI source.
+            constexpr GUID kAviBitCount = {0xc496f370, 0x2f8b, 0x4f51, 0xae, 0x46, 0x9c, 0xfc, 0x1b, 0xc8, 0x2a, 0x47};
+            format.bitsPerCodedSample = static_cast<int>(MFGetAttributeUINT32(type, kAviBitCount, 0));
+        }
+    }
+    else
+    {
+        format.sampleRate = static_cast<int>(MFGetAttributeUINT32(type, MF_MT_AUDIO_SAMPLES_PER_SECOND, 0));
+        format.channels = static_cast<int>(MFGetAttributeUINT32(type, MF_MT_AUDIO_NUM_CHANNELS, 0));
+        format.channelMask = MFGetAttributeUINT32(type, MF_MT_AUDIO_CHANNEL_MASK, 0);
+        format.blockAlign = static_cast<int>(MFGetAttributeUINT32(type, MF_MT_AUDIO_BLOCK_ALIGNMENT, 0));
+        format.bitRate = int64_t{MFGetAttributeUINT32(type, MF_MT_AUDIO_AVG_BYTES_PER_SECOND, 0)} * 8;
+        if (format.bitsPerCodedSample == 0)
+        {
+            format.bitsPerCodedSample = static_cast<int>(MFGetAttributeUINT32(type, MF_MT_AUDIO_BITS_PER_SAMPLE, 0));
+        }
+        THROW_HR_IF(MF_E_INVALIDMEDIATYPE, format.sampleRate < 0 || format.channels < 0 || format.channels > 64);
+        format.extradata = ReadAudioExtradata(type, *format.codec, subtypeGuid);
+    }
+    return format;
+}
+
+void ApplyStreamFormat(const StreamFormat& format, AVCodecContext& context)
+{
+    context.codec_tag = format.codecTag;
+    context.bits_per_coded_sample = format.bitsPerCodedSample;
+    context.pkt_timebase = kTimeBase;
+
+    if (!format.extradata.empty())
+    {
+        context.extradata = static_cast<uint8_t*>(av_mallocz(format.extradata.size() + AV_INPUT_BUFFER_PADDING_SIZE));
+        THROW_IF_NULL_ALLOC(context.extradata);
+        memcpy(context.extradata, format.extradata.data(), format.extradata.size());
+        context.extradata_size = static_cast<int>(format.extradata.size());
+    }
+
+    if (format.codec->kind == MediaKind::Video)
+    {
+        context.width = format.width;
+        context.height = format.height;
+        context.framerate = format.frameRate;
+    }
+    else
+    {
+        context.sample_rate = format.sampleRate;
+        context.block_align = format.blockAlign;
+        context.bit_rate = format.bitRate;
+        if (format.channelMask != 0 && av_popcount(format.channelMask) == format.channels)
+        {
+            ThrowIfAvFailed(av_channel_layout_from_mask(&context.ch_layout, format.channelMask));
+        }
+        else if (format.channels > 0)
+        {
+            av_channel_layout_default(&context.ch_layout, format.channels);
+        }
+    }
+}
+
+} // namespace lc

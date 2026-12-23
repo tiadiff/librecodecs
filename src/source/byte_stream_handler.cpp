@@ -1,0 +1,122 @@
+#include "pch.h"
+
+#include "source/byte_stream_handler.h"
+#include "source/media_source.h"
+
+namespace lc
+{
+namespace
+{
+
+// Where the finished source is kept until EndCreateObject().
+// {1C1C3D0E-9C0B-4E55-9C0C-7D1B1E0B8E57}
+constexpr GUID kSourceKey = {0x1c1c3d0e, 0x9c0b, 0x4e55, 0x9c, 0x0c, 0x7d, 0x1b, 0x1e, 0x0b, 0x8e, 0x57};
+
+// Opens the file on a thread pool thread and reports the result to the caller.
+class OpenRequest final
+    : public Microsoft::WRL::RuntimeClass<Microsoft::WRL::RuntimeClassFlags<Microsoft::WRL::ClassicCom>,
+                                          IMFAsyncCallback, Microsoft::WRL::FtmBase>
+{
+public:
+    OpenRequest(IMFByteStream* byteStream, const wchar_t* url, IMFAsyncResult* result)
+        : m_byteStream(byteStream), m_url(url ? url : L""), m_result(result)
+    {
+    }
+
+    IFACEMETHODIMP GetParameters(DWORD* flags, DWORD* queue) override
+    {
+        RETURN_HR_IF(E_POINTER, !flags || !queue);
+        *flags = MFASYNC_BLOCKING_CALLBACK;
+        *queue = MFASYNC_CALLBACK_QUEUE_LONG_FUNCTION;
+        return S_OK;
+    }
+
+    IFACEMETHODIMP Invoke(IMFAsyncResult*) override
+    {
+        const HRESULT status = Open();
+        LOG_IF_FAILED(m_result->SetStatus(status));
+        LOG_IF_FAILED(MFInvokeCallback(m_result.get()));
+        return S_OK;
+    }
+
+private:
+    HRESULT Open()
+    try
+    {
+        wil::com_ptr<IUnknown> holder;
+        RETURN_IF_FAILED(m_result->GetObject(&holder));
+        const auto store = holder.query<IMFAttributes>();
+
+        auto demuxer = std::make_unique<Demuxer>(InputStream::Create(m_byteStream.get()), m_url.c_str());
+        const auto source = Microsoft::WRL::Make<MediaSource>(std::move(demuxer));
+        RETURN_IF_NULL_ALLOC(source);
+        const HRESULT stored = store->SetUnknown(kSourceKey, static_cast<IMFMediaSourceEx*>(source.Get()));
+        if (FAILED(stored))
+        {
+            source->Shutdown();
+        }
+        return stored;
+    }
+    CATCH_RETURN();
+
+    wil::com_ptr<IMFByteStream> m_byteStream;
+    std::wstring m_url;
+    wil::com_ptr<IMFAsyncResult> m_result;
+};
+
+} // namespace
+
+IFACEMETHODIMP ByteStreamHandler::BeginCreateObject(IMFByteStream* byteStream, LPCWSTR url, DWORD flags,
+                                                    IPropertyStore*, IUnknown** cancelCookie,
+                                                    IMFAsyncCallback* callback, IUnknown* state)
+try
+{
+    if (cancelCookie)
+    {
+        *cancelCookie = nullptr;
+    }
+    RETURN_HR_IF(E_POINTER, !byteStream || !callback);
+    RETURN_HR_IF(E_INVALIDARG, (flags & MF_RESOLUTION_MEDIASOURCE) == 0);
+
+    wil::com_ptr<IMFAttributes> store;
+    RETURN_IF_FAILED(MFCreateAttributes(&store, 1));
+    wil::com_ptr<IMFAsyncResult> result;
+    RETURN_IF_FAILED(MFCreateAsyncResult(store.get(), callback, state, &result));
+    const auto request = Microsoft::WRL::Make<OpenRequest>(byteStream, url, result.get());
+    RETURN_IF_NULL_ALLOC(request);
+    return MFPutWorkItem(MFASYNC_CALLBACK_QUEUE_LONG_FUNCTION, request.Get(), nullptr);
+}
+CATCH_RETURN();
+
+IFACEMETHODIMP ByteStreamHandler::EndCreateObject(IMFAsyncResult* result, MF_OBJECT_TYPE* type, IUnknown** object)
+{
+    RETURN_HR_IF(E_POINTER, !result || !type || !object);
+    *type = MF_OBJECT_INVALID;
+    *object = nullptr;
+    const HRESULT status = result->GetStatus();
+    if (FAILED(status))
+    {
+        return status; // usually an unknown format, which is no reason to log an error
+    }
+    wil::com_ptr<IUnknown> holder;
+    RETURN_IF_FAILED(result->GetObject(&holder));
+    const auto store = holder.try_query<IMFAttributes>();
+    RETURN_HR_IF_NULL(E_UNEXPECTED, store);
+    RETURN_IF_FAILED(store->GetUnknown(kSourceKey, IID_PPV_ARGS(object)));
+    // From here on the caller decides how long the source lives, even if it keeps the result.
+    LOG_IF_FAILED(store->DeleteItem(kSourceKey));
+    *type = MF_OBJECT_MEDIASOURCE;
+    return S_OK;
+}
+
+IFACEMETHODIMP ByteStreamHandler::CancelObjectCreation(IUnknown*)
+{
+    return E_NOTIMPL; // opening is quick
+}
+
+IFACEMETHODIMP ByteStreamHandler::GetMaxNumberOfBytesRequiredForResolution(QWORD*)
+{
+    return E_NOTIMPL;
+}
+
+} // namespace lc

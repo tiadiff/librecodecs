@@ -1,0 +1,20 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
+  "name": "librecodecs",
+  "version": "0.1.0",
+  "description": "Open source codec pack for Windows, built on Media Foundation and FFmpeg.",
+  "license": "MIT",
+  "supports": "windows & (x64 | x86)",
+  "dependencies": [
+    "ffmpeg-decoders",
+    "wil"
+  ],
+  "features": {
+    "tests": {
+      "description": "Build the test suite",
+      "dependencies": [
+        "gtest"
+      ]
+    }
+  }
+}

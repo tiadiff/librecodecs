@@ -1,0 +1,90 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 25,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+      },
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      }
+    },
+    {
+      "name": "x64",
+      "displayName": "64-bit release",
+      "inherits": "base",
+      "architecture": {
+        "value": "x64",
+        "strategy": "external"
+      },
+      "cacheVariables": {
+        "VCPKG_TARGET_TRIPLET": "x64-windows-librecodecs",
+        "VCPKG_HOST_TRIPLET": "x64-windows-librecodecs"
+      }
+    },
+    {
+      "name": "x86",
+      "displayName": "32-bit release",
+      "inherits": "base",
+      "architecture": {
+        "value": "x86",
+        "strategy": "external"
+      },
+      "cacheVariables": {
+        "VCPKG_TARGET_TRIPLET": "x86-windows-librecodecs",
+        "VCPKG_HOST_TRIPLET": "x64-windows-librecodecs"
+      }
+    },
+    {
+      "name": "x64-debug",
+      "displayName": "64-bit debug",
+      "inherits": "x64",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "x64",
+      "configurePreset": "x64"
+    },
+    {
+      "name": "x86",
+      "configurePreset": "x86"
+    },
+    {
+      "name": "x64-debug",
+      "configurePreset": "x64-debug"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "x64",
+      "configurePreset": "x64",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "x86",
+      "configurePreset": "x86",
+      "output": {
+        "outputOnFailure": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+name: A file does not play
+description: Something cannot be opened, looks or sounds wrong, or stutters
+labels: [playback]
+body:
+  - type: input
+    id: program
+    attributes:
+      label: Program
+      description: Where does it happen? With the version, if you know it.
+      placeholder: Media Player 11.2509
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happens, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: probe
+    attributes:
+      label: Output of "lcctl probe <file>"
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: status
+    attributes:
+      label: Output of "lcctl version" and "lcctl status"
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: sample
+    attributes:
+      label: Sample
+      description: >
+        A link to the file, or to a few seconds of it, if you may share it. This cuts out a piece without changing
+        the streams: ffmpeg -i input -c copy -t 5 piece.mkv

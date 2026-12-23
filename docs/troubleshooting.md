@@ -1,0 +1,53 @@
+# Troubleshooting
+
+## Who decodes what?
+
+```powershell
+lcctl status
+```
+
+shows where LibreCodecs is installed, whether Store apps can use it, and which decoder Windows chooses for each format.
+
+```powershell
+lcctl probe "C:\Videos\clip.mkv"
+```
+
+opens a file the way a program does, decodes every stream and tells how fast that was. If this works and a program
+still does not play the file, the program does not use the decoders of Windows, or has been running since before
+the installation.
+
+## Typical cases
+
+**A program does not notice LibreCodecs.** Close it completely and start it again. Some programs, like web browsers
+and VLC, bring their own decoders and never ask Windows.
+
+**It works everywhere but in the media player of Windows 11 or other Store apps.** `lcctl status` says *Store apps:
+not supported*. Turn on the developer mode of Windows, in the settings under *System > Advanced* or *For developers*,
+and run `lcctl install` again. Files Windows cannot open itself, such as `.flv`, never work in Store apps.
+
+**HEIC pictures do not open.** `lcctl status` says that they are blocked by the HEIF Image Extensions of Microsoft. Run
+`lcctl install` as the user who has the problem. That also works if LibreCodecs is installed for all users.
+
+**Explorer shows no thumbnail for a file it tried before.** It remembers failures. Clear the thumbnails with *Disk
+Cleanup*, or rename the file.
+
+**Playback stutters.** Compare `lcctl probe` with and without `--cpu`. If both take the same time and the frames are
+*delivered in system memory*, the graphics card is not used. The list at the end of `lcctl status` shows what it
+supports; a new driver may help.
+
+**Something is wrong and it might be LibreCodecs.** `lcctl uninstall` removes everything it has added.
+
+## Recording a trace
+
+LibreCodecs reports what it does to Event Tracing for Windows. In a command prompt that runs as administrator:
+
+```bat
+logman start LibreCodecs -p {01029A73-A491-414E-981E-FF53586D6282} 0xffffffffffffffff 5 -ets -o trace.etl
+rem ... now open the file ...
+logman stop LibreCodecs -ets
+tracerpt trace.etl -o trace.xml -of XML
+```
+
+`trace.xml` then contains messages such as which decoder was opened, whether the graphics card is used, and
+complaints of FFmpeg about the data. File names do not appear in it, except for their last part when a file has an
+unknown format.

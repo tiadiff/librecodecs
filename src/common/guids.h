@@ -1,0 +1,45 @@
+#pragma once
+
+// Every identifier LibreCodecs registers with Windows. They are part of the interface: never reuse one
+// for something else.
+
+#include <guiddef.h>
+
+namespace lc
+{
+
+// clang-format off
+
+// {29D35099-5A65-49F6-9738-E77AF7BE962F}
+inline constexpr GUID CLSID_VideoDecoder = {0x29d35099, 0x5a65, 0x49f6, 0x97, 0x38, 0xe7, 0x7a, 0xf7, 0xbe, 0x96, 0x2f};
+
+// {750FE6E8-4890-4938-A174-C70D6592B669}
+inline constexpr GUID CLSID_AudioDecoder = {0x750fe6e8, 0x4890, 0x4938, 0xa1, 0x74, 0xc7, 0x0d, 0x65, 0x92, 0xb6, 0x69};
+
+// {5327220B-9EAD-47D9-B6F0-39DB17A4DBE1}
+inline constexpr GUID CLSID_ByteStreamHandler = {0x5327220b, 0x9ead, 0x47d9, 0xb6, 0xf0, 0x39, 0xdb, 0x17, 0xa4, 0xdb, 0xe1};
+
+// {A8FA16FE-6F4D-42D6-A8B7-5187007A5065}
+inline constexpr GUID CLSID_ImageDecoder = {0xa8fa16fe, 0x6f4d, 0x42d6, 0xa8, 0xb7, 0x51, 0x87, 0x00, 0x7a, 0x50, 0x65};
+
+// {BC2ADA92-E683-4E61-A4C1-84D25B4B6587}
+inline constexpr GUID CLSID_ThumbnailProvider = {0xbc2ada92, 0xe683, 0x4e61, 0xa4, 0xc1, 0x84, 0xd2, 0x5b, 0x4b, 0x65, 0x87};
+
+// The vendor of the image decoder.
+// {EC7A9F4E-1A2D-41AD-871D-4CD97F73CA22}
+inline constexpr GUID VENDOR_LibreCodecs = {0xec7a9f4e, 0x1a2d, 0x41ad, 0x87, 0x1d, 0x4c, 0xd9, 0x7f, 0x73, 0xca, 0x22};
+
+// Subtypes for codecs that have no official one. Data1 is the AVCodecID. Only the media source of
+// LibreCodecs produces them and only its decoders accept them.
+// {5B87B5AC-DAB8-43ED-8DD2-836752AA3E65}
+inline constexpr GUID PrivateVideoFormat_Base = {0x5b87b5ac, 0xdab8, 0x43ed, 0x8d, 0xd2, 0x83, 0x67, 0x52, 0xaa, 0x3e, 0x65};
+// {B4051E43-278E-45D8-83C3-A74E2FE54395}
+inline constexpr GUID PrivateAudioFormat_Base = {0xb4051e43, 0x278e, 0x45d8, 0x83, 0xc3, 0xa7, 0x4e, 0x2f, 0xe5, 0x43, 0x95};
+
+// UINT32 media type attribute: AVCodecParameters::bits_per_coded_sample.
+// {46FB8017-4CA0-4A57-941D-1BB97C512252}
+inline constexpr GUID MT_BITS_PER_CODED_SAMPLE = {0x46fb8017, 0x4ca0, 0x4a57, 0x94, 0x1d, 0x1b, 0xb9, 0x7c, 0x51, 0x22, 0x52};
+
+// clang-format on
+
+} // namespace lc

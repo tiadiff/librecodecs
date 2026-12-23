@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Offers the decoders to Store apps, among them the media player of Windows 11.
+
+  Windows does not load the decoders of others into the process of such an app. It starts the class
+  LibreCodecs.DecoderService of librecodecs.dll in a sandboxed background process instead, and connects
+  the media pipeline of the app to it. This file only describes that; it is a template, lcctl fills in
+  the values in braces.
+-->
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+         xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+         xmlns:uap4="http://schemas.microsoft.com/appx/manifest/uap/windows10/4"
+         IgnorableNamespaces="uap uap4">
+  <Identity Name="LibreCodecs.StoreAppSupport" Publisher="CN=LibreCodecs" Version="{version}" ProcessorArchitecture="{architecture}" />
+  <Properties>
+    <DisplayName>LibreCodecs for Store apps</DisplayName>
+    <PublisherDisplayName>The LibreCodecs contributors</PublisherDisplayName>
+    <Logo>Assets\Logo.png</Logo>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Universal" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+  <Resources>
+    <Resource Language="en-us" />
+  </Resources>
+  <Applications>
+    <Application Id="App">
+      <uap:VisualElements AppListEntry="none" DisplayName="LibreCodecs for Store apps" Description="Media decoders"
+                          BackgroundColor="transparent" Square150x150Logo="Assets\Logo.png" Square44x44Logo="Assets\Logo.png" />
+      <Extensions>
+        <uap:Extension Category="windows.appService" EntryPoint="LibreCodecs.DecoderService">
+          <uap:AppService Name="librecodecs.video" uap4:SupportsMultipleInstances="true" />
+        </uap:Extension>
+        <uap:Extension Category="windows.appService" EntryPoint="LibreCodecs.DecoderService">
+          <uap:AppService Name="librecodecs.audio" uap4:SupportsMultipleInstances="true" />
+        </uap:Extension>
+        <uap4:Extension Category="windows.mediaCodec">
+          <uap4:MediaCodec DisplayName="LibreCodecs Video Decoder" Description="LibreCodecs Video Decoder" Category="videoDecoder" AppServiceName="librecodecs.video">
+            <uap4:MediaEncodingProperties>
+              <uap4:InputTypes>
+{videoInputs}
+              </uap4:InputTypes>
+              <uap4:OutputTypes>
+{videoOutputs}
+              </uap4:OutputTypes>
+            </uap4:MediaEncodingProperties>
+          </uap4:MediaCodec>
+        </uap4:Extension>
+        <uap4:Extension Category="windows.mediaCodec">
+          <uap4:MediaCodec DisplayName="LibreCodecs Audio Decoder" Description="LibreCodecs Audio Decoder" Category="audioDecoder" AppServiceName="librecodecs.audio">
+            <uap4:MediaEncodingProperties>
+              <uap4:InputTypes>
+{audioInputs}
+              </uap4:InputTypes>
+              <uap4:OutputTypes>
+{audioOutputs}
+              </uap4:OutputTypes>
+            </uap4:MediaEncodingProperties>
+          </uap4:MediaCodec>
+        </uap4:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+  <Extensions>
+    <Extension Category="windows.activatableClass.inProcessServer">
+      <InProcessServer>
+        <Path>librecodecs.dll</Path>
+        <ActivatableClass ActivatableClassId="LibreCodecs.DecoderService" ThreadingModel="both" />
+      </InProcessServer>
+    </Extension>
+  </Extensions>
+</Package>

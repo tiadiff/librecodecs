@@ -1,0 +1,126 @@
+#pragma once
+
+// Helpers shared by the tests: Media Foundation with the decoders of librecodecs.dll registered for this
+// process only, and simple ways to read files through it.
+
+#include <mfreadwrite.h>
+
+#include <filesystem>
+#include <functional>
+
+namespace lctest
+{
+
+std::filesystem::path MediaPath(const std::string& name);
+std::vector<uint8_t> ReadFile(const std::filesystem::path& path);
+std::string Md5(std::span<const uint8_t> data);
+
+// The checksums in the .framemd5 file next to a sample.
+std::vector<std::string> ReadChecksums(const std::string& name);
+
+// Creates a component of librecodecs.dll without looking at the registry.
+wil::com_ptr<IUnknown> CreateComponent(const GUID& clsid);
+
+template <typename T>
+wil::com_ptr<T> CreateComponent(const GUID& clsid)
+{
+    return CreateComponent(clsid).query<T>();
+}
+
+// Opens a file with the media source of LibreCodecs.
+HRESULT OpenWithOurSource(IMFByteStream* stream, const wchar_t* url, IMFMediaSource** source);
+wil::com_ptr<IMFByteStream> OpenFile(const std::filesystem::path& path);
+wil::com_ptr<IMFByteStream> StreamFromMemory(std::span<const uint8_t> data);
+
+// Waits for the next event of a media source or one of its streams. Throws after 30 seconds.
+wil::com_ptr<IMFMediaEvent> NextEvent(IMFMediaEventGenerator* generator);
+
+// A device for GPU decoding, or null on a computer without one.
+wil::com_ptr<IMFDXGIDeviceManager> CreateDeviceManager();
+
+struct ReaderOptions
+{
+    bool ourSource = false;
+    IMFDXGIDeviceManager* deviceManager = nullptr;
+};
+wil::com_ptr<IMFSourceReader> OpenReader(const std::filesystem::path& path, const ReaderOptions& options = {});
+
+wil::com_ptr<IMFMediaType> MakeType(const GUID& major, const GUID& subtype);
+
+struct Picture
+{
+    LONGLONG time = 0;
+    LONGLONG duration = 0;
+    std::vector<uint8_t> data; // without padding between the rows
+    bool fromGpu = false;
+};
+
+struct Video
+{
+    GUID subtype{};
+    UINT32 width = 0;
+    UINT32 height = 0;
+    wil::com_ptr<IMFMediaType> type; // of the last picture
+    std::vector<Picture> pictures;
+};
+
+// Decodes the first video stream to the given format.
+Video DecodeVideo(IMFSourceReader* reader, const GUID& subtype);
+
+struct Sound
+{
+    UINT32 sampleRate = 0;
+    UINT32 channels = 0;
+    UINT32 channelMask = 0;
+    LONGLONG start = 0;
+    LONGLONG end = 0;
+    std::vector<float> samples; // interleaved
+};
+
+// Decodes the first audio stream to 32-bit float.
+Sound DecodeAudio(IMFSourceReader* reader);
+
+// Feeds a decoder by hand, the way the media pipeline does, and collects what comes out.
+class TransformRunner
+{
+public:
+    // Selects the first output type with the given subtype and number of channels, if they matter.
+    TransformRunner(wil::com_ptr<IMFTransform> transform, IMFMediaType* inputType,
+                    const GUID& outputSubtype = GUID_NULL, UINT32 channels = 0);
+
+    // Passes a sample on after collecting what is still waiting.
+    void Send(IMFSample* sample);
+    void Drain();
+    void Flush();
+
+    IMFTransform* Transform() const noexcept { return m_transform.get(); }
+    std::vector<wil::com_ptr<IMFSample>> samples;
+    int formatChanges = 0;
+
+private:
+    void SelectOutputType();
+    void Collect();
+
+    wil::com_ptr<IMFTransform> m_transform;
+    GUID m_outputSubtype;
+    UINT32 m_channels;
+};
+
+// The compressed samples of a stream, and their type.
+struct CompressedStream
+{
+    wil::com_ptr<IMFMediaType> type;
+    std::vector<wil::com_ptr<IMFSample>> samples;
+};
+CompressedStream ReadCompressed(IMFSourceReader* reader, DWORD stream);
+
+std::vector<uint8_t> Contents(IMFSample* sample);
+
+// Brings an uncompressed picture to the layout of NV12, so that different ones can be compared. RGB is
+// converted with the matrix for HD video.
+std::vector<uint8_t> ToNv12(IMFMediaType* type, std::span<const uint8_t> data);
+
+// Peak signal-to-noise ratio of 8-bit data, in decibels; 100 for identical data.
+double Psnr(std::span<const uint8_t> first, std::span<const uint8_t> second);
+
+} // namespace lctest

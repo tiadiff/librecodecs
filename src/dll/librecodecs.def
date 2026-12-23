@@ -1,0 +1,5 @@
+LIBRARY librecodecs
+EXPORTS
+    DllGetClassObject       PRIVATE
+    DllGetActivationFactory PRIVATE
+    DllCanUnloadNow         PRIVATE

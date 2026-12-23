@@ -1,0 +1,108 @@
+// lcctl: installs LibreCodecs, removes it, and shows what this computer can play.
+
+#include "pch.h"
+
+#include "commands.h"
+#include "common/ffmpeg.h"
+
+#include <cstdio>
+
+namespace lcctl
+{
+namespace
+{
+
+constexpr const wchar_t* kUsage = LR"(LibreCodecs control tool
+
+Usage:
+  lcctl status [--all]           Show which formats this computer can decode, and who does it
+  lcctl install [options]        Add LibreCodecs to Windows
+      --all-users                For every user of the computer; needs an administrator
+      --in-place                 Use the files where they are instead of copying them
+  lcctl uninstall [--all-users]  Remove LibreCodecs from Windows
+  lcctl probe <file> [--cpu]     Decode a file the way an application would, and time it
+  lcctl version                  Show the version
+)";
+
+int ShowVersion(Arguments arguments)
+{
+    ExpectNoMore(arguments);
+    wprintf(L"LibreCodecs %hs with FFmpeg %hs\n", LIBRECODECS_VERSION, av_version_info());
+    return 0;
+}
+
+int Run(Arguments arguments)
+{
+    if (arguments.empty() || arguments.front() == L"help" || arguments.front() == L"--help" ||
+        arguments.front() == L"/?")
+    {
+        fputws(kUsage, stdout);
+        return 0;
+    }
+    const std::pair<std::wstring_view, int (*)(Arguments)> commands[] = {
+        {L"status", ShowStatus}, {L"install", Install},     {L"uninstall", Uninstall},
+        {L"probe", Probe},       {L"version", ShowVersion},
+    };
+    for (const auto& [name, function] : commands)
+    {
+        if (arguments.front() == name)
+        {
+            arguments.erase(arguments.begin());
+            return function(std::move(arguments));
+        }
+    }
+    throw UsageError{L"unknown command: " + std::wstring(arguments.front())};
+}
+
+} // namespace
+
+bool TakeFlag(Arguments& arguments, std::wstring_view flag)
+{
+    return std::erase(arguments, flag) != 0;
+}
+
+std::wstring_view TakeValue(Arguments& arguments, std::wstring_view description)
+{
+    if (arguments.empty())
+    {
+        throw UsageError{L"missing " + std::wstring(description)};
+    }
+    const std::wstring_view value = arguments.front();
+    arguments.erase(arguments.begin());
+    return value;
+}
+
+void ExpectNoMore(const Arguments& arguments)
+{
+    if (!arguments.empty())
+    {
+        throw UsageError{L"unexpected argument: " + std::wstring(arguments.front())};
+    }
+}
+
+} // namespace lcctl
+
+int wmain(int argc, wchar_t** argv)
+{
+    try
+    {
+        const auto com = wil::CoInitializeEx(COINIT_MULTITHREADED);
+        THROW_IF_FAILED(MFStartup(MF_VERSION));
+        const auto shutdown = wil::scope_exit([] { MFShutdown(); });
+        return lcctl::Run({argv + 1, argv + argc});
+    }
+    catch (const lcctl::UsageError& error)
+    {
+        fwprintf(stderr, L"lcctl: %ls\n\n%ls", error.message.c_str(), lcctl::kUsage);
+        return 2;
+    }
+    catch (...)
+    {
+        const HRESULT code = wil::ResultFromCaughtException();
+        wil::unique_hlocal_string message;
+        FormatMessageW(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
+                       nullptr, static_cast<DWORD>(code), 0, reinterpret_cast<LPWSTR>(message.put()), 0, nullptr);
+        fwprintf(stderr, L"lcctl: error 0x%08lX %ls\n", code, message ? message.get() : L"");
+        return 1;
+    }
+}

@@ -1,0 +1,12 @@
+* text=auto eol=lf
+
+*.cmd     text eol=crlf
+*.bat     text eol=crlf
+
+*.ico     binary
+*.png     binary
+
+/tests/media/*           binary
+/tests/media/*.ps1       -binary text eol=lf
+/tests/media/*.py        -binary text eol=lf
+/tests/media/*.framemd5  -binary text eol=lf

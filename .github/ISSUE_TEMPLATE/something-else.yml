@@ -1,0 +1,14 @@
+name: Something else
+description: Problems with the installation, ideas, questions
+body:
+  - type: textarea
+    id: text
+    attributes:
+      label: What is it about?
+    validations:
+      required: true
+  - type: textarea
+    id: status
+    attributes:
+      label: Output of "lcctl version" and "lcctl status", if it matters
+      render: text

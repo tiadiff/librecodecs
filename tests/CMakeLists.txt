@@ -1,0 +1,28 @@
+find_package(GTest CONFIG REQUIRED)
+include(GoogleTest)
+
+add_executable(lc_tests
+    audio_test.cpp
+    decode_test.cpp
+    image_test.cpp
+    setup_test.cpp
+    source_test.cpp
+    transform_test.cpp
+    support/media.cpp
+    support/media.h
+)
+target_include_directories(lc_tests PRIVATE . "${PROJECT_SOURCE_DIR}/src")
+target_precompile_headers(lc_tests PRIVATE "${PROJECT_SOURCE_DIR}/src/pch.h")
+target_compile_definitions(lc_tests PRIVATE
+    LC_TEST_MEDIA="${CMAKE_CURRENT_SOURCE_DIR}/media"
+    LC_TEST_LIBRARY=L"$<TARGET_FILE:librecodecs>"
+)
+target_link_libraries(lc_tests PRIVATE
+    lc_core GTest::gtest GTest::gtest_main
+    bcrypt d3d11 dxgi mf mfplat mfreadwrite mfuuid shlwapi windowscodecs
+)
+add_dependencies(lc_tests librecodecs)
+
+# The files are decoded in one process: starting Media Foundation for every test would take longer than
+# the tests themselves.
+add_test(NAME lc_tests COMMAND lc_tests --gtest_brief=1)

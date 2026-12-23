@@ -1,0 +1,16 @@
+{
+  "name": "ffmpeg-decoders",
+  "version": "9.1",
+  "description": "Decode-only build of FFmpeg for LibreCodecs: no encoders, muxers, filters, protocols or programs.",
+  "homepage": "https://ffmpeg.org",
+  "license": "LGPL-2.1-or-later",
+  "supports": "windows & static & (x64 | x86)",
+  "dependencies": [
+    "dav1d",
+    {
+      "name": "vcpkg-cmake-get-vars",
+      "host": true
+    },
+    "zlib"
+  ]
+}

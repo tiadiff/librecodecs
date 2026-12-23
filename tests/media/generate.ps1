@@ -1,0 +1,140 @@
+<#
+.SYNOPSIS
+    Generates the media files used by the test suite.
+
+.DESCRIPTION
+    Every file is synthetic (FFmpeg test patterns and tones), so the repository contains no third-party
+    footage. The files are committed: running this script is only needed to add or change a sample.
+    It needs an ffmpeg.exe with libx265, libaom, libvpx, libtheora, libopus and libvorbis.
+#>
+[CmdletBinding()]
+param(
+    [string]$FFmpeg = 'ffmpeg',
+    [string]$OutputDirectory,
+    # Regenerate only the samples whose name matches this wildcard.
+    [string]$Name = '*'
+)
+
+$ErrorActionPreference = 'Stop'
+if (-not $OutputDirectory) { $OutputDirectory = $PSScriptRoot }
+
+$pattern = 'testsrc2=size=320x180:rate=30:duration=1'
+$tone = 'sine=frequency=440:sample_rate=48000:duration=1'
+$surround = 'aevalsrc=0.2*sin(2*PI*220*t)|0.2*sin(2*PI*330*t)|0.2*sin(2*PI*440*t)|0.2*sin(2*PI*60*t)|0.2*sin(2*PI*550*t)|0.2*sin(2*PI*660*t):c=5.1:s=48000:d=1'
+
+$x265 = @('-c:v', 'libx265', '-preset', 'medium', '-x265-params', 'log-level=error:keyint=15:bframes=3:pools=1:frame-threads=1')
+$aom = @('-c:v', 'libaom-av1', '-cpu-used', '6', '-crf', '30', '-g', '15', '-threads', '1')
+$vpx9 = @('-c:v', 'libvpx-vp9', '-crf', '32', '-b:v', '0', '-g', '15', '-threads', '1')
+
+# name = arguments after the inputs. Video samples get the pattern as input 0, audio samples the tone.
+$video = [ordered]@{
+    'hevc-main.mp4'         = $x265 + @('-pix_fmt', 'yuv420p', '-tag:v', 'hvc1')
+    'hevc-main.mkv'         = $x265 + @('-pix_fmt', 'yuv420p')
+    'hevc-main.ts'          = $x265 + @('-pix_fmt', 'yuv420p')
+    'hevc-main.hevc'        = $x265 + @('-pix_fmt', 'yuv420p')
+    'hevc-small.hevc'       = @('-vf', 'scale=192:108') + $x265 + @('-pix_fmt', 'yuv420p', '-frames:v', '10')
+    'hevc-main10-hdr.mp4'   = @('-c:v', 'libx265', '-preset', 'medium', '-pix_fmt', 'yuv420p10le', '-tag:v', 'hvc1', '-x265-params',
+        'log-level=error:keyint=15:pools=1:frame-threads=1:colorprim=bt2020:transfer=smpte2084:colormatrix=bt2020nc:master-display=G(13250,34500)B(7500,3000)R(34000,16000)WP(15635,16450)L(10000000,50):max-cll=1000,400')
+    'hevc-422-10.mp4'       = $x265 + @('-pix_fmt', 'yuv422p10le', '-tag:v', 'hvc1')
+    'av1-main.mp4'          = $aom + @('-pix_fmt', 'yuv420p')
+    'av1-main.mkv'          = $aom + @('-pix_fmt', 'yuv420p')
+    'av1-main10.mp4'        = $aom + @('-pix_fmt', 'yuv420p10le')
+    'av1-main.ivf'          = $aom + @('-pix_fmt', 'yuv420p')
+    'vp9-profile0.webm'     = $vpx9 + @('-pix_fmt', 'yuv420p')
+    'vp9-profile2.webm'     = $vpx9 + @('-pix_fmt', 'yuv420p10le', '-profile:v', '2')
+    'vp8.webm'              = @('-c:v', 'libvpx', '-crf', '20', '-b:v', '500k', '-threads', '1', '-pix_fmt', 'yuv420p')
+    'mpeg2.ts'              = @('-c:v', 'mpeg2video', '-q:v', '4', '-bf', '2', '-g', '12', '-pix_fmt', 'yuv420p')
+    'mpeg2.mpg'             = @('-c:v', 'mpeg2video', '-q:v', '4', '-bf', '2', '-g', '12', '-pix_fmt', 'yuv420p')
+    'mpeg2-interlaced.ts'   = @('-vf', 'tinterlace=interleave_top,fieldorder=tff', '-c:v', 'mpeg2video', '-q:v', '4', '-flags', '+ildct+ilme', '-pix_fmt', 'yuv420p')
+    'mpeg1.mpg'             = @('-c:v', 'mpeg1video', '-q:v', '4', '-pix_fmt', 'yuv420p')
+    'prores-422hq.mov'      = @('-c:v', 'prores_ks', '-profile:v', '3', '-pix_fmt', 'yuv422p10le', '-frames:v', '6')
+    'prores-4444.mov'       = @('-c:v', 'prores_ks', '-profile:v', '4', '-pix_fmt', 'yuva444p10le', '-frames:v', '4')
+    'dnxhr-hq.mov'          = @('-c:v', 'dnxhd', '-profile:v', 'dnxhr_hq', '-pix_fmt', 'yuv422p', '-frames:v', '6')
+    'dnxhr-hq.mxf'          = @('-c:v', 'dnxhd', '-profile:v', 'dnxhr_hq', '-pix_fmt', 'yuv422p', '-frames:v', '6')
+    'ffv1.mkv'              = @('-c:v', 'ffv1', '-level', '3', '-pix_fmt', 'yuv420p', '-frames:v', '6')
+    'huffyuv.avi'           = @('-c:v', 'huffyuv', '-pix_fmt', 'yuv422p', '-frames:v', '4')
+    'utvideo-rgb.avi'       = @('-c:v', 'utvideo', '-pix_fmt', 'gbrp', '-frames:v', '4')
+    # Key frames only: libtheora 1.2 writes damaged frames between them.
+    'theora.ogv'            = @('-c:v', 'libtheora', '-g', '1', '-q:v', '7', '-pix_fmt', 'yuv420p', '-frames:v', '10')
+    'xvid.avi'              = @('-c:v', 'mpeg4', '-vtag', 'XVID', '-q:v', '4', '-bf', '2', '-pix_fmt', 'yuv420p')
+    'sorenson.flv'          = @('-c:v', 'flv', '-q:v', '4', '-pix_fmt', 'yuv420p')
+    'h264.flv'              = @('-c:v', 'libx264', '-preset', 'veryfast', '-threads', '1', '-pix_fmt', 'yuv420p')
+    'cinepak.avi'           = @('-c:v', 'cinepak', '-pix_fmt', 'rgb24', '-frames:v', '6')
+    'rv20.rm'               = @('-vf', 'scale=352:288', '-c:v', 'rv20', '-q:v', '4', '-pix_fmt', 'yuv420p')
+}
+
+$audio = [ordered]@{
+    'ac3-51.ac3'       = @('surround', '-c:a', 'ac3', '-b:a', '384k')
+    'ac3-51.mkv'       = @('surround', '-c:a', 'ac3', '-b:a', '384k')
+    'eac3-51.mp4'      = @('surround', '-c:a', 'eac3', '-b:a', '384k')
+    'eac3-51.mkv'      = @('surround', '-c:a', 'eac3', '-b:a', '384k')
+    'dts-51.mkv'       = @('surround', '-c:a', 'dca', '-strict', '-2', '-b:a', '768k')
+    'dts-51.dts'       = @('surround', '-c:a', 'dca', '-strict', '-2', '-b:a', '768k')
+    'truehd-51.mkv'    = @('surround', '-c:a', 'truehd', '-strict', '-2')
+    'opus-51.mkv'      = @('surround', '-c:a', 'libopus', '-b:a', '256k', '-mapping_family', '1')
+    'vorbis-51.mkv'    = @('surround', '-c:a', 'libvorbis', '-q:a', '5')
+    'vorbis.ogg'       = @('tone', '-c:a', 'libvorbis', '-q:a', '4')
+    'vorbis.mkv'       = @('tone', '-c:a', 'libvorbis', '-q:a', '4')
+    'opus.mkv'         = @('tone', '-c:a', 'libopus', '-b:a', '64k')
+    'opus.ogg'         = @('tone', '-c:a', 'libopus', '-b:a', '64k')
+    'wavpack.wv'       = @('tone', '-c:a', 'wavpack')
+    'tta.tta'          = @('tone', '-c:a', 'tta')
+}
+
+# Audio and video together: the case a player actually meets.
+$movies = [ordered]@{
+    'movie-hevc-eac3.mkv' = $x265 + @('-pix_fmt', 'yuv420p', '-c:a', 'eac3', '-b:a', '384k')
+    'movie-av1-opus.webm' = $aom + @('-pix_fmt', 'yuv420p', '-c:a', 'libopus', '-b:a', '128k')
+    'movie-mpeg2-ac3.ts'  = @('-c:v', 'mpeg2video', '-q:v', '4', '-bf', '2', '-g', '12', '-pix_fmt', 'yuv420p', '-c:a', 'ac3', '-b:a', '384k')
+    'movie-flv.flv'       = @('-c:v', 'flv', '-q:v', '4', '-pix_fmt', 'yuv420p', '-c:a', 'libmp3lame', '-ar', '44100', '-ac', '2')
+}
+
+# Pictures that are not meant for an ordinary screen, made from picture.png (see generate_pictures.py).
+$toLinear = 'format=gbrpf32le,zscale=tin=iec61966-2-1:pin=bt709:min=gbr:rin=full:r=full'
+$pictures = [ordered]@{
+    'picture-hdr.avif'  = @('-vf', "${toLinear}:t=smpte2084:p=bt2020:m=bt2020nc:npl=203,format=yuv420p10le")
+    'picture-wide.avif' = @('-vf', "${toLinear}:t=iec61966-2-1:p=smpte432:m=bt470bg,format=yuv420p10le")
+}
+
+$common = @('-hide_banner', '-loglevel', 'error', '-y', '-fflags', '+bitexact')
+$bitexact = @('-flags:v', '+bitexact', '-flags:a', '+bitexact', '-map_metadata', '-1')
+
+function Invoke-FFmpeg([string]$file, [string[]]$arguments) {
+    if ($file -notlike $Name) { return }
+    $target = Join-Path $OutputDirectory $file
+    & $FFmpeg @common @arguments @bitexact $target
+    if ($LASTEXITCODE -ne 0) { throw "ffmpeg failed for $file" }
+    Write-Checksums $file $target
+    '{0,-24} {1,8:N0} bytes' -f $file, (Get-Item $target).Length
+}
+
+# Pictures with 4:2:0 chroma can be delivered without any loss, so the tests compare them bit by bit with
+# what this ffmpeg.exe decodes. It is a different build than the one inside LibreCodecs.
+function Write-Checksums([string]$file, [string]$target) {
+    if ($file -like 'picture*') { return }
+    $probe = Join-Path (Split-Path (Get-Command $FFmpeg).Source) 'ffprobe.exe'
+    $format = & $probe -v error -select_streams v:0 -show_entries stream=pix_fmt -of csv=p=0 $target | Select-Object -First 1
+    $delivered = @{ 'yuv420p' = 'nv12'; 'yuv420p10le' = 'p010le' }["$format".Trim(',')]
+    if ($delivered) {
+        & $FFmpeg @common -i $target -map 0:v:0 -fps_mode passthrough -pix_fmt $delivered -f framemd5 "$target.framemd5"
+        if ($LASTEXITCODE -ne 0) { throw "ffmpeg failed to decode $file" }
+    }
+}
+
+foreach ($file in $video.Keys) {
+    Invoke-FFmpeg $file (@('-f', 'lavfi', '-i', $pattern) + $video[$file] + @('-an'))
+}
+foreach ($file in $audio.Keys) {
+    $source, $rest = $audio[$file]
+    $generator = if ($source -eq 'surround') { $surround } else { $tone }
+    Invoke-FFmpeg $file (@('-f', 'lavfi', '-i', $generator) + $rest)
+}
+# A video of a phone that was turned.
+Invoke-FFmpeg 'hevc-rotated.mp4' @('-display_rotation', '90', '-i', (Join-Path $OutputDirectory 'hevc-main.mp4'), '-c', 'copy')
+foreach ($file in $pictures.Keys) {
+    $source = @('-i', (Join-Path $PSScriptRoot 'picture.png'))
+    Invoke-FFmpeg $file ($source + $pictures[$file] + @('-c:v', 'libaom-av1', '-still-picture', '1', '-crf', '18'))
+}
+foreach ($file in $movies.Keys) {
+    Invoke-FFmpeg $file (@('-f', 'lavfi', '-i', $pattern, '-f', 'lavfi', '-i', $surround) + $movies[$file])
+}

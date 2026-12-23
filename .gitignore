@@ -1,0 +1,10 @@
+/build/
+/dist/
+/out/
+/.vs/
+/.vscode/
+/vcpkg_installed/
+CMakeUserPresets.json
+__pycache__/
+*.etl
+*.log

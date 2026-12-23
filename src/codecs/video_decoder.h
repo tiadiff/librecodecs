@@ -1,0 +1,97 @@
+#pragma once
+
+// Decodes compressed video with FFmpeg, on the GPU when possible and on the CPU otherwise.
+
+#include "codecs/packet_reader.h"
+
+namespace lc
+{
+
+struct VideoDecoderOptions
+{
+    bool lowLatency = false;    // no frame threading: a frame comes out as soon as it can
+    bool keyFramesOnly = false; // for thumbnails
+    int threads = 0;            // 0: choose by resolution
+
+    bool operator==(const VideoDecoderOptions&) const = default;
+};
+
+class VideoDecoder
+{
+public:
+    explicit VideoDecoder(StreamFormat format);
+    ~VideoDecoder();
+
+    VideoDecoder(const VideoDecoder&) = delete;
+    VideoDecoder& operator=(const VideoDecoder&) = delete;
+
+    // Selects the device for GPU decoding, or the CPU when it is null. Decoding restarts, so the next
+    // frames appear at the next key frame.
+    void SetDevice(ID3D11Device* device);
+    void SetOptions(const VideoDecoderOptions& options);
+
+    // Decodes a sample. Damaged data is skipped, not reported.
+    void Decode(IMFSample* sample);
+
+    // Decodes a packet that holds exactly one frame.
+    void Decode(const AVPacket& packet);
+
+    // Announces the end of the stream: the frames still inside the decoder become available.
+    void Drain();
+
+    // Forgets everything decoded so far, before a seek.
+    void Flush();
+
+    // The next frame in presentation order, or null. The frame stays queued until Pop().
+    const AVFrame* Front();
+    void Pop();
+
+    // True while frames may still come without further input.
+    bool HasOutput();
+    bool IsDraining() const noexcept { return m_draining; }
+
+    bool UsesGpu() const noexcept { return m_context && m_gpu; }
+    const char* DecoderName() const noexcept;
+
+    // Opens the decoder with the headers of the container and reports what they say about the frames.
+    // Members the headers do not tell keep the value given by the container.
+    struct Description
+    {
+        int width = 0;
+        int height = 0;
+        AVPixelFormat pixelFormat = AV_PIX_FMT_NONE;
+        AVRational pixelAspect{0, 1};
+        AVRational frameRate{0, 1};
+        ColorDescription color;
+    };
+    Description Describe();
+
+private:
+    void Open();
+    void Close() noexcept;
+    void Submit(const AVPacket* packet);
+    bool Receive();
+    void ContinueOnCpu();
+    static AVPixelFormat ChooseFormat(AVCodecContext* context, const AVPixelFormat* formats);
+
+    StreamFormat m_format;
+    VideoDecoderOptions m_options;
+    PacketReader m_reader;
+
+    wil::com_ptr<ID3D11Device> m_device;
+    BufferPtr m_deviceContext; // AVHWDeviceContext of m_device
+    CodecContextPtr m_context;
+
+    bool m_gpu = false;          // m_context decodes on the GPU
+    bool m_gpuFailed = false;    // the GPU cannot decode this stream; stay on the CPU
+    bool m_gpuRejected = false;  // set by ChooseFormat during a call into FFmpeg
+    bool m_gpuConfirmed = false; // the GPU has produced a frame
+    int m_consecutiveErrors = 0;
+    std::deque<PacketPtr> m_replay; // packets to decode again if the GPU turns out not to work
+
+    std::deque<PacketPtr> m_packets; // scratch, empty between calls
+    std::deque<FramePtr> m_frames;
+    bool m_draining = false;
+};
+
+} // namespace lc

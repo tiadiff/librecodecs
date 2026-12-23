@@ -1,0 +1,33 @@
+#pragma once
+
+// Turns the samples of a compressed stream into packets that hold exactly one frame each.
+
+#include "codecs/stream_format.h"
+
+namespace lc
+{
+
+class PacketReader
+{
+public:
+    explicit PacketReader(const StreamFormat& format);
+
+    // Appends the packets that a sample completes.
+    void Read(IMFSample* sample, std::deque<PacketPtr>& packets);
+
+    // Appends what is left at the end of the stream.
+    void Finish(std::deque<PacketPtr>& packets);
+
+    // Forgets partial data, before a seek.
+    void Reset();
+
+private:
+    void Parse(const uint8_t* data, int size, int64_t pts, int64_t dts, std::deque<PacketPtr>& packets);
+
+    StreamFormat m_format;
+    CodecContextPtr m_parserContext;
+    ParserPtr m_parser; // null when every sample is a complete frame
+    std::vector<uint8_t> m_buffer;
+};
+
+} // namespace lc

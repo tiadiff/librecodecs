@@ -1,0 +1,168 @@
+cmake_minimum_required(VERSION 3.25)
+
+option(LIBRECODECS_BUILD_TESTS "Build the test suite" ON)
+option(LIBRECODECS_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
+
+if(LIBRECODECS_BUILD_TESTS)
+    list(APPEND VCPKG_MANIFEST_FEATURES "tests")
+endif()
+
+# Static libraries can only be linked by the toolset that built them, or a newer one. When several
+# versions of Visual Studio are installed, vcpkg would pick the latest one; make it use ours instead.
+if(DEFINED ENV{VSINSTALLDIR} AND NOT DEFINED ENV{VCPKG_VISUAL_STUDIO_PATH})
+    string(REGEX REPLACE "[/\\]+$" "" _vs_path "$ENV{VSINSTALLDIR}")
+    set(ENV{VCPKG_VISUAL_STUDIO_PATH} "${_vs_path}")
+endif()
+
+project(LibreCodecs
+    VERSION 0.1.0
+    DESCRIPTION "Open source codec pack for Windows"
+    HOMEPAGE_URL "https://github.com/tiadiff/librecodecs"
+    LANGUAGES CXX RC
+)
+
+if(NOT MSVC)
+    message(FATAL_ERROR "LibreCodecs needs the Microsoft C++ compiler.")
+endif()
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded") # like the dependencies, in every configuration
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
+set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib")
+
+find_package(ffmpeg-decoders CONFIG REQUIRED)
+find_package(wil CONFIG REQUIRED)
+
+# --- Options shared by all targets --------------------------------------------------------------------
+
+add_library(lc_options INTERFACE)
+target_compile_definitions(lc_options INTERFACE
+    UNICODE _UNICODE
+    WINVER=0x0A00 _WIN32_WINNT=0x0A00 NTDDI_VERSION=NTDDI_WIN10_RS5
+    LIBRECODECS_VERSION="${PROJECT_VERSION}"
+    # The debug runtime is not used, see CMAKE_MSVC_RUNTIME_LIBRARY.
+    $<$<CONFIG:Debug>:_ITERATOR_DEBUG_LEVEL=0>
+)
+target_compile_options(lc_options INTERFACE
+    /W4 /permissive- /utf-8 /Zc:__cplusplus /Zc:preprocessor /Zc:inline /EHsc /MP
+    /guard:cf /sdl
+    $<$<BOOL:${LIBRECODECS_WARNINGS_AS_ERRORS}>:/WX>
+)
+target_link_options(lc_options INTERFACE
+    /guard:cf /DYNAMICBASE /NXCOMPAT
+    $<$<EQUAL:${CMAKE_SIZEOF_VOID_P},8>:/HIGHENTROPYVA>
+    $<$<EQUAL:${CMAKE_SIZEOF_VOID_P},4>:/SAFESEH:NO>
+    # Look for imported libraries in System32 only, not next to the program that loads the codecs.
+    /DEPENDENTLOADFLAG:0x800
+    /DEBUG:FULL $<$<CONFIG:Release>:/OPT:REF /OPT:ICF>
+)
+
+# Describes a file in the properties dialog of Explorer.
+function(lc_add_version_info target LC_FILE_NAME LC_FILE_TYPE LC_FILE_DESCRIPTION)
+    set(version_file "${CMAKE_CURRENT_BINARY_DIR}/${target}-version.rc")
+    configure_file(src/version.rc.in "${version_file}" @ONLY)
+    target_sources(${target} PRIVATE "${version_file}")
+endfunction()
+
+# --- The codecs -----------------------------------------------------------------------------------------
+
+add_library(lc_core STATIC
+    src/codecs/audio_decoder.cpp
+    src/codecs/audio_decoder.h
+    src/codecs/codec_table.cpp
+    src/codecs/codec_table.h
+    src/codecs/color.cpp
+    src/codecs/color.h
+    src/codecs/packet_reader.cpp
+    src/codecs/packet_reader.h
+    src/codecs/stream_format.cpp
+    src/codecs/stream_format.h
+    src/codecs/video_decoder.cpp
+    src/codecs/video_decoder.h
+    src/common/ffmpeg.cpp
+    src/common/ffmpeg.h
+    src/common/guids.h
+    src/common/input_stream.cpp
+    src/common/input_stream.h
+    src/common/log.cpp
+    src/common/log.h
+    src/image/heif_reader.cpp
+    src/image/heif_reader.h
+    src/image/image_decoder.cpp
+    src/image/image_decoder.h
+    src/image/picture.cpp
+    src/image/picture.h
+    src/image/thumbnail_provider.cpp
+    src/image/thumbnail_provider.h
+    src/setup/containers.cpp
+    src/setup/containers.h
+    src/setup/registration.cpp
+    src/setup/registration.h
+    src/setup/support.cpp
+    src/setup/support.h
+    src/source/byte_stream_handler.cpp
+    src/source/byte_stream_handler.h
+    src/source/demuxer.cpp
+    src/source/demuxer.h
+    src/source/media_source.cpp
+    src/source/media_source.h
+    src/source/stream_type.cpp
+    src/source/stream_type.h
+    src/source/work_queue.cpp
+    src/source/work_queue.h
+    src/transforms/audio_transform.cpp
+    src/transforms/audio_transform.h
+    src/transforms/decoder_transform.cpp
+    src/transforms/decoder_transform.h
+    src/transforms/frame_writer.cpp
+    src/transforms/frame_writer.h
+    src/transforms/video_transform.cpp
+    src/transforms/video_transform.h
+)
+target_include_directories(lc_core PUBLIC src)
+target_precompile_headers(lc_core PRIVATE src/pch.h)
+target_link_libraries(lc_core
+    PUBLIC lc_options WIL::WIL
+    # Before FFmpeg: that has these identifiers too, in an object file that drags in all of its decoders.
+    PRIVATE dxguid
+    PUBLIC FFmpeg::decoders
+    PRIVATE d3d11 dxgi mf mfplat mfuuid strmiids propsys shell32 shlwapi windowscodecs gdi32 advapi32 ole32 oleaut32
+            runtimeobject
+)
+
+add_library(librecodecs SHARED
+    src/dll/decoder_service.cpp
+    src/dll/decoder_service.h
+    src/dll/exports.cpp
+    src/dll/librecodecs.def
+)
+target_link_libraries(librecodecs PRIVATE lc_core)
+target_link_options(librecodecs PRIVATE /CETCOMPAT)
+lc_add_version_info(librecodecs librecodecs.dll VFT_DLL "LibreCodecs media decoders")
+
+# --- The control tool -----------------------------------------------------------------------------------
+
+add_executable(lcctl
+    tools/lcctl/commands.h
+    tools/lcctl/install.cpp
+    tools/lcctl/lcctl.rc
+    tools/lcctl/main.cpp
+    tools/lcctl/probe.cpp
+    tools/lcctl/resource.h
+    tools/lcctl/status.cpp
+    tools/lcctl/store_apps.cpp
+    tools/lcctl/store_apps.h
+)
+target_precompile_headers(lcctl PRIVATE src/pch.h)
+target_link_libraries(lcctl PRIVATE lc_core mfreadwrite)
+target_link_options(lcctl PRIVATE /CETCOMPAT)
+lc_add_version_info(lcctl lcctl.exe VFT_APP "LibreCodecs control tool")
+
+# --- Tests ------------------------------------------------------------------------------------------------
+
+if(LIBRECODECS_BUILD_TESTS)
+    enable_testing()
+    add_subdirectory(tests)
+endif()

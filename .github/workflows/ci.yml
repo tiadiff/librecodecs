@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { image: windows-2022, name: Visual Studio 2022 }
+          - { image: windows-2025, name: Visual Studio 2026 }
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.image }}
+    timeout-minutes: 120
+    env:
+      VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}\.vcpkg-cache,readwrite
+    steps:
+      - uses: actions/checkout@v7
+
+      # FFmpeg takes most of the time and rarely changes.
+      - name: Restore the dependencies
+        uses: actions/cache@v6
+        with:
+          path: .vcpkg-cache
+          key: vcpkg-${{ matrix.image }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'ports/**', 'triplets/**') }}
+          restore-keys: vcpkg-${{ matrix.image }}-
+
+      # Windows Server does not have it by default.
+      - name: Install Media Foundation
+        run: Install-WindowsFeature Server-Media-Foundation
+
+      - name: Build and test
+        run: .\build.ps1 -Test
+
+      # The way a user does it. Nothing may be left afterwards.
+      - name: Install, decode, uninstall
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $tool = '.\dist\lcctl.exe'
+          & $tool version
+          & $tool install --all-users
+          & $tool status
+          foreach ($file in 'hevc-main.mp4', 'av1-main.mkv', 'mpeg2.mpg', 'movie-flv.flv', 'dts-51.dts') {
+              & $tool probe "tests\media\$file"
+          }
+          & $tool uninstall --all-users
+          if (Test-Path "$env:ProgramFiles\LibreCodecs") { throw 'The program folder is still there.' }
+          $left = Get-ChildItem HKLM:\SOFTWARE\Classes\CLSID -ErrorAction Ignore | Where-Object { $_.GetValue('') -like 'LibreCodecs*' }
+          if ($left) { throw "Still registered: $left" }
+
+  format:
+    name: Formatting
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: git ls-files '*.cpp' '*.h' | xargs pipx run clang-format==22.1.3 --dry-run --Werror

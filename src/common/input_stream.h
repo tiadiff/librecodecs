@@ -1,0 +1,52 @@
+#pragma once
+
+// Lets FFmpeg read from the streams of Windows.
+
+#include "common/ffmpeg.h"
+
+namespace lc
+{
+
+class InputStream
+{
+public:
+    static std::unique_ptr<InputStream> Create(IMFByteStream* stream);
+    static std::unique_ptr<InputStream> Create(IStream* stream);
+
+    virtual ~InputStream();
+
+    InputStream(const InputStream&) = delete;
+    InputStream& operator=(const InputStream&) = delete;
+
+    AVIOContext* Context() const noexcept { return m_context; }
+    bool IsSeekable() const noexcept { return m_seekable; }
+
+protected:
+    InputStream() = default;
+
+    // To be called by the constructor of the derived class. A length of -1 means unknown.
+    void Open(int64_t length, bool seekable);
+
+    virtual HRESULT ReadBytes(uint8_t* buffer, ULONG size, ULONG* read) noexcept = 0;
+    virtual HRESULT MoveTo(int64_t position) noexcept = 0;
+
+private:
+    static int Read(void* opaque, uint8_t* buffer, int size) noexcept;
+    static int64_t Seek(void* opaque, int64_t offset, int whence) noexcept;
+
+    AVIOContext* m_context = nullptr;
+    int64_t m_position = 0;
+    int64_t m_length = -1;
+    bool m_seekable = false;
+    bool m_beyondEnd = false;
+};
+
+// Opens a container. Throws MF_E_UNSUPPORTED_BYTESTREAM_TYPE when the format is not known.
+struct CloseInput
+{
+    void operator()(AVFormatContext* context) const noexcept { avformat_close_input(&context); }
+};
+using FormatContextPtr = std::unique_ptr<AVFormatContext, CloseInput>;
+FormatContextPtr OpenContainer(InputStream& stream, const wchar_t* name);
+
+} // namespace lc

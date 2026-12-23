@@ -1,0 +1,257 @@
+// The table of formats, and what the installation writes to the registry.
+
+#include "pch.h"
+
+#include "codecs/codec_table.h"
+#include "common/guids.h"
+#include "setup/containers.h"
+#include "setup/registration.h"
+
+#include <gtest/gtest.h>
+#include <wil/registry.h>
+
+#include <map>
+#include <set>
+
+namespace lctest
+{
+namespace
+{
+
+struct GuidLess
+{
+    bool operator()(const GUID& a, const GUID& b) const { return memcmp(&a, &b, sizeof(GUID)) < 0; }
+};
+
+// --- The table ------------------------------------------------------------------------------------------------------
+
+TEST(CodecTable, HasADecoderForEverything)
+{
+    for (const lc::Codec& codec : lc::Codecs())
+    {
+        const AVCodec* decoder = codec.avCodecId == AV_CODEC_ID_AV1 ? avcodec_find_decoder_by_name("libdav1d")
+                                                                    : avcodec_find_decoder(codec.avCodecId);
+        ASSERT_NE(decoder, nullptr) << codec.id;
+        EXPECT_EQ(decoder->type, codec.kind == lc::MediaKind::Video ? AVMEDIA_TYPE_VIDEO : AVMEDIA_TYPE_AUDIO)
+            << codec.id;
+    }
+}
+
+TEST(CodecTable, IsUnambiguous)
+{
+    std::set<std::string_view> ids;
+    std::map<lc::MediaKind, std::set<GUID, GuidLess>> guids;
+    for (const lc::Codec& codec : lc::Codecs())
+    {
+        EXPECT_TRUE(ids.insert(codec.id).second) << codec.id << " is there twice";
+        EXPECT_EQ(lc::FindCodec(codec.id), &codec);
+        const auto subtypes = lc::SubtypesOf(codec);
+        ASSERT_FALSE(subtypes.empty()) << codec.id;
+        EXPECT_EQ(subtypes[0].guid, lc::PreferredSubtype(codec));
+        for (const lc::Subtype& subtype : subtypes)
+        {
+            EXPECT_TRUE(guids[codec.kind].insert(subtype.guid).second)
+                << codec.id << " shares a subtype with another format";
+            const lc::Subtype* found = lc::FindSubtype(codec.kind, subtype.guid);
+            ASSERT_NE(found, nullptr);
+            EXPECT_EQ(found->codec, &codec);
+        }
+    }
+}
+
+TEST(CodecTable, KnowsTheNamesOfWindows)
+{
+    const std::pair<GUID, const char*> video[] = {
+        {MFVideoFormat_HEVC, "hevc"},  {MFVideoFormat_HEVC_ES, "hevc"}, {MFVideoFormat_AV1, "av1"},
+        {MFVideoFormat_VP90, "vp9"},   {MFVideoFormat_VP80, "vp8"},     {MFVideoFormat_MPEG2, "mpeg2"},
+        {MFVideoFormat_MPG1, "mpeg1"}, {MFVideoFormat_H264, "h264"},    {MFVideoFormat_MP4V, "mpeg4"},
+        {MFVideoFormat_MJPG, "mjpeg"}, {MFVideoFormat_DVSD, "dv"},
+    };
+    for (const auto& [guid, id] : video)
+    {
+        const lc::Subtype* subtype = lc::FindSubtype(lc::MediaKind::Video, guid);
+        ASSERT_NE(subtype, nullptr) << id;
+        EXPECT_STREQ(subtype->codec->id, id);
+    }
+    const std::pair<GUID, const char*> audio[] = {
+        {MFAudioFormat_Dolby_AC3, "ac3"}, {MFAudioFormat_Dolby_DDPlus, "eac3"}, {MFAudioFormat_DTS, "dts"},
+        {MFAudioFormat_Vorbis, "vorbis"}, {MFAudioFormat_Opus, "opus"},         {MFAudioFormat_FLAC, "flac"},
+        {MFAudioFormat_ALAC, "alac"},     {MFAudioFormat_AAC, "aac"},           {MFAudioFormat_MP3, "mp3"},
+    };
+    for (const auto& [guid, id] : audio)
+    {
+        const lc::Subtype* subtype = lc::FindSubtype(lc::MediaKind::Audio, guid);
+        ASSERT_NE(subtype, nullptr) << id;
+        EXPECT_STREQ(subtype->codec->id, id);
+    }
+    // The same number means something else for the other kind.
+    EXPECT_EQ(lc::FindSubtype(lc::MediaKind::Audio, MFVideoFormat_HEVC), nullptr);
+    EXPECT_EQ(lc::FindSubtype(lc::MediaKind::Video, MFVideoFormat_NV12), nullptr);
+}
+
+TEST(Containers, AreWellFormed)
+{
+    std::set<std::wstring_view> extensions;
+    for (const lc::Container& container : lc::Containers())
+    {
+        const std::wstring_view extension = container.extension;
+        EXPECT_TRUE(extension.starts_with(L'.') && extension.size() > 1);
+        EXPECT_TRUE(extensions.insert(extension).second);
+        EXPECT_NE(std::wstring_view(container.mimeType).find(L'/'), std::wstring_view::npos);
+    }
+}
+
+// --- The registry --------------------------------------------------------------------------------------------------
+
+// Everything written to HKEY_CURRENT_USER goes to a key that is deleted afterwards.
+class RegistrationTest : public ::testing::Test
+{
+protected:
+    void SetUp() override
+    {
+        path = L"Software\\LibreCodecs-Test-" + std::to_wstring(GetCurrentProcessId());
+        ASSERT_EQ(RegCreateKeyExW(HKEY_CURRENT_USER, path.c_str(), 0, nullptr, REG_OPTION_NON_VOLATILE, KEY_ALL_ACCESS,
+                                  nullptr, &root, nullptr),
+                  ERROR_SUCCESS);
+        ASSERT_EQ(RegOverridePredefKey(HKEY_CURRENT_USER, root.get()), ERROR_SUCCESS);
+    }
+
+    void TearDown() override
+    {
+        RegOverridePredefKey(HKEY_CURRENT_USER, nullptr);
+        root.reset();
+        RegDeleteTreeW(HKEY_CURRENT_USER, path.c_str());
+    }
+
+    // Every value below a key, by its path.
+    static std::map<std::wstring, std::wstring> Dump(HKEY key, const std::wstring& prefix = L"")
+    {
+        std::map<std::wstring, std::wstring> result;
+        for (const auto& value : wil::make_range(wil::reg::value_iterator(key), wil::reg::value_iterator()))
+        {
+            result[prefix + L"\\" + value.name] =
+                value.type == REG_SZ ? wil::reg::get_value_string(key, value.name.c_str()) : L"(other)";
+        }
+        for (const auto& child : wil::make_range(wil::reg::key_iterator(key), wil::reg::key_iterator()))
+        {
+            wil::unique_hkey opened;
+            THROW_IF_WIN32_ERROR(RegOpenKeyExW(key, child.name.c_str(), 0, KEY_READ, &opened));
+            result[prefix + L"\\" + child.name + L"\\"] = L"(key)";
+            result.merge(Dump(opened.get(), prefix + L"\\" + child.name));
+        }
+        return result;
+    }
+
+    static lc::Registration Everything()
+    {
+        // Without the 32-bit library: this key is not divided into two halves like the real one.
+        lc::Registration registration{.library = L"C:\\Test\\librecodecs.dll"};
+        for (const lc::Codec& codec : lc::Codecs())
+        {
+            registration.codecs.push_back(&codec);
+        }
+        return registration;
+    }
+
+    std::wstring path;
+    wil::unique_hkey root;
+};
+
+TEST_F(RegistrationTest, LeavesNothingBehind)
+{
+    EXPECT_FALSE(lc::RegisteredLibrary(lc::Scope::CurrentUser));
+    lc::Register(lc::Scope::CurrentUser, Everything());
+    EXPECT_EQ(lc::RegisteredLibrary(lc::Scope::CurrentUser), std::filesystem::path(L"C:\\Test\\librecodecs.dll"));
+    EXPECT_GT(Dump(root.get()).size(), 300u);
+
+    // A second time replaces the first.
+    lc::Register(lc::Scope::CurrentUser, Everything());
+    lc::Unregister(lc::Scope::CurrentUser);
+    EXPECT_FALSE(lc::RegisteredLibrary(lc::Scope::CurrentUser));
+    for (const auto& [name, value] : Dump(root.get()))
+    {
+        if (name.starts_with(L"\\Software\\Microsoft\\Windows\\"))
+        {
+            continue; // Explorer counts how often file types change
+        }
+        EXPECT_EQ(value, L"(key)") << std::filesystem::path(name).string();
+        EXPECT_EQ(name.find(L"LibreCodecs"), std::wstring::npos);
+        EXPECT_EQ(name.find(L'.'), std::wstring::npos) << std::filesystem::path(name).string();
+    }
+}
+
+TEST_F(RegistrationTest, RespectsOtherPrograms)
+{
+    // Another codec pack is there already.
+    const std::pair<const wchar_t*, const wchar_t*> others[] = {
+        {L"Software\\Classes\\.heic\\ShellEx\\{E357FCCD-A995-4576-B01F-234630154E96}",
+         L"{11111111-1111-1111-1111-111111111111}"},
+        {L"Software\\Classes\\.flv", L"OtherPlayer.flv"},
+        {L"Software\\Microsoft\\Windows Media Foundation\\ByteStreamHandlers\\.flv", L"other"},
+        {L"Software\\Classes\\MediaFoundation\\Transforms\\22222222-2222-2222-2222-222222222222", L"Other decoder"},
+    };
+    for (const auto& [key, value] : others)
+    {
+        wil::reg::set_value_string(HKEY_CURRENT_USER, key, nullptr, value);
+    }
+    const auto before = Dump(root.get());
+    lc::Register(lc::Scope::CurrentUser, Everything());
+    lc::Unregister(lc::Scope::CurrentUser);
+    const auto after = Dump(root.get());
+    for (const auto& [name, value] : before)
+    {
+        ASSERT_TRUE(after.contains(name)) << std::filesystem::path(name).string();
+        EXPECT_EQ(after.at(name), value) << std::filesystem::path(name).string();
+    }
+}
+
+TEST_F(RegistrationTest, ApprovesDecodersForTheUser)
+{
+    constexpr wchar_t kPreferred[] = L"Software\\Classes\\MediaFoundation\\Transforms\\Preferred";
+    constexpr wchar_t kOther[] = L"{11111111-1111-1111-1111-111111111111}";
+    const auto nameOf = [](const GUID& guid) {
+        wchar_t text[39] = {};
+        EXPECT_NE(StringFromGUID2(guid, text, ARRAYSIZE(text)), 0);
+        return std::wstring(text);
+    };
+    const auto preferred = [&](const GUID& subtype) {
+        return wil::reg::try_get_value_string(HKEY_CURRENT_USER, kPreferred, nameOf(subtype).c_str()).value_or(L"");
+    };
+    const auto approve = [] {
+        lc::ApproveDecoders({lc::FindCodec("hevc"), lc::FindCodec("av1"), lc::FindCodec("dts"), lc::FindCodec("aac")});
+    };
+    approve();
+    EXPECT_EQ(preferred(MFVideoFormat_HEVC), nameOf(lc::CLSID_VideoDecoder));
+    EXPECT_EQ(preferred(MFVideoFormat_AV1), nameOf(lc::CLSID_VideoDecoder));
+    EXPECT_EQ(preferred(MFAudioFormat_DTS), nameOf(lc::CLSID_AudioDecoder));
+    EXPECT_EQ(preferred(MFAudioFormat_AAC), L"") << "Windows can do this itself";
+    lc::WithdrawDecoders();
+    EXPECT_LE(Dump(root.get()).size(), 2u) << "only Software and Classes may be left";
+
+    // Another program has decided about AV1 before.
+    wil::reg::set_value_string(HKEY_CURRENT_USER, kPreferred, nameOf(MFVideoFormat_AV1).c_str(), kOther);
+    approve();
+    EXPECT_EQ(preferred(MFVideoFormat_HEVC), nameOf(lc::CLSID_VideoDecoder));
+    EXPECT_EQ(preferred(MFVideoFormat_AV1), kOther);
+    lc::WithdrawDecoders();
+    EXPECT_EQ(preferred(MFVideoFormat_HEVC), L"");
+    EXPECT_EQ(preferred(MFVideoFormat_AV1), kOther);
+}
+
+TEST_F(RegistrationTest, TakesOnlyWhatIsAskedFor)
+{
+    lc::Registration registration{.library = L"C:\\Test\\librecodecs.dll"};
+    registration.codecs = {lc::FindCodec("hevc")};
+    const auto subtypes = lc::InputSubtypes(lc::MediaKind::Video, registration.codecs);
+    const auto contains = [&](const GUID& guid) { return std::ranges::find(subtypes, guid) != subtypes.end(); };
+    EXPECT_TRUE(contains(MFVideoFormat_HEVC));
+    EXPECT_FALSE(contains(MFVideoFormat_H264));
+    // What our own media source delivers can always be decoded.
+    GUID privateH264 = lc::PrivateVideoFormat_Base;
+    privateH264.Data1 = AV_CODEC_ID_H264;
+    EXPECT_TRUE(contains(privateH264));
+    EXPECT_THROW(lc::Register(lc::Scope::CurrentUser, {.library = L"librecodecs.dll"}), wil::ResultException);
+}
+
+} // namespace
+} // namespace lctest

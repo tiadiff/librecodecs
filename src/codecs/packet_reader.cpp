@@ -1,0 +1,169 @@
+#include "pch.h"
+
+#include "codecs/packet_reader.h"
+
+namespace lc
+{
+namespace
+{
+
+struct SampleTimes
+{
+    int64_t pts = AV_NOPTS_VALUE;
+    int64_t dts = AV_NOPTS_VALUE;
+    int64_t duration = 0;
+};
+
+SampleTimes ReadTimes(IMFSample* sample)
+{
+    SampleTimes times;
+    LONGLONG value = 0;
+    if (sample->GetSampleTime(&value) == S_OK)
+    {
+        times.pts = value;
+    }
+    UINT64 decodeTime = 0;
+    if (SUCCEEDED(sample->GetUINT64(MFSampleExtension_DecodeTimestamp, &decodeTime)))
+    {
+        times.dts = static_cast<int64_t>(decodeTime);
+    }
+    else
+    {
+        // AVI has no presentation times, so its source delivers decoding times instead. FFmpeg compares
+        // both series and falls back to the second one when the first runs backwards; giving it the same
+        // value twice lets it recognise that case.
+        times.dts = times.pts;
+    }
+    // The TS source of Windows reports a duration of one tick when it does not know it.
+    if (sample->GetSampleDuration(&value) == S_OK && value > 1)
+    {
+        times.duration = value;
+    }
+    return times;
+}
+
+void CopySample(IMFSample* sample, uint8_t* target, DWORD capacity)
+{
+    DWORD count = 0;
+    THROW_IF_FAILED(sample->GetBufferCount(&count));
+    for (DWORD i = 0; i < count; ++i)
+    {
+        wil::com_ptr<IMFMediaBuffer> buffer;
+        THROW_IF_FAILED(sample->GetBufferByIndex(i, &buffer));
+        BYTE* data = nullptr;
+        DWORD length = 0;
+        THROW_IF_FAILED(buffer->Lock(&data, nullptr, &length));
+        const auto unlock = wil::scope_exit([&] { buffer->Unlock(); });
+        THROW_HR_IF(E_UNEXPECTED, length > capacity);
+        memcpy(target, data, length);
+        target += length;
+        capacity -= length;
+    }
+}
+
+} // namespace
+
+PacketReader::PacketReader(const StreamFormat& format) : m_format(format)
+{
+    if (format.framing == Framing::Stream)
+    {
+        Reset();
+        THROW_HR_IF_NULL(MF_E_INVALIDMEDIATYPE, m_parser.get());
+    }
+}
+
+void PacketReader::Reset()
+{
+    if (m_format.framing != Framing::Stream)
+    {
+        return;
+    }
+    m_parserContext.reset(avcodec_alloc_context3(nullptr));
+    THROW_IF_NULL_ALLOC(m_parserContext.get());
+    m_parserContext->codec_type = m_format.codec->kind == MediaKind::Video ? AVMEDIA_TYPE_VIDEO : AVMEDIA_TYPE_AUDIO;
+    m_parserContext->codec_id = m_format.codec->avCodecId;
+    ApplyStreamFormat(m_format, *m_parserContext);
+    m_parser.reset(av_parser_init(m_format.codec->avCodecId));
+}
+
+void PacketReader::Read(IMFSample* sample, std::deque<PacketPtr>& packets)
+{
+    DWORD size = 0;
+    THROW_IF_FAILED(sample->GetTotalLength(&size));
+    if (size == 0)
+    {
+        return;
+    }
+    THROW_HR_IF(MF_E_INVALID_STREAM_DATA, size > INT_MAX - AV_INPUT_BUFFER_PADDING_SIZE);
+    const SampleTimes times = ReadTimes(sample);
+
+    if (!m_parser)
+    {
+        PacketPtr packet = AllocatePacket();
+        ThrowIfAvFailed(av_new_packet(packet.get(), static_cast<int>(size)));
+        CopySample(sample, packet->data, size);
+        packet->pts = times.pts;
+        packet->dts = times.dts;
+        packet->duration = times.duration;
+        if (MFGetAttributeUINT32(sample, MFSampleExtension_CleanPoint, FALSE))
+        {
+            packet->flags |= AV_PKT_FLAG_KEY;
+        }
+        packets.push_back(std::move(packet));
+        return;
+    }
+
+    m_buffer.assign(size + AV_INPUT_BUFFER_PADDING_SIZE, 0);
+    CopySample(sample, m_buffer.data(), size);
+    Parse(m_buffer.data(), static_cast<int>(size), times.pts, times.dts, packets);
+}
+
+void PacketReader::Finish(std::deque<PacketPtr>& packets)
+{
+    if (m_parser)
+    {
+        Parse(nullptr, 0, AV_NOPTS_VALUE, AV_NOPTS_VALUE, packets);
+        Reset();
+    }
+}
+
+void PacketReader::Parse(const uint8_t* data, int size, int64_t pts, int64_t dts, std::deque<PacketPtr>& packets)
+{
+    // A parser that has just found its bearings takes nothing and wants to see the same data again.
+    constexpr int kMaxIdleCalls = 4;
+    const bool flushing = size == 0;
+    int idleCalls = 0;
+    int unitSize = 0;
+    do
+    {
+        uint8_t* unit = nullptr;
+        const int consumed =
+            av_parser_parse2(m_parser.get(), m_parserContext.get(), &unit, &unitSize, data, size, pts, dts, 0);
+        THROW_HR_IF(MF_E_INVALID_STREAM_DATA, consumed < 0 || consumed > size);
+        if (data)
+        {
+            data += consumed;
+        }
+        size -= consumed;
+        // A timestamp belongs to the first frame that starts in the sample.
+        pts = AV_NOPTS_VALUE;
+        dts = AV_NOPTS_VALUE;
+
+        if (unitSize > 0)
+        {
+            PacketPtr packet = AllocatePacket();
+            ThrowIfAvFailed(av_new_packet(packet.get(), unitSize));
+            memcpy(packet->data, unit, unitSize);
+            packet->pts = m_parser->pts;
+            packet->dts = m_parser->dts;
+            if (m_parser->key_frame == 1 || m_parser->pict_type == AV_PICTURE_TYPE_I)
+            {
+                packet->flags |= AV_PKT_FLAG_KEY;
+            }
+            packets.push_back(std::move(packet));
+        }
+        idleCalls = unitSize > 0 || consumed > 0 ? 0 : idleCalls + 1;
+    } while (flushing ? unitSize > 0 : size > 0 && idleCalls <= kMaxIdleCalls);
+}
+
+} // namespace lc

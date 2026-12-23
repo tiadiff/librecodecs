@@ -1,0 +1,408 @@
+#include "pch.h"
+
+#include "codecs/video_decoder.h"
+#include "common/log.h"
+
+#include <thread>
+
+namespace lc
+{
+namespace
+{
+
+// Surfaces beyond those the codec needs for prediction: frames waiting in our queue.
+constexpr int kExtraSurfaces = 4;
+
+// How many packets are kept to repeat them on the CPU. The GPU either works from the first key frame
+// on or not at all, so this only has to bridge the distance to that frame.
+constexpr size_t kMaxReplayPackets = 300;
+
+// Errors in a row after which GPU decoding is given up.
+constexpr int kMaxGpuErrors = 30;
+
+bool SupportsGpu(const AVCodec& codec) noexcept
+{
+    for (int i = 0;; ++i)
+    {
+        const AVCodecHWConfig* config = avcodec_get_hw_config(&codec, i);
+        if (!config)
+        {
+            return false;
+        }
+        if (config->pix_fmt == AV_PIX_FMT_D3D11 && (config->methods & AV_CODEC_HW_CONFIG_METHOD_HW_DEVICE_CTX))
+        {
+            return true;
+        }
+    }
+}
+
+const AVCodec* FindDecoder(AVCodecID id, bool gpu) noexcept
+{
+    if (id == AV_CODEC_ID_AV1)
+    {
+        // The AV1 decoder of FFmpeg only drives GPUs; dav1d is the one for the CPU.
+        return avcodec_find_decoder_by_name(gpu ? "av1" : "libdav1d");
+    }
+    return avcodec_find_decoder(id);
+}
+
+int ChooseThreadCount(int width, int height) noexcept
+{
+    const int processors = std::max(1, static_cast<int>(std::thread::hardware_concurrency()));
+    const int64_t pixels = int64_t{width} * height;
+    const int useful = pixels <= 1280 * 720 ? 4 : pixels <= 1920 * 1088 ? 8 : 16;
+    return std::min(processors, useful);
+}
+
+BufferPtr CreateDeviceContext(ID3D11Device* device)
+{
+    BufferPtr reference(av_hwdevice_ctx_alloc(AV_HWDEVICE_TYPE_D3D11VA));
+    THROW_IF_NULL_ALLOC(reference.get());
+    auto* context = reinterpret_cast<AVHWDeviceContext*>(reference->data);
+    auto* d3d = static_cast<AVD3D11VADeviceContext*>(context->hwctx);
+
+    // The renderer uses the same device from other threads. FFmpeg takes this lock around every
+    // sequence of calls that must not be interrupted.
+    wil::com_ptr<ID3D11DeviceContext> immediate;
+    device->GetImmediateContext(&immediate);
+    auto lock = immediate.query<ID3D11Multithread>();
+    lock->SetMultithreadProtected(TRUE);
+    d3d->lock = [](void* context) { static_cast<ID3D11Multithread*>(context)->Enter(); };
+    d3d->unlock = [](void* context) { static_cast<ID3D11Multithread*>(context)->Leave(); };
+    d3d->lock_ctx = lock.get();
+    context->user_opaque = lock.detach();
+    context->free = [](AVHWDeviceContext* self) { static_cast<ID3D11Multithread*>(self->user_opaque)->Release(); };
+
+    device->AddRef(); // released by FFmpeg
+    d3d->device = device;
+    ThrowIfAvFailed(av_hwdevice_ctx_init(reference.get()));
+    return reference;
+}
+
+} // namespace
+
+VideoDecoder::VideoDecoder(StreamFormat format) : m_format(std::move(format)), m_reader(m_format)
+{
+    RedirectFFmpegLog();
+    THROW_HR_IF(MF_E_INVALIDMEDIATYPE, m_format.codec->kind != MediaKind::Video);
+    THROW_HR_IF_NULL(MF_E_INVALIDMEDIATYPE, FindDecoder(m_format.codec->avCodecId, false));
+}
+
+VideoDecoder::~VideoDecoder() = default;
+
+void VideoDecoder::SetDevice(ID3D11Device* device)
+{
+    if (m_device.get() == device)
+    {
+        return;
+    }
+    Close();
+    m_deviceContext.reset();
+    m_device = device;
+    m_gpuFailed = false;
+    if (device)
+    {
+        try
+        {
+            m_deviceContext = CreateDeviceContext(device);
+        }
+        catch (const wil::ResultException& error)
+        {
+            // Devices without video support exist: remote sessions, virtual machines, software rendering.
+            Log(LogLevel::Info, "no GPU decoding on this device: 0x%08lX", error.GetErrorCode());
+        }
+    }
+}
+
+void VideoDecoder::SetOptions(const VideoDecoderOptions& options)
+{
+    if (m_options != options)
+    {
+        m_options = options;
+        Close();
+    }
+}
+
+const char* VideoDecoder::DecoderName() const noexcept
+{
+    return m_context ? m_context->codec->name : "";
+}
+
+void VideoDecoder::Close() noexcept
+{
+    m_context.reset();
+    m_replay.clear();
+    m_frames.clear();
+    m_draining = false;
+}
+
+void VideoDecoder::Open()
+{
+    const AVCodec* gpuCodec = FindDecoder(m_format.codec->avCodecId, true);
+    m_gpu = m_deviceContext && !m_gpuFailed && gpuCodec && SupportsGpu(*gpuCodec);
+    m_gpuRejected = false;
+    m_gpuConfirmed = false;
+    m_consecutiveErrors = 0;
+
+    const AVCodec* codec = m_gpu ? gpuCodec : FindDecoder(m_format.codec->avCodecId, false);
+    CodecContextPtr context(avcodec_alloc_context3(codec));
+    THROW_IF_NULL_ALLOC(context.get());
+    ApplyStreamFormat(m_format, *context);
+    context->opaque = this;
+
+    if (m_options.lowLatency)
+    {
+        context->flags |= AV_CODEC_FLAG_LOW_DELAY;
+    }
+    if (m_options.keyFramesOnly)
+    {
+        context->skip_frame = AVDISCARD_NONKEY;
+    }
+    if (m_gpu)
+    {
+        context->get_format = &VideoDecoder::ChooseFormat;
+        context->hw_device_ctx = av_buffer_ref(m_deviceContext.get());
+        THROW_IF_NULL_ALLOC(context->hw_device_ctx);
+        context->extra_hw_frames = kExtraSurfaces;
+        context->thread_count = 1;
+    }
+    else
+    {
+        const bool frameThreads = !m_options.lowLatency && !m_options.keyFramesOnly;
+        context->thread_type = frameThreads ? FF_THREAD_FRAME | FF_THREAD_SLICE : FF_THREAD_SLICE;
+        context->thread_count =
+            m_options.threads > 0 ? m_options.threads : ChooseThreadCount(m_format.width, m_format.height);
+    }
+
+    ThrowIfAvFailed(avcodec_open2(context.get(), codec, nullptr));
+    m_context = std::move(context);
+    Log(LogLevel::Info, "opened %s for %s, %dx%d, %s", codec->name, m_format.codec->id, m_format.width, m_format.height,
+        m_gpu ? "GPU" : "CPU");
+}
+
+AVPixelFormat VideoDecoder::ChooseFormat(AVCodecContext* context, const AVPixelFormat* formats)
+{
+    // Only installed for GPU decoding. FFmpeg asks again without D3D11 when the driver refuses the
+    // stream; in that case the decoder is replaced by one that is set up for the CPU.
+    for (const AVPixelFormat* format = formats; *format != AV_PIX_FMT_NONE; ++format)
+    {
+        if (*format == AV_PIX_FMT_D3D11)
+        {
+            return AV_PIX_FMT_D3D11;
+        }
+    }
+    static_cast<VideoDecoder*>(context->opaque)->m_gpuRejected = true;
+    return AV_PIX_FMT_NONE;
+}
+
+VideoDecoder::Description VideoDecoder::Describe()
+{
+    // The headers are read by the CPU decoder: FFmpeg's GPU-only AV1 decoder does not know the pixel
+    // format before the first frame.
+    Description description{
+        .width = m_format.width,
+        .height = m_format.height,
+        .pixelAspect = m_format.pixelAspect,
+        .frameRate = m_format.frameRate,
+        .color = m_format.color,
+    };
+    const AVCodec* codec = FindDecoder(m_format.codec->avCodecId, false);
+    CodecContextPtr context(avcodec_alloc_context3(codec));
+    THROW_IF_NULL_ALLOC(context.get());
+    ApplyStreamFormat(m_format, *context);
+    context->thread_count = 1;
+    if (avcodec_open2(context.get(), codec, nullptr) < 0)
+    {
+        return description;
+    }
+    if (context->width > 0 && context->height > 0)
+    {
+        description.width = context->width;
+        description.height = context->height;
+    }
+    description.pixelFormat = context->pix_fmt;
+    if (context->sample_aspect_ratio.num > 0 && av_cmp_q(description.pixelAspect, {1, 1}) == 0)
+    {
+        description.pixelAspect = context->sample_aspect_ratio;
+    }
+    if (description.frameRate.num == 0 && context->framerate.num > 0)
+    {
+        description.frameRate = context->framerate;
+    }
+    const ColorDescription bitstream{context->color_primaries, context->color_trc, context->colorspace,
+                                     context->color_range, context->chroma_sample_location};
+    description.color = bitstream.CompletedBy(m_format.color);
+    return description;
+}
+
+void VideoDecoder::Decode(IMFSample* sample)
+{
+    if (m_draining)
+    {
+        Flush();
+    }
+    m_reader.Read(sample, m_packets);
+    const auto clear = wil::scope_exit([&] { m_packets.clear(); });
+    for (const PacketPtr& packet : m_packets)
+    {
+        Submit(packet.get());
+    }
+}
+
+void VideoDecoder::Decode(const AVPacket& packet)
+{
+    if (m_draining)
+    {
+        Flush();
+    }
+    Submit(&packet);
+}
+
+void VideoDecoder::Drain()
+{
+    if (m_draining)
+    {
+        return;
+    }
+    m_reader.Finish(m_packets);
+    const auto clear = wil::scope_exit([&] { m_packets.clear(); });
+    for (const PacketPtr& packet : m_packets)
+    {
+        Submit(packet.get());
+    }
+    if (m_context)
+    {
+        // From here on frames are fetched one at a time by Front(): the decoder may hold many of them.
+        m_draining = true;
+        avcodec_send_packet(m_context.get(), nullptr);
+    }
+}
+
+void VideoDecoder::Flush()
+{
+    m_reader.Reset();
+    m_replay.clear();
+    m_frames.clear();
+    m_draining = false;
+    if (m_context)
+    {
+        avcodec_flush_buffers(m_context.get());
+    }
+}
+
+void VideoDecoder::Submit(const AVPacket* packet)
+{
+    if (!m_context)
+    {
+        Open();
+    }
+    if (m_gpu && !m_gpuConfirmed)
+    {
+        if (m_replay.size() == kMaxReplayPackets)
+        {
+            m_replay.pop_front();
+        }
+        m_replay.push_back(ClonePacket(*packet));
+    }
+
+    int result = avcodec_send_packet(m_context.get(), packet);
+    if (result == AVERROR(EAGAIN))
+    {
+        while (Receive())
+        {
+        }
+        result = avcodec_send_packet(m_context.get(), packet);
+    }
+    if (result == AVERROR(ENOMEM))
+    {
+        ThrowIfAvFailed(result);
+    }
+    if (result < 0)
+    {
+        ++m_consecutiveErrors;
+    }
+    while (Receive())
+    {
+    }
+
+    if (m_gpu && (m_gpuRejected || m_consecutiveErrors >= kMaxGpuErrors))
+    {
+        ContinueOnCpu();
+    }
+}
+
+void VideoDecoder::ContinueOnCpu()
+{
+    Log(LogLevel::Info, "the GPU cannot decode this %s stream, continuing on the CPU", m_format.codec->id);
+    std::deque<PacketPtr> replay = std::move(m_replay);
+    std::deque<FramePtr> frames = std::move(m_frames);
+    Close();
+    m_frames = std::move(frames);
+    m_gpuFailed = true;
+    Open();
+    for (const PacketPtr& packet : replay)
+    {
+        Submit(packet.get());
+    }
+}
+
+// Moves one frame from the decoder to the queue. Returns false when there is none.
+bool VideoDecoder::Receive()
+{
+    // An error concerns one damaged frame; the ones after it may be fine.
+    for (int attempt = 0; attempt < 64; ++attempt)
+    {
+        FramePtr frame = AllocateFrame();
+        const int result = avcodec_receive_frame(m_context.get(), frame.get());
+        if (result == 0)
+        {
+            m_consecutiveErrors = 0;
+            if (m_gpu && !m_gpuConfirmed)
+            {
+                m_gpuConfirmed = true;
+                m_replay.clear();
+            }
+            m_frames.push_back(std::move(frame));
+            return true;
+        }
+        if (result == AVERROR(EAGAIN) || result == AVERROR_EOF)
+        {
+            return false;
+        }
+        if (result == AVERROR(ENOMEM))
+        {
+            ThrowIfAvFailed(result);
+        }
+        ++m_consecutiveErrors;
+        if (m_gpuRejected)
+        {
+            return false;
+        }
+    }
+    return false;
+}
+
+const AVFrame* VideoDecoder::Front()
+{
+    if (m_frames.empty() && m_draining && !Receive())
+    {
+        // Everything is out. The decoder accepts input again after a flush.
+        Flush();
+    }
+    return m_frames.empty() ? nullptr : m_frames.front().get();
+}
+
+void VideoDecoder::Pop()
+{
+    if (!m_frames.empty())
+    {
+        m_frames.pop_front();
+    }
+}
+
+bool VideoDecoder::HasOutput()
+{
+    return Front() != nullptr;
+}
+
+} // namespace lc

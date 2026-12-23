@@ -1,0 +1,40 @@
+#format: frame checksums
+#version: 2
+#hash: MD5
+#software: Lavf62.0.102
+#tb 0: 1/30
+#media_type 0: video
+#codec_id 0: rawvideo
+#dimensions 0: 320x180
+#sar 0: 1/1
+#stream#, dts,        pts, duration,     size, hash
+0,          0,          0,        1,   172800, d381b69523e71c73360b2bdd1182f740
+0,          1,          1,        1,   172800, babf26f2ae6faa152cc9c3dc1bb899b7
+0,          2,          2,        1,   172800, 41872ea415f6ff2eabfce0c51fbc6ed2
+0,          3,          3,        1,   172800, 3a1df3020891392ddb1daeb84fe61ce3
+0,          4,          4,        1,   172800, a4f2cbba1ae37bea87f20bbab27e07d5
+0,          5,          5,        1,   172800, abdeb102df8bdd929eb92c693278dfd0
+0,          6,          6,        1,   172800, 677b4b65ca7ec797edb2ec3097756242
+0,          7,          7,        1,   172800, 76689dec7c902e989ffea124c4b86a4d
+0,          8,          8,        1,   172800, acff8ab9f13db84b894b1d874b56aec3
+0,          9,          9,        1,   172800, bb7f1c5b6f0bc0cbca9fe276e50161a3
+0,         10,         10,        1,   172800, da08d9e9d64532a2411ed9e64f612e97
+0,         11,         11,        1,   172800, 2f0bb8c8165b05645d3ee565115b71ea
+0,         12,         12,        1,   172800, 31ec971a9cf664ca73cedfef1f40a12a
+0,         13,         13,        1,   172800, 80e9ebc41f9a8224be50db9074ac116d
+0,         14,         14,        1,   172800, 5e2f2193dabef41a204fc0d284fe131f
+0,         15,         15,        1,   172800, ac41f77d2b4d333cab14e1df8291f207
+0,         16,         16,        1,   172800, a81a1150260b3f6b03509b5e9b9b92f0
+0,         17,         17,        1,   172800, 98de3d24d6b002cb28d4e1044be26201
+0,         18,         18,        1,   172800, aa56e638fd3d1a6033c48b44f37e061e
+0,         19,         19,        1,   172800, c482b241cfb3db9eb6311854dd9615d1
+0,         20,         20,        1,   172800, d15d6417195d535d5a3dbe47943ed4a6
+0,         21,         21,        1,   172800, 8918a6dd49f5ff07f5ac09e76a7a791a
+0,         22,         22,        1,   172800, 676fb07840895d83e818e342d51bbbf1
+0,         23,         23,        1,   172800, f7b9b6d79a6e872437661c38cf8c22c8
+0,         24,         24,        1,   172800, 0a565b2ab78c7fce5ace7e047ded7b8d
+0,         25,         25,        1,   172800, 081ca8f0d9e71adb6965b07e565c26a6
+0,         26,         26,        1,   172800, ebd7e12fcb5e98b012987ecec43945a1
+0,         27,         27,        1,   172800, c6df1219bbe4c7493a429a9272c8dad9
+0,         28,         28,        1,   172800, 51adb77c8a6eed8452b05853056d9458
+0,         29,         29,        1,   172800, 3f59592e2751c6b0539f25a0865b1d66

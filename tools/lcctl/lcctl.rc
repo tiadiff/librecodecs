@@ -1,0 +1,7 @@
+#include <windows.h>
+
+#include "resource.h"
+
+IDI_LIBRECODECS      ICON   "librecodecs.ico"
+IDR_PACKAGE_MANIFEST RCDATA "package/AppxManifest.xml"
+IDR_PACKAGE_LOGO     RCDATA "package/Logo.png"
