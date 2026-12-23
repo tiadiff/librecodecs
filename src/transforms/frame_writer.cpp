@@ -96,6 +96,15 @@ bool IsPlanar420(AVPixelFormat format, int depth) noexcept
     }
 }
 
+// What the textures of a format are for: everybody reads them, and the video processor writes some.
+UINT BindFlagsFor(ID3D11Device* device, DXGI_FORMAT format)
+{
+    constexpr UINT kTarget = D3D11_FORMAT_SUPPORT_RENDER_TARGET | D3D11_FORMAT_SUPPORT_VIDEO_PROCESSOR_OUTPUT;
+    UINT support = 0;
+    const bool isTarget = SUCCEEDED(device->CheckFormatSupport(format, &support)) && (support & kTarget) != 0;
+    return D3D11_BIND_SHADER_RESOURCE | (isTarget ? D3D11_BIND_RENDER_TARGET : 0);
+}
+
 struct PlaneLayout
 {
     uint8_t* planes[4] = {};
@@ -129,7 +138,32 @@ PlaneLayout LayOut(const OutputFormat& format, uint8_t* data, int pitch, int hei
 
 } // namespace
 
-std::vector<OutputFormat> OutputFormatsFor(AVPixelFormat decoded, bool textures)
+std::vector<DXGI_FORMAT> TextureFormatsOf(ID3D11Device* device)
+{
+    std::vector<DXGI_FORMAT> formats;
+    for (const OutputFormat& format : {kNv12, kP010, kYuy2, kY210, kRgb32, kArgb32})
+    {
+        // CheckFormatSupport() promises too much for some devices. Creating a texture shows the truth.
+        const D3D11_TEXTURE2D_DESC description{
+            .Width = 64,
+            .Height = 64,
+            .MipLevels = 1,
+            .ArraySize = 1,
+            .Format = format.dxgiFormat,
+            .SampleDesc = {1, 0},
+            .Usage = D3D11_USAGE_DEFAULT,
+            .BindFlags = BindFlagsFor(device, format.dxgiFormat),
+        };
+        wil::com_ptr<ID3D11Texture2D> texture;
+        if (SUCCEEDED(device->CreateTexture2D(&description, nullptr, texture.put())))
+        {
+            formats.push_back(format.dxgiFormat);
+        }
+    }
+    return formats;
+}
+
+std::vector<OutputFormat> OutputFormatsFor(AVPixelFormat decoded, std::span<const DXGI_FORMAT> textureFormats)
 {
     const AVPixFmtDescriptor* descriptor = av_pix_fmt_desc_get(decoded);
     std::vector<OutputFormat> formats;
@@ -158,12 +192,12 @@ std::vector<OutputFormat> OutputFormatsFor(AVPixelFormat decoded, bool textures)
         // The last two are for streams whose depth is not known in advance: a caller may want them already.
         formats = {kNv12, kYv12, kIyuv, kI420, kYuy2, kP010, kY210};
     }
-    if (textures)
+    if (!textureFormats.empty())
     {
         // Pictures with 4:2:0 chroma usually come from the GPU, which converts between NV12 and P010 only.
         const bool halfHeightChroma = descriptor && descriptor->log2_chroma_h == 1;
         std::erase_if(formats, [&](const OutputFormat& format) {
-            return format.dxgiFormat == DXGI_FORMAT_UNKNOWN ||
+            return std::ranges::find(textureFormats, format.dxgiFormat) == textureFormats.end() ||
                    (halfHeightChroma && format.dxgiFormat == DXGI_FORMAT_YUY2);
         });
     }
@@ -217,16 +251,7 @@ void FrameWriter::SetFormat(const OutputFormat& format, int width, int height, I
                 }
             }
         }
-        UINT support = 0;
-        THROW_IF_FAILED(m_device->CheckFormatSupport(format.dxgiFormat, &support));
-        if (support & D3D11_FORMAT_SUPPORT_SHADER_SAMPLE)
-        {
-            bindFlags |= D3D11_BIND_SHADER_RESOURCE;
-        }
-        if (support & (D3D11_FORMAT_SUPPORT_RENDER_TARGET | D3D11_FORMAT_SUPPORT_VIDEO_PROCESSOR_OUTPUT))
-        {
-            bindFlags |= D3D11_BIND_RENDER_TARGET;
-        }
+        bindFlags |= BindFlagsFor(m_device.get(), format.dxgiFormat);
         THROW_IF_FAILED(allocation->SetUINT32(MF_SA_D3D11_BINDFLAGS, bindFlags));
         THROW_IF_FAILED(allocation->SetUINT32(MF_SA_D3D11_USAGE, D3D11_USAGE_DEFAULT));
     }

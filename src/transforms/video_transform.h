@@ -82,6 +82,7 @@ private:
     wil::com_ptr<IMFDXGIDeviceManager> m_manager;
     HANDLE m_deviceHandle = nullptr;
     wil::com_ptr<ID3D11Device> m_device;
+    std::vector<DXGI_FORMAT> m_textureFormats; // of m_device
 };
 
 } // namespace lc

@@ -14,6 +14,8 @@ namespace lctest
 namespace
 {
 
+constexpr auto kFirstVideo = static_cast<DWORD>(MF_SOURCE_READER_FIRST_VIDEO_STREAM);
+
 struct VideoCase
 {
     const char* file;
@@ -67,9 +69,16 @@ TEST_P(VideoFile, MatchesIndependentDecoder)
     {
         GTEST_SKIP() << "the checksums come from a 64-bit program";
     }
-    const auto expected = ReadChecksums(test.file);
-    const Video video =
-        DecodeVideo(OpenReader(MediaPath(test.file), {.ourSource = test.ourSource}).get(), test.subtype);
+    auto expected = ReadChecksums(test.file);
+    const auto path = MediaPath(test.file);
+    if (path.extension() == ".ts")
+    {
+        // The TS source of most versions of Windows keeps the last frame of a file for itself.
+        const auto stream = ReadCompressed(OpenReader(path).get(), kFirstVideo);
+        ASSERT_GE(stream.samples.size() + 1, expected.size());
+        expected.resize(std::min(expected.size(), stream.samples.size()));
+    }
+    const Video video = DecodeVideo(OpenReader(path, {.ourSource = test.ourSource}).get(), test.subtype);
 
     ASSERT_EQ(video.pictures.size(), expected.size());
     for (size_t i = 0; i < expected.size(); ++i)
@@ -90,6 +99,10 @@ TEST_P(VideoFile, GpuMatchesCpu)
         GTEST_SKIP() << "no GPU with video support";
     }
     const VideoCase& test = GetParam();
+    if (!SupportsTextures(manager.get(), test.subtype))
+    {
+        GTEST_SKIP() << "the GPU does not know the format";
+    }
     const auto path = MediaPath(test.file);
     const Video cpu = DecodeVideo(OpenReader(path, {.ourSource = test.ourSource}).get(), test.subtype);
     const Video gpu = DecodeVideo(OpenReader(path, {.ourSource = test.ourSource, .deviceManager = manager.get()}).get(),

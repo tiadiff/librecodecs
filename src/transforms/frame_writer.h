@@ -15,9 +15,13 @@ struct OutputFormat
     DXGI_FORMAT dxgiFormat; // DXGI_FORMAT_UNKNOWN: only possible in system memory
 };
 
-// The formats a decoded picture can be delivered in, the best one first. The CPU can convert a picture to
-// all of them; one that was decoded on the GPU stays there.
-std::vector<OutputFormat> OutputFormatsFor(AVPixelFormat decoded, bool textures);
+// The formats a device can hold as textures. Old ones and those of virtual machines do not know all of them.
+std::vector<DXGI_FORMAT> TextureFormatsOf(ID3D11Device* device);
+
+// The formats a decoded picture can be delivered in, the best one first: as textures, which are limited to the
+// given formats, or in system memory if there are none. The CPU can convert a picture to all of them; one that
+// was decoded on the GPU stays there.
+std::vector<OutputFormat> OutputFormatsFor(AVPixelFormat decoded, std::span<const DXGI_FORMAT> textureFormats);
 
 class FrameWriter
 {

@@ -60,8 +60,8 @@ fs::path ProgramFolder(Scope scope)
     return fs::path(folder.get()) / L"LibreCodecs";
 }
 
-// Deletes a file. One that a program is using cannot be deleted but moved, so it goes to the folder for
-// temporary files, which Windows cleans up.
+// Deletes a file. One that a program is using, such as this one, cannot be deleted but moved, so it goes to the
+// folder for temporary files.
 void DeleteOrMoveAway(const fs::path& file)
 {
     std::error_code error;
@@ -72,11 +72,16 @@ void DeleteOrMoveAway(const fs::path& file)
     static int counter = 0;
     const std::wstring name =
         L"librecodecs-" + std::to_wstring(GetCurrentProcessId()) + L"-" + std::to_wstring(counter++) + L".old";
-    if (!MoveFileExW(file.c_str(), (fs::temp_directory_path() / name).c_str(), 0))
+    const fs::path away = fs::temp_directory_path() / name;
+    if (!MoveFileExW(file.c_str(), away.c_str(), 0))
     {
         // On another drive, for example. It stays until the next time.
         fwprintf(stderr, L"%ls is in use and could not be deleted.\n", file.c_str());
+        return;
     }
+    // Windows deletes it at the next start if an administrator asks for that. The files of a normal user can be
+    // deleted by that user, and are when Windows cleans up.
+    MoveFileExW(away.c_str(), nullptr, MOVEFILE_DELAY_UNTIL_REBOOT);
 }
 
 void DeleteFolderIfEmpty(const fs::path& folder)

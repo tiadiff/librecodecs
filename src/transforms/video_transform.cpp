@@ -146,7 +146,7 @@ void VideoTransform::EndStream()
 
 std::vector<OutputFormat> VideoTransform::AvailableFormats() const
 {
-    return OutputFormatsFor(m_announced.pixelFormat, m_device != nullptr);
+    return OutputFormatsFor(m_announced.pixelFormat, m_textureFormats);
 }
 
 wil::com_ptr<IMFMediaType> VideoTransform::CreateOutputType(const OutputFormat& format) const
@@ -292,8 +292,7 @@ bool VideoTransform::NeedsNewType(const PictureFormat& actual) const
     {
         return true;
     }
-    const bool textures = m_device != nullptr;
-    if (!SameSubtypes(OutputFormatsFor(actual.pixelFormat, textures), AvailableFormats()))
+    if (!SameSubtypes(OutputFormatsFor(actual.pixelFormat, m_textureFormats), AvailableFormats()))
     {
         return true;
     }
@@ -379,6 +378,12 @@ void VideoTransform::SetDeviceManager(IUnknown* unknown)
     CloseDevice();
     m_manager = std::move(manager);
     OpenDevice();
+    if (m_manager && !m_device)
+    {
+        CloseDevice();
+        m_manager.reset();
+        THROW_HR(MF_E_UNSUPPORTED_D3D_TYPE);
+    }
 }
 
 void VideoTransform::OpenDevice()
@@ -387,8 +392,15 @@ void VideoTransform::OpenDevice()
     {
         THROW_IF_FAILED(m_manager->OpenDeviceHandle(&m_deviceHandle));
         THROW_IF_FAILED(m_manager->GetVideoService(m_deviceHandle, IID_PPV_ARGS(&m_device)));
+        m_textureFormats = TextureFormatsOf(m_device.get());
+        if (std::ranges::find(m_textureFormats, DXGI_FORMAT_NV12) == m_textureFormats.end())
+        {
+            // Not made for video. The pictures go through system memory then.
+            m_textureFormats.clear();
+            m_device.reset();
+        }
     }
-    m_writer.SetDevice(m_manager.get(), m_device.get());
+    m_writer.SetDevice(m_device ? m_manager.get() : nullptr, m_device.get());
     if (m_decoder)
     {
         m_decoder->SetDevice(m_device.get());
@@ -407,6 +419,7 @@ void VideoTransform::CloseDevice() noexcept
     }
     m_deviceHandle = nullptr;
     m_device.reset();
+    m_textureFormats.clear();
 }
 
 void VideoTransform::FollowDeviceChange()

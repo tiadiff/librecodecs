@@ -243,11 +243,11 @@ wil::com_ptr<IMFByteStream> StreamFromMemory(std::span<const uint8_t> data)
     return stream;
 }
 
-wil::com_ptr<IMFDXGIDeviceManager> CreateDeviceManager()
+wil::com_ptr<IMFDXGIDeviceManager> CreateDeviceManager(D3D_FEATURE_LEVEL level)
 {
     wil::com_ptr<ID3D11Device> device;
-    if (FAILED(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, D3D11_CREATE_DEVICE_VIDEO_SUPPORT, nullptr,
-                                 0, D3D11_SDK_VERSION, device.put(), nullptr, nullptr)))
+    if (FAILED(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, D3D11_CREATE_DEVICE_VIDEO_SUPPORT, &level,
+                                 1, D3D11_SDK_VERSION, device.put(), nullptr, nullptr)))
     {
         return nullptr;
     }
@@ -257,6 +257,27 @@ wil::com_ptr<IMFDXGIDeviceManager> CreateDeviceManager()
     THROW_IF_FAILED(MFCreateDXGIDeviceManager(&token, &manager));
     THROW_IF_FAILED(manager->ResetDevice(device.get(), token));
     return manager;
+}
+
+bool SupportsTextures(IMFDXGIDeviceManager* manager, const GUID& subtype)
+{
+    HANDLE handle = nullptr;
+    THROW_IF_FAILED(manager->OpenDeviceHandle(&handle));
+    const auto close = wil::scope_exit([&] { manager->CloseDeviceHandle(handle); });
+    wil::com_ptr<ID3D11Device> device;
+    THROW_IF_FAILED(manager->GetVideoService(handle, IID_PPV_ARGS(&device)));
+    const D3D11_TEXTURE2D_DESC description{
+        .Width = 64,
+        .Height = 64,
+        .MipLevels = 1,
+        .ArraySize = 1,
+        .Format = MFMapDX9FormatToDXGIFormat(subtype.Data1),
+        .SampleDesc = {1, 0},
+        .Usage = D3D11_USAGE_DEFAULT,
+        .BindFlags = D3D11_BIND_SHADER_RESOURCE,
+    };
+    wil::com_ptr<ID3D11Texture2D> texture;
+    return SUCCEEDED(device->CreateTexture2D(&description, nullptr, texture.put()));
 }
 
 wil::com_ptr<IMFSourceReader> OpenReader(const std::filesystem::path& path, const ReaderOptions& options)

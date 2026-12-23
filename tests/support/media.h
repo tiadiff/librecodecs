@@ -35,8 +35,11 @@ wil::com_ptr<IMFByteStream> StreamFromMemory(std::span<const uint8_t> data);
 // Waits for the next event of a media source or one of its streams. Throws after 30 seconds.
 wil::com_ptr<IMFMediaEvent> NextEvent(IMFMediaEventGenerator* generator);
 
-// A device for GPU decoding, or null on a computer without one.
-wil::com_ptr<IMFDXGIDeviceManager> CreateDeviceManager();
+// A device for GPU decoding, or null on a computer without one. A low feature level makes it as limited as an old one.
+wil::com_ptr<IMFDXGIDeviceManager> CreateDeviceManager(D3D_FEATURE_LEVEL level = D3D_FEATURE_LEVEL_11_0);
+
+// Whether the device can hold pictures of a format.
+bool SupportsTextures(IMFDXGIDeviceManager* manager, const GUID& subtype);
 
 struct ReaderOptions
 {

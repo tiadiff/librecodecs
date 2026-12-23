@@ -99,8 +99,7 @@ TEST(VideoTransform, DescribesThePictures)
     EXPECT_EQ(height, 180u); // the headers know it, although the container says 184
 }
 
-// --- The flow of samples
-// ----------------------------------------------------------------------------------------------
+// --- The flow of samples -------------------------------------------------------------------------------------------
 
 TEST(VideoTransform, TakesInputOrGivesOutputButNeverRefusesBoth)
 {
@@ -239,8 +238,7 @@ TEST(VideoTransform, SkipsDamagedFrames)
     EXPECT_GE(runner.samples.size(), 20u);
 }
 
-// --- Settings
-// -----------------------------------------------------------------------------------------------------------
+// --- Settings ------------------------------------------------------------------------------------------------------
 
 TEST(VideoTransform, HasNoDelayWhenAsked)
 {
@@ -325,8 +323,58 @@ TEST(VideoTransform, WorksWithAndWithoutDevice)
     EXPECT_FALSE(buffer.try_query<IMFDXGIBuffer>());
 }
 
-// --- Formats of the pictures
-// -------------------------------------------------------------------------------------------
+TEST(VideoTransform, RefusesDevicesThatCannotHoldVideo)
+{
+    const auto manager = CreateDeviceManager(D3D_FEATURE_LEVEL_9_1);
+    if (!manager || SupportsTextures(manager.get(), MFVideoFormat_NV12))
+    {
+        GTEST_SKIP() << "this computer has no such device";
+    }
+    const auto transform = CreateVideoDecoder();
+    EXPECT_EQ(transform->ProcessMessage(MFT_MESSAGE_SET_D3D_MANAGER,
+                                        reinterpret_cast<ULONG_PTR>(static_cast<IUnknown*>(manager.get()))),
+              MF_E_UNSUPPORTED_D3D_TYPE);
+    // It is still good for pictures in system memory.
+    TransformRunner runner(transform, HevcStream().type.get(), MFVideoFormat_NV12);
+    for (const auto& sample : HevcStream().samples)
+    {
+        runner.Send(sample.get());
+    }
+    runner.Drain();
+    EXPECT_EQ(runner.samples.size(), 30u);
+}
+
+TEST(VideoTransform, OffersWhatTheDeviceCanHold)
+{
+    const auto manager = CreateDeviceManager(D3D_FEATURE_LEVEL_9_3);
+    if (!manager || !SupportsTextures(manager.get(), MFVideoFormat_NV12) ||
+        SupportsTextures(manager.get(), MFVideoFormat_P010))
+    {
+        GTEST_SKIP() << "this computer has no such device";
+    }
+    const auto stream = ReadCompressed(OpenReader(MediaPath("hevc-main10-hdr.mp4")).get(), kFirstVideo);
+    const auto transform = CreateVideoDecoder();
+    ASSERT_HRESULT_SUCCEEDED(transform->ProcessMessage(
+        MFT_MESSAGE_SET_D3D_MANAGER, reinterpret_cast<ULONG_PTR>(static_cast<IUnknown*>(manager.get()))));
+    // The video has 10 bits, but there is no texture for that.
+    TransformRunner runner(transform, stream.type.get());
+    wil::com_ptr<IMFMediaType> type;
+    ASSERT_HRESULT_SUCCEEDED(transform->GetOutputCurrentType(0, &type));
+    GUID subtype{};
+    ASSERT_HRESULT_SUCCEEDED(type->GetGUID(MF_MT_SUBTYPE, &subtype));
+    EXPECT_EQ(subtype, MFVideoFormat_NV12);
+    for (const auto& sample : stream.samples)
+    {
+        runner.Send(sample.get());
+    }
+    runner.Drain();
+    ASSERT_EQ(runner.samples.size(), 30u);
+    wil::com_ptr<IMFMediaBuffer> buffer;
+    ASSERT_HRESULT_SUCCEEDED(runner.samples.front()->GetBufferByIndex(0, &buffer));
+    EXPECT_TRUE(buffer.try_query<IMFDXGIBuffer>()) << "the picture is not on the GPU";
+}
+
+// --- Formats of the pictures ---------------------------------------------------------------------------------------
 
 struct FormatCase
 {
