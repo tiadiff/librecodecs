@@ -31,7 +31,8 @@ jobs:
 
       # FFmpeg takes most of the time and rarely changes.
       - name: Restore the dependencies
-        uses: actions/cache@v6
+        id: dependencies
+        uses: actions/cache/restore@v6
         with:
           path: .vcpkg-cache
           key: vcpkg-${{ matrix.image }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'ports/**', 'triplets/**') }}
@@ -43,6 +44,14 @@ jobs:
 
       - name: Build and test
         run: .\build.ps1 -Test
+
+      # Also when a test fails: the next attempt should not have to compile FFmpeg again.
+      - name: Keep the dependencies
+        if: ${{ !cancelled() && steps.dependencies.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: .vcpkg-cache
+          key: ${{ steps.dependencies.outputs.cache-primary-key }}
 
       # The way a user does it. Nothing may be left afterwards.
       - name: Install, decode, uninstall
