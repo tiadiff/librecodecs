@@ -1,0 +1,41 @@
+<#
+.SYNOPSIS
+    Puts the files of a release into the folder build\release.
+
+.DESCRIPTION
+    Takes the results of build.ps1, which has to run first. The workflow that publishes a version uses it.
+#>
+[CmdletBinding()]
+param()
+
+$ErrorActionPreference = 'Stop'
+$root = Split-Path $PSScriptRoot
+$version = (Get-Content "$root\vcpkg.json" -Raw | ConvertFrom-Json).version
+$release = "$root\build\release"
+Remove-Item $release -Recurse -Force -ErrorAction Ignore
+New-Item -ItemType Directory $release | Out-Null
+
+Compress-Archive "$root\dist\*" "$release\LibreCodecs-$version.zip"
+
+# Without them, a report about a crash only contains addresses.
+$symbols = "$root\build\symbols"
+Remove-Item $symbols -Recurse -Force -ErrorAction Ignore
+New-Item -ItemType Directory "$symbols\x86" | Out-Null
+Copy-Item "$root\build\x64\bin\librecodecs.pdb", "$root\build\x64\bin\lcctl.pdb" $symbols
+Copy-Item "$root\build\x86\bin\librecodecs.pdb" "$symbols\x86"
+Compress-Archive "$symbols\*" "$release\LibreCodecs-$version-symbols.zip"
+
+# The LGPL wants the source code of FFmpeg in the same place as the programs. This is what vcpkg has compiled.
+Copy-Item "$root\build\downloads\FFmpeg-FFmpeg-n*.tar.gz" $release
+if (-not (Test-Path "$release\*.tar.gz")) { throw 'The source code of FFmpeg is not in build\downloads.' }
+
+$section = "(?ms)^## \[$([regex]::Escape($version))\][^\n]*\n(.*?)(?=^## |^\[|\z)"
+if ((Get-Content "$root\CHANGELOG.md" -Raw) -notmatch $section) { throw "CHANGELOG.md does not know $version." }
+# A release shows every line break, so there must be none within a sentence.
+$changes = $Matches[1].Trim() -replace '\r?\n +', ' '
+$installation = "Download **LibreCodecs-$version.zip**, extract it and start ``install.cmd``. " +
+    'The [README](https://github.com/tiadiff/librecodecs#installation) says what to expect. ' +
+    'The symbols are only useful for debuggers, and the licence of FFmpeg asks for its source code.'
+Set-Content "$release\notes.md" "$changes`n`n### Installation`n`n$installation"
+
+Get-ChildItem $release | Select-Object Name, Length

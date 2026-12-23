@@ -11,9 +11,23 @@ L'elenco dei formati, i dettagli e le prestazioni misurate sono nel [README in i
 
 ## Installazione
 
-Non esiste ancora un pacchetto pronto da scaricare, quindi va prima compilato. Servono Git e
-[Visual Studio](https://visualstudio.microsoft.com) 2022 o successivo con *Sviluppo di applicazioni desktop con
-C++*. In PowerShell, in una cartella senza spazi nel percorso:
+1. Scarica `LibreCodecs-….zip` dall'[ultima versione](https://github.com/tiadiff/librecodecs/releases/latest).
+2. Estrai l'archivio e avvia `install.cmd` nella nuova cartella.
+3. Riavvia i programmi che devono usare i nuovi formati.
+
+LibreCodecs non è firmato, perciò Windows chiede se vuoi davvero avviarlo: scegli *Esegui*, oppure *Ulteriori
+informazioni* e poi *Esegui comunque*. Non lo chiede se prima di estrarre l'archivio spunti *Annulla blocco* nelle sue
+proprietà. Il *Controllo intelligente delle app*, dove è attivo, blocca i programmi non firmati senza chiedere.
+
+Servono Windows 11 a 64 bit, oppure Windows 10 dalla versione 1809, e un processore Intel o AMD. I test girano su
+Windows 11 e su Windows Server 2022 e 2025: chi lo prova su Windows 10 ci faccia sapere com'è andata.
+
+Per rimuovere LibreCodecs usa *Impostazioni > App*: non lascia tracce.
+
+### Compilarlo da sé
+
+Servono Git e [Visual Studio](https://visualstudio.microsoft.com) 2022 o successivo con *Sviluppo di applicazioni
+desktop con C++*. In PowerShell, in una cartella senza spazi nel percorso:
 
 ```powershell
 git clone https://github.com/tiadiff/librecodecs
@@ -23,9 +37,6 @@ cd librecodecs
 ```
 
 Senza `--all-users` non serve un amministratore, ma nei programmi avviati come amministratore non funziona nulla.
-
-Poi riavvia i programmi che devono usare i nuovi formati. Per rimuovere LibreCodecs usa *Impostazioni > App*
-oppure `lcctl uninstall`: non lascia tracce.
 
 ## Buono a sapersi
 
@@ -37,23 +48,31 @@ attiva. Senza, tutto il resto funziona comunque.
 decoder di LibreCodecs al posto di quelli a pagamento dello Store. Quelle estensioni ignorano la trasparenza: se ti
 serve, disinstallale da *Impostazioni > App* e le immagini le aprirà LibreCodecs da solo.
 
-**Gli altri utenti del computer** possono usare i decoder dopo un'installazione con `--all-users`. Per le app dello
-Store e le immagini ognuno deve eseguire una volta `lcctl install`: Windows le gestisce separatamente per ogni utente.
+**Gli altri utenti del computer** possono usare i decoder dopo un'installazione con `install.cmd` o `--all-users`. Per
+le app dello Store e le immagini ognuno deve eseguire una volta `lcctl install` nella cartella
+`C:\Program Files\LibreCodecs`: Windows le gestisce separatamente per ogni utente.
 
 ## Cosa non funziona
 
-- Le app dello Store accettano decoder altrui, ma non chi apre i file al posto di Windows. Perciò `.flv`, `.mxf`, `.ogv`,
-  `.rm` e gli altri file che Windows non sa aprire funzionano solo nei programmi desktop, non nel lettore multimediale
-  di Windows 11.
-- L'H.264 resta al decoder di Windows, che rifiuta i 10 bit e il 4:2:2.
-- Windows apre da sé i file `.mkv` e nasconde i flussi di cui non conosce il nome, come FFV1.
+- Le app dello Store accettano decoder altrui, ma non chi apre i file al posto di Windows. Perciò `.flv`, `.mxf`,
+  `.ogv`, `.rm` e gli altri file che Windows non sa aprire funzionano solo nei programmi desktop, non nel lettore
+  multimediale di Windows 11.
+- Nei file che Windows apre da sé, l'H.264 resta al suo decoder, che non sa decodificare i 10 bit e il 4:2:2. Lo
+  stesso vale per l'MPEG-2 4:2:2 se è installata l'estensione MPEG-2 di Microsoft. Nei file aperti da LibreCodecs,
+  come `.mxf`, funzionano entrambi.
+- Windows apre da sé i file `.mkv` e nasconde i flussi di cui non conosce il nome, come FFV1 e WavPack.
 - I colori di Dolby Vision profilo 5 sono sbagliati, perché i suoi metadati non vengono usati.
 - I contenuti protetti, come i Blu-ray e lo streaming, non si possono decodificare.
 - LibreCodecs legge e basta: non salva e non converte.
+
+## Guide tecniche
+
+[Architettura](docs/README.md), [lettura e uscita video](src/README.md), [strumenti e distribuzione](tools/README.md) e
+[test](tests/README.md), con i [campioni](tests/media/README.md) che usano.
 
 ## Licenza
 
 [MIT](LICENSE). Contiene FFmpeg (LGPL 2.1 o successiva) e altro software elencato in
 [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). In alcuni Paesi certi formati, soprattutto HEVC e VVC, sono
-coperti da brevetti: questo repository contiene solo codice sorgente. Chi distribuisce programmi compilati deve
-verificare se gli serve una licenza.
+coperti da brevetti. LibreCodecs non comprende licenze su questi brevetti, né con il codice sorgente né con i programmi
+già compilati: chi li ridistribuisce o li usa in un prodotto deve verificare se gli serve una licenza.

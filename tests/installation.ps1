@@ -1,0 +1,50 @@
+<#
+.SYNOPSIS
+    Installs LibreCodecs the way a user does, decodes a few files and removes it again.
+
+.DESCRIPTION
+    For the computers that build the project: it needs an administrator, and afterwards LibreCodecs is not
+    installed any more. Nothing else may be left either.
+
+.EXAMPLE
+    .\tests\installation.ps1 dist
+#>
+[CmdletBinding()]
+param(
+    # What build.ps1 has made, or an extracted release.
+    [Parameter(Mandatory)][string]$Folder
+)
+
+$ErrorActionPreference = 'Stop'
+
+function Assert-Success([string]$step) {
+    if ($LASTEXITCODE -ne 0) { throw "$step failed with exit code $LASTEXITCODE." }
+}
+
+$programFolder = Join-Path $env:ProgramFiles 'LibreCodecs'
+$tool = Join-Path $programFolder 'lcctl.exe'
+$listEntry = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\LibreCodecs'
+
+# The input is the key that install.cmd waits for in the end.
+'' | & (Join-Path (Resolve-Path $Folder) 'install.cmd')
+Assert-Success 'The installation'
+$command = (Get-ItemProperty $listEntry).UninstallString
+if ($command -ne "`"$tool`" uninstall --all-users") { throw "The settings of Windows would run: $command" }
+
+& $tool version
+& $tool status
+Assert-Success 'lcctl status'
+foreach ($file in 'hevc-main.mp4', 'av1-main.mkv', 'mpeg2.mpg', 'movie-flv.flv', 'dts-51.dts') {
+    & $tool probe (Join-Path $PSScriptRoot "media\$file")
+    Assert-Success "Decoding $file"
+}
+
+& $tool uninstall --all-users
+Assert-Success 'The removal'
+$left = @(
+    Get-Item $programFolder, $listEntry -ErrorAction Ignore
+    Get-ChildItem 'HKLM:\SOFTWARE\Classes\CLSID', 'HKLM:\SOFTWARE\Classes\WOW6432Node\CLSID' -ErrorAction Ignore |
+        Where-Object { $_.GetValue('') -like 'LibreCodecs*' }
+)
+if ($left) { throw "Still there: $($left -join ', ')" }
+Write-Host 'Nothing is left.'

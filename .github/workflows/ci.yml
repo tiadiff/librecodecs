@@ -53,21 +53,8 @@ jobs:
           path: .vcpkg-cache
           key: ${{ steps.dependencies.outputs.cache-primary-key }}
 
-      # The way a user does it. Nothing may be left afterwards.
       - name: Install, decode, uninstall
-        run: |
-          $PSNativeCommandUseErrorActionPreference = $true
-          $tool = '.\dist\lcctl.exe'
-          & $tool version
-          & $tool install --all-users
-          & $tool status
-          foreach ($file in 'hevc-main.mp4', 'av1-main.mkv', 'mpeg2.mpg', 'movie-flv.flv', 'dts-51.dts') {
-              & $tool probe "tests\media\$file"
-          }
-          & $tool uninstall --all-users
-          if (Test-Path "$env:ProgramFiles\LibreCodecs") { throw 'The program folder is still there.' }
-          $left = Get-ChildItem HKLM:\SOFTWARE\Classes\CLSID -ErrorAction Ignore | Where-Object { $_.GetValue('') -like 'LibreCodecs*' }
-          if ($left) { throw "Still registered: $left" }
+        run: .\tests\installation.ps1 dist
 
   format:
     name: Formatting

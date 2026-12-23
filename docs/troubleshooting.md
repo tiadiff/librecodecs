@@ -18,6 +18,10 @@ the installation.
 
 ## Typical cases
 
+**Windows does not start `install.cmd` or `lcctl.exe`.** They are not signed. In the dialog *Windows protected your PC*,
+the button *Run anyway* appears after a click on *More info*. *Smart App Control* offers no such button: LibreCodecs only
+works where it is off.
+
 **A program does not notice LibreCodecs.** Close it completely and start it again. Some programs, like web browsers
 and VLC, bring their own decoders and never ask Windows.
 

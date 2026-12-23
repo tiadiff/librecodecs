@@ -118,7 +118,8 @@ try {
     $dist = Join-Path $root 'dist'
     Remove-Item $dist -Recurse -Force -ErrorAction Ignore
     New-Item -ItemType Directory $dist | Out-Null
-    Copy-Item 'build\x64\bin\librecodecs.dll', 'build\x64\bin\lcctl.exe', 'THIRD-PARTY-NOTICES.txt' $dist
+    Copy-Item 'build\x64\bin\librecodecs.dll', 'build\x64\bin\lcctl.exe' $dist
+    Copy-Item 'tools\install.cmd', 'THIRD-PARTY-NOTICES.txt' $dist
     Copy-Item 'LICENSE' "$dist\LICENSE.txt"
     if (-not $SkipX86) {
         New-Item -ItemType Directory "$dist\x86" | Out-Null

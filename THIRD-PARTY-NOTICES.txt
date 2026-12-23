@@ -14,7 +14,8 @@ follows. None of the parts that are under the GPL are compiled in.
 LibreCodecs links FFmpeg statically. The LGPL gives you the right to replace it with a version you have
 modified. Everything that takes is in the source repository of LibreCodecs: the exact version, its
 configuration and the only change made to it are in ports/ffmpeg-decoders. Change them, or point the
-port to your own FFmpeg, and build as described in the README.
+port to your own FFmpeg, and build as described in the README. The source code of FFmpeg is attached to
+every release.
 https://github.com/tiadiff/librecodecs
 
                   GNU LESSER GENERAL PUBLIC LICENSE

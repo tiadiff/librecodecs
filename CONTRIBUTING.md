@@ -32,8 +32,8 @@ FFmpeg cannot be built in a folder with spaces in its path.
 ## Rules for the code
 
 - C++20 without extensions, formatted with the `.clang-format` in this repository, no warnings at `/W4`.
-- COM interfaces are held by `wil::com_ptr`, FFmpeg objects by the types in `src/common/ffmpeg.h`. Nothing is released by
-  hand.
+- COM interfaces are held by `wil::com_ptr`, FFmpeg objects by the types in `src/common/ffmpeg.h`. Nothing is released
+  by hand.
 - Inside, errors are exceptions. No exception may leave a COM method: use `try`/`CATCH_RETURN()`.
 - Data from files is not to be trusted. Check sizes before using them.
 - The library must not print, write files, change the state of the process or start anything when it is loaded.
@@ -57,3 +57,12 @@ Tests for the graphics card are skipped when there is none. All samples are synt
 others.
 
 By contributing you agree that your work is published under the [MIT License](LICENSE).
+
+## Publishing a version
+
+1. Set the version in `vcpkg.json`, and give the changes in `CHANGELOG.md` a heading with the version and the date.
+2. When the tests of `main` have passed, push a tag: `git tag v1.2.3`, then `git push origin v1.2.3`.
+
+The [release workflow](.github/workflows/release.yml) builds the tag from the sources alone, tests it, installs and
+removes what is in the archive, and publishes it together with the source code of FFmpeg. Started by hand, it does
+everything but the publication.

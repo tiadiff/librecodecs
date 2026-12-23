@@ -1,0 +1,78 @@
+name: Release
+
+# Builds a version from its tag and publishes it. Started by hand, it does everything but the publication.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build
+    runs-on: windows-2025
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Compare the tag with the version
+        if: github.ref_type == 'tag'
+        run: |
+          $version = (Get-Content vcpkg.json -Raw | ConvertFrom-Json).version
+          if ($env:GITHUB_REF_NAME -ne "v$version") { throw "The version in vcpkg.json is $version." }
+          if (-not (Select-String "^## \[$version\] - " CHANGELOG.md)) { throw "CHANGELOG.md does not have it." }
+
+      # Windows Server does not have it by default.
+      - name: Install Media Foundation
+        run: Install-WindowsFeature Server-Media-Foundation
+
+      # Without the cache of the other workflow, so that everything comes from the sources.
+      - name: Build and test
+        run: .\build.ps1 -Test
+
+      - name: Put the files together
+        run: .\tools\package.ps1
+
+      # From the archive, as users do it.
+      - name: Install, decode, uninstall
+        run: |
+          Get-ChildItem build\release\LibreCodecs-*.zip -Exclude *-symbols.zip | Expand-Archive -DestinationPath build\package
+          .\tests\installation.ps1 build\package
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: build/release
+          if-no-files-found: error
+
+  publish:
+    name: Publish
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    # Only this job may change something, and it does not run anything that was downloaded.
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+
+      # Proves that the files were built here: gh attestation verify <file> --repo tiadiff/librecodecs
+      - uses: actions/attest@v4
+        with:
+          subject-path: LibreCodecs-*.zip
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" *.zip *.tar.gz
+          --repo "$GITHUB_REPOSITORY"
+          --verify-tag
+          --title "LibreCodecs ${GITHUB_REF_NAME#v}"
+          --notes-file notes.md
