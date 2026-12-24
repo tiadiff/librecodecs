@@ -2,6 +2,7 @@
 
 #include "source/demuxer.h"
 #include "common/log.h"
+#include "source/language.h"
 #include "source/stream_type.h"
 
 namespace lc
@@ -49,6 +50,10 @@ Demuxer::Demuxer(std::unique_ptr<InputStream> input, const wchar_t* url)
         AddTrack(*context->streams[i]);
     }
     THROW_HR_IF_MSG(MF_E_UNSUPPORTED_BYTESTREAM_TYPE, m_tracks.empty(), "no stream that can be played");
+    for (unsigned i = 0; i < context->nb_streams; ++i)
+    {
+        AddSubtitles(*context->streams[i]);
+    }
 
     if (context->duration != AV_NOPTS_VALUE && context->duration > 0)
     {
@@ -58,7 +63,8 @@ Demuxer::Demuxer(std::unique_ptr<InputStream> input, const wchar_t* url)
     {
         m_startTime = av_rescale_q(context->start_time, AV_TIME_BASE_Q, kTimeBase);
     }
-    Log(LogLevel::Info, "opened a %s file with %zu streams", context->iformat->name, m_tracks.size());
+    Log(LogLevel::Info, "opened a %s file with %zu streams and %zu subtitles", context->iformat->name, m_streams.size(),
+        m_subtitles.size());
 }
 
 void Demuxer::AddTrack(AVStream& stream)
@@ -83,9 +89,33 @@ void Demuxer::AddTrack(AVStream& stream)
     m_streams.push_back({
         .kind = kind == AVMEDIA_TYPE_VIDEO ? MediaKind::Video : MediaKind::Audio,
         .type = std::move(type),
-        .language = TagOf(stream, "language"),
+        .language = LanguageTag(TagOf(stream, "language")),
         .title = TagOf(stream, "title"),
         .isDefault = (stream.disposition & AV_DISPOSITION_DEFAULT) != 0,
+    });
+    m_tracks.push_back(std::move(track));
+}
+
+void Demuxer::AddSubtitles(AVStream& stream)
+{
+    const bool isForPrograms = (stream.disposition & AV_DISPOSITION_METADATA) != 0;
+    if (stream.codecpar->codec_type != AVMEDIA_TYPE_SUBTITLE || isForPrograms)
+    {
+        return;
+    }
+    Track track;
+    track.index = stream.index;
+    track.subtitles = SubtitleConverter::Create(*stream.codecpar);
+    if (!track.subtitles)
+    {
+        Log(LogLevel::Info, "skipping subtitles with the codec %s", avcodec_get_name(stream.codecpar->codec_id));
+        return;
+    }
+    m_subtitles.push_back({
+        .format = track.subtitles->Format(),
+        .header = track.subtitles->Header(),
+        .language = LanguageTag(TagOf(stream, "language")),
+        .title = TagOf(stream, "title"),
     });
     m_tracks.push_back(std::move(track));
 }
@@ -109,7 +139,7 @@ void Demuxer::Select(size_t stream, bool selected)
 std::optional<size_t> Demuxer::Guide() const
 {
     std::optional<size_t> guide;
-    for (size_t i = 0; i < m_tracks.size(); ++i)
+    for (size_t i = 0; i < m_streams.size(); ++i)
     {
         if (m_context->streams[m_tracks[i].index]->discard == AVDISCARD_ALL)
         {
@@ -127,7 +157,7 @@ std::optional<size_t> Demuxer::Guide() const
     return guide;
 }
 
-void Demuxer::Seek(int64_t position)
+void Demuxer::Seek(int64_t position, std::span<const size_t> watchedSubtitles)
 {
     const std::optional<size_t> guide = Guide();
     if (!guide)
@@ -135,8 +165,89 @@ void Demuxer::Seek(int64_t position)
         return;
     }
     position = std::clamp<int64_t>(position, 0, m_duration);
+    SeekWith(*guide, position);
+
+    const std::vector<Place> places = FindEarlierSubtitles(watchedSubtitles, position);
+    if (places.empty())
+    {
+        return;
+    }
+    const auto isFrame = [&](const Unit& unit) { return unit.stream < m_streams.size(); };
+    const auto first = std::ranges::find_if(m_readAhead, isFrame);
+    const int64_t end = first != m_readAhead.end() ? first->packet->pos : INT64_MAX;
+    std::vector<Unit> subtitles;
+    for (const Place& place : places)
+    {
+        if (std::optional<Unit> subtitle = ReadSubtitle(place, end))
+        {
+            subtitles.push_back(std::move(*subtitle));
+        }
+    }
+    SeekWith(*guide, position);
+    m_readAhead.insert(m_readAhead.begin(), std::make_move_iterator(subtitles.begin()),
+                       std::make_move_iterator(subtitles.end()));
+}
+
+// Where the last subtitles before the position are, unless they were found together with the frames. The index of a
+// Matroska file knows that. In MP4 files every stream has an index of its own, so FFmpeg goes to the right place in
+// each.
+std::vector<Demuxer::Place> Demuxer::FindEarlierSubtitles(std::span<const size_t> streams, int64_t position) const
+{
+    constexpr int64_t kLongest = 60 * kTicksPerSecond; // that somebody needs to read one
+    std::vector<Place> places;
+    if (!std::string_view(FormatName()).starts_with("matroska"))
+    {
+        return places;
+    }
+    for (const size_t index : streams)
+    {
+        AVStream& stream = *m_context->streams[m_tracks.at(index).index];
+        const int64_t target = av_rescale_q(position + m_startTime, kTimeBase, stream.time_base);
+        const AVIndexEntry* entry =
+            avformat_index_get_entry_from_timestamp(&stream, target, AVSEEK_FLAG_BACKWARD | AVSEEK_FLAG_ANY);
+        if (!entry)
+        {
+            continue;
+        }
+        const int64_t time = av_rescale_q(entry->timestamp, stream.time_base, kTimeBase) - m_startTime;
+        const bool isKnown = std::ranges::any_of(
+            m_readAhead, [&](const Unit& unit) { return unit.stream == index && unit.packet->pts == time; });
+        if (!isKnown && position - time < kLongest)
+        {
+            places.push_back({index, entry->timestamp});
+        }
+    }
+    return places;
+}
+
+// The subtitle at a place, if it is before the given position in the file.
+std::optional<Demuxer::Unit> Demuxer::ReadSubtitle(const Place& place, int64_t end)
+{
+    const int index = m_tracks[place.stream].index;
+    if (av_seek_frame(m_context.get(), index, place.timestamp, AVSEEK_FLAG_BACKWARD) < 0)
+    {
+        return std::nullopt;
+    }
+    Forget();
+    const int64_t time = av_rescale_q(place.timestamp, m_context->streams[index]->time_base, kTimeBase) - m_startTime;
+    while (std::optional<Unit> unit = ReadUnit())
+    {
+        if (unit->packet->pos >= end)
+        {
+            break;
+        }
+        if (unit->stream == place.stream && unit->packet->pts == time)
+        {
+            return unit;
+        }
+    }
+    return std::nullopt;
+}
+
+void Demuxer::SeekWith(size_t guide, int64_t position)
+{
     // Sound often starts before zero, with something that only prepares the decoder.
-    const int64_t beginning = std::min<int64_t>(m_tracks[*guide].firstTime.value_or(0), 0);
+    const int64_t beginning = std::min<int64_t>(m_tracks[guide].firstTime.value_or(0), 0);
 
     // Broadcast formats have no index: in them FFmpeg finds the time, but not the key frame before it.
     // Then it takes some attempts further back. They also help at the very end, where the index of some
@@ -147,8 +258,8 @@ void Demuxer::Seek(int64_t position)
     {
         const int64_t start = position - milliseconds * kTicksPerSecond / 1000;
         const bool isBeginning = start <= 0;
-        moved = MoveTo(*guide, isBeginning ? beginning : start);
-        if (moved && FindStart(*guide, position))
+        moved = MoveTo(guide, isBeginning ? beginning : start);
+        if (moved && FindStart(guide, position))
         {
             return;
         }
@@ -161,7 +272,7 @@ void Demuxer::Seek(int64_t position)
     if (!moved)
     {
         // FFmpeg cannot find a time in every format, above all not in old ones for sound and in bare streams.
-        SkipTo(*guide, position);
+        SkipTo(guide, position);
     }
 }
 
@@ -187,11 +298,15 @@ void Demuxer::Forget()
 {
     m_endReached = false;
     m_readAhead.clear();
-    for (const Track& track : m_tracks)
+    for (Track& track : m_tracks)
     {
         if (track.filter)
         {
             av_bsf_flush(track.filter.get());
+        }
+        if (track.subtitles)
+        {
+            track.subtitles->Flush();
         }
     }
 }
@@ -330,6 +445,15 @@ std::optional<Demuxer::Unit> Demuxer::ReadUnit()
             }
         }
         ConvertTimes(*packet, stream);
+        if (track->subtitles)
+        {
+            packet = track->subtitles->Convert(std::move(packet));
+            if (!packet)
+            {
+                packet = AllocatePacket();
+                continue;
+            }
+        }
         if (m_isAtBeginning && !track->firstTime && TimeOf(*packet) != AV_NOPTS_VALUE)
         {
             track->firstTime = TimeOf(*packet);

@@ -10,7 +10,10 @@ add_executable(lc_tests
     setup_test.cpp
     source_test.cpp
     store_app_test.cpp
+    subtitle_test.cpp
     transform_test.cpp
+    support/app_player.cpp
+    support/app_player.h
     support/media.cpp
     support/media.h
     support/player.cpp
@@ -24,7 +27,7 @@ target_compile_definitions(lc_tests PRIVATE
 )
 target_link_libraries(lc_tests PRIVATE
     lc_core GTest::gtest GTest::gtest_main
-    bcrypt d3d11 dxgi mf mfplat mfreadwrite mfuuid shlwapi windowscodecs
+    bcrypt d3d11 dxgi mf mfplat mfreadwrite mfuuid runtimeobject shlwapi windowscodecs
 )
 add_dependencies(lc_tests librecodecs)
 

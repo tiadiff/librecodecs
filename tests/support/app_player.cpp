@@ -1,0 +1,171 @@
+#include "pch.h"
+
+#include "support/app_player.h"
+#include "common/guids.h"
+#include "support/media.h"
+
+#include <wil/cppwinrt.h>
+#include <wil/registry.h>
+#include <winrt/Windows.Foundation.Collections.h>
+#include <winrt/Windows.Foundation.h>
+#include <winrt/Windows.Media.Core.h>
+#include <winrt/Windows.Media.Playback.h>
+#include <winrt/Windows.Storage.h>
+
+#include <map>
+
+namespace lctest
+{
+namespace
+{
+
+using winrt::Windows::Foundation::TimeSpan;
+using winrt::Windows::Media::Core::IMediaCue;
+using winrt::Windows::Media::Core::MediaSource;
+using winrt::Windows::Media::Core::TimedMetadataTrack;
+using winrt::Windows::Media::Core::TimedTextCue;
+using winrt::Windows::Media::Playback::MediaPlaybackItem;
+using winrt::Windows::Media::Playback::MediaPlayer;
+using winrt::Windows::Media::Playback::MediaPlayerFailedEventArgs;
+using winrt::Windows::Media::Playback::TimedMetadataTrackPresentationMode;
+using winrt::Windows::Storage::StorageFile;
+
+double Seconds(TimeSpan time)
+{
+    return std::chrono::duration<double>(time).count();
+}
+
+std::wstring TextOf(const IMediaCue& cue)
+{
+    std::wstring text;
+    if (const auto lines = cue.try_as<TimedTextCue>())
+    {
+        for (const auto& line : lines.Lines())
+        {
+            text += text.empty() ? L"" : L"\n";
+            text += line.Text();
+        }
+    }
+    return text;
+}
+
+// Makes the source for a type of file ours, in this process only: whoever asks for the one of Windows gets ours.
+class SourceReplacement
+{
+public:
+    explicit SourceReplacement(const std::wstring& extension)
+    {
+        // On a computer with LibreCodecs, that comes first. It has to be this one too.
+        Register(lc::CLSID_ByteStreamHandler, lc::CLSID_ByteStreamHandler);
+        Register(lc::CLSID_RescueHandler, lc::CLSID_ByteStreamHandler);
+        const std::wstring key = L"SOFTWARE\\Microsoft\\Windows Media Foundation\\ByteStreamHandlers\\" + extension;
+        wil::unique_hkey handlers;
+        THROW_IF_WIN32_ERROR(RegOpenKeyExW(HKEY_LOCAL_MACHINE, key.c_str(), 0, KEY_READ, &handlers));
+        for (const auto& value : wil::make_range(wil::reg::value_iterator(handlers.get()), wil::reg::value_iterator()))
+        {
+            GUID clsid{};
+            if (SUCCEEDED(CLSIDFromString(value.name.c_str(), &clsid)))
+            {
+                Register(clsid, lc::CLSID_ByteStreamHandler);
+            }
+        }
+    }
+    ~SourceReplacement()
+    {
+        for (const DWORD cookie : m_cookies)
+        {
+            CoRevokeClassObject(cookie);
+        }
+    }
+    SourceReplacement(const SourceReplacement&) = delete;
+    SourceReplacement& operator=(const SourceReplacement&) = delete;
+
+private:
+    void Register(const GUID& name, const GUID& component)
+    {
+        DWORD cookie = 0;
+        THROW_IF_FAILED(CoRegisterClassObject(name, GetFactory(component).get(), CLSCTX_INPROC_SERVER,
+                                              REGCLS_MULTIPLEUSE, &cookie));
+        m_cookies.push_back(cookie);
+    }
+
+    std::vector<DWORD> m_cookies;
+};
+
+} // namespace
+
+bool HasAppPlayer()
+try
+{
+    MediaPlayer().Close();
+    return true;
+}
+catch (const winrt::hresult_error&)
+{
+    return false;
+}
+
+AppPlayback PlayInApp(const std::filesystem::path& path, bool ourSource, std::optional<std::pair<double, double>> jump)
+{
+    const auto replacement = ourSource ? std::make_unique<SourceReplacement>(path.extension().wstring()) : nullptr;
+    const std::wstring name = std::filesystem::canonical(path).wstring();
+    const MediaPlaybackItem item(MediaSource::CreateFromStorageFile(StorageFile::GetFileFromPathAsync(name).get()));
+
+    const MediaPlayer player;
+    const auto close = wil::scope_exit([&] { player.Close(); });
+    player.IsMuted(true);
+
+    struct State
+    {
+        wil::critical_section lock;
+        AppPlayback playback;
+        wil::unique_event opened{wil::EventOptions::ManualReset};
+        wil::unique_event done{wil::EventOptions::ManualReset};
+
+        void Finish(HRESULT result)
+        {
+            playback.result = result;
+            opened.SetEvent();
+            done.SetEvent();
+        }
+    };
+    const auto state = std::make_shared<State>(); // events may still come when everything is over
+    player.MediaOpened([state](const auto&, const auto&) { state->opened.SetEvent(); });
+    player.MediaEnded([state](const auto&, const auto&) { state->Finish(S_OK); });
+    player.MediaFailed([state](const auto&, const MediaPlayerFailedEventArgs& failure) {
+        state->Finish(FAILED(failure.ExtendedErrorCode()) ? static_cast<HRESULT>(failure.ExtendedErrorCode()) : E_FAIL);
+    });
+    player.Source(item);
+    THROW_HR_IF(HRESULT_FROM_WIN32(ERROR_TIMEOUT), !state->opened.wait(30'000));
+
+    const auto tracks = item.TimedMetadataTracks();
+    const auto session = player.PlaybackSession();
+    for (uint32_t i = 0; i < tracks.Size(); ++i)
+    {
+        const TimedMetadataTrack track = tracks.GetAt(i);
+        state->playback.languages.emplace_back(track.Language());
+        track.CueEntered([state, session, i](const auto&, const auto& event) {
+            const IMediaCue cue = event.Cue();
+            const auto guard = state->lock.lock();
+            state->playback.subtitles.push_back(
+                {i, TextOf(cue), Seconds(cue.StartTime()), Seconds(session.Position())});
+        });
+        tracks.SetPresentationMode(i, TimedMetadataTrackPresentationMode::ApplicationPresented);
+    }
+    player.Play();
+    if (jump)
+    {
+        const auto position = std::chrono::duration<double>(jump->first);
+        for (int i = 0; i < 1000 && session.Position() < std::chrono::duration_cast<TimeSpan>(position); ++i)
+        {
+            Sleep(10);
+        }
+        session.Position(std::chrono::duration_cast<TimeSpan>(std::chrono::duration<double>(jump->second)));
+    }
+    THROW_HR_IF(HRESULT_FROM_WIN32(ERROR_TIMEOUT), !state->done.wait(30'000));
+    player.Source(nullptr);
+    const auto guard = state->lock.lock();
+    return state->playback;
+}
+
+} // namespace lctest

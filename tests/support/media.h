@@ -27,6 +27,9 @@ wil::com_ptr<T> CreateComponent(const GUID& clsid)
     return CreateComponent(clsid).query<T>();
 }
 
+// What Windows asks a library for when somebody wants one of its components.
+wil::com_ptr<IClassFactory> GetFactory(const GUID& clsid);
+
 // Opens a file with the media source of LibreCodecs, or asks whether it would come to the rescue of Windows.
 HRESULT OpenWithOurSource(IMFByteStream* stream, const wchar_t* url, IMFMediaSource** source, bool onlyRescue = false);
 wil::com_ptr<IMFByteStream> OpenFile(const std::filesystem::path& path);

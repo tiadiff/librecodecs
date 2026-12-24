@@ -273,10 +273,25 @@ void MediaSource::DoStart(const std::vector<bool>& selection, std::optional<int6
     {
         m_demuxer->Select(i, selection[i]);
     }
+    const std::shared_ptr<SubtitleFeed> subtitles = Subtitles();
+    std::vector<size_t> watched;
+    if (subtitles)
+    {
+        for (size_t i = 0; i < m_demuxer->Subtitles().size(); ++i)
+        {
+            m_demuxer->Select(selection.size() + i, true);
+        }
+        watched = subtitles->Watched();
+        std::ranges::for_each(watched, [&](size_t& stream) { stream += selection.size(); });
+    }
     if (seek || start != 0)
     {
-        m_demuxer->Seek(start);
+        m_demuxer->Seek(start, watched);
         m_fileEnded = false;
+    }
+    if (subtitles && (seek || !m_everStarted))
+    {
+        subtitles->Start(start);
     }
     m_everStarted = true;
 
@@ -395,6 +410,7 @@ void MediaSource::DoPause()
 IFACEMETHODIMP MediaSource::Shutdown()
 {
     std::vector<Microsoft::WRL::ComPtr<MediaStream>> streams;
+    std::shared_ptr<SubtitleFeed> subtitles;
     {
         const auto lock = m_lock.lock();
         if (m_state == State::ShutDown)
@@ -405,10 +421,15 @@ IFACEMETHODIMP MediaSource::Shutdown()
         LOG_IF_FAILED(m_events->Shutdown());
         streams = std::move(m_streams);
         m_streams.clear();
+        subtitles = std::move(m_subtitles);
     }
     for (const auto& stream : streams)
     {
         stream->Close();
+    }
+    if (subtitles)
+    {
+        subtitles->Close();
     }
     // The queue may be reading right now, so the file is closed there. The source itself goes away with the
     // last reference, which may be the one held by that function.
@@ -481,6 +502,14 @@ void MediaSource::DoDeliver()
             }
         }
         std::optional<Demuxer::Unit> unit = m_demuxer->Read();
+        if (const size_t frames = m_demuxer->Streams().size(); unit && unit->stream >= frames)
+        {
+            if (const std::shared_ptr<SubtitleFeed> subtitles = Subtitles())
+            {
+                subtitles->Add(unit->stream - frames, std::move(unit->packet));
+            }
+            continue;
+        }
         const auto lock = m_lock.lock();
         if (m_state == State::ShutDown)
         {
@@ -552,10 +581,44 @@ IFACEMETHODIMP MediaSource::SetD3DManager(IUnknown*)
 }
 
 IFACEMETHODIMP MediaSource::GetService(REFGUID service, REFIID iid, void** object)
+try
 {
     RETURN_HR_IF_NULL(E_POINTER, object);
     *object = nullptr;
-    return service == MF_RATE_CONTROL_SERVICE ? QueryInterface(iid, object) : MF_E_UNSUPPORTED_SERVICE;
+    if (service == MF_RATE_CONTROL_SERVICE)
+    {
+        return QueryInterface(iid, object);
+    }
+    if (service != SubtitleFeed::kService)
+    {
+        return MF_E_UNSUPPORTED_SERVICE;
+    }
+    std::shared_ptr<SubtitleFeed> subtitles;
+    {
+        const auto lock = m_lock.lock();
+        if (m_state == State::ShutDown)
+        {
+            return MF_E_SHUTDOWN;
+        }
+        if (!m_subtitles && !m_demuxer->Subtitles().empty())
+        {
+            m_subtitles = std::make_shared<SubtitleFeed>(m_demuxer->Subtitles());
+        }
+        subtitles = m_subtitles;
+    }
+    return subtitles ? subtitles->GetService(iid, object) : MF_E_UNSUPPORTED_SERVICE;
+}
+catch (...)
+{
+    // Older versions of Windows cannot do that. The file plays without subtitles then.
+    Log(LogLevel::Warning, "no subtitles: 0x%08lX", wil::ResultFromCaughtException());
+    return MF_E_UNSUPPORTED_SERVICE;
+}
+
+std::shared_ptr<SubtitleFeed> MediaSource::Subtitles()
+{
+    const auto lock = m_lock.lock();
+    return m_subtitles;
 }
 
 IFACEMETHODIMP MediaSource::GetSlowestRate(MFRATE_DIRECTION direction, BOOL thin, float* rate)

@@ -116,12 +116,18 @@ add_library(lc_core STATIC
     src/source/byte_stream_handler.h
     src/source/demuxer.cpp
     src/source/demuxer.h
+    src/source/language.cpp
+    src/source/language.h
     src/source/media_source.cpp
     src/source/media_source.h
     src/source/rescue.cpp
     src/source/rescue.h
     src/source/stream_type.cpp
     src/source/stream_type.h
+    src/source/subtitle_feed.cpp
+    src/source/subtitle_feed.h
+    src/source/subtitles.cpp
+    src/source/subtitles.h
     src/source/work_queue.cpp
     src/source/work_queue.h
     src/transforms/audio_transform.cpp
@@ -141,13 +147,14 @@ target_link_libraries(lc_core
     PRIVATE dxguid
     PUBLIC FFmpeg::decoders
     PRIVATE d3d11 dxgi mf mfplat mfuuid strmiids propsys shell32 shlwapi windowscodecs gdi32 advapi32 ole32 oleaut32
+    PRIVATE runtimeobject # the class factories of WRL, and the runtime classes of Windows
 )
 
 add_library(librecodecs SHARED
     src/dll/exports.cpp
     src/dll/librecodecs.def
 )
-target_link_libraries(librecodecs PRIVATE lc_core runtimeobject) # the class factories of WRL need it
+target_link_libraries(librecodecs PRIVATE lc_core)
 target_link_options(librecodecs PRIVATE /CETCOMPAT)
 lc_add_version_info(librecodecs librecodecs.dll VFT_DLL "LibreCodecs media decoders")
 
@@ -164,7 +171,7 @@ add_executable(lcctl
     tools/lcctl/store_apps.h
 )
 target_precompile_headers(lcctl PRIVATE src/pch.h)
-target_link_libraries(lcctl PRIVATE lc_core mfreadwrite runtimeobject)
+target_link_libraries(lcctl PRIVATE lc_core mfreadwrite)
 target_link_options(lcctl PRIVATE /CETCOMPAT)
 lc_add_version_info(lcctl lcctl.exe VFT_APP "LibreCodecs control tool")
 

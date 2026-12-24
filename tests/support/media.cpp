@@ -29,16 +29,6 @@ HMODULE Library()
     return module;
 }
 
-wil::com_ptr<IClassFactory> GetFactory(const GUID& clsid)
-{
-    const auto getClassObject =
-        reinterpret_cast<decltype(&DllGetClassObject)>(GetProcAddress(Library(), "DllGetClassObject"));
-    THROW_LAST_ERROR_IF_NULL(getClassObject);
-    wil::com_ptr<IClassFactory> factory;
-    THROW_IF_FAILED(getClassObject(clsid, IID_PPV_ARGS(&factory)));
-    return factory;
-}
-
 // For the same names as on a computer where LibreCodecs is installed.
 void RegisterDecoder(const GUID& clsid, const GUID& category, lc::MediaKind kind, const wchar_t* name)
 {
@@ -183,6 +173,16 @@ std::vector<std::string> ReadChecksums(const std::string& name)
         }
     }
     return checksums;
+}
+
+wil::com_ptr<IClassFactory> GetFactory(const GUID& clsid)
+{
+    const auto getClassObject =
+        reinterpret_cast<decltype(&DllGetClassObject)>(GetProcAddress(Library(), "DllGetClassObject"));
+    THROW_LAST_ERROR_IF_NULL(getClassObject);
+    wil::com_ptr<IClassFactory> factory;
+    THROW_IF_FAILED(getClassObject(clsid, IID_PPV_ARGS(&factory)));
+    return factory;
 }
 
 wil::com_ptr<IUnknown> CreateComponent(const GUID& clsid)

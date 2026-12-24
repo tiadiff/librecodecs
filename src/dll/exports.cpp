@@ -10,6 +10,8 @@
 #include "transforms/audio_transform.h"
 #include "transforms/video_transform.h"
 
+#include <wil/cppwinrt.h>
+#include <winrt/base.h>
 #include <wrl/module.h>
 
 namespace
@@ -111,5 +113,11 @@ STDAPI DllGetClassObject(REFCLSID clsid, REFIID iid, void** object)
 
 STDAPI DllCanUnloadNow()
 {
-    return InProcModule::GetModule().GetObjectCount() == 0 ? S_OK : S_FALSE;
+    // What handles the events of runtime classes is counted separately.
+    if (InProcModule::GetModule().GetObjectCount() != 0 || winrt::get_module_lock())
+    {
+        return S_FALSE;
+    }
+    winrt::clear_factory_cache();
+    return S_OK;
 }

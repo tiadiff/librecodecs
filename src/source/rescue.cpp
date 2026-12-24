@@ -3,6 +3,7 @@
 #include "source/rescue.h"
 #include "codecs/codec_table.h"
 #include "source/stream_type.h"
+#include "source/subtitle_feed.h"
 
 #include <set>
 
@@ -257,6 +258,41 @@ Container ContainerOf(const AVFormatContext& context) noexcept
                                         : Container::Other;
 }
 
+bool HasSideData(const AVCodecParameters& parameters, AVPacketSideDataType type) noexcept
+{
+    return av_packet_side_data_get(parameters.coded_side_data, parameters.nb_coded_side_data, type) != nullptr;
+}
+
+// The sources of Windows leave out the text in MP4 files, which most programs for downloading and converting films put
+// there, and that of web pages. This is no reason to take a file from them when they know something about it that we do
+// not: how to look around in it, for example.
+bool LosesSubtitles(std::span<AVStream* const> streams, Container container)
+{
+    const AVCodecID unknown = container == Container::Mp4        ? AV_CODEC_ID_MOV_TEXT
+                              : container == Container::Matroska ? AV_CODEC_ID_WEBVTT
+                                                                 : AV_CODEC_ID_NONE;
+    bool hasVideo = false;
+    bool hasSubtitles = false;
+    for (const AVStream* stream : streams)
+    {
+        const AVCodecParameters& parameters = *stream->codecpar;
+        const bool isVideo = parameters.codec_type == AVMEDIA_TYPE_VIDEO;
+        const bool isPicture = (stream->disposition & AV_DISPOSITION_ATTACHED_PIC) != 0;
+        const bool isPlayed = (isVideo && !isPicture) || parameters.codec_type == AVMEDIA_TYPE_AUDIO;
+        const bool isKnown = FindCodec(parameters.codec_id) || av_get_bits_per_sample(parameters.codec_id) > 0;
+        const bool isSpecial = HasSideData(parameters, AV_PKT_DATA_SPHERICAL) ||
+                               HasSideData(parameters, AV_PKT_DATA_STEREO3D) ||
+                               HasSideData(parameters, AV_PKT_DATA_DOVI_CONF);
+        if (isPlayed && (!isKnown || isSpecial))
+        {
+            return false;
+        }
+        hasVideo |= isPlayed && isVideo;
+        hasSubtitles |= unknown != AV_CODEC_ID_NONE && parameters.codec_id == unknown;
+    }
+    return hasVideo && hasSubtitles && SubtitleFeed::IsSupported();
+}
+
 } // namespace
 
 bool NeedsRescue(InputStream& input, const wchar_t* url)
@@ -274,7 +310,8 @@ bool NeedsRescue(InputStream& input, const wchar_t* url)
     }
 
     if (std::ranges::any_of(streams(),
-                            [&](const AVStream* stream) { return FailsInWindows(*stream->codecpar, container); }))
+                            [&](const AVStream* stream) { return FailsInWindows(*stream->codecpar, container); }) ||
+        LosesSubtitles(streams(), container))
     {
         return true;
     }

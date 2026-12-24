@@ -6,6 +6,7 @@
 #include "codecs/stream_format.h"
 #include "common/input_stream.h"
 #include "source/stream_type.h"
+#include "source/subtitle_feed.h"
 #include "support/media.h"
 
 #include <gtest/gtest.h>
@@ -539,6 +540,14 @@ TEST(RescueHandler, TakesWhatWindowsCannotPlay)
         {"alac-51.mkv", true},
         {"flac.flac", false},
         {"flac-32.flac", true},
+        {"h264-422-10.avi", true},
+        {"h264.avi", true}, // it would show the pictures in the wrong order
+        {"h264-no-b.avi", false},
+        {"flac.avi", true},
+        {"xvid.avi", false},
+        // It could play these, but would not show their subtitles.
+        {"subtitles.mp4", lc::SubtitleFeed::IsSupported()},
+        {"subtitles.webm", lc::SubtitleFeed::IsSupported()},
         // The headers of broadcasts and DVDs are in the stream.
         {"h264-422-10.ts", true},
         {"aac-51-side.ts", true},
@@ -569,6 +578,19 @@ TEST(RescueHandler, TakesWhatWindowsCannotPlay)
             EXPECT_EQ(position, 0u) << file << " has to be as it was for the next one";
         }
     }
+}
+
+// Subtitles are not worth losing something else for.
+TEST(RescueHandler, LeavesWhatOnlyWindowsMayKnow)
+{
+    std::vector<uint8_t> file = ReadFile(MediaPath("subtitles.mp4"));
+    constexpr std::string_view kDescription = "stsd";
+    const auto description = std::search(file.begin(), file.end(), kDescription.begin(), kDescription.end());
+    ASSERT_GT(file.end() - description, 20);
+    std::ranges::copy(std::string_view("new1"), description + 16); // the format of the pictures
+    wil::com_ptr<IMFMediaSource> source;
+    EXPECT_EQ(OpenWithOurSource(StreamFromMemory(file).get(), L"video.mp4", &source, true),
+              MF_E_UNSUPPORTED_BYTESTREAM_TYPE);
 }
 
 // Old QuickTime sound. The headers say what it is, so the sound of another file will do.

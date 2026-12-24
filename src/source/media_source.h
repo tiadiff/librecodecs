@@ -76,6 +76,7 @@ private:
     void DoRequest(size_t stream, IUnknown* token);
     void DoDeliver();
     void Fail(HRESULT error) noexcept;
+    std::shared_ptr<SubtitleFeed> Subtitles();
 
     wil::critical_section m_lock;
     State m_state = State::Stopped;
@@ -85,6 +86,7 @@ private:
     wil::com_ptr<IMFPresentationDescriptor> m_descriptor;
     wil::com_ptr<IMFAttributes> m_attributes;
     std::vector<Microsoft::WRL::ComPtr<MediaStream>> m_streams;
+    std::shared_ptr<SubtitleFeed> m_subtitles; // once a player has asked for them
     float m_rate = 1.0f;
 
     WorkQueue m_queue;
