@@ -66,7 +66,7 @@ Per una regressione registrare versione della libreria, architettura, sistema, p
 
 ### Dalle dichiarazioni agli ingressi
 
-La matrice comprende **116 dichiarazioni di regressione**. Non include prove aggiunte solo in locale. La [matrice input–riferimento](media/README.md) separa i casi parametrizzati, le dimensioni attese e la scelta della sorgente. Per le regressioni su MXF e 4:2:2 controllare innanzitutto il sottotipo prodotto da `MediaSource.KeepsWhatOthersCannotDecode`, poi il formato di memoria richiesto al decoder. Un errore in uno stadio non si diagnostica aggiornando i riferimenti dell’altro.
+La matrice comprende **131 dichiarazioni di regressione**. Non include prove aggiunte solo in locale. La [matrice input–riferimento](media/README.md) separa i casi parametrizzati, le dimensioni attese e la scelta della sorgente. Per le regressioni su MXF e 4:2:2 controllare innanzitutto il sottotipo prodotto da `MediaSource.KeepsWhatOthersCannotDecode`, poi il formato di memoria richiesto al decoder. Un errore in uno stadio non si diagnostica aggiornando i riferimenti dell’altro.
 
 ### Cosa prova l’installazione completa
 

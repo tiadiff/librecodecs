@@ -31,8 +31,10 @@ the media player of Windows 11, Photos, Explorer and other programs that rely on
   and has no code for the network.
 - **Tested.** The test suite plays files in the important formats, also with the media engine that the media player of
   Windows 11 uses. It compares the pictures bit by bit with an independent decoder, the sound with the tones that went
-  in, and tries hundreds of damaged files. Version 0.5.0 has also been tried with 1682 films and sounds from the
-  collection FFmpeg is tested with: the media session of Windows plays 269 of them alone, and 1464 with LibreCodecs.
+  in, and tries hundreds of damaged files. Version 0.6.0 has also been tried with 1682 films and sounds from the
+  collection FFmpeg is tested with: the media session of Windows plays 269 of them alone, and 1475 with LibreCodecs. Of
+  322 recordings of broadcasts, camcorders and DVDs that people have sent to FFmpeg, it plays 148 alone and 304 with
+  LibreCodecs.
 
 ## Installation
 

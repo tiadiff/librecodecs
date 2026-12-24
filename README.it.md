@@ -10,9 +10,10 @@ multimediale di Windows 11, Foto, Esplora file e gli altri programmi che si affi
 Nei file che apre LibreCodecs il lettore offre anche i sottotitoli incorporati: SRT, WebVTT, ASS, il testo degli `.mp4`
 e le immagini di Blu-ray e DVD.
 
-L'elenco dei formati, i dettagli e le prestazioni misurate sono nel [README in inglese](README.md). La versione 0.5.0 è
+L'elenco dei formati, i dettagli e le prestazioni misurate sono nel [README in inglese](README.md). La versione 0.6.0 è
 stata provata anche con 1682 filmati e suoni della raccolta con cui si collauda FFmpeg: la *media session* di Windows,
-usata da molti lettori, da sola ne riproduce 269, con LibreCodecs 1464.
+usata da molti programmi, da sola ne riproduce 269, con LibreCodecs 1475. Di 322 registrazioni vere da ricevitori TV,
+videocamere e DVD, mandate a FFmpeg da chi aveva problemi, ne riproduce 148 da sola e 304 con LibreCodecs.
 
 ## Installazione
 
