@@ -85,11 +85,11 @@ struct PictureCase
 };
 
 const PictureCase kPictures[] = {
-    {"picture.heic", false, false, true},
-    {"picture-sideways.heic", false, false, true},
-    {"picture-mirrored.heic", false, false, true},
+    {"picture.heic", false, false, true, 37}, // it would be 36 with the colours at the wrong place
+    {"picture-sideways.heic", false, false, true, 37},
+    {"picture-mirrored.heic", false, false, true, 37},
     {"picture-alpha.heic", true, false, true},
-    {"picture-grid.heic", false, true, true},
+    {"picture-grid.heic", false, true, true, 37},
     {"picture.avif", false, false, false},
     {"picture-sideways.avif", false, true, true},
     {"picture-alpha.avif", true, false, false},

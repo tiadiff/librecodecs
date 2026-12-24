@@ -27,16 +27,21 @@ struct Orientation
 
     // From the matrix FFmpeg uses; angles that are not quarter turns are rounded.
     static Orientation FromDisplayMatrix(std::span<const int32_t> matrix) noexcept;
-    // From MF_MT_VIDEO_ROTATION.
+    // From MF_MT_VIDEO_ROTATION: a quarter turn clockwise for every 90 degrees.
     static Orientation FromVideoRotation(uint32_t degrees) noexcept;
 
+    // This one, and then another.
+    Orientation Then(const Orientation& next) const noexcept;
+
     bool SwapsSides() const noexcept { return xy != 0; }
+    bool operator==(const Orientation&) const = default;
 };
 
 struct RenderOptions
 {
     Orientation orientation;
-    const AVFrame* alpha = nullptr; // a picture whose brightness is the opacity
+    const AVFrame* alpha = nullptr; // a picture of the same size, whose brightness is the opacity
+    bool isPremultiplied = false;   // the colours are stored multiplied by it
     AVRational pixelAspect{1, 1};
     int maxSize = 0;           // shrink the longer side to this length; 0 keeps the size
     bool isStillImage = false; // decides what unspecified colours mean

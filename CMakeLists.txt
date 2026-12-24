@@ -118,6 +118,8 @@ add_library(lc_core STATIC
     src/common/input_stream.h
     src/common/log.cpp
     src/common/log.h
+    src/image/heif_file.cpp
+    src/image/heif_file.h
     src/image/heif_reader.cpp
     src/image/heif_reader.h
     src/image/image_decoder.cpp

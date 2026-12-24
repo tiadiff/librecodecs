@@ -36,7 +36,8 @@ FramePtr Scale(const AVFrame& frame, AVPixelFormat format, int width, int height
     target->height = height;
     target->colorspace = format == AV_PIX_FMT_GRAY8 ? source->colorspace : AVCOL_SPC_RGB;
     target->color_range = AVCOL_RANGE_JPEG;
-    if (forScreen && (IsHdr(frame) || IsWideGamut(frame)))
+    const bool isKnown = sws_test_primaries(frame.color_primaries, 0) && sws_test_transfer(frame.color_trc, 0);
+    if (forScreen && isKnown && (IsHdr(frame) || IsWideGamut(frame)))
     {
         target->color_primaries = AVCOL_PRI_BT709;
         target->color_trc = AVCOL_TRC_IEC61966_2_1;
@@ -60,7 +61,11 @@ void CompleteColor(AVFrame& frame, bool isStillImage)
     {
         return;
     }
-    if (frame.colorspace == AVCOL_SPC_UNSPECIFIED)
+    if (frame.colorspace == AVCOL_SPC_BT2020_CL)
+    {
+        frame.colorspace = AVCOL_SPC_BT2020_NCL; // nobody sees the difference
+    }
+    if (frame.colorspace == AVCOL_SPC_UNSPECIFIED || !sws_test_colorspace(frame.colorspace, 0))
     {
         const bool isHd = frame.width >= 1280 || frame.height > 576;
         frame.colorspace = !isStillImage && isHd ? AVCOL_SPC_BT709 : AVCOL_SPC_SMPTE170M;
@@ -74,6 +79,22 @@ void CompleteColor(AVFrame& frame, bool isStillImage)
 int Sign(int32_t value) noexcept
 {
     return value > 0 ? 1 : value < 0 ? -1 : 0;
+}
+
+// The colours of a pixel before they were multiplied by its opacity.
+uint32_t Divide(uint32_t pixel, uint32_t opacity) noexcept
+{
+    if (opacity == 0 || opacity == 255)
+    {
+        return pixel;
+    }
+    uint32_t result = 0;
+    for (int shift = 0; shift < 24; shift += 8)
+    {
+        const uint32_t value = pixel >> shift & 0xff;
+        result |= std::min(255u, (value * 255 + opacity / 2) / opacity) << shift;
+    }
+    return result;
 }
 
 } // namespace
@@ -112,11 +133,25 @@ Orientation Orientation::FromVideoRotation(uint32_t degrees) noexcept
     }
 }
 
+Orientation Orientation::Then(const Orientation& next) const noexcept
+{
+    return {
+        .xx = next.xx * xx + next.xy * yx,
+        .xy = next.xx * xy + next.xy * yy,
+        .yx = next.yx * xx + next.yy * yx,
+        .yy = next.yx * xy + next.yy * yy,
+    };
+}
+
 Picture RenderPicture(const AVFrame& frame, const RenderOptions& options)
 {
     FramePtr source(av_frame_clone(&frame));
     THROW_IF_NULL_ALLOC(source.get());
     CompleteColor(*source, options.isStillImage);
+    if (FramePtr grey = WithGreyChroma(*source))
+    {
+        source = std::move(grey);
+    }
 
     // The size before turning.
     double width = source->width;
@@ -142,6 +177,10 @@ Picture RenderPicture(const AVFrame& frame, const RenderOptions& options)
         FramePtr opacity(av_frame_clone(options.alpha));
         THROW_IF_NULL_ALLOC(opacity.get());
         CompleteColor(*opacity, true);
+        if (FramePtr grey = WithGreyChroma(*opacity))
+        {
+            opacity = std::move(grey);
+        }
         alpha = Scale(*opacity, AV_PIX_FMT_GRAY8, storedWidth, storedHeight, false);
     }
 
@@ -170,6 +209,7 @@ Picture RenderPicture(const AVFrame& frame, const RenderOptions& options)
             uint32_t pixel = row[x];
             if (opacity)
             {
+                pixel = options.isPremultiplied ? Divide(pixel, opacity[x]) : pixel;
                 pixel = (pixel & 0x00ffffff) | uint32_t{opacity[x]} << 24;
             }
             else if (!ownAlpha)

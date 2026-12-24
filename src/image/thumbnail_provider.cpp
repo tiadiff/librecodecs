@@ -5,6 +5,8 @@
 #include "image/heif_reader.h"
 #include "source/demuxer.h"
 
+#include <wincodec.h>
+
 namespace lc
 {
 namespace
@@ -23,6 +25,30 @@ bool StartsLikeHeif(IStream* stream)
     THROW_IF_FAILED(stream->Seek({}, STREAM_SEEK_SET, nullptr));
     THROW_IF_FAILED(stream->Read(beginning.data(), static_cast<ULONG>(beginning.size()), &read));
     return IsHeif(std::span(beginning).first(read));
+}
+
+// Explorer does not know about colour profiles, and takes everything for sRGB. Photos of phones have more colours.
+void ConvertToSrgb(Picture& picture, const std::vector<uint8_t>& profile)
+{
+    const auto factory = wil::CoCreateInstance<IWICImagingFactory>(CLSID_WICImagingFactory);
+    wil::com_ptr<IWICColorContext> source;
+    THROW_IF_FAILED(factory->CreateColorContext(&source));
+    THROW_IF_FAILED(source->InitializeFromMemory(profile.data(), static_cast<UINT>(profile.size())));
+    wil::com_ptr<IWICColorContext> target;
+    THROW_IF_FAILED(factory->CreateColorContext(&target));
+    constexpr UINT kSrgb = 1;
+    THROW_IF_FAILED(target->InitializeFromExifColorSpace(kSrgb));
+
+    const GUID& format = picture.hasAlpha ? GUID_WICPixelFormat32bppBGRA : GUID_WICPixelFormat32bppBGR;
+    const UINT stride = 4 * static_cast<UINT>(picture.width);
+    const auto size = static_cast<UINT>(picture.pixels.size());
+    wil::com_ptr<IWICBitmap> bitmap; // a copy, so that the result can go to where the picture is now
+    THROW_IF_FAILED(factory->CreateBitmapFromMemory(static_cast<UINT>(picture.width), static_cast<UINT>(picture.height),
+                                                    format, stride, size, picture.pixels.data(), &bitmap));
+    wil::com_ptr<IWICColorTransform> transform;
+    THROW_IF_FAILED(factory->CreateColorTransformer(&transform));
+    THROW_IF_FAILED(transform->Initialize(bitmap.get(), source.get(), target.get(), format));
+    THROW_IF_FAILED(transform->CopyPixels(nullptr, stride, size, picture.pixels.data()));
 }
 
 // Bitmaps of the shell have their colours multiplied by the opacity.
@@ -44,7 +70,17 @@ Picture CreateThumbnail(IStream* stream, const wchar_t* name, int size)
 {
     if (StartsLikeHeif(stream))
     {
-        return HeifReader(InputStream::Create(stream)).Decode(size);
+        HeifReader reader(InputStream::Create(stream));
+        Picture picture = reader.Decode(size);
+        if (!reader.IccProfile().empty())
+        {
+            try
+            {
+                ConvertToSrgb(picture, reader.IccProfile());
+            }
+            CATCH_LOG(); // slightly wrong colours are better than none
+        }
+        return picture;
     }
 
     Demuxer demuxer(InputStream::Create(stream), name);
