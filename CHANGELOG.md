@@ -3,6 +3,34 @@
 The format follows [Keep a Changelog](https://keepachangelog.com), the versions
 [Semantic Versioning](https://semver.org).
 
+## [0.7.0] - 2026-12-25
+
+This version is about photos. LibreCodecs now reads HEIC and AVIF files itself instead of asking FFmpeg, and was tried
+with 466 of them from phones, cameras and the collections for testing such programs. All of them open, except for seven
+that are broken on purpose.
+
+### Added
+
+- Pictures that are cut out of larger ones, made of others, or laid on top of each other; pictures in several layers,
+  stored in several pieces, or as the difference to others; and pictures in these files that are coded with H.264, VVC,
+  JPEG or JPEG 2000.
+- Photos that are not complete, because the disk was full or the connection was lost. The part that is there is shown.
+- Photos without colour that have more than 8 bits also open with the HEIF Image Extensions of Microsoft.
+
+### Changed
+
+- Thumbnails of many photos appear much faster, because the small version inside is used if it is good enough. For a
+  photo with 200 megapixels it takes 14 ms instead of 580.
+- Thumbnails of photos with more colours than usual, like those of iPhones, have the right ones.
+
+### Fixed
+
+- Films and photos without colour had too little contrast: black was dark grey, and white light grey.
+- Films in 4:4:4 with an unusual matrix, such as YCgCo, did not play at all.
+- Pictures with an odd width or height had a strip at the edge that does not belong to them.
+- The opacity of some HEIC pictures was a little wrong.
+- The colours of HEIC photos were shifted by half a pixel.
+
 ## [0.6.0] - 2026-12-24
 
 This version was tried with 322 recordings from receivers, camcorders and DVDs, most of them sent in by people who had

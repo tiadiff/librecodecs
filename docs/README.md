@@ -44,7 +44,7 @@ La sorgente descrive i flussi e consegna campioni compressi. La trasformazione n
 | [source](../src/source) | Gestori del byte stream, demultiplexing, descrizione dei flussi, sottotitoli, coda di lavoro e sorgente Media Foundation; scelta dei file di Windows da prendere in carico. |
 | [codecs](../src/codecs) | Tabella dei formati, lettura dei pacchetti, istante in cui mostrare ogni immagine, metadati e conversioni relative al colore. Uscita del decodificatore separata dal contratto MFT. |
 | [transforms](../src/transforms) | Adattatori MFT audio/video e consegna del risultato al chiamante; negoziazione e disponibilità di ingresso e uscita. |
-| [image](../src/image) | Immagini HEIC e AVIF tramite WIC e provider delle miniature per Explorer. Una miniatura non dimostra che sia disponibile la decodifica completa. |
+| [image](../src/image) | Struttura dei file HEIC e AVIF, immagini tramite WIC e provider delle miniature per Explorer. Una miniatura può venire dall’anteprima contenuta nella foto: non dimostra che sia disponibile la decodifica completa. |
 | [dll](../src/dll) | Punti di ingresso COM ed esportazioni. |
 | [setup](../src/setup) | Supporto rilevato sulla macchina, contenitori, registrazione dei componenti, permessi ed elenchi dei componenti approvati dall’utente. |
 | [lcctl](../tools/lcctl) | Programma di controllo: installazione, stato dei formati e prova di un file. |

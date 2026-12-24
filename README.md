@@ -31,10 +31,11 @@ the media player of Windows 11, Photos, Explorer and other programs that rely on
   and has no code for the network.
 - **Tested.** The test suite plays files in the important formats, also with the media engine that the media player of
   Windows 11 uses. It compares the pictures bit by bit with an independent decoder, the sound with the tones that went
-  in, and tries hundreds of damaged files. Version 0.6.0 has also been tried with 1682 films and sounds from the
+  in, and tries hundreds of damaged files. LibreCodecs has also been tried with 1682 films and sounds from the
   collection FFmpeg is tested with: the media session of Windows plays 269 of them alone, and 1475 with LibreCodecs. Of
   322 recordings of broadcasts, camcorders and DVDs that people have sent to FFmpeg, it plays 148 alone and 304 with
-  LibreCodecs.
+  LibreCodecs. Of 466 HEIC and AVIF pictures from phones, cameras and the collections for testing such programs, only
+  the seven that are broken on purpose stay closed.
 
 ## Installation
 
@@ -75,8 +76,9 @@ apps and HEIC pictures, everyone has to run `lcctl install` in `C:\Program Files
 separately for every user.
 
 **HEIC and AVIF pictures** are opened by the *HEIF Image Extensions* of Microsoft if those are installed, with the
-decoders of LibreCodecs instead of paid ones from the Store. They ignore transparency. If you need it, uninstall
-them in *Settings > Apps*: then LibreCodecs opens the pictures alone.
+decoders of LibreCodecs instead of paid ones from the Store. They ignore transparency, and show the colours of some
+photos a little wrong, though not those of iPhones. If you mind, uninstall them in *Settings > Apps*: then LibreCodecs
+opens the pictures alone.
 
 ## The control tool
 

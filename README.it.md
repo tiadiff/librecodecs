@@ -10,10 +10,11 @@ multimediale di Windows 11, Foto, Esplora file e gli altri programmi che si affi
 Nei file che apre LibreCodecs il lettore offre anche i sottotitoli incorporati: SRT, WebVTT, ASS, il testo degli `.mp4`
 e le immagini di Blu-ray e DVD.
 
-L'elenco dei formati, i dettagli e le prestazioni misurate sono nel [README in inglese](README.md). La versione 0.6.0 è
-stata provata anche con 1682 filmati e suoni della raccolta con cui si collauda FFmpeg: la *media session* di Windows,
+L'elenco dei formati, i dettagli e le prestazioni misurate sono nel [README in inglese](README.md). LibreCodecs è
+stato provato anche con 1682 filmati e suoni della raccolta con cui si collauda FFmpeg: la *media session* di Windows,
 usata da molti programmi, da sola ne riproduce 269, con LibreCodecs 1475. Di 322 registrazioni vere da ricevitori TV,
-videocamere e DVD, mandate a FFmpeg da chi aveva problemi, ne riproduce 148 da sola e 304 con LibreCodecs.
+videocamere e DVD, mandate a FFmpeg da chi aveva problemi, ne riproduce 148 da sola e 304 con LibreCodecs. Di 466 foto
+HEIC e AVIF da telefoni, fotocamere e raccolte di collaudo restano chiuse solo le sette rovinate apposta.
 
 ## Installazione
 
@@ -51,8 +52,9 @@ dei file che Windows apre senza riuscire a riprodurli.
 ## Buono a sapersi
 
 **Le foto HEIC e AVIF** vengono aperte dalle *Estensioni per immagini HEIF* di Microsoft, se sono installate, con i
-decoder di LibreCodecs al posto di quelli a pagamento dello Store. Quelle estensioni ignorano la trasparenza: se ti
-serve, disinstallale da *Impostazioni > App* e le immagini le aprirà LibreCodecs da solo.
+decoder di LibreCodecs al posto di quelli a pagamento dello Store. Quelle estensioni ignorano la trasparenza e mostrano
+i colori di alcune foto, non quelle degli iPhone, un po' diversi dal vero. Se ti dà fastidio, disinstallale da
+*Impostazioni > App* e le immagini le aprirà LibreCodecs da solo.
 
 **Gli altri utenti del computer** possono usare subito i decoder nei programmi desktop. Per tutto il resto, come le app
 dello Store e le immagini HEIC, ognuno deve eseguire una volta `lcctl install` nella cartella

@@ -147,9 +147,16 @@ I lettori WAV e AVI di Windows calcolano i tempi dei campioni da una velocità m
 
 ## Immagine fissa, miniature e trasparenza
 
-Il [lettore HEIF](image/heif_reader.cpp) seleziona i flussi necessari e ricompone le tessere nel rettangolo annunciato. Il bordo codificato può avere riempimento. La [conversione delle immagini](image/picture.cpp) distingue dimensione memorizzata e orientamento finale, tratta l’opacità separata come piano in scala di grigi e distingue immagini ferme e video quando mancano le indicazioni di intervallo. L’adattamento di gamma estesa per lo schermo non equivale a cambiare i pixel del file originale.
+La [struttura del file HEIF](image/heif_file.cpp) è letta separatamente da ciò che se ne fa: elementi, proprietà, riferimenti e posizione dei dati, anche in più pezzi. Il [lettore HEIF](image/heif_reader.cpp) ne ricava l’immagine da mostrare: ricompone le tessere, sovrappone o riprende altre immagini, poi ritaglia, ruota e specchia nell’ordine scritto nel file. Il bordo codificato può avere riempimento. La [conversione delle immagini](image/picture.cpp) distingue dimensione memorizzata e orientamento finale, tratta l’opacità separata come piano in scala di grigi e distingue immagini ferme e video quando mancano le indicazioni di intervallo. L’adattamento di gamma estesa per lo schermo non equivale a cambiare i pixel del file originale.
 
-In caso di trasparenza persa distinguere [decoder WIC](image/image_decoder.cpp), [provider delle miniature](image/thumbnail_provider.cpp) e gestore effettivamente scelto dal sistema. I test su letture a blocchi, metadati, orientamento e miniature verificano contratti differenti: un’anteprima corretta non esclude un problema in lettura completa.
+| Sintomo | Dove guardare |
+| --- | --- |
+| Una striscia estranea lungo il bordo | Il ritaglio `clap`, applicato da `View::Cut`: conta la posizione fra le altre istruzioni. |
+| Contrasto ridotto in bianco e nero, anche nei film | `WithGreyChroma` in [ffmpeg.cpp](common/ffmpeg.cpp): swscale tratta sempre i grigi come intervallo completo. |
+| Colori diversi fra la miniatura e la foto | La conversione del profilo in sRGB nel [provider delle miniature](image/thumbnail_provider.cpp), oppure l’anteprima incorporata scelta da `FindPreview`. |
+| Colori diversi fra Foto e la miniatura | L’estensione HEIF di Microsoft, che usa la matrice BT.709 dove il file dice BT.601: vedi [architettura](../docs/architecture.md#photos). |
+
+In caso di trasparenza persa distinguere [decoder WIC](image/image_decoder.cpp), [provider delle miniature](image/thumbnail_provider.cpp) e gestore effettivamente scelto dal sistema. I test su letture a blocchi, metadati, orientamento e miniature verificano contratti differenti: un’anteprima corretta non esclude un problema in lettura completa. I [casi costruiti a mano](../tests/heif_test.cpp) coprono ciò che i telefoni non scrivono.
 
 <a id="sezione-06"></a>
 

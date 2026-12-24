@@ -11,7 +11,7 @@ that belong to others, next to other code, on files from anywhere.
 | `src/codecs` | The table of formats, and decoding with FFmpeg: packets in, frames out |
 | `src/transforms` | The decoders as Media Foundation transforms (MFTs), and the delivery of frames in memory or as textures |
 | `src/source` | The media source, for files Windows cannot open, or opens and cannot play |
-| `src/image` | HEIC and AVIF for the Windows Imaging Component (WIC), thumbnails for Explorer |
+| `src/image` | [Photos](#photos) in HEIC and AVIF for the Windows Imaging Component (WIC), thumbnails for Explorer |
 | `src/setup` | Which formats are missing on this computer, and the registry |
 | `src/dll` | The entry points of the library |
 | `src/common` | FFmpeg glue, reading from the streams of Windows, tracing |
@@ -183,6 +183,31 @@ All of this was tried with 309 broadcasts and DVDs from the [archive of FFmpeg](
 them the clock does not just go on. Windows has opened six of these so far, lost pictures, showed them in the wrong
 order, or did not know how long they are.
 
+### Photos
+
+HEIC and AVIF are the same kind of file, HEIF, which consists of boxes like an MP4 file.
+[`HeifFile`](../src/image/heif_file.cpp) reads what is in it: the images, what is said about each of them, and how they
+belong together. [`HeifReader`](../src/image/heif_reader.cpp) makes one picture of that. A photo from a phone is a grid
+of tiles, which are decoded on all cores. But an image may also be a part of a larger one, another one turned, or
+several on top of each other, and its opacity is an image of its own. It is cut, turned and mirrored in the order in
+which the file says it.
+
+FFmpeg can read these files too, and did so until version 0.6.0. But it only knows grids, and ignores what is to be cut
+off. So pictures with an odd width had an edge that did not belong to them, and whatever was stored in several pieces or
+layers did not open at all.
+
+What the file says about the colours counts more than what is in the compressed picture, because tools that change a
+photo only write the former. One thing is not said by anybody: the colours of a picture have half the resolution, and
+HEVC puts them to the left of the pixels if nothing else is announced. That is right for films. Old iPhones say that
+they are in the middle, as in JPEG, and nobody says the opposite, so that is where we put them.
+
+Phones also store a small version of every photo. For a thumbnail it is enough if it has the same shape and orientation
+and is one and a half times as large as needed. A photo with 200 megapixels then takes 14 ms instead of 580. Explorer
+takes the colours of a thumbnail for sRGB, so they are converted if the photo has a profile.
+
+Pictures without colour need care, also in films. `swscale` takes them for full range whatever they say, and black would
+become grey. `WithGreyChroma()` gives them the colour grey, and then they are treated like all others.
+
 ## What we had to find out about Windows
 
 Some of this is not documented, and some of it contradicts what can be read elsewhere. It was observed on
@@ -249,7 +274,9 @@ AVIF file, whatever `ArbitrationPriority` or the patterns of other decoders say,
 what is inside. That is why `lcctl install` puts ours on the list of the user. The extensions decide about colours and
 transparency themselves: they ignore the latter, and take the BT.601 matrix for BT.709 if the file names it together
 with the primaries of BT.709. Without them WIC uses our image decoder, which has neither problem. Removing them for good
-is not possible: Paint, for one, installs them again as soon as it opens such a picture.
+is not possible: Paint, for one, installs them again as soon as it opens such a picture. They also refuse photos without
+colour that have more than 8 bits, unless the decoder offers them as NV12. Ours does that when nobody has given it a
+frame rate. All sources of films do, and the extensions do not.
 
 **WinUI does not draw while the screen is off.** Windows opened by a test are empty then, apart from their frame. It
 looks exactly as if the registration had broken something.
