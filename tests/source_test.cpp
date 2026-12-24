@@ -337,6 +337,48 @@ TEST(MediaSource, KeepsWhatOthersCannotDecode)
     EXPECT_EQ(subtypeOf("aac-71.mkv", kFirstAudio), onlyOurs("aac"));
 }
 
+// Windows opens these files itself. Only when it would fail with what is inside, ours takes them.
+TEST(RescueHandler, TakesWhatWindowsCannotPlay)
+{
+    const std::pair<const char*, bool> files[] = {
+        {"h264-422-10.mp4", true},
+        {"hevc-422-10.mp4", true},
+        {"ffv1.mkv", true},
+        {"aac-71.mkv", true},
+        {"mp2.mp4", true},
+        {"mp3.mp4", false},
+        {"hevc-main10-hdr.mp4", false},
+        {"av1-main10.mp4", false},
+        {"eac3-51.mp4", false},
+        {"alac.m4a", false},
+        {"prores-422hq.mov", false},
+        {"dnxhr-hq.mov", false},
+        {"movie-hevc-eac3.mkv", false},
+        {"dts-51.mkv", false},
+        {"pcm.mkv", false},
+        {"movie-av1-opus.webm", false},
+        {"h264.flv", false},
+    };
+    for (const auto& [file, isExpected] : files)
+    {
+        const auto path = MediaPath(file);
+        const auto stream = OpenFile(path);
+        wil::com_ptr<IMFMediaSource> source;
+        const HRESULT result = OpenWithOurSource(stream.get(), path.c_str(), &source, true);
+        EXPECT_EQ(result, isExpected ? S_OK : MF_E_UNSUPPORTED_BYTESTREAM_TYPE) << file;
+        if (source)
+        {
+            EXPECT_HRESULT_SUCCEEDED(source->Shutdown());
+        }
+        else
+        {
+            QWORD position = 1;
+            EXPECT_HRESULT_SUCCEEDED(stream->GetCurrentPosition(&position));
+            EXPECT_EQ(position, 0u) << file << " has to be as it was for the next one";
+        }
+    }
+}
+
 TEST(MediaSource, GoesAwayAfterShutdown)
 {
     auto source = OpenSource("movie-flv.flv");
@@ -435,6 +477,10 @@ class DamagedFile : public ::testing::TestWithParam<const char*>
 void PlayDamaged(std::span<const uint8_t> data, const wchar_t* name)
 {
     wil::com_ptr<IMFMediaSource> source;
+    if (SUCCEEDED(OpenWithOurSource(StreamFromMemory(data).get(), name, &source, true)))
+    {
+        std::exchange(source, nullptr)->Shutdown();
+    }
     if (FAILED(OpenWithOurSource(StreamFromMemory(data).get(), name, &source)))
     {
         return;

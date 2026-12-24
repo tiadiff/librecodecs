@@ -131,7 +131,7 @@ const std::vector<Row>& Rows()
          .riff = "MJPG|mjpg|LJPG|JPGL|AVRn|ACDV|IJPG|CJPG",
          .mp4 = "jpeg|mjpa|AVDJ|AVRn|dmb1"},
         {.codec = {"mjpegb", "Motion JPEG B", Video, AV_CODEC_ID_MJPEGB, true}, .mp4 = "mjpb"},
-        {.codec = {"v210", "Uncompressed 4:2:2 10-bit", Video, AV_CODEC_ID_V210, true}, .mp4 = "v210"},
+        {.codec = {"v210", "Uncompressed 4:2:2 10-bit", Video, AV_CODEC_ID_V210, true}, .riff = "v210", .mp4 = "v210"},
         {.codec = {"r210", "Uncompressed RGB 10-bit", Video, AV_CODEC_ID_R210, true}, .riff = "r210", .mp4 = "r210"},
         {.codec = {"r10k", "AJA Kona RGB 10-bit", Video, AV_CODEC_ID_R10K, true}, .riff = "R10k", .mp4 = "R10k|R10g"},
         {.codec = {"rawvideo", "Uncompressed video", Video, AV_CODEC_ID_RAWVIDEO, true}},
@@ -189,7 +189,7 @@ const std::vector<Row>& Rows()
          .guids = {MFAudioFormat_DTS_HD, MFAudioFormat_DTS_RAW, MFAudioFormat_DTS_XLL, MFAudioFormat_DTS_LBR}},
 
         // --- General purpose audio -------------------------------------------------------------------
-        {.codec = {"vorbis", "Vorbis", Audio, AV_CODEC_ID_VORBIS}, .guids = {MFAudioFormat_Vorbis}},
+        {.codec = {"vorbis", "Vorbis", Audio, AV_CODEC_ID_VORBIS}, .waveTags = {0x566f}, .guids = {MFAudioFormat_Vorbis}},
         // The decoder of Windows knows mono and stereo.
         {.codec = {"opus", "Opus", Audio, AV_CODEC_ID_OPUS, false, Rank::First}, .waveTags = {WAVE_FORMAT_OPUS}},
         {.codec = {"flac", "FLAC", Audio, AV_CODEC_ID_FLAC, false, Rank::Reserve},
@@ -253,7 +253,8 @@ const std::vector<Row>& Rows()
         {.codec = {"pcm_dvd", "PCM (DVD)", Audio, AV_CODEC_ID_PCM_DVD}, .guids = {kDvdPcm}},
         {.codec = {"pcm_s8", "PCM 8-bit signed", Audio, AV_CODEC_ID_PCM_S8}},
         {.codec = {"pcm_u8", "PCM 8-bit", Audio, AV_CODEC_ID_PCM_U8}},
-        {.codec = {"pcm_s16le", "PCM 16-bit", Audio, AV_CODEC_ID_PCM_S16LE}},
+        // The two with names stand for any number of bits. We only take what others refuse, see IdentifyPcm().
+        {.codec = {"pcm_s16le", "PCM 16-bit", Audio, AV_CODEC_ID_PCM_S16LE}, .guids = {MFAudioFormat_PCM}},
         {.codec = {"pcm_s16be", "PCM 16-bit big-endian", Audio, AV_CODEC_ID_PCM_S16BE}},
         {.codec = {"pcm_s16le_planar", "PCM 16-bit planar", Audio, AV_CODEC_ID_PCM_S16LE_PLANAR}},
         {.codec = {"pcm_s16be_planar", "PCM 16-bit planar big-endian", Audio, AV_CODEC_ID_PCM_S16BE_PLANAR}},
@@ -263,7 +264,7 @@ const std::vector<Row>& Rows()
         {.codec = {"pcm_s32le", "PCM 32-bit", Audio, AV_CODEC_ID_PCM_S32LE}},
         {.codec = {"pcm_s32be", "PCM 32-bit big-endian", Audio, AV_CODEC_ID_PCM_S32BE}},
         {.codec = {"pcm_s32le_planar", "PCM 32-bit planar", Audio, AV_CODEC_ID_PCM_S32LE_PLANAR}},
-        {.codec = {"pcm_f32le", "PCM 32-bit float", Audio, AV_CODEC_ID_PCM_F32LE}},
+        {.codec = {"pcm_f32le", "PCM 32-bit float", Audio, AV_CODEC_ID_PCM_F32LE}, .guids = {MFAudioFormat_Float}},
         {.codec = {"pcm_f32be", "PCM 32-bit float big-endian", Audio, AV_CODEC_ID_PCM_F32BE}},
         {.codec = {"pcm_f64le", "PCM 64-bit float", Audio, AV_CODEC_ID_PCM_F64LE}},
         {.codec = {"pcm_f64be", "PCM 64-bit float big-endian", Audio, AV_CODEC_ID_PCM_F64BE}},

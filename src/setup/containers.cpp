@@ -85,11 +85,23 @@ constexpr Container kContainers[] = {
     {L".mka", L"audio/x-matroska", L"Matroska audio", false},
 };
 
+// Windows looks at the MIME type first. The extension is for computers where the types have none.
+constexpr const wchar_t* kRescuedTypes[] = {
+    L".mp4",  L"video/mp4",       L".m4v", L"video/x-m4v",      L".m4a",  L"audio/mp4", L"audio/x-m4a",
+    L".mov",  L"video/quicktime", L".mkv", L"video/x-matroska", L".mk3d", L".mka",      L"audio/x-matroska",
+    L".webm", L"video/webm",
+};
+
 } // namespace
 
 std::span<const Container> Containers() noexcept
 {
     return kContainers;
+}
+
+std::span<const wchar_t* const> RescuedTypes() noexcept
+{
+    return kRescuedTypes;
 }
 
 } // namespace lc

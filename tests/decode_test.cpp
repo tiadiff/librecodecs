@@ -43,6 +43,7 @@ const VideoCase kVideoCases[] = {
     {"mpeg1.mpg", MFVideoFormat_NV12, true, false},
     {"mpeg2-422.mxf", MFVideoFormat_YUY2, true, false},
     {"h264-422-10.mxf", MFVideoFormat_Y210, true, true},
+    {"h264-422-10.mp4", MFVideoFormat_Y210, true, true},
     {"hevc-422-10.mp4", MFVideoFormat_Y210, false, true},
     {"prores-422hq.mov", MFVideoFormat_Y210, false, false},
     {"prores-interlaced.mov", MFVideoFormat_Y210, false, false},

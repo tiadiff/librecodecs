@@ -15,4 +15,8 @@ struct Container
 
 std::span<const Container> Containers() noexcept;
 
+// The extensions and MIME types of the files Windows opens itself, but where we are asked whether it can play what is
+// inside, see source/rescue.h.
+std::span<const wchar_t* const> RescuedTypes() noexcept;
+
 } // namespace lc

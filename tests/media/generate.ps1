@@ -53,6 +53,7 @@ $video = [ordered]@{
     # As cameras for television record it.
     'mpeg2-422.mxf'         = @('-vf', 'tinterlace=interleave_top,setfield=tff,setpts=N/30/TB,fps=30', '-c:v', 'mpeg2video', '-profile:v', '0', '-level:v', '2', '-q:v', '4', '-flags:v', '+bitexact+ildct+ilme', '-pix_fmt', 'yuv422p')
     'h264-422-10.mxf'       = @('-c:v', 'libx264', '-preset', 'veryfast', '-threads', '1', '-g', '1', '-pix_fmt', 'yuv422p10le', '-frames:v', '6')
+    'h264-422-10.mp4'       = @('-c:v', 'libx264', '-preset', 'veryfast', '-threads', '1', '-g', '1', '-pix_fmt', 'yuv422p10le', '-frames:v', '6')
     'prores-422hq.mov'      = @('-c:v', 'prores_ks', '-profile:v', '3', '-pix_fmt', 'yuv422p10le', '-frames:v', '6')
     # The height is not a multiple of 4, like that of television in America.
     'prores-interlaced.mov' = @('-vf', 'tinterlace=interleave_top,setfield=tff,crop=320:178', '-c:v', 'prores_ks', '-profile:v', '2', '-flags:v', '+bitexact+ildct', '-pix_fmt', 'yuv422p10le', '-frames:v', '6')
@@ -94,6 +95,9 @@ $audio = [ordered]@{
     'wavpack.wv'       = @('tone', '-c:a', 'wavpack')
     'tta.tta'          = @('tone', '-c:a', 'tta')
     'dvd-pcm.mpg'      = @('tone', '-c:a', 'pcm_dvd', '-f', 'vob')
+    'pcm.mkv'          = @('tone', '-c:a', 'pcm_s16le', '-ac', '2', '-t', '0.3')
+    'mp2.mp4'          = @('tone', '-c:a', 'mp2', '-b:a', '64k')
+    'mp3.mp4'          = @('tone', '-c:a', 'libmp3lame', '-b:a', '48k', '-t', '0.5')
     'alac.m4a'         = @('tone', '-c:a', 'alac')
     'aac-51.flv'       = @('surround', '-c:a', 'aac', '-b:a', '384k')
     'aac-71.mkv'       = @('surround', '-af', 'pan=7.1|c0=c0|c1=c1|c2=c2|c3=c3|c4=c4|c5=c5|c6=c0|c7=c1', '-c:a', 'aac', '-b:a', '256k', '-t', '0.2')

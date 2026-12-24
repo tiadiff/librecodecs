@@ -27,8 +27,8 @@ wil::com_ptr<T> CreateComponent(const GUID& clsid)
     return CreateComponent(clsid).query<T>();
 }
 
-// Opens a file with the media source of LibreCodecs.
-HRESULT OpenWithOurSource(IMFByteStream* stream, const wchar_t* url, IMFMediaSource** source);
+// Opens a file with the media source of LibreCodecs, or asks whether it would come to the rescue of Windows.
+HRESULT OpenWithOurSource(IMFByteStream* stream, const wchar_t* url, IMFMediaSource** source, bool onlyRescue = false);
 wil::com_ptr<IMFByteStream> OpenFile(const std::filesystem::path& path);
 wil::com_ptr<IMFByteStream> StreamFromMemory(std::span<const uint8_t> data);
 

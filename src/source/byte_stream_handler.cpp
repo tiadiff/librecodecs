@@ -2,6 +2,7 @@
 
 #include "source/byte_stream_handler.h"
 #include "source/media_source.h"
+#include "source/rescue.h"
 
 namespace lc
 {
@@ -18,8 +19,8 @@ class OpenRequest final
                                           IMFAsyncCallback, Microsoft::WRL::FtmBase>
 {
 public:
-    OpenRequest(IMFByteStream* byteStream, const wchar_t* url, IMFAsyncResult* result)
-        : m_byteStream(byteStream), m_url(url ? url : L""), m_result(result)
+    OpenRequest(IMFByteStream* byteStream, const wchar_t* url, bool onlyRescues, IMFAsyncResult* result)
+        : m_byteStream(byteStream), m_url(url ? url : L""), m_onlyRescues(onlyRescues), m_result(result)
     {
     }
 
@@ -47,6 +48,10 @@ private:
         RETURN_IF_FAILED(m_result->GetObject(&holder));
         const auto store = holder.query<IMFAttributes>();
 
+        if (m_onlyRescues && !CanBeRescued())
+        {
+            return MF_E_UNSUPPORTED_BYTESTREAM_TYPE;
+        }
         auto demuxer = std::make_unique<Demuxer>(InputStream::Create(m_byteStream.get()), m_url.c_str());
         const auto source = Microsoft::WRL::Make<MediaSource>(std::move(demuxer));
         RETURN_IF_NULL_ALLOC(source);
@@ -59,8 +64,25 @@ private:
     }
     CATCH_RETURN();
 
+    bool CanBeRescued()
+    {
+        // Looking at what is still on its way through the network could take long, or use up what cannot be read twice.
+        DWORD capabilities = 0;
+        THROW_IF_FAILED(m_byteStream->GetCapabilities(&capabilities));
+        constexpr DWORD kSlow =
+            MFBYTESTREAM_IS_REMOTE | MFBYTESTREAM_IS_PARTIALLY_DOWNLOADED | MFBYTESTREAM_HAS_SLOW_SEEK;
+        if ((capabilities & MFBYTESTREAM_IS_SEEKABLE) == 0 || (capabilities & kSlow) != 0)
+        {
+            return false;
+        }
+        const bool result = NeedsRescue(*InputStream::Create(m_byteStream.get()), m_url.c_str());
+        THROW_IF_FAILED(m_byteStream->SetCurrentPosition(0));
+        return result;
+    }
+
     wil::com_ptr<IMFByteStream> m_byteStream;
     std::wstring m_url;
+    bool m_onlyRescues;
     wil::com_ptr<IMFAsyncResult> m_result;
 };
 
@@ -82,7 +104,7 @@ try
     RETURN_IF_FAILED(MFCreateAttributes(&store, 1));
     wil::com_ptr<IMFAsyncResult> result;
     RETURN_IF_FAILED(MFCreateAsyncResult(store.get(), callback, state, &result));
-    const auto request = Microsoft::WRL::Make<OpenRequest>(byteStream, url, result.get());
+    const auto request = Microsoft::WRL::Make<OpenRequest>(byteStream, url, m_onlyRescues, result.get());
     RETURN_IF_NULL_ALLOC(request);
     return MFPutWorkItem(MFASYNC_CALLBACK_QUEUE_LONG_FUNCTION, request.Get(), nullptr);
 }

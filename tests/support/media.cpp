@@ -194,9 +194,10 @@ wil::com_ptr<IUnknown> CreateComponent(const GUID& clsid)
     return component;
 }
 
-HRESULT OpenWithOurSource(IMFByteStream* stream, const wchar_t* url, IMFMediaSource** source)
+HRESULT OpenWithOurSource(IMFByteStream* stream, const wchar_t* url, IMFMediaSource** source, bool onlyRescue)
 {
-    const auto handler = CreateComponent<IMFByteStreamHandler>(lc::CLSID_ByteStreamHandler);
+    const auto handler =
+        CreateComponent<IMFByteStreamHandler>(onlyRescue ? lc::CLSID_RescueHandler : lc::CLSID_ByteStreamHandler);
     const auto callback = Microsoft::WRL::Make<WaitForResult>();
     RETURN_IF_FAILED(
         handler->BeginCreateObject(stream, url, MF_RESOLUTION_MEDIASOURCE, nullptr, nullptr, callback.Get(), nullptr));

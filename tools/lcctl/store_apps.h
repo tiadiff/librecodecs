@@ -2,13 +2,8 @@
 
 // What it takes to be used by Store apps, and by components of Windows that are as careful.
 
-#include <filesystem>
-
 namespace lcctl
 {
-
-// Sandboxed processes may read the program folder of Windows, but not the folders of a user.
-void AllowSandboxedProcesses(const std::filesystem::path& folder);
 
 // Whether Store apps of the current user take our decoders.
 bool AreStoreAppsSupported();

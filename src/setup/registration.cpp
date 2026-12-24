@@ -4,6 +4,7 @@
 #include "common/guids.h"
 #include "image/heif_reader.h"
 #include "setup/containers.h"
+#include "setup/permissions.h"
 
 #include <shlobj.h>
 #include <wil/registry.h>
@@ -23,6 +24,7 @@ constexpr wchar_t kSourcesKey[] = L"Software\\Classes\\MediaFoundation\\MediaSou
 // what makes a component an approved one.
 constexpr wchar_t kPreferredDecodersKey[] = L"Software\\Classes\\MediaFoundation\\Transforms\\Preferred";
 constexpr wchar_t kPreferredSourcesKey[] = L"Software\\Classes\\MediaFoundation\\MediaSources\\Preferred";
+constexpr wchar_t kPlatformKey[] = L"Software\\Microsoft\\Windows Media Foundation";
 constexpr wchar_t kHandlersKey[] = L"Software\\Microsoft\\Windows Media Foundation\\ByteStreamHandlers";
 constexpr wchar_t kProductKey[] = L"Software\\LibreCodecs";
 
@@ -41,10 +43,11 @@ struct ComponentClass
 const ComponentClass kVideoDecoder{CLSID_VideoDecoder, L"LibreCodecs Video Decoder"};
 const ComponentClass kAudioDecoder{CLSID_AudioDecoder, L"LibreCodecs Audio Decoder"};
 const ComponentClass kByteStreamHandler{CLSID_ByteStreamHandler, L"LibreCodecs Media Source"};
+const ComponentClass kRescueHandler{CLSID_RescueHandler, L"LibreCodecs Media Source for files Windows cannot play"};
 const ComponentClass kImageDecoder{CLSID_ImageDecoder, L"LibreCodecs HEIC and AVIF Decoder"};
 const ComponentClass kThumbnailProvider{CLSID_ThumbnailProvider, L"LibreCodecs Thumbnail Provider"};
-const ComponentClass* const kClasses[] = {&kVideoDecoder, &kAudioDecoder, &kByteStreamHandler, &kImageDecoder,
-                                          &kThumbnailProvider};
+const ComponentClass* const kClasses[] = {&kVideoDecoder,  &kAudioDecoder, &kByteStreamHandler,
+                                          &kRescueHandler, &kImageDecoder, &kThumbnailProvider};
 
 const GUID& CategoryOf(MediaKind kind) noexcept
 {
@@ -224,6 +227,16 @@ void RegisterContainer(const View& view, const Container& container)
             }
         }
     }
+}
+
+void DeleteHandler(const View& view, const wchar_t* type, const GUID& handler)
+{
+    const std::wstring path = Join({kHandlersKey, type});
+    if (const wil::unique_hkey key = view.Open(path, KEY_READ | KEY_WRITE))
+    {
+        RegDeleteValueW(key.get(), ToText(handler, true).c_str());
+    }
+    view.DeleteIfEmpty(path);
 }
 
 // The Windows Imaging Component finds its decoders by a description in the registry.
@@ -430,6 +443,15 @@ void PreferSources(const View& view, const View& windows)
             }
         }
     }
+    // The sources of Windows for these stay approved by the names we leave to them, such as .mks and .3gp.
+    const std::wstring handler = ToText(kRescueHandler.clsid, true);
+    for (const wchar_t* name : RescuedTypes())
+    {
+        const std::wstring path = Join({kHandlersKey, name});
+        view.SetText(path, handler.c_str(), kRescueHandler.name);
+        AllowSandboxedProcesses(view.Open(path, KEY_READ | WRITE_DAC).get()); // unlike the lists, this is private
+        Prefer(list.get(), name, handler);
+    }
 }
 
 } // namespace
@@ -527,17 +549,11 @@ void Unregister(Scope scope)
         {
             view.DeleteTree(Join({kClassesKey, L"CLSID", ToText(component->clsid, true)}));
         }
-        const std::wstring handler = ToText(kByteStreamHandler.clsid, true);
         for (const Container& container : Containers())
         {
             for (const wchar_t* name : {container.extension, container.mimeType})
             {
-                const std::wstring path = Join({kHandlersKey, name});
-                if (const wil::unique_hkey key = view.Open(path, KEY_READ | KEY_WRITE))
-                {
-                    RegDeleteValueW(key.get(), handler.c_str());
-                }
-                view.DeleteIfEmpty(path);
+                DeleteHandler(view, name, CLSID_ByteStreamHandler);
             }
         }
         view.DeleteTree(kProductKey);
@@ -574,7 +590,7 @@ void Approve(Scope scope, const std::vector<Subtype>& subtypes)
 void WithdrawApproval()
 {
     std::vector<std::wstring> ours; // what we have written: a value, or the name of one
-    for (const GUID& clsid : {CLSID_VideoDecoder, CLSID_AudioDecoder, CLSID_ByteStreamHandler})
+    for (const GUID& clsid : {CLSID_VideoDecoder, CLSID_AudioDecoder, CLSID_ByteStreamHandler, CLSID_RescueHandler})
     {
         ours.push_back(ToText(clsid, true));
     }
@@ -595,6 +611,12 @@ void WithdrawApproval()
         }
         view.DeleteIfEmpty(kSourcesKey);
         DeleteTransformsIfEmpty(view);
+        for (const wchar_t* name : RescuedTypes())
+        {
+            DeleteHandler(view, name, CLSID_RescueHandler);
+        }
+        view.DeleteIfEmpty(kHandlersKey);
+        view.DeleteIfEmpty(kPlatformKey);
     }
 }
 

@@ -38,7 +38,7 @@ if ($command -ne "`"$tool`" uninstall --all-users") { throw "The settings of Win
 & $tool status | Tee-Object -Variable status
 Assert-Success 'lcctl status'
 if ("$status" -notmatch 'Store apps +supported') { throw 'Store apps are not supported.' }
-foreach ($file in 'hevc-main.mp4', 'av1-main.mkv', 'mpeg2.mpg', 'movie-flv.flv', 'dts-51.dts') {
+foreach ($file in 'hevc-main.mp4', 'av1-main.mkv', 'mpeg2.mpg', 'movie-flv.flv', 'dts-51.dts', 'h264-422-10.mp4') {
     & $tool probe (Join-Path $PSScriptRoot "media\$file")
     Assert-Success "Decoding $file"
 }
@@ -50,6 +50,7 @@ Assert-Success 'The removal'
 $left = @(
     Get-Item $programFolder, $listEntry -ErrorAction Ignore
     Get-Item 'HKCU:\Software\Classes\MediaFoundation' -ErrorAction Ignore
+    Get-Item 'HKCU:\Software\Microsoft\Windows Media Foundation' -ErrorAction Ignore
     Get-ChildItem 'HKLM:\SOFTWARE\Classes\CLSID', 'HKLM:\SOFTWARE\Classes\WOW6432Node\CLSID' -ErrorAction Ignore |
         Where-Object { $_.GetValue('') -like 'LibreCodecs*' }
 )

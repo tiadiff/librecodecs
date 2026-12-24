@@ -216,6 +216,36 @@ TEST(AudioDecoder, UnderstandsDvdsTheWayWindowsReadsThem)
     EXPECT_EQ(Join(stripped.samples), expected);
 }
 
+// The Matroska source of Windows counts only one channel in the bytes per second, and nothing else plays that. Ours
+// must not be in the way of all other sound that is not compressed.
+TEST(AudioDecoder, OnlyTakesPcmThatIsDescribedWrongly)
+{
+    const auto type = MakeType(MFMediaType_Audio, MFAudioFormat_PCM);
+    ASSERT_HRESULT_SUCCEEDED(type->SetUINT32(MF_MT_AUDIO_NUM_CHANNELS, 2));
+    ASSERT_HRESULT_SUCCEEDED(type->SetUINT32(MF_MT_AUDIO_SAMPLES_PER_SECOND, 48000));
+    ASSERT_HRESULT_SUCCEEDED(type->SetUINT32(MF_MT_AUDIO_BITS_PER_SAMPLE, 16));
+    ASSERT_HRESULT_SUCCEEDED(type->SetUINT32(MF_MT_AUDIO_BLOCK_ALIGNMENT, 4));
+    ASSERT_HRESULT_SUCCEEDED(type->SetUINT32(MF_MT_AUDIO_AVG_BYTES_PER_SECOND, 4 * 48000));
+    const auto decoder = CreateComponent<IMFTransform>(lc::CLSID_AudioDecoder);
+    EXPECT_EQ(decoder->SetInputType(0, type.get(), 0), MF_E_INVALIDMEDIATYPE);
+
+    std::vector<uint8_t> data(4 * 4800);
+    for (size_t i = 0; i < data.size(); ++i)
+    {
+        data[i] = static_cast<uint8_t>(i * 37);
+    }
+    ASSERT_HRESULT_SUCCEEDED(type->SetUINT32(MF_MT_AUDIO_AVG_BYTES_PER_SECOND, 2 * 48000));
+    TransformRunner runner(decoder, type.get(), MFAudioFormat_PCM);
+    runner.Send(MakeSample(data).get());
+    runner.Drain();
+    std::vector<uint8_t> received;
+    for (const auto& sample : runner.samples)
+    {
+        std::ranges::copy(Contents(sample.get()), std::back_inserter(received));
+    }
+    EXPECT_EQ(received, data);
+}
+
 TEST(AudioDecoder, DeliversPcm)
 {
     const auto reader = OpenReader(MediaPath("wavpack.wv"), {.ourSource = true});

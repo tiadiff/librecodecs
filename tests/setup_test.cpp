@@ -8,7 +8,9 @@
 #include "setup/registration.h"
 #include "setup/support.h"
 
+#include <aclapi.h>
 #include <gtest/gtest.h>
+#include <sddl.h>
 #include <wil/registry.h>
 
 #include <map>
@@ -166,6 +168,19 @@ protected:
         return result;
     }
 
+    static std::wstring RightsOf(const wchar_t* path)
+    {
+        wil::unique_hkey key;
+        THROW_IF_WIN32_ERROR(RegOpenKeyExW(HKEY_CURRENT_USER, path, 0, READ_CONTROL, &key));
+        wil::unique_hlocal_security_descriptor descriptor;
+        THROW_IF_WIN32_ERROR(GetSecurityInfo(key.get(), SE_REGISTRY_KEY, DACL_SECURITY_INFORMATION, nullptr, nullptr,
+                                             nullptr, nullptr, &descriptor));
+        wil::unique_hlocal_string text;
+        THROW_IF_WIN32_BOOL_FALSE(ConvertSecurityDescriptorToStringSecurityDescriptorW(
+            descriptor.get(), SDDL_REVISION_1, DACL_SECURITY_INFORMATION, &text, nullptr));
+        return text.get();
+    }
+
     static lc::Registration Everything()
     {
         // Without the 32-bit library: this key is not divided into two halves like the real one.
@@ -256,19 +271,27 @@ TEST_F(RegistrationTest, SetsUpStoreAppsForTheUser)
     EXPECT_EQ(decoderFor(MFAudioFormat_Opus), nameOf(lc::CLSID_AudioDecoder)) << "Windows only knows stereo";
     EXPECT_EQ(preferred(kSources, L".flv"), nameOf(lc::CLSID_ByteStreamHandler));
     EXPECT_EQ(preferred(kSources, L"video/x-flv"), nameOf(lc::CLSID_ByteStreamHandler));
-    EXPECT_EQ(preferred(kSources, L".mkv"), L"") << "Windows opens this itself";
+    EXPECT_EQ(preferred(kSources, L".avi"), L"") << "Windows opens this itself";
+    // These too, but it cannot play all of them. For that we have to be named in a second place, where sandboxed
+    // processes do not reach what is not meant for them.
+    constexpr wchar_t kMatroska[] =
+        L"Software\\Microsoft\\Windows Media Foundation\\ByteStreamHandlers\\video/x-matroska";
+    EXPECT_EQ(preferred(kSources, L"video/x-matroska"), nameOf(lc::CLSID_RescueHandler));
+    EXPECT_NE(preferred(kMatroska, nameOf(lc::CLSID_RescueHandler)), L"");
+    EXPECT_NE(RightsOf(kMatroska).find(L";;;AC)"), std::wstring::npos) << "all application packages";
     // The decoder of Windows is still approved, in case LibreCodecs is removed by another user.
     EXPECT_EQ(decoderFor(lc::SubtypesOf(*lc::FindCodec("opus")).back().guid),
               wil::reg::try_get_value_string(HKEY_LOCAL_MACHINE, kDecoders, nameOf(MFAudioFormat_Opus).c_str())
                   .value_or(L""));
     lc::WithdrawApproval();
-    EXPECT_LE(Dump(root.get()).size(), 2u) << "only Software and Classes may be left";
+    EXPECT_LE(Dump(root.get()).size(), 3u) << "only Software, and Classes and Microsoft in it, may be left";
 
     // Store apps cannot load what is registered for one user, so they must keep what Windows has.
     lc::Approve(lc::Scope::CurrentUser, subtypes);
     EXPECT_EQ(decoderFor(MFVideoFormat_HEVC), nameOf(lc::CLSID_VideoDecoder));
     EXPECT_EQ(decoderFor(MFAudioFormat_Opus), L"");
     EXPECT_EQ(preferred(kSources, L".flv"), L"");
+    EXPECT_EQ(preferred(kSources, L".mkv"), L"");
     lc::WithdrawApproval();
 
     // Another program has decided about AV1 and Flash before.
@@ -284,42 +307,45 @@ TEST_F(RegistrationTest, SetsUpStoreAppsForTheUser)
     EXPECT_EQ(preferred(kSources, L".flv"), kOther);
 }
 
-// A name we take away from Windows must not be the only one that approves a working decoder.
-TEST_F(RegistrationTest, KeepsTheDecodersOfWindowsApproved)
+// A name we take away from Windows must not be the only one that approves something that works.
+TEST_F(RegistrationTest, KeepsTheComponentsOfWindowsApproved)
 {
-    const auto listIn = [](HKEY hive) {
-        std::map<std::wstring, std::wstring> decoders;
+    const auto valuesOf = [](HKEY hive, const wchar_t* list) {
+        std::map<std::wstring, std::wstring> values;
         wil::unique_hkey key;
-        if (RegOpenKeyExW(hive, L"Software\\Classes\\MediaFoundation\\Transforms\\Preferred", 0, KEY_READ, &key) ==
-            ERROR_SUCCESS)
+        if (RegOpenKeyExW(hive, list, 0, KEY_READ, &key) == ERROR_SUCCESS)
         {
             for (const auto& value : wil::make_range(wil::reg::value_iterator(key.get()), wil::reg::value_iterator()))
             {
                 std::wstring name = value.name;
                 std::ranges::transform(name, name.begin(), towupper);
-                decoders[name] = wil::reg::get_value_string(key.get(), value.name.c_str());
+                values[name] = wil::reg::get_value_string(key.get(), value.name.c_str());
             }
         }
-        return decoders;
+        return values;
     };
     lc::Approve(lc::Scope::AllUsers, lc::SubtypesToApprove());
 
-    const auto listOfWindows = listIn(HKEY_LOCAL_MACHINE);
-    std::map<std::wstring, std::wstring> now = listIn(HKEY_CURRENT_USER);
-    EXPECT_FALSE(now.empty());
-    now.insert(listOfWindows.begin(), listOfWindows.end()); // the choices of the user stay
-    for (const auto& [name, text] : listOfWindows)
+    for (const wchar_t* list : {L"Software\\Classes\\MediaFoundation\\Transforms\\Preferred",
+                                L"Software\\Classes\\MediaFoundation\\MediaSources\\Preferred"})
     {
-        GUID clsid{};
-        ASSERT_HRESULT_SUCCEEDED(CLSIDFromString(text.c_str(), &clsid));
-        const bool isApproved = std::ranges::any_of(now, [&](const auto& entry) {
-            GUID other{};
-            return SUCCEEDED(CLSIDFromString(entry.second.c_str(), &other)) && other == clsid;
-        });
-        wil::com_ptr<IMFTransform> decoder;
-        EXPECT_TRUE(isApproved ||
-                    FAILED(CoCreateInstance(clsid, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&decoder))))
-            << std::filesystem::path(name + L" " + text).string();
+        const auto listOfWindows = valuesOf(HKEY_LOCAL_MACHINE, list);
+        std::map<std::wstring, std::wstring> now = valuesOf(HKEY_CURRENT_USER, list);
+        EXPECT_FALSE(now.empty());
+        now.insert(listOfWindows.begin(), listOfWindows.end()); // the choices of the user stay
+        for (const auto& [name, text] : listOfWindows)
+        {
+            GUID clsid{};
+            ASSERT_HRESULT_SUCCEEDED(CLSIDFromString(text.c_str(), &clsid));
+            const bool isApproved = std::ranges::any_of(now, [&](const auto& entry) {
+                GUID other{};
+                return SUCCEEDED(CLSIDFromString(entry.second.c_str(), &other)) && other == clsid;
+            });
+            wil::com_ptr<IUnknown> component;
+            EXPECT_TRUE(isApproved ||
+                        FAILED(CoCreateInstance(clsid, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&component))))
+                << std::filesystem::path(name + L" " + text).string();
+        }
     }
 }
 

@@ -104,6 +104,8 @@ add_library(lc_core STATIC
     src/image/thumbnail_provider.h
     src/setup/containers.cpp
     src/setup/containers.h
+    src/setup/permissions.cpp
+    src/setup/permissions.h
     src/setup/registration.cpp
     src/setup/registration.h
     src/setup/support.cpp
@@ -114,6 +116,8 @@ add_library(lc_core STATIC
     src/source/demuxer.h
     src/source/media_source.cpp
     src/source/media_source.h
+    src/source/rescue.cpp
+    src/source/rescue.h
     src/source/stream_type.cpp
     src/source/stream_type.h
     src/source/work_queue.cpp

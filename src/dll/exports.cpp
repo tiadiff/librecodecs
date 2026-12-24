@@ -94,6 +94,10 @@ STDAPI DllGetClassObject(REFCLSID clsid, REFIID iid, void** object)
     {
         return CreateFactory<lc::ByteStreamHandler>(iid, object);
     }
+    if (clsid == lc::CLSID_RescueHandler)
+    {
+        return CreateFactory<lc::RescueHandler>(iid, object);
+    }
     if (clsid == lc::CLSID_ImageDecoder)
     {
         return CreateFactory<lc::ImageDecoder>(iid, object);

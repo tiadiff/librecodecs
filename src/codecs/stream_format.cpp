@@ -102,6 +102,41 @@ void ReadColors(IMFMediaType* type, std::span<const uint8_t> sampleEntry, Stream
     format.pixelFormat = av_get_pix_fmt(std::string(pixelFormat.begin(), pixelFormat.end()).c_str());
 }
 
+// Nobody needs a decoder for PCM, except when the type is wrong. The Matroska source of Windows counts only one channel
+// in the bytes per second, and then nothing else takes the stream. Everything else is refused, so that ours does not
+// get in the way.
+AVCodecID IdentifyPcm(IMFMediaType* type, bool isFloat)
+{
+    const UINT32 bits = MFGetAttributeUINT32(type, MF_MT_AUDIO_BITS_PER_SAMPLE, 0);
+    const UINT32 bytesPerSecond = MFGetAttributeUINT32(type, MF_MT_AUDIO_AVG_BYTES_PER_SECOND, 0);
+    const bool isConsistent = bytesPerSecond == MFGetAttributeUINT32(type, MF_MT_AUDIO_BLOCK_ALIGNMENT, 0) *
+                                                    MFGetAttributeUINT32(type, MF_MT_AUDIO_SAMPLES_PER_SECOND, 0);
+    THROW_HR_IF(MF_E_INVALIDMEDIATYPE, isConsistent && bits <= 32);
+
+    // {9668DDE5-C869-4D6A-B02E-463B7C231B53}: undocumented, the name of the format in a Matroska file.
+    constexpr GUID kMatroskaName = {0x9668dde5, 0xc869, 0x4d6a, 0xb0, 0x2e, 0x46, 0x3b, 0x7c, 0x23, 0x1b, 0x53};
+    wil::unique_cotaskmem_string name;
+    UINT32 length = 0;
+    const bool isBigEndian = SUCCEEDED(type->GetAllocatedString(kMatroskaName, &name, &length)) &&
+                             std::wstring_view(name.get(), length) == L"A_PCM/INT/BIG";
+    switch (bits)
+    {
+    case 8:
+        return AV_CODEC_ID_PCM_U8;
+    case 16:
+        return isBigEndian ? AV_CODEC_ID_PCM_S16BE : AV_CODEC_ID_PCM_S16LE;
+    case 24:
+        return isBigEndian ? AV_CODEC_ID_PCM_S24BE : AV_CODEC_ID_PCM_S24LE;
+    case 32:
+        return isFloat ? AV_CODEC_ID_PCM_F32LE : isBigEndian ? AV_CODEC_ID_PCM_S32BE : AV_CODEC_ID_PCM_S32LE;
+    case 64:
+        THROW_HR_IF(MF_E_INVALIDMEDIATYPE, !isFloat);
+        return AV_CODEC_ID_PCM_F64LE;
+    default:
+        THROW_HR(MF_E_INVALIDMEDIATYPE);
+    }
+}
+
 std::vector<uint8_t> ReadAudioExtradata(IMFMediaType* type, const Codec& codec, const GUID& subtype)
 {
     auto userData = ReadBlob(type, MF_MT_USER_DATA);
@@ -218,6 +253,11 @@ StreamFormat ReadStreamFormat(IMFMediaType* type)
     else if (format.codecTag == 0 && base == MFMPEG4Format_Base)
     {
         format.codecTag = _byteswap_ulong(subtypeGuid.Data1);
+    }
+
+    if (kind == MediaKind::Audio && (subtypeGuid == MFAudioFormat_PCM || subtypeGuid == MFAudioFormat_Float))
+    {
+        format.codec = FindCodec(IdentifyPcm(type, subtypeGuid == MFAudioFormat_Float));
     }
 
     if (kind == MediaKind::Video)

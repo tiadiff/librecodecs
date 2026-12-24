@@ -252,6 +252,12 @@ AudioDescription DescribeAudio(const AVCodecParameters& parameters)
 
     case AV_CODEC_ID_MP3:
     {
+        if (parameters.codec_tag == MKTAG('m', 'p', '4', 'a'))
+        {
+            // In MP4 files this can also be MP2, which only our decoder takes.
+            description.subtype = SubtypesOf(*FindCodec(parameters.codec_id)).back().guid;
+            break;
+        }
         MPEGLAYER3WAVEFORMAT format{};
         format.wID = MPEGLAYER3_ID_MPEG;
         format.fdwFlags = MPEGLAYER3_FLAG_PADDING_OFF;

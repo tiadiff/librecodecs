@@ -1,6 +1,7 @@
 #include "pch.h"
 
 #include "commands.h"
+#include "setup/permissions.h"
 #include "setup/registration.h"
 #include "setup/support.h"
 #include "store_apps.h"
@@ -198,7 +199,7 @@ void InstallProgram(Scope scope, const fs::path& source, const fs::path& folder)
         CopyProgram(source, folder);
         DeleteOldFiles(folder);
     }
-    AllowSandboxedProcesses(folder);
+    lc::AllowSandboxedProcesses(folder); // which are allowed to read the programs of all users, but not those of one
     lc::Registration registration{.library = folder / kLibrary, .subtypes = lc::SubtypesToAdd()};
     if (fs::exists(folder / L"x86" / kLibrary))
     {
