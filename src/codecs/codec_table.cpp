@@ -21,6 +21,10 @@ constexpr GUID kMpeg2Video = {0xe06d8026, 0xdb46, 0x11cf, 0xb4, 0xd1, 0x00, 0x80
 // BI_RLE8 and BI_RLE4 as subtypes
 constexpr GUID kRle8 = {1, 0x0000, 0x0010, 0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71};
 constexpr GUID kRle4 = {2, 0x0000, 0x0010, 0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71};
+// Some AVI files with MPEG have these instead of characters.
+constexpr GUID kMpeg1InAvi = {0x10000001, 0x0000, 0x0010, 0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71};
+constexpr GUID kMpeg2InAvi = {0x10000002, 0x0000, 0x0010, 0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71};
+constexpr GUID kMpeg4InAvi = {0x10000004, 0x0000, 0x0010, 0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71};
 // {E06D8032-DB46-11CF-B4D1-00805F6CBBEA} MEDIASUBTYPE_DVD_LPCM_AUDIO
 constexpr GUID kDvdPcm = {0xe06d8032, 0xdb46, 0x11cf, 0xb4, 0xd1, 0x00, 0x80, 0x5f, 0x6c, 0xbb, 0xea};
 // {EB27CEC4-163E-4CA3-8B74-8E25F91B517E} MEDIASUBTYPE_DOLBY_TRUEHD
@@ -68,11 +72,12 @@ const std::vector<Row>& Rows()
          .mp4 = "mp2v|m2v1|hdv1|hdv2|hdv3|hdv4|hdv5|hdv6|hdv7|hdv8|hdv9|hdva|mx5n|mx5p|mx4n|mx4p|mx3n|mx3p|"
                 "xd51|xd54|xd55|xd59|xd5a|xd5b|xd5c|xd5d|xd5e|xd5f|xdv1|xdv2|xdv3|xdv4|xdv5|xdv6|xdv7|xdv8|"
                 "xdv9|xdva|xdvb|xdvc|xdvd|xdve|xdvf|xdhd|xdh2|AVmp",
-         .guids = {kMpeg2Video}},
+         .guids = {kMpeg2Video, kMpeg2InAvi}},
         {.codec = {"mpeg1", "MPEG-1", Video, AV_CODEC_ID_MPEG1VIDEO, false},
          .framing = Framing::Stream,
          .riff = "MPG1|mpg1|PIM1|BW10|XMPG",
-         .mp4 = "m1v |m1v1|mpeg|mp1v"},
+         .mp4 = "m1v |m1v1|mpeg|mp1v",
+         .guids = {kMpeg1InAvi}},
         {.codec = {"h264", "H.264 (AVC)", Video, AV_CODEC_ID_H264, true},
          .riff = "H264|h264|X264|x264|avc1|AVC1|DAVC|VSSH|SMV2|Q264|V264|GAVC|UMSV|tshd|INMC",
          .mp4 = "avc1|avc2|avc3|avc4|ai5p|ai5q|ai52|ai53|ai55|ai56|ai1p|ai1q|ai12|ai13|ai15|ai16|aivx|AVin|rv64|"
@@ -83,7 +88,8 @@ const std::vector<Row>& Rows()
          .riff = "MP4V|mp4v|XVID|xvid|DIVX|divx|DX50|dx50|FMP4|MP4S|M4S2|3IV2|3iv2|3IVX|RMP4|SEDG|WV1F|SMP4|"
                  "PM4V|DXGM|BLZ0|UMP4|XVIX|HDX4|DIV1|div1|ZMP4|WAWV|FFDS|FVFW|DCOD|MVXM|VIDM|M4T3|GEOX|GEOV|G264|"
                  "DM4V|DMK2|DYM4|DIGI|EPHV|EM4A|M4CC|SN40|VSPX|ULDX|SIPP|SM4V|DreX|QMP4|PLV1|GLV4|GMP4|MNM4|GTM4",
-         .mp4 = "XVID|DIVX|3IV2"},
+         .mp4 = "XVID|DIVX|3IV2",
+         .guids = {kMpeg4InAvi}},
         {.codec = {"msmpeg4v3", "Microsoft MPEG-4 v3 (DivX 3)", Video, AV_CODEC_ID_MSMPEG4V3, false},
          .riff = "MP43|mp43|DIV3|div3|DIV4|div4|DIV5|DIV6|MPG3|AP41|COL0|COL1|DVX3",
          .mp4 = "3IVD"},

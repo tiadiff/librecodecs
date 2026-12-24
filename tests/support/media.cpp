@@ -192,13 +192,15 @@ wil::com_ptr<IUnknown> CreateComponent(const GUID& clsid)
     return component;
 }
 
-HRESULT OpenWithOurSource(IMFByteStream* stream, const wchar_t* url, IMFMediaSource** source, bool onlyRescue)
+HRESULT OpenWithOurSource(IMFByteStream* stream, const wchar_t* url, IMFMediaSource** source, bool onlyRescue,
+                          bool isNameFree)
 {
+    const DWORD flags = MF_RESOLUTION_MEDIASOURCE |
+                        (isNameFree ? MF_RESOLUTION_CONTENT_DOES_NOT_HAVE_TO_MATCH_EXTENSION_OR_MIME_TYPE : 0);
     const auto handler =
         CreateComponent<IMFByteStreamHandler>(onlyRescue ? lc::CLSID_RescueHandler : lc::CLSID_ByteStreamHandler);
     const auto callback = Microsoft::WRL::Make<WaitForResult>();
-    RETURN_IF_FAILED(
-        handler->BeginCreateObject(stream, url, MF_RESOLUTION_MEDIASOURCE, nullptr, nullptr, callback.Get(), nullptr));
+    RETURN_IF_FAILED(handler->BeginCreateObject(stream, url, flags, nullptr, nullptr, callback.Get(), nullptr));
     const wil::com_ptr<IMFAsyncResult> result = callback->Wait();
     RETURN_HR_IF_NULL(HRESULT_FROM_WIN32(ERROR_TIMEOUT), result);
     MF_OBJECT_TYPE type = MF_OBJECT_INVALID;
@@ -211,6 +213,31 @@ HRESULT OpenWithOurSource(IMFByteStream* stream, const wchar_t* url, IMFMediaSou
     RETURN_HR_IF(E_UNEXPECTED, type != MF_OBJECT_MEDIASOURCE);
     *source = object.query<IMFMediaSource>().detach();
     return S_OK;
+}
+
+bool IsTaken(std::span<const uint8_t> file, const wchar_t* url, bool isNameFree)
+{
+    wil::com_ptr<IMFMediaSource> source;
+    const HRESULT result = OpenWithOurSource(StreamFromMemory(file).get(), url, &source, true, isNameFree);
+    if (source)
+    {
+        EXPECT_HRESULT_SUCCEEDED(source->Shutdown());
+    }
+    return result == S_OK;
+}
+
+std::vector<uint8_t> ReadLongDvd(const std::string& name)
+{
+    constexpr std::array<uint8_t, 6> kPaddingHeader{0, 0, 1, 0xbe, 0x07, 0xfa};
+    constexpr size_t kPacketSize = 2048;
+    std::vector<uint8_t> file = ReadFile(MediaPath(name));
+    while (file.size() < 3 * 1024 * 1024)
+    {
+        const size_t start = file.size();
+        file.resize(start + kPacketSize, 0xff);
+        std::ranges::copy(kPaddingHeader, file.begin() + static_cast<ptrdiff_t>(start));
+    }
+    return file;
 }
 
 wil::com_ptr<IMFMediaEvent> NextEvent(IMFMediaEventGenerator* generator)

@@ -50,6 +50,10 @@ private:
     std::optional<int> m_stream; // that has the clock of a broadcast
 };
 
+// Whether there is one at all, as far as that can be seen near the beginning. Some receivers leave it out when it is not
+// together with the pictures.
+bool HasClock(const AVFormatContext& context);
+
 // Some receivers begin a recording with a few packets that they still had from something else. This is where it really
 // begins, mostly at zero.
 int64_t FindBeginning(const AVFormatContext& context);

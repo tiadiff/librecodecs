@@ -10,7 +10,8 @@
 namespace lc
 {
 
-// Reads the headers, and the beginning of a stream only when they are not enough.
-bool NeedsRescue(InputStream& input, const wchar_t* url);
+// Reads the headers, and the beginning of a stream only when they are not enough. Some programs only want to ask those
+// who are responsible for the name of a file. Then nobody else opens one that has the wrong name.
+bool NeedsRescue(InputStream& input, const wchar_t* url, bool onlyName = false);
 
 } // namespace lc

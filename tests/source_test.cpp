@@ -5,6 +5,7 @@
 #include "codecs/codec_table.h"
 #include "codecs/stream_format.h"
 #include "common/input_stream.h"
+#include "setup/containers.h"
 #include "source/demuxer.h"
 #include "source/stream_type.h"
 #include "source/subtitle_feed.h"
@@ -797,26 +798,69 @@ TEST(Demuxer, DoesNotBelieveASingleWrongTime)
 // Windows opens such files when they are longer than 3 MiB, unless there are pictures in them that it does not know.
 TEST(RescueHandler, LeavesLongFilesFromDvds)
 {
-    constexpr std::array<uint8_t, 6> kPaddingHeader{0, 0, 1, 0xbe, 0x07, 0xfa};
-    constexpr size_t kPacketSize = 2048;
-    for (const auto& [name, isExpected] : {std::pair("mpeg2.mpg", false), std::pair("mpeg2-422.mpg", true)})
+    EXPECT_FALSE(IsTaken(ReadLongDvd("mpeg2.mpg"), L"film.mpg"));
+    EXPECT_TRUE(IsTaken(ReadLongDvd("mpeg2-422.mpg"), L"film.mpg"));
+}
+
+// Not every receiver writes down everything. Windows refuses recordings without the tables that say what is in them,
+// and plays nothing of those without a clock.
+TEST(RescueHandler, TakesBroadcastsThatSayTooLittle)
+{
+    constexpr size_t kPacketSize = 188;
+    const std::vector<uint8_t> broadcast = ReadFile(MediaPath("movie-mpeg2-ac3.ts"));
+    std::vector<uint8_t> withoutTables;
+    std::vector<uint8_t> withoutClock = broadcast;
+    for (size_t begin = 0; begin < broadcast.size(); begin += kPacketSize)
     {
-        std::vector<uint8_t> file = ReadFile(MediaPath(name));
-        while (file.size() < 3 * 1024 * 1024)
+        const auto packet = std::span(broadcast).subspan(begin, kPacketSize);
+        const int stream = (packet[1] & 0x1f) << 8 | packet[2];
+        if (stream == 0x100 || stream == 0x101)
         {
-            const size_t start = file.size();
-            file.resize(start + kPacketSize, 0xff);
-            std::ranges::copy(kPaddingHeader, file.begin() + static_cast<ptrdiff_t>(start));
+            withoutTables.insert(withoutTables.end(), packet.begin(), packet.end());
         }
-        wil::com_ptr<IMFMediaSource> source;
-        EXPECT_EQ(OpenWithOurSource(StreamFromMemory(file).get(), L"film.mpg", &source, true),
-                  isExpected ? S_OK : MF_E_UNSUPPORTED_BYTESTREAM_TYPE)
-            << name;
-        if (source)
+        const bool hasExtraFields = (packet[3] & 0x20) != 0 && packet[4] > 0;
+        withoutClock[begin + 5] &= hasExtraFields ? ~0x10 : 0xff;
+    }
+    EXPECT_FALSE(IsTaken(broadcast, L"film.ts"));
+    for (const std::vector<uint8_t>& file : {withoutTables, withoutClock})
+    {
+        EXPECT_TRUE(IsTaken(file, L"film.ts"));
+        lc::Demuxer demuxer(lc::InputStream::Create(StreamFromMemory(file).get()), L"film.ts");
+        EXPECT_EQ(demuxer.Streams().size(), 2u);
+        EXPECT_NEAR(static_cast<double>(demuxer.Duration()), 1.0 * kSecond, 0.1 * kSecond);
+    }
+}
+
+// The source of Windows for DVDs wants to see one of their packs at the very beginning.
+TEST(RescueHandler, TakesFilmsThatBeginWithSomethingElse)
+{
+    const std::vector<uint8_t> film = ReadLongDvd("mpeg2.mpg");
+    EXPECT_FALSE(IsTaken(film, L"film.mpg"));
+    EXPECT_TRUE(IsTaken(std::span(film).subspan(14), L"film.mpg"));
+    std::vector<uint8_t> videoCd{'R', 'I', 'F', 'F', 0, 0, 0, 0, 'C', 'D', 'X', 'A', 'f', 'm', 't', ' '};
+    videoCd.resize(44);
+    videoCd.insert(videoCd.end(), film.begin(), film.end());
+    EXPECT_TRUE(IsTaken(videoCd, L"film.mpg"));
+}
+
+// Whoever only asks for a name gets nothing for a film that was called something else. Others find the right one.
+TEST(RescueHandler, TakesFilesWithTheWrongName)
+{
+    const std::vector<uint8_t> matroska = ReadFile(MediaPath("movie-hevc-eac3.mkv"));
+    const std::vector<uint8_t> mp4 = ReadFile(MediaPath("hevc-main.mp4"));
+    for (const std::wstring type : lc::RescuedTypes())
+    {
+        if (type.starts_with(L"."))
         {
-            EXPECT_HRESULT_SUCCEEDED(source->Shutdown());
+            const bool isMatroska = type.starts_with(L".mk") || type == L".webm";
+            const std::wstring name = L"C:\\My films\\1.5\\film" + type;
+            EXPECT_TRUE(IsTaken(isMatroska ? mp4 : matroska, name.c_str())) << name;
+            EXPECT_FALSE(IsTaken(isMatroska ? mp4 : matroska, name.c_str(), true)) << name;
         }
     }
+    EXPECT_FALSE(IsTaken(matroska, L"FILM.MKV"));
+    EXPECT_FALSE(IsTaken(mp4, L"file:///C:/film.mp4"));
+    EXPECT_FALSE(IsTaken(mp4, nullptr));
 }
 
 // Subtitles are not worth losing something else for.

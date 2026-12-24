@@ -375,6 +375,24 @@ void ClockReader::ReadDvd(std::span<const uint8_t> data, int64_t place, std::vec
     }
 }
 
+bool HasClock(const AVFormatContext& context)
+{
+    ClockReader reader(context);
+    if (!reader.IsPossible())
+    {
+        return false;
+    }
+    const auto goBack = KeepPlace(context.pb);
+    for (int64_t place = 0; place < std::min(reader.FileSize(), kLongestSearch); place += kStep)
+    {
+        if (!reader.Read(place, place + kStep).empty())
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 int64_t FindBeginning(const AVFormatContext& context)
 {
     ClockReader reader(context);

@@ -30,10 +30,18 @@ wil::com_ptr<T> CreateComponent(const GUID& clsid)
 // What Windows asks a library for when somebody wants one of its components.
 wil::com_ptr<IClassFactory> GetFactory(const GUID& clsid);
 
-// Opens a file with the media source of LibreCodecs, or asks whether it would come to the rescue of Windows.
-HRESULT OpenWithOurSource(IMFByteStream* stream, const wchar_t* url, IMFMediaSource** source, bool onlyRescue = false);
+// Opens a file with the media source of LibreCodecs, or asks whether it would come to the rescue of Windows. Most
+// players allow everybody to open a file, whatever its name is, and others do not.
+HRESULT OpenWithOurSource(IMFByteStream* stream, const wchar_t* url, IMFMediaSource** source, bool onlyRescue = false,
+                          bool isNameFree = false);
 wil::com_ptr<IMFByteStream> OpenFile(const std::filesystem::path& path);
 wil::com_ptr<IMFByteStream> StreamFromMemory(std::span<const uint8_t> data);
+
+// Whether LibreCodecs takes a file from Windows.
+bool IsTaken(std::span<const uint8_t> file, const wchar_t* url, bool isNameFree = false);
+
+// A film from a DVD with nothing at its end, so that it is long enough for Windows.
+std::vector<uint8_t> ReadLongDvd(const std::string& name);
 
 // Waits for the next event of a media source or one of its streams. Throws after 30 seconds.
 wil::com_ptr<IMFMediaEvent> NextEvent(IMFMediaEventGenerator* generator);

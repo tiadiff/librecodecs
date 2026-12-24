@@ -8,6 +8,8 @@
 #include "source/subtitle_feed.h"
 #include "source/timeline.h"
 
+#include <shlwapi.h>
+
 #include <set>
 
 namespace lc
@@ -31,6 +33,7 @@ struct File
     std::string_view brand;                    // which kind of MP4 file it says it is
     std::map<int, Announcement> announcements; // of the streams in a broadcast
     bool isShort = false;                      // too short for the source of Windows to find out what is in it
+    bool isUnreadable = false;                 // for the source of Windows, because of the way it was made
 };
 
 // The source of Windows for Matroska files does not say what these are. So nobody finds a decoder for them, and some
@@ -350,7 +353,18 @@ File Describe(const AVFormatContext& context)
     };
     if (file.container == Container::TransportStream)
     {
+        // Some receivers leave out the tables, and Windows refuses the file. Or they leave out the clock, and it plays
+        // nothing.
         file.announcements = ReadAnnouncements(context);
+        file.isUnreadable = file.announcements.empty() || !HasClock(context);
+    }
+    if (file.container == Container::ProgramStream)
+    {
+        // Video CDs have another header in front, and what was cut out of a film may begin anywhere.
+        constexpr uint32_t kPack = 0x000001ba;
+        const int64_t place = avio_tell(context.pb);
+        file.isUnreadable = avio_seek(context.pb, 0, SEEK_SET) == 0 && avio_rb32(context.pb) != kPack;
+        avio_seek(context.pb, place, SEEK_SET);
     }
     // How far the sources of Windows read to find out what there is. That for broadcasts needs all of it.
     constexpr int64_t kSearchedInBroadcasts = 257 * 1024;
@@ -359,6 +373,36 @@ File Describe(const AVFormatContext& context)
     file.isShort = size >= 0 && ((file.container == Container::TransportStream && size < kSearchedInBroadcasts) ||
                                  (file.container == Container::ProgramStream && size < kSearchedOnDvds));
     return file;
+}
+
+// Whether the source of Windows that is responsible for a name can read this kind of file.
+bool FitsName(const AVInputFormat& format, Container container, const wchar_t* url) noexcept
+{
+    const wchar_t* extension = url ? PathFindExtensionW(url) : L"";
+    const auto isOneOf = [&](std::initializer_list<const wchar_t*> names) {
+        return std::ranges::any_of(names, [&](const wchar_t* name) { return _wcsicmp(name, extension) == 0; });
+    };
+    if (isOneOf({L".mp4", L".m4v", L".m4a", L".mov"}))
+    {
+        return container == Container::Mp4;
+    }
+    if (isOneOf({L".mkv", L".mk3d", L".mka", L".webm"}))
+    {
+        return container == Container::Matroska;
+    }
+    if (isOneOf({L".avi"}))
+    {
+        return container == Container::Avi;
+    }
+    if (isOneOf({L".ts", L".m2ts", L".mts", L".m2t", L".tod", L".mpg", L".mpeg", L".vob", L".mod"}))
+    {
+        return container == Container::TransportStream || container == Container::ProgramStream;
+    }
+    if (isOneOf({L".aac", L".adts"}))
+    {
+        return std::string_view(format.name) == "aac";
+    }
+    return !isOneOf({L".flac"}) || std::string_view(format.name) == "flac";
 }
 
 bool HasSideData(const AVCodecParameters& parameters, AVPacketSideDataType type) noexcept
@@ -406,7 +450,7 @@ bool LosesSubtitles(std::span<AVStream* const> streams, Container container)
 
 } // namespace
 
-bool NeedsRescue(InputStream& input, const wchar_t* url)
+bool NeedsRescue(InputStream& input, const wchar_t* url, bool onlyName)
 {
     const FormatContextPtr context = OpenContainer(input, url);
     const File file = Describe(*context);
@@ -418,6 +462,10 @@ bool NeedsRescue(InputStream& input, const wchar_t* url)
     if (isProtected)
     {
         return false;
+    }
+    if (file.isUnreadable || (onlyName && !FitsName(*context->iformat, file.container, url)))
+    {
+        return true;
     }
 
     const auto hasFailing = [&] {

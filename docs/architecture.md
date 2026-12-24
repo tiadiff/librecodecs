@@ -168,8 +168,9 @@ played, by Windows as well as by LibreCodecs.
 Whoever records a whole channel gets all of its programs in one file, each with a clock of its own. Like Windows,
 LibreCodecs only plays the first of them.
 
-All of this was tried with 309 broadcasts and DVDs from the archive of FFmpeg. In twelve of them the clock does not just
-go on. Windows had problems with six, which LibreCodecs opens now, and for the others nothing has changed.
+All of this was tried with 309 broadcasts and DVDs from the archive of FFmpeg. In eleven of them the clock does not just
+go on. Windows has opened six of these so far, lost pictures, showed them in the wrong order, or did not know how long
+they are. LibreCodecs opens them now, and nothing has changed for the others.
 
 ## What we had to find out about Windows
 

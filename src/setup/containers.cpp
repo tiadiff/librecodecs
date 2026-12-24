@@ -49,6 +49,10 @@ constexpr Container kContainers[] = {
     {L".mpe", L"video/mpeg", L"MPEG video", true},
     {L".m2p", L"video/mpeg", L"MPEG video", true},
     {L".vob", L"video/dvd", L"DVD video", true},
+    {L".vro", L"video/dvd", L"DVD video", true},
+    {L".evo", L"video/dvd", L"HD DVD video", true},
+    {L".trp", L"video/mp2t", L"Broadcast recording", true},
+    {L".tp", L"video/mp2t", L"Broadcast recording", true},
     {L".mkv", L"video/x-matroska", L"Matroska video", true},
     // Audio
     {L".ogg", L"audio/ogg", L"Ogg audio", false},
@@ -92,8 +96,8 @@ constexpr const wchar_t* kRescuedTypes[] = {
     L".mov", L"video/quicktime",
     L".mkv", L"video/x-matroska", L".mk3d", L".mka", L"audio/x-matroska",
     L".webm", L"video/webm",
-    L".ts", L".m2ts", L".mts", L".m2t", L"video/vnd.dlna.mpeg-tts",
-    L".mpg", L".mpeg", L".vob", L"video/mpeg",
+    L".ts", L".m2ts", L".mts", L".m2t", L".tod", L"video/vnd.dlna.mpeg-tts",
+    L".mpg", L".mpeg", L".vob", L".mod", L"video/mpeg",
     L".aac", L".adts", L"audio/aac", L"audio/vnd.dlna.adts",
     L".flac", L"audio/x-flac",
     L".avi", L"video/avi", // the other names of this type stay with Windows, so that its source stays approved

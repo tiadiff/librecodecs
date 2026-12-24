@@ -19,8 +19,8 @@ class OpenRequest final
                                           IMFAsyncCallback, Microsoft::WRL::FtmBase>
 {
 public:
-    OpenRequest(IMFByteStream* byteStream, const wchar_t* url, bool onlyRescues, IMFAsyncResult* result)
-        : m_byteStream(byteStream), m_url(url ? url : L""), m_onlyRescues(onlyRescues), m_result(result)
+    OpenRequest(IMFByteStream* byteStream, const wchar_t* url, DWORD flags, bool onlyRescues, IMFAsyncResult* result)
+        : m_byteStream(byteStream), m_url(url ? url : L""), m_flags(flags), m_onlyRescues(onlyRescues), m_result(result)
     {
     }
 
@@ -79,11 +79,14 @@ private:
         {
             return false;
         }
-        return NeedsRescue(*InputStream::Create(m_byteStream.get()), m_url.c_str());
+        // Most players allow Windows to ask everybody, also when the name of a file is wrong.
+        const bool onlyName = (m_flags & MF_RESOLUTION_CONTENT_DOES_NOT_HAVE_TO_MATCH_EXTENSION_OR_MIME_TYPE) == 0;
+        return NeedsRescue(*InputStream::Create(m_byteStream.get()), m_url.c_str(), onlyName);
     }
 
     wil::com_ptr<IMFByteStream> m_byteStream;
     std::wstring m_url;
+    DWORD m_flags;
     bool m_onlyRescues;
     wil::com_ptr<IMFAsyncResult> m_result;
 };
@@ -106,7 +109,7 @@ try
     RETURN_IF_FAILED(MFCreateAttributes(&store, 1));
     wil::com_ptr<IMFAsyncResult> result;
     RETURN_IF_FAILED(MFCreateAsyncResult(store.get(), callback, state, &result));
-    const auto request = Microsoft::WRL::Make<OpenRequest>(byteStream, url, m_onlyRescues, result.get());
+    const auto request = Microsoft::WRL::Make<OpenRequest>(byteStream, url, flags, m_onlyRescues, result.get());
     RETURN_IF_NULL_ALLOC(request);
     return MFPutWorkItem(MFASYNC_CALLBACK_QUEUE_LONG_FUNCTION, request.Get(), nullptr);
 }

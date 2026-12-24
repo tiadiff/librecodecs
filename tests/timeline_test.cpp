@@ -515,32 +515,15 @@ TEST(Timeline, LeavesOutWhatWasBeforeTheRecording)
 // The source of Windows loses the pictures there, so it does not get such files.
 TEST(RescueHandler, TakesRecordingsWhoseClockStartsOver)
 {
-    const auto isTaken = [](std::span<const uint8_t> file, const wchar_t* name) {
-        wil::com_ptr<IMFMediaSource> source;
-        const HRESULT result = OpenWithOurSource(StreamFromMemory(file).get(), name, &source, true);
-        if (source)
-        {
-            EXPECT_HRESULT_SUCCEEDED(source->Shutdown());
-        }
-        return result == S_OK;
-    };
     const std::vector<uint8_t> broadcast = ReadFile(MediaPath("movie-mpeg2-ac3.ts"));
-    EXPECT_FALSE(isTaken(broadcast, L"film.ts"));
-    EXPECT_FALSE(isTaken(Join({broadcast, MoveClock(broadcast, kClockSecond)}), L"film.ts")) << "it goes on";
-    EXPECT_TRUE(isTaken(Join({broadcast, broadcast}), L"film.ts"));
-    EXPECT_TRUE(isTaken(MoveClock(broadcast, kNumbers - kClockSecond), L"film.ts"));
+    EXPECT_FALSE(IsTaken(broadcast, L"film.ts"));
+    EXPECT_FALSE(IsTaken(Join({broadcast, MoveClock(broadcast, kClockSecond)}), L"film.ts")) << "it goes on";
+    EXPECT_TRUE(IsTaken(Join({broadcast, broadcast}), L"film.ts"));
+    EXPECT_TRUE(IsTaken(MoveClock(broadcast, kNumbers - kClockSecond), L"film.ts"));
 
-    // Files from DVDs are long enough for Windows from 3 MiB on.
-    constexpr std::array<uint8_t, 6> kPadding{0, 0, 1, 0xbe, 0x07, 0xfa};
-    std::vector<uint8_t> dvd = ReadFile(MediaPath("mpeg2.mpg"));
-    while (dvd.size() < 3 * 1024 * 1024)
-    {
-        const size_t begin = dvd.size();
-        dvd.resize(begin + 2048, 0xff);
-        std::ranges::copy(kPadding, dvd.begin() + static_cast<ptrdiff_t>(begin));
-    }
-    EXPECT_FALSE(isTaken(dvd, L"film.mpg"));
-    EXPECT_TRUE(isTaken(Join({dvd, dvd}), L"film.mpg"));
+    const std::vector<uint8_t> dvd = ReadLongDvd("mpeg2.mpg");
+    EXPECT_FALSE(IsTaken(dvd, L"film.mpg"));
+    EXPECT_TRUE(IsTaken(Join({dvd, dvd}), L"film.mpg"));
 }
 
 // Whoever records a whole channel gets several programs in one file. Their clocks have nothing in common.
