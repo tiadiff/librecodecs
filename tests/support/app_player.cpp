@@ -117,6 +117,7 @@ AppPlayback PlayInApp(const std::filesystem::path& path, const AppPlaybackOption
     const MediaPlayer player;
     const auto close = wil::scope_exit([&] { player.Close(); });
     player.IsMuted(true);
+    player.IsVideoFrameServerEnabled(options.showsPictures);
 
     struct State
     {

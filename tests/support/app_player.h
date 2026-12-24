@@ -28,8 +28,9 @@ struct AppPlayback
 
 struct AppPlaybackOptions
 {
-    bool ourSource = false; // open the file with the media source of LibreCodecs, and not with the one of Windows
-    size_t tracks = 0;      // of subtitles to wait for before it starts: they may turn up later than the film
+    bool ourSource = false;    // open the file with the media source of LibreCodecs, and not with the one of Windows
+    size_t tracks = 0;         // of subtitles to wait for before it starts: they may turn up later than the film
+    bool showsPictures = true; // without a place for them, a film without sound sometimes ends too early
     std::optional<std::pair<double, double>> jump; // from one place to another while it plays, in seconds
 };
 

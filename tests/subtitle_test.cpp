@@ -281,7 +281,8 @@ TEST_F(AppPlayer, PlaysWithoutAPlaceForThePictures)
     for (const auto& [name, ourSource] : {std::pair("hevc-main.mp4", false), std::pair("av1-main10.mp4", false),
                                           std::pair("ffv1.mkv", true), std::pair("h264-422-10.ts", true)})
     {
-        EXPECT_HRESULT_SUCCEEDED(PlayInApp(MediaPath(name), {.ourSource = ourSource}).result) << name;
+        const AppPlaybackOptions options{.ourSource = ourSource, .showsPictures = false};
+        EXPECT_HRESULT_SUCCEEDED(PlayInApp(MediaPath(name), options).result) << name;
     }
 }
 
