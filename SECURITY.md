@@ -22,6 +22,6 @@ Only the latest version gets fixes.
 - An installation for all users is in `C:\Program Files`, where only administrators can change it. One for a single user
   is in the profile of that user, so programs running as this user could replace it, as with every program there.
 - In Store apps LibreCodecs runs in the sandbox of the app and can do no more than the app itself.
-- LibreCodecs reads the headers of every MP4, QuickTime and Matroska file that a program opens with Media Foundation, to
-  find out whether Windows can play it. Files from the web are the exception.
+- LibreCodecs reads the beginning of every MP4, QuickTime, Matroska, MPEG, AAC and FLAC file that a program opens with
+  Media Foundation, to find out whether Windows can play it. Files from the web are the exception.
 - LibreCodecs does not look for updates. Watch the releases of the repository to learn about them.

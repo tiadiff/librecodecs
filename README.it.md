@@ -7,7 +7,9 @@ LibreCodecs insegna a Windows 10 e 11 ad aprire HEVC e HEIC, AV1, MPEG-2, ProRes
 è un lettore: aggiunge i decoder nei punti in cui i programmi per Windows li cercano. Così il lettore
 multimediale di Windows 11, Foto, Esplora file e gli altri programmi che si affidano a Windows funzionano e basta.
 
-L'elenco dei formati, i dettagli e le prestazioni misurate sono nel [README in inglese](README.md).
+L'elenco dei formati, i dettagli e le prestazioni misurate sono nel [README in inglese](README.md). La versione 0.2.0 è
+stata provata anche con i 1675 file con cui si collauda FFmpeg: la *media session* di Windows, usata da molti lettori,
+da sola ne riproduce 248, con LibreCodecs 1410.
 
 ## Installazione
 
@@ -55,9 +57,8 @@ dello Store e le immagini HEIC, ognuno deve eseguire una volta `lcctl install` n
 ## Cosa non funziona
 
 - Nei file che LibreCodecs deve aprire da sé i programmi non vedono i sottotitoli incorporati.
-- I video in arrivo dal web, gli `.avi` e i `.ts` restano a Windows, anche quando non riesce a riprodurli. Succede con
-  l'H.264 a 10 bit o 4:2:2, l'AAC con più di sei canali, l'MPEG-2 4:2:2 se è installata l'estensione MPEG-2 di Microsoft,
-  e il PCM dei Blu-ray.
+- I video in arrivo dal web e gli `.avi` restano a Windows, anche quando non riesce a riprodurli. Succede con l'H.264 a
+  10 bit o 4:2:2, l'AAC con più di sei canali e l'MPEG-2 4:2:2 se è installata l'estensione MPEG-2 di Microsoft.
 - I colori di Dolby Vision profilo 5 sono sbagliati, perché i suoi metadati non vengono usati.
 - I contenuti protetti, come i Blu-ray e lo streaming, non si possono decodificare.
 - LibreCodecs legge e basta: non salva e non converte.

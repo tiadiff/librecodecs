@@ -29,7 +29,8 @@ the media player of Windows 11, Photos, Explorer and other programs that rely on
   and has no code for the network.
 - **Tested.** The test suite plays files in the important formats, also with the media engine that the media player of
   Windows 11 uses. It compares the pictures bit by bit with an independent decoder, the sound with the tones that went
-  in, and tries hundreds of damaged files.
+  in, and tries hundreds of damaged files. Version 0.2.0 has also been tried with the 1675 files FFmpeg is tested with:
+  the media session of Windows plays 248 of them alone, and 1410 with LibreCodecs.
 
 ## Installation
 
@@ -97,9 +98,9 @@ Stream 0: video, HEVC (H.265), 3840x2160
 ## What does not work
 
 - Programs do not see the subtitles in files that LibreCodecs has to open itself.
-- Videos that come from the web, `.avi` and `.ts` files are left to Windows, even if it fails with them. That concerns
-  H.264 with 10 bits or 4:2:2, AAC with more than six channels, MPEG-2 with 4:2:2 if Microsoft's extension for MPEG-2 is
-  installed, and the PCM of Blu-ray Discs.
+- Videos that come from the web and `.avi` files are left to Windows, even if it fails with them. That concerns H.264
+  with 10 bits or 4:2:2, AAC with more than six channels, and MPEG-2 with 4:2:2 if Microsoft's extension for MPEG-2 is
+  installed.
 - The colours of Dolby Vision profile 5 are wrong, because its metadata is not used. Other profiles are shown as HDR10
   or HLG.
 - Protected content, like films from a Blu-ray Disc or a streaming service, cannot be decoded.

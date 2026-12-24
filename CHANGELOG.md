@@ -5,15 +5,29 @@ The format follows [Keep a Changelog](https://keepachangelog.com), the versions
 
 ## [0.2.0] - 2026-12-24
 
+**Please update from 0.1.0.** With that version, most players only play fragments of `.flac` files.
+
+This version has been tried with the 1675 files FFmpeg is tested with, which come from thirty years of cameras,
+broadcasts and programs. The media session of Windows, with which many players work, plays 248 of them alone and 1410
+with LibreCodecs. Much of what follows comes from there.
+
 ### Added
 
-- Files that Windows opens and then cannot play: `.mp4`, `.mov` and `.mkv` with H.264 with 10 bits, 4:2:2 or 4:4:4, AAC
-  with more than six channels, or MPEG-2 with 4:2:2; `.mp4` with MP2 or PCM; `.mkv` with ProRes, DNxHD, FFV1, True Audio,
-  WavPack and others. All other files stay with Windows.
+- Files that Windows opens and then cannot play, or plays without sound. LibreCodecs looks at `.mp4`, `.mov`, `.mkv`,
+  `.ts`, `.m2ts`, `.mpg`, `.vob`, `.aac` and `.flac` files before Windows does, and only takes over those with
+  - H.264 with 10 bits, 4:2:2 or 4:4:4, and MPEG-2 with 4:2:2;
+  - AAC with more than six channels, or with 5.1 channels in another order, as FFmpeg makes it from Dolby Digital;
+  - MP2, PCM and the sound of the first QuickTime versions in `.mp4` and `.mov`;
+  - ProRes, DNxHD, FFV1, True Audio, WavPack, surround sound in Apple Lossless and others in `.mkv`;
+  - MPEG-4, VVC and AVS in broadcasts, and the PCM of Blu-ray Discs;
+  - FLAC with 32 bits.
+- PNG as video, the AMV files of portable players and the JPEG of cameras with Sunplus chips.
 - PCM with more than one channel in `.mkv` files.
-- Store apps, like the media player of Windows 11, also play the files Windows cannot open itself, such as `.flv`, `.mxf`,
-  `.rm` and `.ape`.
+- Store apps, like the media player of Windows 11, also play the files Windows cannot open itself, such as `.flv`,
+  `.mxf`, `.rm` and `.ape`.
+- Many more names under which cameras, recorders and converters store H.264, MPEG-4, MPEG-2 and Motion JPEG.
 - Uncompressed video with 10 bits (v210) in `.avi` files.
+- `lcctl probe` tells how much sound there is.
 
 ### Changed
 
@@ -21,13 +35,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com), the versions
   user of the computer has to run `lcctl install` once.
 - Opus is decoded by LibreCodecs, also where Windows has a decoder. That only knows mono and stereo, and many players
   showed nothing of films with surround sound in Opus.
+- FLAC is left to Windows, apart from files with 32 bits.
 
 ### Fixed
 
-- Jumping to another place could end the playback with an error, in files LibreCodecs opens itself and programs that use
-  the media engine of Windows, like its media player.
-- Apple Lossless in `.m4a` files did not play any more in such programs.
+- `.flac` files had gaps in most players, and ended after a fraction of their time.
+- Jumping to another place could end the playback with an error or let it wait forever, in files LibreCodecs opens
+  itself. Some files could not be moved in at all, such as old ones of RealAudio, started a little too late after going
+  back to the beginning, like `.mpg`, or froze, like those with Sorenson Video 3.
+- Microsoft and IMA ADPCM and G.711 did not play at some sampling rates, among them 16, 32 and 48 kHz.
+- Compressed sound in `.wav` and `.avi` files crackled if the headers were a little wrong.
+- Apple Lossless in `.m4a` files did not play any more in programs with the media engine of Windows.
 - Sorenson Spark in `.flv` files did not play there either.
+- Apple Intermediate Codec, Microsoft Video 1 with 16 bits, TechSmith Screen Codec 2 in `.avi` files and `.caf` files
+  made by Apple did not play.
+- H.264 without a container lost its first pictures.
+- Lossless H.264 went to the decoder of Windows, which cannot decode it.
+- The edges of videos that are to be cropped were not always cut off where they should be.
 - `.avi` files with several palettes stopped with an error.
 - The sampling rate of surround sound in `.flv` files was wrong.
 

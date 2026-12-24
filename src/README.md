@@ -36,8 +36,8 @@ W -->|D3D11| G["Texture supportata"]
 | Punto di lettura | Decisione di progetto | Errore da isolare |
 | --- | --- | --- |
 | [InputStream](common/input_stream.cpp) · [gestore MF](source/byte_stream_handler.cpp) | Fornire i byte al lettore e distinguere la fine effettiva dei dati dalla capacità del buffer. | Letture parziali, fine del file e dipendenza dalla posizione iniziale. |
-| [Demuxer](source/demuxer.cpp) · [MediaSource](source/media_source.cpp) | Descrivere gli stream, selezionarli e associare ogni richiesta al campione prodotto. | Una traccia mancante non si corregge cambiando il formato di uscita del decoder. |
-| [Soccorso](source/rescue.cpp) | Leggere le intestazioni dei file MP4, QuickTime e Matroska locali e accettare solo quelli con flussi che Windows non riproduce. | Il rifiuto è l’esito normale: il file prosegue con il lettore di Windows. |
+| [Demuxer](source/demuxer.cpp) · [MediaSource](source/media_source.cpp) | Descrivere gli stream, selezionarli e associare ogni richiesta al campione prodotto. Le richieste passano dalla stessa coda delle altre chiamate: quella che arriva subito dopo un salto appartiene già alla nuova posizione. | Una traccia mancante non si corregge cambiando il formato di uscita del decoder. |
+| [Soccorso](source/rescue.cpp) | Leggere le intestazioni dei file MP4, QuickTime e Matroska locali, e l’inizio di quelli MPEG, AAC e FLAC, e accettare solo quelli con flussi che Windows non riproduce. | Il rifiuto è l’esito normale: il file prosegue con il lettore di Windows. |
 | [Coda di lavoro](source/work_queue.cpp) · [StreamType](source/stream_type.cpp) | Separare consegna asincrona, descrizione iniziale, rotazione e metadati del formato. | Non scambiare una pausa con un arresto, né un seek con un nuovo file. |
 | [Mappa dei codec](codecs/codec_table.cpp) · [PacketReader](codecs/packet_reader.cpp) | Identificare i sottotipi e adattare il confine dei campioni ai pacchetti per il decoder. | Un input può produrre più dati oppure ritardare l’uscita. |
 | [Contratto della trasformazione](transforms/decoder_transform.cpp) · [Audio](transforms/audio_transform.cpp) | Separare il protocollo MF dalle scelte del backend. | Un drenaggio emette la coda; un flush la scarta. Verificare canali, frequenza e rappresentazione PCM separatamente. |
@@ -53,11 +53,11 @@ La decisione riguarda la sorgente di LibreCodecs. Non riscrive i tipi di un flus
 
 | Gruppo | Requisito previsto per il sottotipo preferito | Perché va controllato |
 | --- | --- | --- |
-| H.264 | Conversione attiva e verifica 4:2:0 fino a 8 bit | Le intestazioni devono essere disponibili nella forma richiesta. Un MXF 4:2:2 a 10 bit non segue lo stesso percorso di un FLV H.264 compatibile. |
-| HEVC | Conversione attiva e verifica 4:2:0 fino a 10 bit | Main10 4:2:0 e 4:2:2 a 10 bit non ricevono automaticamente lo stesso identificatore. |
+| H.264 | Conversione attiva, verifica 4:2:0 fino a 8 bit e profilo non oltre High | Le intestazioni devono essere disponibili nella forma richiesta. Un MXF 4:2:2 a 10 bit non segue lo stesso percorso di un FLV H.264 compatibile. Oltre High c’è anche il video senza perdita. |
+| HEVC | Conversione attiva, verifica 4:2:0 fino a 10 bit e profilo fra i primi tre | Main10 4:2:0 e 4:2:2 a 10 bit non ricevono automaticamente lo stesso identificatore. |
 | AV1 e VP9 | Verifica 4:2:0 fino a 10 bit | La scelta non richiede il medesimo filtro usato per H.264 o HEVC. |
 | MPEG-1, MPEG-2 video e VP8 | Verifica 4:2:0 fino a 8 bit | Un flusso MPEG-2 4:2:2 è distinto dal riferimento ordinario. |
-| AAC | Al massimo sei canali e 48 kHz, profili LC e HE | Il decoder di Windows accetta anche il resto, per poi fallire. La decisione è in `IsCommonAac`, non in `CanOthersDecode`. |
+| AAC | Al massimo sei canali e 48 kHz, profili LC e HE, disposizione dei canali fra quelle numerate | Il decoder di Windows accetta anche il resto, per poi fallire o restare muto: succede con il 5.1 che FFmpeg ricava dal Dolby Digital. La decisione è in `IsCommonAac` e `IsUnusualAac`, non in `CanOthersDecode`. |
 | Altri codec video riconosciuti | La selezione speciale non li affida al percorso comune | La sorgente sceglie l’identificatore privato. Una voce non riconosciuta non diventa decodificabile per questo motivo. |
 
 Se il descrittore pixel non è disponibile, `Is420` lascia passare il controllo sul formato: non è una misura positiva della crominanza. Il requisito di conversione, dove previsto, rimane distinto. Per i casi che non soddisfano il criterio la funzione `VideoSubtype` usa l’ultimo sottotipo della voce. La costruzione della tabella aggiunge l’identificatore privato dopo quelli con nomi di contenitore. Una modifica all’ordine richiede quindi il riesame dei consumatori e dei test.
@@ -78,7 +78,7 @@ Nel [contratto della palette](codecs/palette.h) una tavola completa ha 256 voci 
 
 ### Preferenze e disponibilità non sono sinonimi
 
-Il rilevamento lavora sui sottotipi, non solo sul nome del codec. `SubtypesToAdd` considera sia le limitazioni note sia la disponibilità di un’altra trasformazione funzionante. `SubtypesToApprove` esclude le voci già coperte da un componente Store funzionante. La registrazione delle preferenze per l’utente esclude anche i sottotipi privati, i nomi con due significati e i codec per i quali il decoder di Windows resta la prima scelta, conservando le scelte di terzi già presenti. L’eccezione è Opus, il cui decoder di sistema conosce solo mono e stereo. Un formato decodificabile direttamente dalla sorgente interna non è perciò necessariamente il primo per tutte le applicazioni.
+Il rilevamento lavora sui sottotipi, non solo sul nome del codec. `SubtypesToAdd` considera sia le limitazioni note sia la disponibilità di un’altra trasformazione funzionante. `SubtypesToApprove` esclude le voci già coperte da un componente Store funzionante. La registrazione delle preferenze per l’utente esclude anche i sottotipi privati, i nomi con due significati e i codec per i quali il decoder di Windows resta la prima scelta, conservando le scelte di terzi già presenti. L’eccezione è Opus, il cui decoder di sistema conosce solo mono e stereo. La colonna `Rank` della tabella esprime questa scelta: `Substitute` lascia il campo a Windows, `Reserve` subentra per i flussi che rifiuta, `First` precede. FLAC è del primo tipo per un motivo preciso: nella versione 0.1.0 i lettori preferivano il decoder di LibreCodecs, che consegna campioni in virgola mobile, ma il lettore FLAC di Windows non gli passava fotogrammi interi e il suono si interrompeva. Registrare un decoder dove Windows basta a sé stesso non è mai innocuo. Un formato decodificabile direttamente dalla sorgente interna non è perciò necessariamente il primo per tutte le applicazioni.
 
 <a id="sezione-04"></a>
 
@@ -88,13 +88,22 @@ Il rilevamento lavora sui sottotipi, non solo sul nome del codec. `SubtypesToAdd
 2. L’assenza di NV12 rende il dispositivo inadatto a questo percorso. La proposta di device manager può essere rifiutata con `MF_E_UNSUPPORTED_D3D_TYPE`: il chiamante deve considerare il percorso di sistema. Non è una prova che il file compresso sia danneggiato.
 3. `OutputFormatsFor` ordina i candidati in funzione del formato decodificato. Per profondità superiori a 8 bit dà priorità a P010; Y210 conserva la crominanza 4:2:2 dove previsto. Per 4:2:0 a profondità elevata Y210 non è la seconda scelta. L’elenco viene ristretto ai formati di texture effettivamente disponibili quando si usa il dispositivo.
 4. `FrameWriter` configura il layout con il tipo selezionato. In NV12 e P010 il piano di crominanza interlacciata UV segue la luminanza, con lo stesso passo di riga. Nei formati planari 4:2:0 il passo della crominanza è dimezzato; YV12 scambia l’ordine fisico dei piani rispetto alle alternative I420/IYUV. Non confondere campi video interlacciati con l’alternanza dei componenti UV.
-5. Per una regressione separare perdita del dispositivo, sottotipo non più disponibile, variazione della risoluzione e semplice discontinuità temporale. Confrontare contatori di immagini, tempi, provenienza della superficie e contenuto visibile prima di giudicare la qualità della conversione.
+5. Le dimensioni visibili possono essere minori di quelle codificate. `VideoDecoder::Crop` riduce il fotogramma alla parte da mostrare, chiesta dal flusso o dal contenitore, nello stesso modo su processore e GPU. Al decoder vanno comunicate le dimensioni codificate, perché alcuni le confrontano con quelle scritte nei fotogrammi.
+6. Per una regressione separare perdita del dispositivo, sottotipo non più disponibile, variazione della risoluzione e semplice discontinuità temporale. Confrontare contatori di immagini, tempi, provenienza della superficie e contenuto visibile prima di giudicare la qualità della conversione.
 
 ### Copie e bordi: cosa verificano le prove di FrameWriter
 
 Quando il buffer di destinazione richiede dimensioni pari, la conversione può replicare l’ultima colonna o riga della parte visibile. Il riempimento non autorizza letture dopo l’ultimo pixel della sorgente. I passi di riga possono avere segno e allineamento diversi: una bitmap memorizzata dal basso non equivale a una rotazione della scena.
 
 `ReadsNothingBeyondThePicture` copre rappresentazioni planari, impacchettate, in scala di grigi e RGB anche invertite. `CopiesWithoutLoss` distingue copie in layout equivalenti da conversioni di colore: include I420, NV12, P010, YUY2, Y210 e ARGB32. Il percorso P010 colloca i dieci bit significativi in alto nella parola, diversamente dalla rappresentazione planare a dieci bit del backend. Non confondere tale riallineamento con una modifica della gamma o della matrice cromatica.
+
+### Salti da un punto all’altro
+
+`Demuxer::Seek` non dà per buona la posizione trovata da FFmpeg: legge avanti finché incontra un fotogramma chiave precedente all’istante richiesto e, se non c’è, riprova più indietro. Nei formati senza indice, o quando si torna vicino all’inizio, riapre il contenitore e scarta ciò che precede. `MediaSource.JumpsToTheBeginningAndToTheEnd` confronta i primi campioni dopo un salto con quelli dell’apertura in ogni tipo di contenitore. Pochi decoder di FFmpeg conservano dati dopo `avcodec_flush_buffers`: `RemembersAfterFlush` li elenca, e vengono riaperti.
+
+### Tempi dell’audio
+
+I lettori WAV e AVI di Windows calcolano i tempi dei campioni da una velocità media che spesso è imprecisa. `PacketReader` usa il primo e poi conta i campioni, finché non manca qualcosa. Riconosce questi flussi dall’assenza degli attributi che le altre sorgenti impostano, elencati in `HasCalculatedTimes`.
 
 <a id="sezione-05"></a>
 

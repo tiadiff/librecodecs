@@ -29,6 +29,8 @@ and VLC, bring their own decoders and never ask Windows.
 Store apps need an installation for all users, with `install.cmd` or `lcctl install --all-users`. And every user of the
 computer has to run `lcctl install` once, in `C:\Program Files\LibreCodecs`.
 
+**`.flac` files end too soon, or have gaps.** That was a defect of version 0.1.0. Install the current one.
+
 **A video plays, but the player offers no subtitles.** Look at the video with `lcctl probe`. If it is H.264 with 10 bits,
 for example, LibreCodecs has opened the file instead of Windows, which could not play it. It does not pass subtitles on.
 
