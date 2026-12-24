@@ -300,7 +300,7 @@ TEST_F(RegistrationTest, SetsUpStoreAppsForTheUser)
     EXPECT_EQ(decoderFor(MFAudioFormat_Opus), nameOf(lc::CLSID_AudioDecoder)) << "Windows only knows stereo";
     EXPECT_EQ(preferred(kSources, L".flv"), nameOf(lc::CLSID_ByteStreamHandler));
     EXPECT_EQ(preferred(kSources, L"video/x-flv"), nameOf(lc::CLSID_ByteStreamHandler));
-    EXPECT_EQ(preferred(kSources, L".avi"), L"") << "Windows opens this itself";
+    EXPECT_EQ(preferred(kSources, L".wmv"), L"") << "Windows opens this itself";
     // These too, but it cannot play all of them. For that we have to be named in a second place, where sandboxed
     // processes do not reach what is not meant for them.
     constexpr wchar_t kMatroska[] =

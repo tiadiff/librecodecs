@@ -60,6 +60,7 @@ $video = [ordered]@{
     'h264-422-10.mxf'       = @('-c:v', 'libx264', '-preset', 'veryfast', '-threads', '1', '-g', '1', '-pix_fmt', 'yuv422p10le', '-frames:v', '6')
     'h264-422-10.mp4'       = @('-c:v', 'libx264', '-preset', 'veryfast', '-threads', '1', '-g', '1', '-pix_fmt', 'yuv422p10le', '-frames:v', '6')
     'h264-422-10.ts'        = @('-c:v', 'libx264', '-preset', 'veryfast', '-threads', '1', '-g', '1', '-pix_fmt', 'yuv422p10le', '-frames:v', '4')
+    'h264-422-10.avi'       = @('-c:v', 'libx264', '-preset', 'veryfast', '-threads', '1', '-g', '1', '-pix_fmt', 'yuv422p10le', '-frames:v', '6')
     'mpeg2-422.mpg'         = @('-c:v', 'mpeg2video', '-profile:v', '0', '-level:v', '2', '-q:v', '4', '-pix_fmt', 'yuv422p', '-frames:v', '4')
     'prores-422hq.mov'      = @('-c:v', 'prores_ks', '-profile:v', '3', '-pix_fmt', 'yuv422p10le', '-frames:v', '6')
     # The height is not a multiple of 4, like that of television in America.
@@ -75,6 +76,8 @@ $video = [ordered]@{
     'xvid.avi'              = @('-c:v', 'mpeg4', '-vtag', 'XVID', '-q:v', '4', '-bf', '2', '-pix_fmt', 'yuv420p')
     'sorenson.flv'          = @('-c:v', 'flv', '-q:v', '4', '-pix_fmt', 'yuv420p')
     'h264.flv'              = @('-c:v', 'libx264', '-preset', 'veryfast', '-threads', '1', '-pix_fmt', 'yuv420p')
+    'h264.avi'              = @('-c:v', 'libx264', '-preset', 'veryfast', '-threads', '1', '-pix_fmt', 'yuv420p', '-frames:v', '15')
+    'h264-no-b.avi'         = @('-c:v', 'libx264', '-preset', 'veryfast', '-threads', '1', '-bf', '0', '-pix_fmt', 'yuv420p', '-frames:v', '4')
     'cinepak.avi'           = @('-c:v', 'cinepak', '-pix_fmt', 'rgb24', '-frames:v', '6')
     'qtrle.mov'             = @('-c:v', 'qtrle', '-pix_fmt', 'rgb24', '-frames:v', '4')
     'png.mov'               = @('-c:v', 'png', '-pix_fmt', 'rgb24', '-frames:v', '4')
@@ -115,6 +118,7 @@ $audio = [ordered]@{
     'aac-71.aac'       = @('surround', '-af', $eight, '-c:a', 'aac', '-b:a', '256k', '-t', '0.2')
     'alac-51.mkv'      = @('surround', '-c:a', 'alac', '-sample_fmt', 's16p', '-t', '0.1')
     'flac.flac'        = @('tone', '-c:a', 'flac', '-sample_fmt', 's16')
+    'flac.avi'         = @('tone', '-c:a', 'flac', '-sample_fmt', 's16', '-t', '0.3')
     'flac-32.flac'     = @('tone', '-c:a', 'flac', '-sample_fmt', 's32', '-bits_per_raw_sample', '32', '-strict', '-2')
     'bluray-pcm.m2ts'  = @('tone', '-c:a', 'pcm_bluray', '-t', '0.1', '-f', 'mpegts', '-mpegts_m2ts_mode', '1')
 }

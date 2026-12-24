@@ -96,6 +96,7 @@ constexpr const wchar_t* kRescuedTypes[] = {
     L".mpg", L".mpeg", L".vob", L"video/mpeg",
     L".aac", L".adts", L"audio/aac", L"audio/vnd.dlna.adts",
     L".flac", L"audio/x-flac",
+    L".avi", L"video/avi", // the other names of this type stay with Windows, so that its source stays approved
     // clang-format on
 };
 

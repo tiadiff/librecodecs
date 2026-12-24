@@ -17,6 +17,7 @@ enum class Container
     Mp4,             // and QuickTime
     TransportStream, // television, camcorders and Blu-ray Discs
     ProgramStream,   // DVDs
+    Avi,
     Other,
 };
 
@@ -131,6 +132,12 @@ bool FailsInWindows(const AVCodecParameters& parameters, Container container) no
             return true;
         }
         break;
+    case Container::Avi:
+        if (codec == AV_CODEC_ID_FLAC) // Windows does not find its frames, and waits for them forever
+        {
+            return true;
+        }
+        break;
     default:
         break;
     }
@@ -146,8 +153,9 @@ bool FailsInWindows(const AVCodecParameters& parameters, Container container) no
 }
 
 // The headers do not tell everything. MP4 files have one name for MP3 and its predecessor MP2, which comes from
-// television, but Windows only knows MP3 there. Only the pictures of MPEG-2 say how much chroma they have. And in
-// broadcasts the headers are in the stream, where they are repeated for those who have just switched on.
+// television, but Windows only knows MP3 there. Only the pictures of MPEG-2 say how much chroma they have, and those
+// of H.264 whether some are predicted from later ones. And in broadcasts the headers are in the stream, where they are
+// repeated for those who have just switched on.
 bool HasToBeRead(const AVCodecParameters& parameters, Container container) noexcept
 {
     switch (parameters.codec_id)
@@ -157,6 +165,7 @@ bool HasToBeRead(const AVCodecParameters& parameters, Container container) noexc
     case AV_CODEC_ID_MP3:
         return container == Container::Mp4;
     case AV_CODEC_ID_H264:
+        return parameters.extradata_size == 0 || container == Container::Avi;
     case AV_CODEC_ID_HEVC:
     case AV_CODEC_ID_AAC:
         return parameters.extradata_size == 0;
@@ -180,8 +189,16 @@ std::span<const uint8_t> FindUnit(std::span<const uint8_t> data, Predicate isWan
     return {};
 }
 
+// Whether a picture of H.264 is predicted from later ones, too. The first slice of one begins with a bit that is set,
+// and then says of what kind it is: 010 or 00111 in this case.
+bool IsPredictedFromLater(std::span<const uint8_t> picture) noexcept
+{
+    const auto slice = FindUnit(picture, [](uint8_t unit) { return (unit & 0x1f) == 1; });
+    return !slice.empty() && ((slice[1] & 0xf0) == 0xa0 || (slice[1] & 0xfc) == 0x9c);
+}
+
 // The same for the data of such a stream. Nothing when they do not tell yet.
-std::optional<bool> FailsInWindows(AVCodecID codec, std::span<const uint8_t> data) noexcept
+std::optional<bool> FailsInWindows(AVCodecID codec, std::span<const uint8_t> data, Container container) noexcept
 {
     switch (codec)
     {
@@ -198,7 +215,14 @@ std::optional<bool> FailsInWindows(AVCodecID codec, std::span<const uint8_t> dat
     case AV_CODEC_ID_H264:
     {
         const auto sequence = FindUnit(data, [](uint8_t unit) { return (unit & 0x1f) == 7; });
-        return sequence.empty() ? std::nullopt : std::optional(IsUnusualProfile(codec, sequence[1]));
+        const bool isUnusual = !sequence.empty() && IsUnusualProfile(codec, sequence[1]);
+        if (container == Container::Avi && !isUnusual)
+        {
+            // AVI files do not say when their pictures are to be shown, and Windows takes the order in which they are
+            // decoded for it.
+            return IsPredictedFromLater(data) ? std::optional(true) : std::nullopt;
+        }
+        return sequence.empty() ? std::nullopt : std::optional(isUnusual);
     }
     case AV_CODEC_ID_HEVC:
     {
@@ -229,6 +253,7 @@ Container ContainerOf(const AVFormatContext& context) noexcept
            : name.starts_with("mov")    ? Container::Mp4
            : name == "mpegts"           ? Container::TransportStream
            : name == "mpeg"             ? Container::ProgramStream
+           : name == "avi"              ? Container::Avi
                                         : Container::Other;
 }
 
@@ -260,8 +285,8 @@ bool NeedsRescue(InputStream& input, const wchar_t* url)
     };
     const auto isVideo = [](const AVStream* stream) { return stream->codecpar->codec_type == AVMEDIA_TYPE_VIDEO; };
     const PacketPtr packet = AllocatePacket();
-    constexpr int kMaxPackets = 300;
-    for (int i = 0; i < kMaxPackets; ++i)
+    const int maxPackets = container == Container::Avi ? 100 : 300;
+    for (int i = 0; i < maxPackets; ++i)
     {
         // The streams of a DVD only turn up while it is being read.
         const bool isWaiting = container == Container::ProgramStream && std::ranges::none_of(streams(), isVideo);
@@ -277,7 +302,7 @@ bool NeedsRescue(InputStream& input, const wchar_t* url)
             continue;
         }
         const auto fails =
-            FailsInWindows(stream->codecpar->codec_id, {packet->data, static_cast<size_t>(packet->size)});
+            FailsInWindows(stream->codecpar->codec_id, {packet->data, static_cast<size_t>(packet->size)}, container);
         if (fails.value_or(false))
         {
             return true;
