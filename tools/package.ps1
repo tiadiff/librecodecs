@@ -31,8 +31,8 @@ if (-not (Test-Path "$release\*.tar.gz")) { throw 'The source code of FFmpeg is 
 
 $section = "(?ms)^## \[$([regex]::Escape($version))\][^\n]*\n(.*?)(?=^## |^\[|\z)"
 if ((Get-Content "$root\CHANGELOG.md" -Raw) -notmatch $section) { throw "CHANGELOG.md does not know $version." }
-# A release shows every line break, so there must be none within a sentence.
-$changes = $Matches[1].Trim() -replace '\r?\n +', ' '
+# A release shows every line break, so there must be none within a sentence. Those before items of a list stay.
+$changes = $Matches[1].Trim() -replace '(?<=[^\r\n])\r?\n(?> *)(?!- |#|\r?\n)', ' '
 $installation = "Download **LibreCodecs-$version.zip**, extract it and start ``install.cmd``. " +
     'The [README](https://github.com/tiadiff/librecodecs#installation) says what to expect. ' +
     'The symbols are only useful for debuggers, and the licence of FFmpeg asks for its source code.'
