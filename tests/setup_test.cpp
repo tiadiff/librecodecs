@@ -123,7 +123,7 @@ TEST(CodecTable, AgreesWithFFmpegAboutNames)
     EXPECT_GT(known, 200);
 }
 
-// Windows decodes AAC, but not all of it, and MP3. It knows one name for DV, and QuickTime files use another.
+// Windows decodes MP3, but not all of AAC and H.263. It knows one name for DV, and QuickTime files use another.
 TEST(Support, AsksForWhatNobodyElseDecodes)
 {
     const auto subtypes = lc::SubtypesToAdd();
@@ -135,6 +135,7 @@ TEST(Support, AsksForWhatNobodyElseDecodes)
     quickTimeDv.Data1 = MAKEFOURCC('p', 'c', 'v', 'd');
     EXPECT_TRUE(contains(lc::MediaKind::Video, quickTimeDv));
     EXPECT_TRUE(contains(lc::MediaKind::Audio, MFAudioFormat_AAC));
+    EXPECT_TRUE(contains(lc::MediaKind::Video, MFVideoFormat_H263));
     EXPECT_FALSE(contains(lc::MediaKind::Audio, MFAudioFormat_MP3));
     EXPECT_FALSE(contains(lc::MediaKind::Video, MFVideoFormat_H264));
     for (const lc::Codec& codec : lc::Codecs())

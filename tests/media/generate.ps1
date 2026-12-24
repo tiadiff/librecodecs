@@ -6,8 +6,8 @@
     Every file is synthetic (FFmpeg test patterns and tones), so the repository contains no third-party
     footage. The files are committed: running this script is only needed to add or change a sample.
     It needs an ffmpeg.exe with libx265, libaom, libvpx, libtheora, libopus and libvorbis.
-    Pictures, subtitles and Dolby Vision come from generate_pictures.py, generate_subtitles.py and
-    generate_dolby_vision.py.
+    Pictures, subtitles, Dolby Vision and VC-1 come from generate_pictures.py, generate_subtitles.py,
+    generate_dolby_vision.py and generate_vc1.py.
 #>
 [CmdletBinding()]
 param(
@@ -63,6 +63,7 @@ $video = [ordered]@{
     'h264-422-10.mp4'       = @('-c:v', 'libx264', '-preset', 'veryfast', '-threads', '1', '-g', '1', '-pix_fmt', 'yuv422p10le', '-frames:v', '6')
     'h264-422-10.ts'        = @('-c:v', 'libx264', '-preset', 'veryfast', '-threads', '1', '-g', '1', '-pix_fmt', 'yuv422p10le', '-frames:v', '4')
     'h264-422-10.avi'       = @('-c:v', 'libx264', '-preset', 'veryfast', '-threads', '1', '-g', '1', '-pix_fmt', 'yuv422p10le', '-frames:v', '6')
+    'h264.mpg'              = @('-c:v', 'libx264', '-preset', 'veryfast', '-threads', '1', '-pix_fmt', 'yuv420p', '-frames:v', '15')
     'mpeg2-422.mpg'         = @('-c:v', 'mpeg2video', '-profile:v', '0', '-level:v', '2', '-q:v', '4', '-pix_fmt', 'yuv422p', '-frames:v', '4')
     'prores-422hq.mov'      = @('-c:v', 'prores_ks', '-profile:v', '3', '-pix_fmt', 'yuv422p10le', '-frames:v', '6')
     # The height is not a multiple of 4, like that of television in America.
@@ -76,6 +77,7 @@ $video = [ordered]@{
     # Key frames only: libtheora 1.2 writes damaged frames between them.
     'theora.ogv'            = @('-c:v', 'libtheora', '-g', '1', '-q:v', '7', '-pix_fmt', 'yuv420p', '-frames:v', '10')
     'xvid.avi'              = @('-c:v', 'mpeg4', '-vtag', 'XVID', '-q:v', '4', '-bf', '2', '-pix_fmt', 'yuv420p')
+    'h263-plus.avi'         = @('-c:v', 'h263p', '-q:v', '4', '-pix_fmt', 'yuv420p', '-frames:v', '10')
     'sorenson.flv'          = @('-c:v', 'flv', '-q:v', '4', '-pix_fmt', 'yuv420p')
     'h264.flv'              = @('-c:v', 'libx264', '-preset', 'veryfast', '-threads', '1', '-pix_fmt', 'yuv420p')
     'h264.avi'              = @('-c:v', 'libx264', '-preset', 'veryfast', '-threads', '1', '-pix_fmt', 'yuv420p', '-frames:v', '15')
@@ -123,6 +125,12 @@ $audio = [ordered]@{
     'flac.avi'         = @('tone', '-c:a', 'flac', '-sample_fmt', 's16', '-t', '0.3')
     'flac-32.flac'     = @('tone', '-c:a', 'flac', '-sample_fmt', 's32', '-bits_per_raw_sample', '32', '-strict', '-2')
     'bluray-pcm.m2ts'  = @('tone', '-c:a', 'pcm_bluray', '-t', '0.1', '-f', 'mpegts', '-mpegts_m2ts_mode', '1')
+    'truehd.m2ts'      = @('tone', '-c:a', 'truehd', '-strict', '-2', '-t', '0.2', '-f', 'mpegts', '-mpegts_m2ts_mode', '1')
+    # Blu-ray Discs have no AAC, so it is announced as something private.
+    'aac.m2ts'         = @('tone', '-c:a', 'aac', '-b:a', '64k', '-t', '0.2', '-f', 'mpegts', '-mpegts_m2ts_mode', '1')
+    'opus.ts'          = @('tone', '-c:a', 'libopus', '-b:a', '64k', '-t', '0.2')
+    'alac.mp4'         = @('tone', '-c:a', 'alac', '-t', '0.2')
+    'ac3.mov'          = @('tone', '-c:a', 'ac3', '-b:a', '96k', '-t', '0.2')
 }
 
 # Audio and video together: the case a player actually meets.
@@ -130,6 +138,7 @@ $movies = [ordered]@{
     'movie-hevc-eac3.mkv' = $x265 + @('-pix_fmt', 'yuv420p', '-c:a', 'eac3', '-b:a', '384k')
     'movie-av1-opus.webm' = $aom + @('-pix_fmt', 'yuv420p', '-c:a', 'libopus', '-b:a', '128k')
     'movie-mpeg2-ac3.ts'  = @('-c:v', 'mpeg2video', '-q:v', '4', '-bf', '2', '-g', '12', '-pix_fmt', 'yuv420p', '-c:a', 'ac3', '-b:a', '384k')
+    'movie-mpeg1-mp2.mpg' = @('-vf', 'scale=128:96', '-c:v', 'mpeg1video', '-q:v', '6', '-pix_fmt', 'yuv420p', '-c:a', 'mp2', '-ac', '2', '-b:a', '64k', '-t', '0.2')
     'movie-flv.flv'       = @('-c:v', 'flv', '-q:v', '4', '-pix_fmt', 'yuv420p', '-c:a', 'libmp3lame', '-ar', '44100', '-ac', '2')
     # A picture always comes together with its sound, which takes 1/30 s.
     'movie-amv.amv'       = @('-vf', 'scale=160:120', '-c:v', 'amv', '-strict', '-1', '-q:v', '4', '-pix_fmt', 'yuvj420p',
@@ -141,6 +150,12 @@ $longMovie = @(
     '-f', 'lavfi', '-i', 'testsrc2=size=160x90:rate=10:duration=10'
     '-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=44100:duration=10'
     '-c:v', 'flv', '-g', '10', '-q:v', '20', '-pix_fmt', 'yuv420p', '-c:a', 'libmp3lame', '-b:a', '32k', '-ac', '1'
+)
+
+# A bare stream that does not say how fast it is, and has more pictures than FFmpeg looks at in the beginning.
+$untimed = @(
+    '-f', 'lavfi', '-i', 'testsrc2=size=64x64:rate=25:duration=5', '-c:v', 'libx265', '-preset', 'medium', '-crf', '40', '-pix_fmt', 'yuv420p'
+    '-x265-params', 'log-level=error:keyint=50:pools=1:frame-threads=1:vui-timing-info=0:info=0'
 )
 
 # Pictures that are not meant for an ordinary screen, made from picture.png (see generate_pictures.py).
@@ -208,3 +223,4 @@ foreach ($file in $movies.Keys) {
     Invoke-FFmpeg $file (@('-f', 'lavfi', '-i', $pattern, '-f', 'lavfi', '-i', $surround) + $movies[$file])
 }
 Invoke-FFmpeg 'movie-long.flv' $longMovie
+Invoke-FFmpeg 'hevc-untimed.hevc' $untimed

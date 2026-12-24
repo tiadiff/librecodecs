@@ -91,13 +91,17 @@ const std::vector<Row>& Rows()
          .riff = "MP42|mp42|DIV2|div2"},
         {.codec = {"msmpeg4v1", "Microsoft MPEG-4 v1", Video, AV_CODEC_ID_MSMPEG4V1, false},
          .riff = "MPG4|mpg4|MP41"},
-        {.codec = {"h263", "H.263", Video, AV_CODEC_ID_H263, false},
+        // The one of Windows accepts the newer kinds, and never delivers a picture of them.
+        {.codec = {"h263", "H.263", Video, AV_CODEC_ID_H263, false, Rank::First},
          .riff = "H263|h263|U263|X263|T263|L263|M263|VX1K|lsvm|ZyGo|VSM4",
          .mp4 = "h263|H263|s263"},
         {.codec = {"h263p", "H.263+", Video, AV_CODEC_ID_H263P, false}},
         {.codec = {"h263i", "Intel H.263", Video, AV_CODEC_ID_H263I, false}, .riff = "I263|i263"},
         {.codec = {"h261", "H.261", Video, AV_CODEC_ID_H261, false}, .riff = "H261|h261"},
         {.codec = {"cavs", "AVS", Video, AV_CODEC_ID_CAVS, true}, .riff = "CAVS", .mp4 = "avs2"},
+        // Windows knows it, but not when the headers are written in another way than its own encoder does it.
+        {.codec = {"vc1", "VC-1 (Blu-ray, Windows Media)", Video, AV_CODEC_ID_VC1, true, Rank::Reserve},
+         .riff = "WVC1|wvc1|WMVA|wmva"},
 
         // --- Production and archival formats ---------------------------------------------------------
         {.codec = {"prores", "Apple ProRes", Video, AV_CODEC_ID_PRORES, true},

@@ -11,6 +11,8 @@ set(LC_VIDEO_DECODERS
     # MPEG and H.26x family
     mpeg1video mpeg2video mpeg4 msmpeg4v1 msmpeg4v2 msmpeg4v3
     h261 h263 h263i h263p h264 flv mjpeg mjpegb amv sp5x cavs
+    # The third format of Blu-ray Discs. Windows knows it, but not in every kind of file.
+    vc1
     # Production and archival formats
     prores dnxhd cfhd ffv1 huffyuv ffvhuff utvideo magicyuv lagarith
     hq_hqa hqx v210 r210 r10k jpeg2000 png dvvideo hap aic speedhq apv rawvideo
@@ -44,8 +46,8 @@ set(LC_AUDIO_DECODERS
 # LibreCodecs uses the "d3d11va2" variants. The makefile of FFmpeg only compiles the shared code when the
 # older "d3d11va" interface is enabled as well.
 set(LC_HWACCELS
-    hevc_d3d11va2 av1_d3d11va2 vp9_d3d11va2 mpeg2_d3d11va2 h264_d3d11va2
-    hevc_d3d11va av1_d3d11va vp9_d3d11va mpeg2_d3d11va h264_d3d11va
+    hevc_d3d11va2 av1_d3d11va2 vp9_d3d11va2 mpeg2_d3d11va2 h264_d3d11va2 vc1_d3d11va2
+    hevc_d3d11va av1_d3d11va vp9_d3d11va mpeg2_d3d11va h264_d3d11va vc1_d3d11va
 )
 
 set(LC_DEMUXERS
@@ -61,7 +63,7 @@ set(LC_DEMUXERS
 set(LC_PARSERS
     aac aac_latm ac3 amr av1 cavsvideo cook dca dnxhd dvaudio ffv1 flac g723_1 g729 gsm
     h261 h263 h264 hevc jpeg2000 mjpeg mlp mpeg4video mpegaudio mpegvideo opus prores
-    rv34 sipr tak vorbis vp3 vp8 vp9 vvc
+    rv34 sipr tak vc1 vorbis vp3 vp8 vp9 vvc
 )
 
 set(LC_BITSTREAM_FILTERS
