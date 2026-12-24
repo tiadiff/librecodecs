@@ -6,7 +6,8 @@
     Every file is synthetic (FFmpeg test patterns and tones), so the repository contains no third-party
     footage. The files are committed: running this script is only needed to add or change a sample.
     It needs an ffmpeg.exe with libx265, libaom, libvpx, libtheora, libopus and libvorbis.
-    The pictures and the films with subtitles come from generate_pictures.py and generate_subtitles.py.
+    Pictures, subtitles and Dolby Vision come from generate_pictures.py, generate_subtitles.py and
+    generate_dolby_vision.py.
 #>
 [CmdletBinding()]
 param(

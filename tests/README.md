@@ -9,7 +9,7 @@ La suite GoogleTest verifica separatamente il supporto dei formati, le trasforma
 **In questa pagina**  
 [Dal preset al processo di prova](#sezione-01) · [Che cosa copre ogni gruppo](#sezione-02) · [Campioni, riferimenti e riproducibilità](#sezione-03)
 
-[Target di test](CMakeLists.txt)  ·  [Fixture](media)  ·  [Generatori multimediali](media/generate.ps1)  ·  [Immagini](media/generate_pictures.py)  ·  [Sottotitoli](media/generate_subtitles.py)  ·  [Supporto](support/media.cpp)
+[Target di test](CMakeLists.txt)  ·  [Fixture](media)  ·  [Generatori multimediali](media/generate.ps1)  ·  [Immagini](media/generate_pictures.py)  ·  [Sottotitoli](media/generate_subtitles.py)  ·  [Dolby Vision](media/generate_dolby_vision.py)  ·  [Supporto](support/media.cpp)
 
 <a id="sezione-01"></a>
 
@@ -29,6 +29,7 @@ Il target CTest avvia un unico processo con riepilogo breve per evitare di inizi
 | --- | --- |
 | Audio | Tono e numero di canali sono coerenti? L’uscita stereo conserva la combinazione attesa? |
 | Decodifica | Il risultato coincide con il decoder indipendente e il percorso accelerato è coerente con la CPU? |
+| Dolby Vision | Un film nei colori del profilo 5 diventa uguale allo stesso film in HDR10, con e senza scheda grafica? Istruzioni assenti o danneggiate non fanno danni? |
 | Immagini | La resa attesa sopravvive alla lettura parziale e alla richiesta di una miniatura? |
 | Registrazione | La mappa dei decoder è completa e priva di identificatori ambigui? Gli elenchi dell’utente tornano com’erano dopo la rimozione? I componenti di Windows restano approvati? |
 | Riproduzione | I file arrivano alla fine con il motore multimediale di Windows, lo stesso del lettore di Windows 11? E con le regole delle app Store? |
@@ -43,6 +44,7 @@ I nomi seguenti sono ricavati dalle dichiarazioni `TEST`, `TEST_F` e `TEST_P`. U
 | --- | --- | --- |
 | [audio_test.cpp](audio_test.cpp) | 6 | `SoundFile.HasTheRightToneOnEveryChannel`, `AudioDecoder.MixesForTwoSpeakers`, `AudioDecoder.UnderstandsDvdsTheWayWindowsReadsThem`, `AudioDecoder.OnlyTakesPcmThatIsDescribedWrongly`, `AudioDecoder.UnderstandsAacWithItsOwnHeaders`, `AudioDecoder.DeliversPcm` |
 | [decode_test.cpp](decode_test.cpp) | 2 | `VideoFile.MatchesIndependentDecoder`, `VideoFile.GpuMatchesCpu` |
+| [dolby_vision_test.cpp](dolby_vision_test.cpp) | 9 | `DolbyVisionFilm.LooksLikeHdr10`, `DolbyVision.IsKeptFromOtherDecoders`, `DolbyVision.IsAnnouncedAsHdr10FromTheBeginning`, `DolbyVision.LooksTheSameOnGpuAndCpu`, `DolbyVision.LeavesTheStateOfTheDeviceAlone`, `DolbyVision.GoesOnWithTheLastInstructions`, `DolbyVision.LeavesOrdinaryColorsAlone`, `DolbyVision.RefusesDamagedInstructions`, `DolbyVision.KnowsTheCurveOfLight` |
 | [image_test.cpp](image_test.cpp) | 11 | `PictureFile.LooksLikeTheOriginal`, `PictureFile.CanBeReadInPieces`, `PictureFile.HasProfileAndMetadata`, `PictureFile.SurvivesDamage`, `ImageDecoder.DeclaresWhatItCanDo`, `ImageDecoder.RefusesOtherFiles`, `ImageDecoder.WorksOnSeveralThreads`, `Thumbnail.ShowsThePicture`, `Thumbnail.KeepsTransparency`, `Thumbnail.WorksForVideo`, `Thumbnail.FailsForOtherFiles` |
 | [picture_times_test.cpp](picture_times_test.cpp) | 3 | `PictureTimes.FollowTheOrderInWhichPicturesAreShown`, `PictureTimes.SurviveLostPictures`, `PictureTimes.StayAsTheyAreWhenTheSourceKnowsThem` |
 | [player_test.cpp](player_test.cpp) | 2 | `PlayerFile.PlaysToTheEnd`, `Player.JumpsToOtherPlaces` |
@@ -62,7 +64,7 @@ Per una regressione registrare versione della libreria, architettura, sistema, p
 
 ### Dalle dichiarazioni agli ingressi
 
-La matrice comprende **98 dichiarazioni di regressione**. Non include prove aggiunte solo in locale. La [matrice input–riferimento](media/README.md) separa i casi parametrizzati, le dimensioni attese e la scelta della sorgente. Per le regressioni su MXF e 4:2:2 controllare innanzitutto il sottotipo prodotto da `MediaSource.KeepsWhatOthersCannotDecode`, poi il formato di memoria richiesto al decoder. Un errore in uno stadio non si diagnostica aggiornando i riferimenti dell’altro.
+La matrice comprende **107 dichiarazioni di regressione**. Non include prove aggiunte solo in locale. La [matrice input–riferimento](media/README.md) separa i casi parametrizzati, le dimensioni attese e la scelta della sorgente. Per le regressioni su MXF e 4:2:2 controllare innanzitutto il sottotipo prodotto da `MediaSource.KeepsWhatOthersCannotDecode`, poi il formato di memoria richiesto al decoder. Un errore in uno stadio non si diagnostica aggiornando i riferimenti dell’altro.
 
 ### Cosa prova l’installazione completa
 

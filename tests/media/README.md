@@ -104,7 +104,8 @@ Gli estremi in pixel e le righe video provengono dai riferimenti salvati, non da
 6. **Suoni che si perdono in silenzio.** `flac.flac` verifica che il file resti ai componenti di Windows, `aac-51-side.mp4` e `aac-51-side.ts` che non ci restino: Windows li apre senza errori ma non ne esce alcun suono. In questi casi conta la durata del suono ottenuto, non l’assenza di errori.
 7. **Ordine delle immagini negli AVI.** `h264.avi` ha B-frame e deve passare alla sorgente interna, `h264-no-b.avi` deve restare a Windows. Per ogni `.avi` la prova controlla anche che l’immagine n-esima cada a n volte la durata di una.
 8. **Sottotitoli.** `subtitles.mkv` contiene tutte le forme previste, `subtitles.mp4` e `subtitles.webm` il testo che le sorgenti di Windows ignorano. Le frasi e gli istanti attesi sono nel [test](../subtitle_test.cpp), non in un file di riferimento.
-9. **Immagini e audio.** Le immagini includono orientamenti, riflessione, tessere, trasparenza e spazio colore. Hanno criteri distinti dal video. Le tracce audio usano toni sintetici, compresi segnali diversi per i canali 5.1: controllare ordine e missaggio oltre alla durata.
+9. **Dolby Vision.** `dolby-vision-5.mp4` (HEVC) e `dolby-vision-10.mkv` (AV1) contengono quattro volte la stessa immagine, ogni volta con istruzioni di tipo diverso. `dolby-vision-hdr10.mp4` mostra ciò che ne deve uscire. Sono codificati senza perdita, ma i valori vengono arrotondati sia nel file sia dopo la conversione: per questo il confronto ammette due livelli di differenza su 1023.
+10. **Immagini e audio.** Le immagini includono orientamenti, riflessione, tessere, trasparenza e spazio colore. Hanno criteri distinti dal video. Le tracce audio usano toni sintetici, compresi segnali diversi per i canali 5.1: controllare ordine e missaggio oltre alla durata.
 
 <a id="sezione-04"></a>
 
@@ -115,5 +116,7 @@ Il [generatore audio/video](generate.ps1) accetta `-FFmpeg`, `-OutputDirectory` 
 Il flusso ruotato usa come sorgente [hevc-main.mp4](hevc-main.mp4) nella directory di uscita; il riferimento va predisposto anche se si seleziona solo il derivato. Le immagini AVIF usano il [motivo visivo di riferimento](picture.png). Il [generatore di immagini](generate_pictures.py) richiede Pillow e pillow-heif e costruisce una figura asimmetrica 320 × 240 con gradienti. L’asimmetria rende rilevabili trasposizioni, riflessioni e spostamenti delle tessere.
 
 I filmati con sottotitoli vengono dal [generatore dedicato](generate_subtitles.py), che richiede soltanto `ffmpeg` con libx264 e libvpx: disegna da sé i sottotitoli dei Blu-ray, da cui FFmpeg ricava quelli dei DVD.
+
+I filmati Dolby Vision vengono da un [altro generatore](generate_dolby_vision.py), che richiede NumPy e un `ffmpeg` con libx265 e libaom. Nessun codificatore libero produce il profilo 5: lo script disegna l’immagine, la converte nello spazio colore giusto e scrive nel flusso le istruzioni per tornare indietro.
 
 Per aggiungere una copertura documentare il difetto, il campione minimo riproducibile, il formato di uscita e la suite che lo usa. Evitare materiale di terzi o privato. La matrice riporta dichiarazioni e risorse presenti, non l’esecuzione di GoogleTest o di FFmpeg.

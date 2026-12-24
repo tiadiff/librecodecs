@@ -3,6 +3,14 @@
 The format follows [Keep a Changelog](https://keepachangelog.com), the versions
 [Semantic Versioning](https://semver.org).
 
+## [0.4.0] - 2026-12-24
+
+### Added
+
+- Dolby Vision in the right colours. Films in profile 5, which streaming services use, and their counterpart in AV1
+  were purple and green so far. Now they are shown as HDR10, in players as well as in the thumbnails of Explorer. The
+  graphics card does the work, and the processor where that is not possible.
+
 ## [0.3.0] - 2026-12-24
 
 ### Added
@@ -95,6 +103,7 @@ The first version.
 - A package that offers the decoders to Store apps.
 - `lcctl` to install and remove all of this, and to find out who decodes what.
 
+[0.4.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.4.0
 [0.3.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.3.0
 [0.2.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.2.0
 [0.1.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.1.0

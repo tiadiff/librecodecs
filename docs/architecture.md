@@ -31,7 +31,7 @@ that belong to others, next to other code, on files from anywhere.
    the packets since the last key frame are decoded again on the processor. `PictureTimes` says when to show each
    frame, also when the source [does not know it](#what-we-had-to-find-out-about-windows).
 5. `FrameWriter` copies the frame to a sample in the format the pipeline has chosen. Frames from the graphics card
-   stay there.
+   stay there. Those in the colours of Dolby Vision are [converted](#dolby-vision) before.
 
 A decoder works as soon as it gets a sample, and accepts the next one exactly when nothing is waiting any more. That
 keeps the rules of MFTs simple: a caller is never told to wait and to go on at the same time.
@@ -86,6 +86,35 @@ minute, because somebody may want to know what was just said.
 After a jump, the subtitle that should be on the screen began before the new place. The index of a Matroska file knows
 where it is, so `Demuxer::Seek()` fetches it. In MP4 files every track has an index of its own, and FFmpeg goes to the
 right place in each.
+
+### Dolby Vision
+
+Most profiles of Dolby Vision are HDR10 or HLG with instructions on top that make it better, and can be shown without
+them. Profile 5, which streaming services use, and its counterpart for AV1 are different: the pictures are in a colour
+space of their own, and look purple and green to everybody who does not know that. With each picture comes a list of
+instructions. FFmpeg reads it, [`dolby_vision.cpp`](../src/codecs/dolby_vision.cpp) brings it into a form that is easy
+to calculate with, and `DolbyVisionConverter` follows it in three steps:
+
+1. Every component gets a new value from a polynomial, one for each range of values. Those for the colours may contain
+   products of all three components.
+2. A matrix turns the result into the signals of the three kinds of cones in the eye, with the curve of SMPTE ST 2084.
+3. The light that belongs to them is turned into red, green and blue with the primaries of BT.2020, and that into luma
+   and chroma again.
+
+What comes out is HDR10, as bright as on the screen the film was made on, and is announced as such. The instructions
+also say how to adapt each scene to a darker screen. That is left to those who know the screen: Windows does it with
+every HDR10 film, but without looking at the scenes.
+
+Three details are not obvious. A value of the components is a number of 10 bits divided by 1024, not by 1023. Luma and
+chroma have different sizes, so each needs the other in places where there is none. And a picture without instructions
+follows those of the one before.
+
+On the graphics card, a [shader](../src/transforms/dolby_vision.hlsl) does all of that in three passes. The device
+belongs to the renderer, which is drawing with it at the same time. So the commands are recorded in a context of our own
+and executed at once, after which everything is as before. Where that is not possible, the
+[processor](../src/transforms/dolby_vision_cpu.cpp) does the same with SSE2 on all its cores. A picture in 4K takes
+0.4 ms on an RTX 4070, 10 ms on the graphics of a Core i7-11700K and 21 ms on its processor. In films made by Dolby, none
+of the three was off by more than one step of 1023 from what an exact calculation gives.
 
 ### Jumping to another place
 
@@ -247,6 +276,13 @@ comes out of the left speaker. In MP4 files ours takes its place: Apple Lossless
 source offers first and the decoder of Windows does not know. The source delivers the header without the box around it,
 which FFmpeg wants.
 
+**The renderer has extensions.** Microsoft shows Dolby Vision with an extension from the Store that is not part of the
+decoder but of the renderer. For MP4 files the source of Windows says which one is needed, in
+`MF_MT_VIDEO_RENDERER_EXTENSION_PROFILE`: `dvhe.05` stands for profile 5. It also asks the decoder to pass the
+instructions on, in `MF_MT_FORWARD_CUSTOM_NALU`. Ours does not, because its pictures need no more of them. But the name
+of the profile is useful: with it, the decoder announces HDR10 from the beginning. In other files, it finds out with the
+first picture. We have not tried it on a computer that has this extension.
+
 **A surprise costs a picture.** Matroska files do not say in advance that VP9 or AV1 has 10 bits. The decoder finds out with
 the first picture and changes its type. If the program wants NV12, the source reader then puts a converter behind the
 decoder, and on an NVIDIA graphics card the first picture out of it is whatever was in the memory before. Our own media
@@ -264,7 +300,7 @@ The library parses files from anywhere inside the processes of others. Therefore
 - Everything is compiled with Control Flow Guard and marked as compatible with shadow stacks. Imported libraries are
   only loaded from `System32`.
 - Exceptions never leave a COM method. Damaged data leads to missing frames or an error, not to the end of the
-  process. The tests check that with systematically damaged files. A build of version 0.3.0 with AddressSanitizer has
+  process. The tests check that with systematically damaged files. A build of version 0.4.0 with AddressSanitizer has
   also run the tests, and has read 1682 films and sounds from the collection FFmpeg is tested with while jumping around in
   them.
 - Nothing is printed and no files are written. Messages go to Event Tracing for Windows, see

@@ -43,6 +43,7 @@ W -->|D3D11| G["Texture supportata"]
 | [Mappa dei codec](codecs/codec_table.cpp) · [PacketReader](codecs/packet_reader.cpp) | Identificare i sottotipi e adattare il confine dei campioni ai pacchetti per il decoder. | Un input può produrre più dati oppure ritardare l’uscita. |
 | [Contratto della trasformazione](transforms/decoder_transform.cpp) · [Audio](transforms/audio_transform.cpp) | Separare il protocollo MF dalle scelte del backend. | Un drenaggio emette la coda; un flush la scarta. Verificare canali, frequenza e rappresentazione PCM separatamente. |
 | [VideoDecoder](codecs/video_decoder.cpp) · [VideoTransform](transforms/video_transform.cpp) | Decodificare il bitstream e negoziare le uscite; reagire a variazioni effettive di dimensione o sottotipo. | Una texture disponibile non dimostra che il profilo compresso sia accelerato. |
+| [Istruzioni di Dolby Vision](codecs/dolby_vision.cpp) · [DolbyVisionConverter](transforms/dolby_vision_converter.cpp) | Leggere ciò che accompagna ogni immagine del profilo 5 e portarla in HDR10, dove si trova: sulla scheda grafica o in memoria. | Un’immagine viola e verde è decodificata bene: le istruzioni sono andate perse, oppure la decodifica un altro componente. |
 | [FrameWriter](transforms/frame_writer.cpp) · [Colore](codecs/color.cpp) | Scrivere le superfici o i piani negoziati rispettando passo di riga e metadati. | Non confrontare il padding non visibile, né due layout differenti come sequenze di byte equivalenti. |
 | [Esportazioni COM](dll/exports.cpp) | Rendere disponibile la libreria al programma ospite, desktop o Store. | La riuscita del caricamento desktop non prova l’accesso da un’app Store, che richiede classi registrate per tutti gli utenti e componenti approvati. |
 
@@ -55,7 +56,7 @@ La decisione riguarda la sorgente di LibreCodecs. Non riscrive i tipi di un flus
 | Gruppo | Requisito previsto per il sottotipo preferito | Perché va controllato |
 | --- | --- | --- |
 | H.264 | Conversione attiva, verifica 4:2:0 fino a 8 bit e profilo non oltre High | Le intestazioni devono essere disponibili nella forma richiesta. Un MXF 4:2:2 a 10 bit non segue lo stesso percorso di un FLV H.264 compatibile. Oltre High c’è anche il video senza perdita. |
-| HEVC | Conversione attiva, verifica 4:2:0 fino a 10 bit e profilo fra i primi tre | Main10 4:2:0 e 4:2:2 a 10 bit non ricevono automaticamente lo stesso identificatore. |
+| HEVC | Conversione attiva, verifica 4:2:0 fino a 10 bit, profilo fra i primi tre e colori ordinari | Main10 4:2:0 e 4:2:2 a 10 bit non ricevono automaticamente lo stesso identificatore. Dolby Vision profilo 5 è un Main10 regolare, ma gli altri decoder non sanno che cosa significano i suoi colori. |
 | AV1 e VP9 | Verifica 4:2:0 fino a 10 bit | La scelta non richiede il medesimo filtro usato per H.264 o HEVC. |
 | MPEG-1, MPEG-2 video e VP8 | Verifica 4:2:0 fino a 8 bit | Un flusso MPEG-2 4:2:2 è distinto dal riferimento ordinario. |
 | AAC | Al massimo sei canali e 48 kHz, profili LC e HE, disposizione dei canali fra quelle numerate | Il decoder di Windows accetta anche il resto, per poi fallire o restare muto: succede con il 5.1 che FFmpeg ricava dal Dolby Digital. La decisione è in `IsCommonAac` e `IsUnusualAac`, non in `CanOthersDecode`. |
@@ -109,6 +110,10 @@ Un file AVI non dice quando mostrare le immagini: la sorgente di Windows consegn
 ### Sottotitoli
 
 [SubtitleConverter](source/subtitles.cpp) produce SRT, ASS, immagini di Blu-ray e immagini di DVD; il testo degli MP4 e il WebVTT diventano SRT con grassetto, corsivo e sottolineato. [SubtitleFeed](source/subtitle_feed.cpp) li passa a Windows tramite `MediaStreamSource`, disponibile per questo scopo da Windows 10 versione 2004. Dopo un salto `Demuxer::FindEarlierSubtitles` recupera dall’indice Matroska il sottotitolo che dovrebbe già essere sullo schermo. Se Windows non accetta una traccia restano le altre.
+
+### Dolby Vision
+
+Le immagini del profilo 5, e del profilo 10.0 con AV1, usano uno spazio colore proprio: senza le istruzioni che le accompagnano appaiono viola e verdi. [ReadDolbyVision](codecs/dolby_vision.cpp) traduce in curve e matrici ciò che FFmpeg legge dal flusso. [DolbyVisionConverter](transforms/dolby_vision_converter.cpp) le applica con lo [shader](transforms/dolby_vision.hlsl) in tre passaggi, oppure con il [processore](transforms/dolby_vision_cpu.cpp) se le immagini sono in memoria o la scheda grafica non è adatta. L’uscita è HDR10 e viene annunciata come tale. Una modifica a uno dei due percorsi va riportata nell’altro: `DolbyVision.LooksTheSameOnGpuAndCpu` li confronta con ogni posizione della crominanza. I comandi grafici vengono registrati a parte, perché il dispositivo appartiene al programma che mostra il video e il suo stato non deve cambiare: lo verifica `DolbyVision.LeavesTheStateOfTheDeviceAlone`. Le istruzioni per adattare ogni scena a uno schermo meno luminoso non vengono usate.
 
 ### Tempi dell’audio
 

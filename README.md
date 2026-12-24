@@ -14,7 +14,7 @@ the media player of Windows 11, Photos, Explorer and other programs that rely on
 
 | | Formats |
 |---|---|
-| **Video** | HEVC (H.265), AV1, VVC (H.266), H.264 with 10 bits, VP8, VP9, MPEG-1, MPEG-2, Theora, VP3 to VP7, Flash, RealVideo, Cinepak, Indeo, … |
+| **Video** | HEVC (H.265) and AV1, also with HDR10, HLG and Dolby Vision, VVC (H.266), H.264 with 10 bits, VP8, VP9, MPEG-1, MPEG-2, Theora, VP3 to VP7, Flash, RealVideo, Cinepak, Indeo, … |
 | **Video production** | H.264, HEVC and MPEG-2 with 4:2:2 as cameras record them, ProRes, DNxHD and DNxHR, CineForm, DV and DVCPRO, FFV1, HuffYUV, Ut Video, MagicYUV, Lagarith, JPEG 2000, Hap, … |
 | **Pictures** | HEIC, HEIF, AVIF, with thumbnails in Explorer |
 | **Audio** | Dolby Digital, Dolby Digital Plus, TrueHD, DTS and DTS-HD, Opus and AAC with more channels than Windows supports, PCM in `.mkv` files, Vorbis, Monkey's Audio, WavPack, TTA, TAK, Musepack, DSD, … |
@@ -30,7 +30,7 @@ the media player of Windows 11, Photos, Explorer and other programs that rely on
   and has no code for the network.
 - **Tested.** The test suite plays files in the important formats, also with the media engine that the media player of
   Windows 11 uses. It compares the pictures bit by bit with an independent decoder, the sound with the tones that went
-  in, and tries hundreds of damaged files. Version 0.3.0 has also been tried with 1682 films and sounds from the
+  in, and tries hundreds of damaged files. Version 0.4.0 has also been tried with 1682 films and sounds from the
   collection FFmpeg is tested with: the media session of Windows plays 269 of them alone, and 1456 with LibreCodecs.
 
 ## Installation
@@ -102,8 +102,9 @@ Stream 0: video, HEVC (H.265), 3840x2160
   4:2:2, AAC with more than six channels, and MPEG-2 with 4:2:2 if Microsoft's extension for MPEG-2 is installed.
 - Teletext and the subtitles of broadcasts are not shown, and those of DVDs only if the file says which colours they have.
   In files LibreCodecs opens, there are none at all before version 2004 of Windows 10.
-- The colours of Dolby Vision profile 5 are wrong, because its metadata is not used. Other profiles are shown as HDR10
-  or HLG.
+- Dolby Vision is shown as HDR10 or HLG. What it says about adapting every scene to a darker screen is not used. If the
+  HEVC extension from the Store is installed, that one is asked first, and films in profile 5 look purple and green
+  without the one for Dolby Vision.
 - Protected content, like films from a Blu-ray Disc or a streaming service, cannot be decoded.
 - LibreCodecs reads. It cannot save or convert to any of these formats.
 

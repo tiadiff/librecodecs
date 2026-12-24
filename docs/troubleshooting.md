@@ -35,6 +35,11 @@ computer has to run `lcctl install` once, in `C:\Program Files\LibreCodecs`.
 may have a kind that is not supported, such as teletext, or none at all: in many films they are part of the pictures or
 in a separate file. Not every program can show the ones inside of a file. The media player of Windows 11 can.
 
+**A film looks purple and green.** It is probably one in Dolby Vision profile 5. LibreCodecs shows these in the right
+colours since version 0.4.0. If the *HEVC Video Extensions* from the Store are installed, those decode the film. Then it
+also needs the *Dolby Vision Extensions*, or you uninstall the former in *Settings > Apps*. Explorer keeps thumbnails it
+has made before; *Disk Cleanup* removes them.
+
 **An `.ogv` or `.ogg` file does not play, and `lcctl probe` ends with 0xC00DA7FC.** The *Web Media Extensions* of
 Microsoft open Ogg files before LibreCodecs is asked, and fail with a few of them. Uninstall them in *Settings > Apps*;
 then LibreCodecs opens these files.

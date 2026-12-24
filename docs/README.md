@@ -111,7 +111,7 @@ L’installazione e la disinstallazione modificano la registrazione Windows. La 
 
 ## Limiti e pubblicazione
 
-La documentazione di progetto segnala i video dal web, che restano a Windows anche quando non li riproduce, i sottotitoli che non vengono offerti (televideo e trasmissioni, DVD senza tavola dei colori, Windows 10 prima della versione 2004) e la resa cromatica non corretta per Dolby Vision profilo 5. I contenuti protetti non sono supportati. I moduli vengono caricati da altre applicazioni: non includere componenti superflui e valutare ogni nuovo formato con materiale di prova autorizzato.
+La documentazione di progetto segnala i video dal web, che restano a Windows anche quando non li riproduce, i sottotitoli che non vengono offerti (televideo e trasmissioni, DVD senza tavola dei colori, Windows 10 prima della versione 2004) e Dolby Vision, che viene reso come HDR10 o HLG senza l’adattamento dinamico allo schermo. I contenuti protetti non sono supportati. I moduli vengono caricati da altre applicazioni: non includere componenti superflui e valutare ogni nuovo formato con materiale di prova autorizzato.
 
 Le versioni pubblicate sono compilate da GitHub Actions a partire dal tag, senza riutilizzare dipendenze già compilate; accanto al pacchetto si trovano i sorgenti di FFmpeg impiegati. I file non sono firmati, quindi Windows avvisa prima di avviarli; `gh attestation verify` permette di controllarne la provenienza.
 

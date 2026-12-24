@@ -10,7 +10,7 @@ multimediale di Windows 11, Foto, Esplora file e gli altri programmi che si affi
 Nei file che apre LibreCodecs il lettore offre anche i sottotitoli incorporati: SRT, WebVTT, ASS, il testo degli `.mp4`
 e le immagini di Blu-ray e DVD.
 
-L'elenco dei formati, i dettagli e le prestazioni misurate sono nel [README in inglese](README.md). La versione 0.3.0 è
+L'elenco dei formati, i dettagli e le prestazioni misurate sono nel [README in inglese](README.md). La versione 0.4.0 è
 stata provata anche con 1682 filmati e suoni della raccolta con cui si collauda FFmpeg: la *media session* di Windows,
 usata da molti lettori, da sola ne riproduce 269, con LibreCodecs 1456.
 
@@ -63,7 +63,9 @@ dello Store e le immagini HEIC, ognuno deve eseguire una volta `lcctl install` n
   4:2:2, l'AAC con più di sei canali e l'MPEG-2 4:2:2 se è installata l'estensione MPEG-2 di Microsoft.
 - Il televideo e i sottotitoli delle trasmissioni non vengono mostrati, quelli dei DVD solo se il file ne indica i
   colori. Prima della versione 2004 di Windows 10 i file aperti da LibreCodecs non hanno sottotitoli.
-- I colori di Dolby Vision profilo 5 sono sbagliati, perché i suoi metadati non vengono usati.
+- Dolby Vision viene mostrato come HDR10 o HLG: le indicazioni per adattare ogni scena a uno schermo meno luminoso non
+  vengono usate. Se è installata l'estensione HEVC dello Store, viene interpellata per prima, e senza quella per Dolby
+  Vision i filmati in profilo 5 appaiono viola e verdi.
 - I contenuti protetti, come i Blu-ray e lo streaming, non si possono decodificare.
 - LibreCodecs legge e basta: non salva e non converte.
 
