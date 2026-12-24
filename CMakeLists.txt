@@ -152,6 +152,8 @@ add_library(lc_core STATIC
     src/source/subtitle_feed.h
     src/source/subtitles.cpp
     src/source/subtitles.h
+    src/source/timeline.cpp
+    src/source/timeline.h
     src/source/work_queue.cpp
     src/source/work_queue.h
     src/transforms/audio_transform.cpp

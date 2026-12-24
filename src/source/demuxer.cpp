@@ -4,6 +4,7 @@
 #include "codecs/dolby_vision.h"
 #include "common/log.h"
 #include "source/language.h"
+#include "source/program_map.h"
 #include "source/stream_type.h"
 
 namespace lc
@@ -70,32 +71,65 @@ void Shift(AVPacket& packet, int64_t time) noexcept
 Demuxer::Demuxer(std::unique_ptr<InputStream> input, const wchar_t* url)
     : m_input(std::move(input)), m_url(url ? url : L""), m_context(Open(*m_input, m_url.c_str()))
 {
-    AVFormatContext* context = m_context.get();
-    for (unsigned i = 0; i < context->nb_streams; ++i)
+    for (AVStream* stream : std::span(m_context->streams, m_context->nb_streams))
     {
-        AddTrack(*context->streams[i]);
+        stream->discard = AVDISCARD_ALL;
+    }
+    const std::vector<AVStream*> streams = PlayedStreams(*m_context);
+    for (AVStream* stream : streams)
+    {
+        AddTrack(*stream);
     }
     THROW_HR_IF_MSG(MF_E_UNSUPPORTED_BYTESTREAM_TYPE, m_tracks.empty(), "no stream that can be played");
-    for (unsigned i = 0; i < context->nb_streams; ++i)
+    for (AVStream* stream : streams)
     {
-        AddSubtitles(*context->streams[i]);
+        AddSubtitles(*stream);
     }
-
-    if (context->duration != AV_NOPTS_VALUE && context->duration > 0)
-    {
-        m_duration = av_rescale_q(context->duration, AV_TIME_BASE_Q, kTimeBase);
-    }
-    if (context->start_time != AV_NOPTS_VALUE)
-    {
-        m_startTime = av_rescale_q(context->start_time, AV_TIME_BASE_Q, kTimeBase);
-    }
-    Log(LogLevel::Info, "opened a %s file with %zu streams and %zu subtitles", context->iformat->name, m_streams.size(),
+    MeasureTime();
+    Log(LogLevel::Info, "opened a %s file with %zu streams and %zu subtitles", FormatName(), m_streams.size(),
         m_subtitles.size());
+}
+
+// Finds out when the presentation starts, and how long it takes.
+void Demuxer::MeasureTime()
+{
+    if (m_context->duration != AV_NOPTS_VALUE && m_context->duration > 0)
+    {
+        m_duration = av_rescale_q(m_context->duration, AV_TIME_BASE_Q, kTimeBase);
+    }
+    if (m_context->start_time != AV_NOPTS_VALUE)
+    {
+        m_startTime = av_rescale_q(m_context->start_time, AV_TIME_BASE_Q, kTimeBase);
+    }
+    if (FindProgram(*m_context))
+    {
+        // That was from the first beginning to the last end of all programs, whose clocks have nothing in common.
+        int64_t start = INT64_MAX;
+        int64_t end = INT64_MIN;
+        for (const Track& track : m_tracks)
+        {
+            const AVStream& stream = *m_context->streams[track.index];
+            if (!track.subtitles && stream.start_time != AV_NOPTS_VALUE)
+            {
+                start = std::min(start, av_rescale_q(stream.start_time, stream.time_base, kTimeBase));
+                const int64_t duration = stream.duration != AV_NOPTS_VALUE ? stream.duration : 0;
+                end = std::max(end, av_rescale_q(stream.start_time + duration, stream.time_base, kTimeBase));
+            }
+        }
+        m_startTime = start != INT64_MAX ? start : 0;
+        m_duration = std::max(end, start) - start;
+    }
+    m_timeline = Timeline::Create(*m_context);
+    if (m_timeline)
+    {
+        m_duration = m_timeline->Duration();
+        m_startTime = Timeline::OnTheClock(m_startTime);
+        m_jumpTime = 0; // it may start over right at the beginning, and not for all streams at once
+    }
 }
 
 void Demuxer::AddTrack(AVStream& stream)
 {
-    stream.discard = AVDISCARD_ALL;
     const AVMediaType kind = stream.codecpar->codec_type;
     const bool isPicture = (stream.disposition & AV_DISPOSITION_ATTACHED_PIC) != 0;
     if ((kind != AVMEDIA_TYPE_VIDEO && kind != AVMEDIA_TYPE_AUDIO) || isPicture ||
@@ -305,6 +339,16 @@ void Demuxer::SeekWith(size_t guide, int64_t position)
 
 bool Demuxer::MoveTo(size_t guide, int64_t position)
 {
+    if (m_timeline)
+    {
+        const Timeline::Position target = m_timeline->Find(position);
+        const int result = av_seek_frame(m_context.get(), -1, target.place, AVSEEK_FLAG_BYTE);
+        Forget();
+        m_isAtBeginning = false;
+        m_latestShift = target.shift;
+        m_jumpTime = target.time;
+        return result >= 0;
+    }
     // The units of some formats are longer than a second, and what comes after the position would be too late. The
     // times of the frames were rounded before, by less than one unit of ours.
     const int index = m_tracks[guide].index;
@@ -326,6 +370,7 @@ void Demuxer::Forget()
     m_endReached = false;
     m_readAhead.clear();
     m_latestShift = 0;
+    m_jumpTime.reset();
     for (Track& track : m_tracks)
     {
         track.continuation = {};
@@ -360,6 +405,7 @@ void Demuxer::StartOver()
     m_context = std::move(context);
     Forget();
     m_isAtBeginning = true;
+    m_jumpTime = m_timeline ? std::optional<int64_t>(0) : std::nullopt;
 }
 
 // Reads everything from the beginning, and keeps what follows the last key frame before the position.
@@ -395,14 +441,17 @@ bool Demuxer::FindStart(size_t guide, int64_t position)
         const bool isGuide = unit->stream == guide;
         const bool isKeyFrame = (unit->packet->flags & AV_PKT_FLAG_KEY) != 0;
         const int64_t time = TimeOf(*unit->packet);
-        m_readAhead.push_back(std::move(*unit));
-        if (isGuide && time != AV_NOPTS_VALUE && time > latest)
+        const bool isTooLate = isGuide && time != AV_NOPTS_VALUE && time > latest;
+        const bool isStart = isGuide && isKeyFrame && !isTooLate;
+        if (isStart)
         {
-            return false;
+            // The pictures before this one need others that were skipped.
+            std::erase_if(m_readAhead, [&](const Unit& each) { return each.stream == guide; });
         }
-        if (isGuide && isKeyFrame)
+        m_readAhead.push_back(std::move(*unit));
+        if (isTooLate || isStart)
         {
-            return true;
+            return isStart;
         }
     }
     return false;
@@ -410,58 +459,92 @@ bool Demuxer::FindStart(size_t guide, int64_t position)
 
 void Demuxer::ConvertTimes(AVPacket& packet, const AVStream& stream) const noexcept
 {
-    const auto convert = [&](int64_t time) {
-        return time == AV_NOPTS_VALUE ? time : av_rescale_q(time, stream.time_base, kTimeBase) - m_startTime;
-    };
-    packet.pts = convert(packet.pts);
-    packet.dts = convert(packet.dts);
-    packet.duration = av_rescale_q(packet.duration, stream.time_base, kTimeBase);
+    av_packet_rescale_ts(&packet, stream.time_base, kTimeBase);
+    const int64_t time = packet.dts != AV_NOPTS_VALUE ? packet.dts : packet.pts;
+    const bool isOnClock = m_timeline && time != AV_NOPTS_VALUE;
+    Shift(packet, (isOnClock ? Timeline::OnTheClock(time) - time : 0) - m_startTime);
+}
+
+// What has to be added to the time of a packet so that it goes on from the one before, or after a jump, from where that
+// has ended. Nothing when it does not fit to anything.
+std::optional<int64_t> Demuxer::FindShift(const Continuation& continuation, int64_t time) const noexcept
+{
+    const bool isFirst = !continuation.lastTime;
+    const int64_t shift = isFirst ? m_latestShift : continuation.shift;
+    if (isFirst && !m_jumpTime)
+    {
+        return shift;
+    }
+    const int64_t expected = isFirst ? *m_jumpTime : *continuation.lastTime;
+    const int64_t earliest = expected - (isFirst ? 5 * kTicksPerSecond : kTicksPerSecond / 2);
+    const int64_t latest = expected + 10 * kTicksPerSecond;
+    const auto fits = [&](int64_t candidate) { return time + candidate > earliest && time + candidate < latest; };
+
+    // Another stream may have been the first to start over, or the clock has used all of its bits.
+    for (const int64_t candidate : {shift, m_latestShift, shift + Timeline::kTurn})
+    {
+        if (fits(candidate))
+        {
+            return candidate;
+        }
+    }
+    if (!isFirst)
+    {
+        return std::nullopt;
+    }
+    if (fits(shift - Timeline::kTurn))
+    {
+        return shift - Timeline::kTurn; // the others have started over already
+    }
+    if (m_timeline)
+    {
+        // The jump may have ended right before the next part.
+        const auto next = std::ranges::find_if(m_timeline->Shifts(), fits);
+        return next != m_timeline->Shifts().end() ? *next : shift;
+    }
+    return shift;
 }
 
 // The times of a broadcast may start over in the middle: when somebody has put two recordings together, or when a
 // station switches to another studio. Players take that for something from long ago, and wait forever. So here they go
-// on as if nothing had happened. Jumping ahead is no problem for them.
+// on as if nothing had happened, also where they jump ahead by hours. A few minutes are no problem for players.
 void Demuxer::ContinueTimes(Track& track, AVPacket& packet) noexcept
 {
     Continuation& continuation = track.continuation;
-    int64_t shift = continuation.lastTime ? continuation.shift : m_latestShift;
     const int64_t time = packet.dts != AV_NOPTS_VALUE ? packet.dts : packet.pts;
-    if (time != AV_NOPTS_VALUE && !track.subtitles) // there are too few subtitles to know
+    if (time == AV_NOPTS_VALUE || track.subtitles) // there are too few subtitles to know
     {
-        const auto fits = [&](int64_t candidate) {
-            const int64_t step = time + candidate - continuation.lastTime.value_or(time + candidate);
-            return step > -kTicksPerSecond / 2 && step < 10 * kTicksPerSecond;
-        };
-        if (!fits(shift) && fits(m_latestShift))
-        {
-            shift = m_latestShift; // another stream was the first to start over
-        }
-        if (!fits(shift) && continuation.doubt && std::abs(time - continuation.doubt->time) < kTicksPerSecond)
-        {
-            shift = continuation.doubt->shift;
-            m_latestShift = shift;
-        }
-        else if (!fits(shift))
-        {
-            // Perhaps this is just a damaged one. The next will tell.
-            if (time + shift < *continuation.lastTime)
-            {
-                int64_t end = 0;
-                for (const Track& other : m_tracks)
-                {
-                    end = std::max(end, other.continuation.lastTime.value_or(0));
-                }
-                shift = end + packet.duration - time;
-            }
-            continuation.doubt = {time, shift};
-            Shift(packet, shift);
-            return;
-        }
-        continuation.shift = shift;
-        continuation.lastTime = time + shift;
-        continuation.doubt.reset();
+        Shift(packet, continuation.lastTime ? continuation.shift : m_latestShift);
+        return;
     }
-    Shift(packet, shift);
+    std::optional<int64_t> shift = FindShift(continuation, time);
+    if (!shift && continuation.doubt && std::abs(time - continuation.doubt->time) < kTicksPerSecond)
+    {
+        shift = continuation.doubt->shift;
+    }
+    if (!shift)
+    {
+        // Perhaps this one is just damaged. The next will tell.
+        continuation.doubt = {time, continuation.shift};
+        const int64_t step = time + continuation.shift - *continuation.lastTime;
+        if (step < 0 || step > Timeline::kLongestPause)
+        {
+            int64_t end = 0;
+            for (const Track& other : m_tracks)
+            {
+                end = std::max(end, other.continuation.lastTime.value_or(0));
+            }
+            continuation.doubt->shift = end + packet.duration - time;
+        }
+        Shift(packet, continuation.doubt->shift);
+        return;
+    }
+    if (continuation.lastTime && *shift != continuation.shift)
+    {
+        m_latestShift = *shift;
+    }
+    continuation = {.shift = *shift, .lastTime = time + *shift};
+    Shift(packet, *shift);
 }
 
 bool Demuxer::ReadFiltered(size_t trackIndex, AVPacket* packet)

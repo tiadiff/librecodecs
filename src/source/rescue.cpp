@@ -6,6 +6,7 @@
 #include "source/program_map.h"
 #include "source/stream_type.h"
 #include "source/subtitle_feed.h"
+#include "source/timeline.h"
 
 #include <set>
 
@@ -365,35 +366,42 @@ bool HasSideData(const AVCodecParameters& parameters, AVPacketSideDataType type)
     return av_packet_side_data_get(parameters.coded_side_data, parameters.nb_coded_side_data, type) != nullptr;
 }
 
+bool IsPlayed(const AVStream& stream) noexcept
+{
+    const bool isPicture = (stream.disposition & AV_DISPOSITION_ATTACHED_PIC) != 0;
+    return (stream.codecpar->codec_type == AVMEDIA_TYPE_VIDEO && !isPicture) ||
+           stream.codecpar->codec_type == AVMEDIA_TYPE_AUDIO;
+}
+
+// Some files are not taken from Windows if it knows something about them that we do not: how to look around in a film,
+// for example.
+bool DoesWindowsKnowMore(std::span<AVStream* const> streams) noexcept
+{
+    return std::ranges::any_of(streams, [](const AVStream* stream) {
+        const AVCodecParameters& parameters = *stream->codecpar;
+        const bool isKnown = FindCodec(parameters.codec_id) || av_get_bits_per_sample(parameters.codec_id) > 0;
+        const bool isSpecial = HasSideData(parameters, AV_PKT_DATA_SPHERICAL) ||
+                               HasSideData(parameters, AV_PKT_DATA_STEREO3D) ||
+                               HasSideData(parameters, AV_PKT_DATA_DOVI_CONF);
+        return IsPlayed(*stream) && (!isKnown || isSpecial);
+    });
+}
+
 // The sources of Windows leave out the text in MP4 files, which most programs for downloading and converting films put
-// there, that of web pages, and the pictures of Blu-ray Discs. This is no reason to take a file from them when they
-// know something about it that we do not: how to look around in it, for example.
+// there, that of web pages, and the pictures of Blu-ray Discs.
 bool LosesSubtitles(std::span<AVStream* const> streams, Container container)
 {
     const AVCodecID unknown = container == Container::Mp4               ? AV_CODEC_ID_MOV_TEXT
                               : container == Container::Matroska        ? AV_CODEC_ID_WEBVTT
                               : container == Container::TransportStream ? AV_CODEC_ID_HDMV_PGS_SUBTITLE
                                                                         : AV_CODEC_ID_NONE;
-    bool hasVideo = false;
-    bool hasSubtitles = false;
-    for (const AVStream* stream : streams)
-    {
-        const AVCodecParameters& parameters = *stream->codecpar;
-        const bool isVideo = parameters.codec_type == AVMEDIA_TYPE_VIDEO;
-        const bool isPicture = (stream->disposition & AV_DISPOSITION_ATTACHED_PIC) != 0;
-        const bool isPlayed = (isVideo && !isPicture) || parameters.codec_type == AVMEDIA_TYPE_AUDIO;
-        const bool isKnown = FindCodec(parameters.codec_id) || av_get_bits_per_sample(parameters.codec_id) > 0;
-        const bool isSpecial = HasSideData(parameters, AV_PKT_DATA_SPHERICAL) ||
-                               HasSideData(parameters, AV_PKT_DATA_STEREO3D) ||
-                               HasSideData(parameters, AV_PKT_DATA_DOVI_CONF);
-        if (isPlayed && (!isKnown || isSpecial))
-        {
-            return false;
-        }
-        hasVideo |= isPlayed && isVideo;
-        hasSubtitles |= unknown != AV_CODEC_ID_NONE && parameters.codec_id == unknown;
-    }
-    return hasVideo && hasSubtitles && SubtitleFeed::IsSupported();
+    const bool hasVideo = std::ranges::any_of(streams, [](const AVStream* stream) {
+        return IsPlayed(*stream) && stream->codecpar->codec_type == AVMEDIA_TYPE_VIDEO;
+    });
+    const bool hasSubtitles = std::ranges::any_of(streams, [&](const AVStream* stream) {
+        return unknown != AV_CODEC_ID_NONE && stream->codecpar->codec_id == unknown;
+    });
+    return hasVideo && hasSubtitles && !DoesWindowsKnowMore(streams) && SubtitleFeed::IsSupported();
 }
 
 } // namespace
@@ -402,7 +410,7 @@ bool NeedsRescue(InputStream& input, const wchar_t* url)
 {
     const FormatContextPtr context = OpenContainer(input, url);
     const File file = Describe(*context);
-    const auto streams = [&] { return std::span<AVStream*>(context->streams, context->nb_streams); };
+    const auto streams = [&] { return PlayedStreams(*context); }; // there may be more later
     const bool isProtected = std::ranges::any_of(streams(), [](const AVStream* stream) {
         const uint32_t name = stream->codecpar->codec_tag;
         return name == MKTAG('e', 'n', 'c', 'v') || name == MKTAG('e', 'n', 'c', 'a');
@@ -473,7 +481,7 @@ bool NeedsRescue(InputStream& input, const wchar_t* url)
             judged.insert(stream->index);
         }
     }
-    return false;
+    return !DoesWindowsKnowMore(streams()) && ClockStartsOver(*context);
 }
 
 } // namespace lc

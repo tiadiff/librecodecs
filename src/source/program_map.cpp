@@ -1,6 +1,7 @@
 #include "pch.h"
 
 #include "source/program_map.h"
+#include "codecs/codec_table.h"
 
 extern "C"
 {
@@ -12,7 +13,7 @@ namespace lc
 namespace
 {
 
-constexpr size_t kPacketSize = 188;
+constexpr size_t kPacketSize = PacketLayout::kSize;
 
 using Packet = std::span<const uint8_t, kPacketSize>;
 
@@ -35,7 +36,7 @@ public:
 
     void Read(Packet packet)
     {
-        const auto table = m_tables.find(Number13(packet[1], packet[2]));
+        const auto table = m_tables.find(StreamOf(packet));
         const bool hasPayload = (packet[3] & 0x10) != 0;
         if (table == m_tables.end() || !hasPayload)
         {
@@ -153,16 +154,61 @@ private:
     std::map<int, std::vector<uint8_t>> m_tables{{kListOfPrograms, {}}}; // by the numbers of their packets
 };
 
-// Where the packets are.
-struct Layout
+} // namespace
+
+const AVProgram* FindProgram(const AVFormatContext& context) noexcept
 {
-    size_t first;
-    size_t distance;
-};
+    const AVProgram* onlySound = nullptr;
+    if (context.nb_programs < 2)
+    {
+        return nullptr;
+    }
+    for (const AVProgram* program : std::span(context.programs, context.nb_programs))
+    {
+        for (const unsigned index : std::span(program->stream_index, program->nb_stream_indexes))
+        {
+            const AVCodecParameters& parameters = *context.streams[index]->codecpar;
+            if (!FindCodec(parameters.codec_id))
+            {
+                continue;
+            }
+            if (parameters.codec_type == AVMEDIA_TYPE_VIDEO)
+            {
+                return program;
+            }
+            if (parameters.codec_type == AVMEDIA_TYPE_AUDIO && !onlySound)
+            {
+                onlySound = program;
+            }
+        }
+    }
+    return onlySound;
+}
+
+std::vector<AVStream*> PlayedStreams(const AVFormatContext& context)
+{
+    const std::span all(context.streams, context.nb_streams);
+    const AVProgram* program = FindProgram(context);
+    if (!program)
+    {
+        return {all.begin(), all.end()};
+    }
+    std::vector<AVStream*> streams;
+    for (const unsigned index : std::span(program->stream_index, program->nb_stream_indexes))
+    {
+        streams.push_back(context.streams[index]);
+    }
+    return streams;
+}
+
+int StreamOf(std::span<const uint8_t> packet) noexcept
+{
+    return Number13(packet[1], packet[2]);
+}
 
 // They follow each other directly, or after four bytes with the time at which they came, as on Blu-ray Discs, or after
 // sixteen that help to repair the one before.
-std::optional<Layout> FindPackets(std::span<const uint8_t> data) noexcept
+std::optional<PacketLayout> FindPackets(std::span<const uint8_t> data) noexcept
 {
     constexpr uint8_t kFirstByte = 0x47;
     constexpr size_t kCertain = 8; // so many cannot be a coincidence
@@ -177,14 +223,12 @@ std::optional<Layout> FindPackets(std::span<const uint8_t> data) noexcept
             }
             if (count == kCertain)
             {
-                return Layout{first, distance};
+                return PacketLayout{first, distance};
             }
         }
     }
     return std::nullopt;
 }
-
-} // namespace
 
 std::map<int, Announcement> ReadAnnouncements(const AVFormatContext& context)
 {
@@ -205,7 +249,7 @@ std::map<int, Announcement> ReadAnnouncements(const AVFormatContext& context)
     constexpr size_t kLimit = 5 * 1024 * 1024;
     constexpr int kStep = 64 * 1024;
     std::vector<uint8_t> data;
-    std::optional<Layout> layout;
+    std::optional<PacketLayout> layout;
     size_t next = 0;
     while (!isComplete() && data.size() < kLimit)
     {

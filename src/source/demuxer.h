@@ -5,6 +5,7 @@
 #include "codecs/codec_table.h"
 #include "common/input_stream.h"
 #include "source/subtitle_feed.h"
+#include "source/timeline.h"
 
 namespace lc
 {
@@ -81,6 +82,7 @@ private:
 
     void AddTrack(AVStream& stream);
     void AddSubtitles(AVStream& stream);
+    void MeasureTime();
     std::optional<size_t> Guide() const;
     void SeekWith(size_t guide, int64_t position);
     std::vector<Place> FindEarlierSubtitles(std::span<const size_t> streams, int64_t position) const;
@@ -92,6 +94,7 @@ private:
     void SkipTo(size_t guide, int64_t position);
     std::optional<Unit> ReadUnit();
     void ConvertTimes(AVPacket& packet, const AVStream& stream) const noexcept;
+    std::optional<int64_t> FindShift(const Continuation& continuation, int64_t time) const noexcept;
     void ContinueTimes(Track& track, AVPacket& packet) noexcept;
     bool ReadFiltered(size_t trackIndex, AVPacket* packet);
 
@@ -103,9 +106,11 @@ private:
     std::vector<Track> m_tracks;  // of the streams, and then of the subtitles
     std::deque<Unit> m_readAhead; // what Seek() has read while looking for a key frame
     int64_t m_duration = 0;
-    int64_t m_startTime = 0;     // of the presentation, in units of 100 ns
-    int64_t m_latestShift = 0;   // since the times have started over in one of the streams
-    bool m_isAtBeginning = true; // as long as nothing was skipped
+    int64_t m_startTime = 0;            // of the presentation, in units of 100 ns
+    std::optional<Timeline> m_timeline; // if the times start over somewhere
+    int64_t m_latestShift = 0;          // since they have started over in one of the streams
+    std::optional<int64_t> m_jumpTime;  // of what comes next after a jump, if that is known
+    bool m_isAtBeginning = true;        // as long as nothing was skipped
     bool m_endReached = false;
 };
 

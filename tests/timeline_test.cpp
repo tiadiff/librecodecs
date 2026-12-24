@@ -1,0 +1,475 @@
+// Broadcasts and DVDs whose clock starts over: where one recording ends and another one begins, and after 26.5 hours.
+
+#include "pch.h"
+
+#include "common/input_stream.h"
+#include "source/demuxer.h"
+#include "source/timeline.h"
+#include "support/media.h"
+
+#include <gtest/gtest.h>
+
+#include <numeric>
+
+namespace lctest
+{
+namespace
+{
+
+constexpr int64_t kSecond = 10'000'000;        // of a presentation
+constexpr int64_t kClockSecond = 90'000;       // of the clock in a file
+constexpr int64_t kNumbers = int64_t{1} << 33; // it has, and then starts over
+constexpr size_t kPacketSize = 188;
+
+// A container without looking at what is inside.
+struct OpenedFile
+{
+    explicit OpenedFile(std::span<const uint8_t> data, const wchar_t* name = L"film.ts")
+        : input(lc::InputStream::Create(StreamFromMemory(data).get())), context(lc::OpenContainer(*input, name))
+    {
+    }
+
+    std::unique_ptr<lc::InputStream> input;
+    lc::FormatContextPtr context;
+};
+
+// --- Files that only have a clock ----------------------------------------------------------------------------------
+
+struct Recording
+{
+    int start = 0; // what the clock says at the beginning, in seconds
+    int seconds = 0;
+    int bytesPerSecond = 500'000;
+};
+
+constexpr int kReadingsPerSecond = 25;
+
+void AddPacket(std::vector<uint8_t>& file, std::optional<int64_t> clock)
+{
+    const size_t begin = file.size();
+    file.resize(begin + kPacketSize, 0xff);
+    const auto packet = std::span(file).subspan(begin);
+    std::ranges::copy(std::array<uint8_t, 4>{0x47, 0x1f, 0xff, 0x10}, packet.begin()); // filled with nothing
+    if (clock)
+    {
+        const std::array<uint8_t, 12> fields{0x47,
+                                             0x01,
+                                             0x00,
+                                             0x20,
+                                             kPacketSize - 5,
+                                             0x10,
+                                             static_cast<uint8_t>(*clock >> 25),
+                                             static_cast<uint8_t>(*clock >> 17),
+                                             static_cast<uint8_t>(*clock >> 9),
+                                             static_cast<uint8_t>(*clock >> 1),
+                                             static_cast<uint8_t>((*clock & 1) << 7 | 0x7e),
+                                             0};
+        std::ranges::copy(fields, packet.begin());
+    }
+}
+
+std::vector<uint8_t> MakeFile(const std::vector<Recording>& recordings)
+{
+    std::vector<uint8_t> file;
+    for (const Recording& recording : recordings)
+    {
+        const int others = recording.bytesPerSecond / kReadingsPerSecond / static_cast<int>(kPacketSize) - 1;
+        for (int i = 0; i < recording.seconds * kReadingsPerSecond; ++i)
+        {
+            AddPacket(file, (recording.start * kClockSecond + i * kClockSecond / kReadingsPerSecond) % kNumbers);
+            for (int k = 0; k < others; ++k)
+            {
+                AddPacket(file, std::nullopt);
+            }
+        }
+    }
+    return file;
+}
+
+int TotalSeconds(const std::vector<Recording>& recordings)
+{
+    return std::accumulate(recordings.begin(), recordings.end(), 0,
+                           [](int sum, const Recording& recording) { return sum + recording.seconds; });
+}
+
+TEST(Timeline, FindsEveryRecording)
+{
+    constexpr int kLast = kNumbers / kClockSecond; // second before the clock starts over
+    const std::vector<Recording> cases[] = {
+        {{100, 20}, {100, 20}},
+        {{100, 4}, {100, 40}},                        // a short one at the beginning
+        {{100, 40}, {100, 4}},                        // and at the end
+        {{5000, 20}, {10, 20}},                       //
+        {{kLast - 20, 60}},                           // the clock starts over in the middle
+        {{1, 6}, {1, 7}, {1, 5}, {1, 12}, {1, 10}},   // clips of a camera
+        {{100, 30, 200'000}, {100, 10, 2'000'000}},   // of different quality
+        {{100, 1}, {100, 1}, {100, 1}},               // all of it is read at once
+        {{kLast - 5, 10}, {kLast - 5, 10}, {900, 8}}, // everything together
+    };
+    for (const std::vector<Recording>& recordings : cases)
+    {
+        SCOPED_TRACE(::testing::Message() << recordings.size() << " recordings, the first with "
+                                          << recordings[0].seconds << " seconds from " << recordings[0].start);
+        const std::vector<uint8_t> data = MakeFile(recordings);
+        const OpenedFile file(data);
+        EXPECT_TRUE(lc::ClockStartsOver(*file.context));
+        EXPECT_EQ(avio_tell(file.context->pb), avio_seek(file.context->pb, 0, SEEK_CUR));
+        std::optional<lc::Timeline> timeline = lc::Timeline::Create(*file.context);
+        ASSERT_TRUE(timeline);
+        const int seconds = TotalSeconds(recordings);
+        EXPECT_NEAR(static_cast<double>(timeline->Duration()), static_cast<double>(seconds * kSecond), 0.2 * kSecond);
+
+        // Any time leads to a place where the clock says it, and not much more has to be read.
+        int64_t place = 0;
+        int before = 0;
+        for (const Recording& recording : recordings)
+        {
+            for (int i = 0; i < recording.seconds; ++i)
+            {
+                const lc::Timeline::Position found = timeline->Find((before + i) * kSecond + kSecond / 2);
+                const double expected = static_cast<double>(place) + (i + 0.5) * recording.bytesPerSecond;
+                EXPECT_LE(static_cast<double>(found.place), expected) << "second " << before + i;
+                EXPECT_GT(static_cast<double>(found.place), expected - 200'000) << "second " << before + i;
+                EXPECT_LE(found.time, (before + i) * kSecond + kSecond / 2);
+                EXPECT_GT(found.time, (before + i) * kSecond - kSecond / 2);
+
+                // What the file says there, together with the shift, is that time.
+                std::vector<lc::ClockReading> run = lc::ClockReader(*file.context).ReadRun(found.place);
+                ASSERT_FALSE(run.empty());
+                const double shifted =
+                    static_cast<double>(run.front().time) / kClockSecond + static_cast<double>(found.shift) / kSecond;
+                EXPECT_NEAR(shifted - recordings[0].start, static_cast<double>(found.time) / kSecond, 0.1);
+            }
+            place += static_cast<int64_t>(recording.seconds) * kReadingsPerSecond *
+                     (recording.bytesPerSecond / kReadingsPerSecond / static_cast<int>(kPacketSize)) *
+                     static_cast<int64_t>(kPacketSize);
+            before += recording.seconds;
+        }
+    }
+}
+
+// The number of bytes for a second is not always the same, and something may be missing.
+TEST(Timeline, IsNotNeededForOrdinaryFiles)
+{
+    const std::vector<Recording> cases[] = {
+        {{100, 40}},
+        {{100, 10, 2'000'000}, {110, 60, 100'000}},
+        {{100, 60, 100'000}, {160, 10, 2'000'000}, {170, 60, 100'000}},
+        {{100, 10, 2'000'000}, {110, 900, 10'000}},
+        {{100, 20}, {200, 20}},
+        {{0, 2}},
+    };
+    for (const std::vector<Recording>& recordings : cases)
+    {
+        const std::vector<uint8_t> data = MakeFile(recordings);
+        const OpenedFile file(data);
+        EXPECT_FALSE(lc::ClockStartsOver(*file.context)) << TotalSeconds(recordings);
+        EXPECT_FALSE(lc::Timeline::Create(*file.context)) << TotalSeconds(recordings);
+    }
+}
+
+// Windows plays these, but it looks as if hours were missing in between.
+TEST(Timeline, LeavesOutWhatNobodyHasRecorded)
+{
+    for (const std::vector<Recording>& recordings :
+         {std::vector<Recording>{{100, 20}, {5000, 20}}, {{100, 3}, {5000, 30}, {90000, 12}}})
+    {
+        const std::vector<uint8_t> data = MakeFile(recordings);
+        const OpenedFile file(data);
+        EXPECT_FALSE(lc::ClockStartsOver(*file.context));
+        const auto timeline = lc::Timeline::Create(*file.context);
+        ASSERT_TRUE(timeline);
+        EXPECT_EQ(timeline->Shifts().size(), recordings.size());
+        EXPECT_NEAR(static_cast<double>(timeline->Duration()), static_cast<double>(TotalSeconds(recordings) * kSecond),
+                    0.2 * kSecond);
+    }
+}
+
+TEST(Timeline, IgnoresDamage)
+{
+    std::vector<uint8_t> data = MakeFile({{100, 30}});
+    uint32_t random = 1;
+    size_t clocks = 0;
+    for (size_t begin = 0; begin < data.size(); begin += kPacketSize)
+    {
+        if (data[begin + 1] == 0x01 && ++clocks % 10 == 0)
+        {
+            random = random * 1664525 + 1013904223;
+            data[begin + 6 + random / 256 % 4] = static_cast<uint8_t>(random >> 16);
+        }
+    }
+    ASSERT_GT(clocks, 700u);
+    const OpenedFile file(data);
+    EXPECT_FALSE(lc::ClockStartsOver(*file.context));
+    EXPECT_FALSE(lc::Timeline::Create(*file.context));
+}
+
+TEST(Timeline, KnowsTheClocksOfDvds)
+{
+    for (const char* name : {"mpeg2.mpg", "mpeg1.mpg", "dvd-pcm.mpg"})
+    {
+        const std::vector<uint8_t> data = ReadFile(MediaPath(name));
+        const OpenedFile file(data, L"film.mpg");
+        lc::ClockReader reader(*file.context);
+        ASSERT_TRUE(reader.IsPossible()) << name;
+        const std::vector<lc::ClockReading> readings = reader.Read(0, reader.FileSize());
+        ASSERT_GE(readings.size(), 3u) << name;
+        EXPECT_EQ(readings.front().place, 0) << name;
+        for (size_t i = 1; i < readings.size(); ++i)
+        {
+            EXPECT_GE(readings[i].time, readings[i - 1].time) << name;
+            EXPECT_LT(readings[i].time, readings[i - 1].time + kClockSecond) << name;
+        }
+        EXPECT_FALSE(lc::ClockStartsOver(*file.context)) << name;
+    }
+}
+
+// --- Whole recordings ----------------------------------------------------------------------------------------------
+
+// The times of a packet are spread over five bytes, with a bit that is set after each part.
+void MoveTime(std::span<uint8_t> field, int64_t ticks)
+{
+    int64_t time =
+        int64_t{field[0] >> 1 & 7} << 30 | field[1] << 22 | (field[2] >> 1) << 15 | field[3] << 7 | field[4] >> 1;
+    time = (time + ticks + kNumbers) % kNumbers;
+    field[0] = static_cast<uint8_t>((field[0] & 0xf1) | (time >> 30 & 7) << 1);
+    field[1] = static_cast<uint8_t>(time >> 22);
+    field[2] = static_cast<uint8_t>((time >> 15) << 1 | 1);
+    field[3] = static_cast<uint8_t>(time >> 7);
+    field[4] = static_cast<uint8_t>(time << 1 | 1);
+}
+
+// The same broadcast at another time of the day. Perhaps only some of its streams.
+std::vector<uint8_t> MoveClock(std::vector<uint8_t> file, int64_t ticks, const std::vector<int>& streams = {})
+{
+    for (size_t begin = 0; begin + kPacketSize <= file.size(); begin += kPacketSize)
+    {
+        const auto packet = std::span(file).subspan(begin, kPacketSize);
+        const int stream = (packet[1] & 0x1f) << 8 | packet[2];
+        if (!streams.empty() && std::ranges::find(streams, stream) == streams.end())
+        {
+            continue;
+        }
+        size_t content = 4;
+        if ((packet[3] & 0x20) != 0)
+        {
+            content += size_t{1} + packet[4];
+            if (packet[4] >= 7 && (packet[5] & 0x10) != 0)
+            {
+                const int64_t before =
+                    int64_t{packet[6]} << 25 | packet[7] << 17 | packet[8] << 9 | packet[9] << 1 | packet[10] >> 7;
+                const int64_t time = (before + ticks + kNumbers) % kNumbers;
+                packet[6] = static_cast<uint8_t>(time >> 25);
+                packet[7] = static_cast<uint8_t>(time >> 17);
+                packet[8] = static_cast<uint8_t>(time >> 9);
+                packet[9] = static_cast<uint8_t>(time >> 1);
+                packet[10] = static_cast<uint8_t>((packet[10] & 0x7f) | (time & 1) << 7);
+            }
+        }
+        const bool isBeginning = (packet[1] & 0x40) != 0 && content + 19 <= kPacketSize;
+        if (isBeginning && packet[content] == 0 && packet[content + 1] == 0 && packet[content + 2] == 1)
+        {
+            const auto header = packet.subspan(content);
+            const int times = header[7] >> 6; // none, the first, or both
+            if (times >= 2)
+            {
+                MoveTime(header.subspan(9, 5), ticks);
+            }
+            if (times == 3)
+            {
+                MoveTime(header.subspan(14, 5), ticks);
+            }
+        }
+    }
+    return file;
+}
+
+// One after the other, as "copy /b" does it.
+std::vector<uint8_t> Join(const std::vector<std::vector<uint8_t>>& files)
+{
+    std::vector<uint8_t> result;
+    for (const std::vector<uint8_t>& file : files)
+    {
+        result.insert(result.end(), file.begin(), file.end());
+    }
+    return result;
+}
+
+struct Unit
+{
+    size_t stream = 0;
+    int64_t place = 0;
+    int64_t time = 0;
+    int64_t decodingTime = 0;
+    bool isKeyFrame = false;
+};
+
+std::unique_ptr<lc::Demuxer> Open(std::span<const uint8_t> file, const wchar_t* name)
+{
+    auto demuxer = std::make_unique<lc::Demuxer>(lc::InputStream::Create(StreamFromMemory(file).get()), name);
+    for (size_t i = 0; i < demuxer->Streams().size(); ++i)
+    {
+        demuxer->Select(i, true);
+    }
+    return demuxer;
+}
+
+std::optional<Unit> ReadUnit(lc::Demuxer& demuxer)
+{
+    const auto unit = demuxer.Read();
+    if (!unit)
+    {
+        return std::nullopt;
+    }
+    const AVPacket& packet = *unit->packet;
+    return Unit{unit->stream, packet.pos, packet.pts, packet.dts, (packet.flags & AV_PKT_FLAG_KEY) != 0};
+}
+
+std::vector<Unit> ReadUnits(lc::Demuxer& demuxer)
+{
+    std::vector<Unit> units;
+    while (const auto unit = ReadUnit(demuxer))
+    {
+        units.push_back(*unit);
+    }
+    return units;
+}
+
+// Jumps to many places, also in the parts after the first. There has to be the same as when everything is played. The
+// clock of a DVD is not as exact as the times of its pictures.
+void ExpectSameAfterJumps(lc::Demuxer& demuxer, const std::vector<Unit>& all, double tolerance)
+{
+    const size_t video = demuxer.Streams()[0].kind == lc::MediaKind::Video ? 0 : 1;
+    for (int64_t target = 0; target < demuxer.Duration(); target += kSecond * 3 / 10)
+    {
+        demuxer.Seek(target);
+        std::vector<bool> seen(demuxer.Streams().size());
+        for (int i = 0; i < 60; ++i)
+        {
+            const auto unit = ReadUnit(demuxer);
+            if (!unit)
+            {
+                break;
+            }
+            const auto same = std::ranges::find_if(
+                all, [&](const Unit& each) { return each.stream == unit->stream && each.place == unit->place; });
+            ASSERT_NE(same, all.end());
+            if (same->time != AV_NOPTS_VALUE && unit->time != AV_NOPTS_VALUE)
+            {
+                ASSERT_NEAR(static_cast<double>(unit->time), static_cast<double>(same->time), tolerance * kSecond)
+                    << "stream " << unit->stream << " after a jump to " << target;
+            }
+            if (unit->stream == video && !seen[video])
+            {
+                ASSERT_TRUE(unit->isKeyFrame) << "after a jump to " << target;
+                ASSERT_LE(unit->time, target + kSecond / 10) << "after a jump to " << target;
+                ASSERT_GT(unit->time, target - kSecond * 3 / 2) << "after a jump to " << target;
+            }
+            seen[unit->stream] = true;
+        }
+    }
+}
+
+TEST(Timeline, LeadsThroughRecordingsPutTogether)
+{
+    for (const auto& [name, file] : {std::pair("movie-mpeg2-ac3.ts", L"film.ts"), std::pair("mpeg2.mpg", L"film.mpg"),
+                                     std::pair("hevc-main.ts", L"film.ts")})
+    {
+        SCOPED_TRACE(name);
+        const std::vector<uint8_t> recording = ReadFile(MediaPath(name));
+        const auto single = Open(recording, file);
+        const size_t count = ReadUnits(*single).size();
+        const auto demuxer = Open(Join({recording, recording, recording}), file);
+        EXPECT_NEAR(static_cast<double>(demuxer->Duration()), 3.0 * static_cast<double>(single->Duration()),
+                    0.7 * kSecond);
+        const std::vector<Unit> all = ReadUnits(*demuxer);
+        EXPECT_EQ(all.size(), 3 * count);
+        ExpectSameAfterJumps(*demuxer, all, 0.5);
+    }
+}
+
+// It may do that anywhere, and the sound is not always at the same place in the file as the pictures.
+TEST(Timeline, GoesOnAfterADay)
+{
+    const std::vector<uint8_t> recording = ReadFile(MediaPath("movie-mpeg2-ac3.ts"));
+    const auto original = Open(recording, L"film.ts");
+    const std::vector<Unit> expected = ReadUnits(*original);
+    ASSERT_GT(expected.size(), 50u);
+    const OpenedFile file(recording);
+    const int64_t start = lc::ClockReader(*file.context).ReadRun(0).front().time;
+    for (int64_t passed = -kClockSecond; passed < 2 * kClockSecond; passed += kClockSecond / 20 + 7)
+    {
+        SCOPED_TRACE(::testing::Message() << "after " << passed << " ticks");
+        const std::vector<uint8_t> moved = MoveClock(recording, kNumbers - start - passed);
+        const auto demuxer = Open(moved, L"film.ts");
+        EXPECT_NEAR(static_cast<double>(demuxer->Duration()), static_cast<double>(original->Duration()),
+                    0.15 * kSecond);
+        const std::vector<Unit> units = ReadUnits(*demuxer);
+        ASSERT_EQ(units.size(), expected.size());
+        for (size_t i = 0; i < units.size(); ++i)
+        {
+            ASSERT_NEAR(static_cast<double>(units[i].time), static_cast<double>(expected[i].time), 10) << "unit " << i;
+            ASSERT_NEAR(static_cast<double>(units[i].decodingTime), static_cast<double>(expected[i].decodingTime), 10)
+                << "unit " << i;
+        }
+        ExpectSameAfterJumps(*demuxer, units, 0.001);
+    }
+}
+
+// The source of Windows loses the pictures there, so it does not get such files.
+TEST(RescueHandler, TakesRecordingsWhoseClockStartsOver)
+{
+    const auto isTaken = [](std::span<const uint8_t> file, const wchar_t* name) {
+        wil::com_ptr<IMFMediaSource> source;
+        const HRESULT result = OpenWithOurSource(StreamFromMemory(file).get(), name, &source, true);
+        if (source)
+        {
+            EXPECT_HRESULT_SUCCEEDED(source->Shutdown());
+        }
+        return result == S_OK;
+    };
+    const std::vector<uint8_t> broadcast = ReadFile(MediaPath("movie-mpeg2-ac3.ts"));
+    EXPECT_FALSE(isTaken(broadcast, L"film.ts"));
+    EXPECT_FALSE(isTaken(Join({broadcast, MoveClock(broadcast, kClockSecond)}), L"film.ts")) << "it goes on";
+    EXPECT_TRUE(isTaken(Join({broadcast, broadcast}), L"film.ts"));
+    EXPECT_TRUE(isTaken(MoveClock(broadcast, kNumbers - kClockSecond), L"film.ts"));
+
+    // Files from DVDs are long enough for Windows from 3 MiB on.
+    constexpr std::array<uint8_t, 6> kPadding{0, 0, 1, 0xbe, 0x07, 0xfa};
+    std::vector<uint8_t> dvd = ReadFile(MediaPath("mpeg2.mpg"));
+    while (dvd.size() < 3 * 1024 * 1024)
+    {
+        const size_t begin = dvd.size();
+        dvd.resize(begin + 2048, 0xff);
+        std::ranges::copy(kPadding, dvd.begin() + static_cast<ptrdiff_t>(begin));
+    }
+    EXPECT_FALSE(isTaken(dvd, L"film.mpg"));
+    EXPECT_TRUE(isTaken(Join({dvd, dvd}), L"film.mpg"));
+}
+
+// Whoever records a whole channel gets several programs in one file. Their clocks have nothing in common.
+TEST(Demuxer, PlaysTheFirstProgram)
+{
+    const std::vector<uint8_t> file = ReadFile(MediaPath("two-programs.ts"));
+    for (const int hours : {0, 1, 20})
+    {
+        for (const std::vector<int>& streams : {std::vector{0x100, 0x101}, std::vector{0x102, 0x103}})
+        {
+            const auto demuxer = Open(MoveClock(file, hours * 3600 * kClockSecond, streams), L"film.ts");
+            ASSERT_EQ(demuxer->Streams().size(), 2u);
+            UINT32 width = 0;
+            UINT32 height = 0;
+            EXPECT_HRESULT_SUCCEEDED(
+                MFGetAttributeSize(demuxer->Streams()[0].type.get(), MF_MT_FRAME_SIZE, &width, &height));
+            EXPECT_EQ(width, 160u);
+            EXPECT_NEAR(static_cast<double>(demuxer->Duration()), 1.0 * kSecond, 0.1 * kSecond);
+            const std::vector<Unit> units = ReadUnits(*demuxer);
+            ASSERT_GT(units.size(), 40u);
+            EXPECT_NEAR(static_cast<double>(units.front().time), 0.0, 0.1 * kSecond);
+            EXPECT_NEAR(static_cast<double>(units.back().time), 1.0 * kSecond, 0.15 * kSecond);
+        }
+    }
+}
+
+} // namespace
+} // namespace lctest

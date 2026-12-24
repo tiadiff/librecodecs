@@ -12,6 +12,7 @@ add_executable(lc_tests
     source_test.cpp
     store_app_test.cpp
     subtitle_test.cpp
+    timeline_test.cpp
     transform_test.cpp
     support/app_player.cpp
     support/app_player.h

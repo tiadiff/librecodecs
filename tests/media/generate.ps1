@@ -152,6 +152,15 @@ $longMovie = @(
     '-c:v', 'flv', '-g', '10', '-q:v', '20', '-pix_fmt', 'yuv420p', '-c:a', 'libmp3lame', '-b:a', '32k', '-ac', '1'
 )
 
+# What a receiver gets on one channel.
+$twoPrograms = @(
+    '-f', 'lavfi', '-i', 'testsrc2=size=160x96:rate=25:duration=1', '-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=48000:duration=1'
+    '-f', 'lavfi', '-i', 'testsrc=size=128x96:rate=25:duration=1', '-f', 'lavfi', '-i', 'sine=frequency=880:sample_rate=48000:duration=1'
+    '-map', '0:v', '-map', '1:a', '-map', '2:v', '-map', '3:a'
+    '-c:v', 'mpeg2video', '-q:v', '10', '-g', '12', '-bf', '2', '-pix_fmt', 'yuv420p', '-c:a', 'mp2', '-b:a', '64k', '-ac', '1'
+    '-program', 'program_num=1:st=0:st=1', '-program', 'program_num=2:st=2:st=3'
+)
+
 # A bare stream that does not say how fast it is, and has more pictures than FFmpeg looks at in the beginning.
 $untimed = @(
     '-f', 'lavfi', '-i', 'testsrc2=size=64x64:rate=25:duration=5', '-c:v', 'libx265', '-preset', 'medium', '-crf', '40', '-pix_fmt', 'yuv420p'
@@ -183,7 +192,7 @@ function Invoke-FFmpeg([string]$file, [string[]]$arguments) {
 # ffmpeg.exe decodes. It is a different build than the one inside LibreCodecs.
 function Write-Checksums([string]$file, [string]$target) {
     # The AVI source of Windows says that the palette changes, but not the new colours. So they cannot be right.
-    if ($file -like 'picture*' -or $file -in 'msrle-palettes.avi', 'movie-long.flv') { return }
+    if ($file -like 'picture*' -or $file -in 'msrle-palettes.avi', 'movie-long.flv', 'two-programs.ts') { return }
     $probe = Join-Path (Split-Path (Get-Command $FFmpeg).Source) 'ffprobe.exe'
     $format = & $probe -v error -select_streams v:0 -show_entries stream=pix_fmt -of csv=p=0 $target | Select-Object -First 1
     $delivered = @{
@@ -223,4 +232,5 @@ foreach ($file in $movies.Keys) {
     Invoke-FFmpeg $file (@('-f', 'lavfi', '-i', $pattern, '-f', 'lavfi', '-i', $surround) + $movies[$file])
 }
 Invoke-FFmpeg 'movie-long.flv' $longMovie
+Invoke-FFmpeg 'two-programs.ts' $twoPrograms
 Invoke-FFmpeg 'hevc-untimed.hevc' $untimed

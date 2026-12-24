@@ -20,4 +20,26 @@ struct Announcement
 // beginning are left out. The place in the file stays as it is.
 std::map<int, Announcement> ReadAnnouncements(const AVFormatContext& context);
 
+// Whoever records a whole channel gets all of its programs in one file, and each has a clock of its own. So only the
+// first one is played, preferably one with pictures. Nothing when there is just one, or none that could be played.
+const AVProgram* FindProgram(const AVFormatContext& context) noexcept;
+
+// The streams of the program that is played.
+std::vector<AVStream*> PlayedStreams(const AVFormatContext& context);
+
+// Where the packets of a broadcast are.
+struct PacketLayout
+{
+    static constexpr size_t kSize = 188; // of each one
+
+    size_t first = 0;
+    size_t distance = kSize;
+};
+
+// Nothing when this does not look like a part of a broadcast.
+std::optional<PacketLayout> FindPackets(std::span<const uint8_t> data) noexcept;
+
+// The number of the stream a packet belongs to.
+int StreamOf(std::span<const uint8_t> packet) noexcept;
+
 } // namespace lc
