@@ -50,12 +50,27 @@ public:
     std::optional<Unit> Read();
 
 private:
+    // How the times of a stream go on after they have started over. See ContinueTimes().
+    struct Continuation
+    {
+        struct Doubt
+        {
+            int64_t time = 0;
+            int64_t shift = 0;
+        };
+
+        int64_t shift = 0;               // what is added to them
+        std::optional<int64_t> lastTime; // of the packet before
+        std::optional<Doubt> doubt;      // the packet before had a time that does not fit
+    };
+
     struct Track
     {
         int index = 0; // in AVFormatContext::streams
         BitstreamFilterPtr filter;
         std::optional<SubtitleConverter> subtitles;
         std::optional<int64_t> firstTime; // of the first frame in the file, once it was read
+        Continuation continuation;
     };
 
     struct Place
@@ -77,6 +92,7 @@ private:
     void SkipTo(size_t guide, int64_t position);
     std::optional<Unit> ReadUnit();
     void ConvertTimes(AVPacket& packet, const AVStream& stream) const noexcept;
+    void ContinueTimes(Track& track, AVPacket& packet) noexcept;
     bool ReadFiltered(size_t trackIndex, AVPacket* packet);
 
     std::unique_ptr<InputStream> m_input;
@@ -88,6 +104,7 @@ private:
     std::deque<Unit> m_readAhead; // what Seek() has read while looking for a key frame
     int64_t m_duration = 0;
     int64_t m_startTime = 0;     // of the presentation, in units of 100 ns
+    int64_t m_latestShift = 0;   // since the times have started over in one of the streams
     bool m_isAtBeginning = true; // as long as nothing was skipped
     bool m_endReached = false;
 };

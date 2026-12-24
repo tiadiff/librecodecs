@@ -1,6 +1,7 @@
 #include "pch.h"
 
 #include "source/demuxer.h"
+#include "codecs/dolby_vision.h"
 #include "common/log.h"
 #include "source/language.h"
 #include "source/stream_type.h"
@@ -37,14 +38,39 @@ int64_t TimeOf(const AVPacket& packet) noexcept
     return packet.pts != AV_NOPTS_VALUE ? packet.pts : packet.dts;
 }
 
+// Opens a container and finds out what is in it.
+FormatContextPtr Open(InputStream& input, const wchar_t* url)
+{
+    FormatContextPtr context = OpenContainer(input, url);
+    THROW_HR_IF(MF_E_INVALID_FILE_FORMAT, avformat_find_stream_info(context.get(), nullptr) < 0);
+    if ((context->iformat->flags & AVFMT_NOTIMESTAMPS) != 0)
+    {
+        // Without a container the pictures just follow each other. FFmpeg calculates how long each one is seen, but
+        // from a rate that is wrong by far when the stream does not tell any. It has a better one.
+        for (AVStream* stream : std::span(context->streams, context->nb_streams))
+        {
+            const AVRational rate = av_guess_frame_rate(context.get(), stream, nullptr);
+            if (stream->codecpar->codec_type == AVMEDIA_TYPE_VIDEO && rate.num > 0 && rate.den > 0)
+            {
+                stream->r_frame_rate = rate;
+            }
+        }
+    }
+    return context;
+}
+
+void Shift(AVPacket& packet, int64_t time) noexcept
+{
+    packet.pts += packet.pts != AV_NOPTS_VALUE ? time : 0;
+    packet.dts += packet.dts != AV_NOPTS_VALUE ? time : 0;
+}
+
 } // namespace
 
 Demuxer::Demuxer(std::unique_ptr<InputStream> input, const wchar_t* url)
-    : m_input(std::move(input)), m_url(url ? url : L""), m_context(OpenContainer(*m_input, m_url.c_str()))
+    : m_input(std::move(input)), m_url(url ? url : L""), m_context(Open(*m_input, m_url.c_str()))
 {
     AVFormatContext* context = m_context.get();
-    THROW_HR_IF(MF_E_INVALID_FILE_FORMAT, avformat_find_stream_info(context, nullptr) < 0);
-
     for (unsigned i = 0; i < context->nb_streams; ++i)
     {
         AddTrack(*context->streams[i]);
@@ -72,7 +98,8 @@ void Demuxer::AddTrack(AVStream& stream)
     stream.discard = AVDISCARD_ALL;
     const AVMediaType kind = stream.codecpar->codec_type;
     const bool isPicture = (stream.disposition & AV_DISPOSITION_ATTACHED_PIC) != 0;
-    if ((kind != AVMEDIA_TYPE_VIDEO && kind != AVMEDIA_TYPE_AUDIO) || isPicture)
+    if ((kind != AVMEDIA_TYPE_VIDEO && kind != AVMEDIA_TYPE_AUDIO) || isPicture ||
+        IsSecondDolbyVisionLayer(*stream.codecpar))
     {
         return;
     }
@@ -298,8 +325,10 @@ void Demuxer::Forget()
 {
     m_endReached = false;
     m_readAhead.clear();
+    m_latestShift = 0;
     for (Track& track : m_tracks)
     {
+        track.continuation = {};
         if (track.filter)
         {
             av_bsf_flush(track.filter.get());
@@ -315,8 +344,7 @@ void Demuxer::Forget()
 void Demuxer::StartOver()
 {
     THROW_HR_IF(E_FAIL, avio_seek(m_input->Context(), 0, SEEK_SET) < 0);
-    FormatContextPtr context = OpenContainer(*m_input, m_url.c_str());
-    THROW_HR_IF(MF_E_INVALID_FILE_FORMAT, avformat_find_stream_info(context.get(), nullptr) < 0);
+    FormatContextPtr context = Open(*m_input, m_url.c_str());
     for (unsigned i = 0; i < context->nb_streams; ++i)
     {
         context->streams[i]->discard = AVDISCARD_ALL;
@@ -390,6 +418,52 @@ void Demuxer::ConvertTimes(AVPacket& packet, const AVStream& stream) const noexc
     packet.duration = av_rescale_q(packet.duration, stream.time_base, kTimeBase);
 }
 
+// The times of a broadcast may start over in the middle: when somebody has put two recordings together, or when a
+// station switches to another studio. Players take that for something from long ago, and wait forever. So here they go
+// on as if nothing had happened. Jumping ahead is no problem for them.
+void Demuxer::ContinueTimes(Track& track, AVPacket& packet) noexcept
+{
+    Continuation& continuation = track.continuation;
+    int64_t shift = continuation.lastTime ? continuation.shift : m_latestShift;
+    const int64_t time = packet.dts != AV_NOPTS_VALUE ? packet.dts : packet.pts;
+    if (time != AV_NOPTS_VALUE && !track.subtitles) // there are too few subtitles to know
+    {
+        const auto fits = [&](int64_t candidate) {
+            const int64_t step = time + candidate - continuation.lastTime.value_or(time + candidate);
+            return step > -kTicksPerSecond / 2 && step < 10 * kTicksPerSecond;
+        };
+        if (!fits(shift) && fits(m_latestShift))
+        {
+            shift = m_latestShift; // another stream was the first to start over
+        }
+        if (!fits(shift) && continuation.doubt && std::abs(time - continuation.doubt->time) < kTicksPerSecond)
+        {
+            shift = continuation.doubt->shift;
+            m_latestShift = shift;
+        }
+        else if (!fits(shift))
+        {
+            // Perhaps this is just a damaged one. The next will tell.
+            if (time + shift < *continuation.lastTime)
+            {
+                int64_t end = 0;
+                for (const Track& other : m_tracks)
+                {
+                    end = std::max(end, other.continuation.lastTime.value_or(0));
+                }
+                shift = end + packet.duration - time;
+            }
+            continuation.doubt = {time, shift};
+            Shift(packet, shift);
+            return;
+        }
+        continuation.shift = shift;
+        continuation.lastTime = time + shift;
+        continuation.doubt.reset();
+    }
+    Shift(packet, shift);
+}
+
 bool Demuxer::ReadFiltered(size_t trackIndex, AVPacket* packet)
 {
     const int result = av_bsf_receive_packet(m_tracks[trackIndex].filter.get(), packet);
@@ -445,6 +519,10 @@ std::optional<Demuxer::Unit> Demuxer::ReadUnit()
             }
         }
         ConvertTimes(*packet, stream);
+        if ((m_context->iformat->flags & AVFMT_TS_DISCONT) != 0)
+        {
+            ContinueTimes(*track, *packet);
+        }
         if (track->subtitles)
         {
             packet = track->subtitles->Convert(std::move(packet));

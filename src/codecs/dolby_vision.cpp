@@ -124,19 +124,28 @@ HdrMetadata ReadStaticMetadata(const AVDOVIMetadata& metadata)
     return hdr;
 }
 
+const AVDOVIDecoderConfigurationRecord* ConfigurationOf(const AVCodecParameters& parameters) noexcept
+{
+    const AVPacketSideData* side =
+        av_packet_side_data_get(parameters.coded_side_data, parameters.nb_coded_side_data, AV_PKT_DATA_DOVI_CONF);
+    return side && side->size >= sizeof(AVDOVIDecoderConfigurationRecord)
+               ? reinterpret_cast<const AVDOVIDecoderConfigurationRecord*>(side->data)
+               : nullptr;
+}
+
 } // namespace
 
 bool HasDolbyVisionColors(const AVCodecParameters& parameters) noexcept
 {
-    const AVPacketSideData* side =
-        av_packet_side_data_get(parameters.coded_side_data, parameters.nb_coded_side_data, AV_PKT_DATA_DOVI_CONF);
-    if (!side || side->size < sizeof(AVDOVIDecoderConfigurationRecord))
-    {
-        return false;
-    }
-    const auto& configuration = *reinterpret_cast<const AVDOVIDecoderConfigurationRecord*>(side->data);
-    return configuration.dv_profile == 5 ||
-           (configuration.dv_profile == 10 && configuration.dv_bl_signal_compatibility_id == 0);
+    const AVDOVIDecoderConfigurationRecord* configuration = ConfigurationOf(parameters);
+    return configuration && (configuration->dv_profile == 5 ||
+                             (configuration->dv_profile == 10 && configuration->dv_bl_signal_compatibility_id == 0));
+}
+
+bool IsSecondDolbyVisionLayer(const AVCodecParameters& parameters) noexcept
+{
+    const AVDOVIDecoderConfigurationRecord* configuration = ConfigurationOf(parameters);
+    return configuration && configuration->el_present_flag && !configuration->bl_present_flag;
 }
 
 std::optional<DolbyVision> ReadDolbyVision(const AVFrame& frame)

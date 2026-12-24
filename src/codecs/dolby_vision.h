@@ -43,6 +43,9 @@ constexpr size_t kMaxDolbyVisionPieces = 8;
 // Whether the pictures of a stream need instructions, as far as its container knows that.
 bool HasDolbyVisionColors(const AVCodecParameters& parameters) noexcept;
 
+// Whether a stream only adds details to another one, as on discs. It is of no use alone.
+bool IsSecondDolbyVisionLayer(const AVCodecParameters& parameters) noexcept;
+
 // How the MP4 source of Windows calls these colours in the attribute MF_MT_VIDEO_RENDERER_EXTENSION_PROFILE.
 inline constexpr wchar_t kDolbyVisionProfile5[] = L"dvhe.05";
 
