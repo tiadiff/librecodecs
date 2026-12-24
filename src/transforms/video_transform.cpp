@@ -138,6 +138,7 @@ void VideoTransform::BeginStream(IMFMediaType* type)
     m_stream = ReadStreamFormat(type);
     m_decoder = std::make_unique<VideoDecoder>(m_stream);
     m_decoder->SetDevice(m_device.get());
+    m_dolbyVision.Reset();
     m_nextTime = 0;
     m_discontinuity = false;
 
@@ -151,6 +152,10 @@ void VideoTransform::BeginStream(IMFMediaType* type)
         .color = description.color,
         .hdr = m_stream.hdr,
     };
+    if (m_stream.hasDolbyVisionColors)
+    {
+        m_announced.color = kHdr10.CompletedBy(description.color); // see Describe()
+    }
     if (m_announced.width <= 0 || m_announced.height <= 0)
     {
         // Nothing is known yet. The first picture will announce the real size.
@@ -331,6 +336,12 @@ VideoTransform::PictureFormat VideoTransform::Describe(const AVFrame& frame) con
     {
         format.hdr = hdr;
     }
+    if (const DolbyVision* instructions = m_dolbyVision.Instructions())
+    {
+        // This is what NextSample() makes of the picture.
+        format.color = kHdr10.CompletedBy(format.color);
+        format.hdr = instructions->hdr;
+    }
     return format;
 }
 
@@ -370,6 +381,7 @@ bool VideoTransform::FormatChanged()
     {
         return false;
     }
+    m_dolbyVision.Read(*frame);
     const PictureFormat actual = Describe(*frame);
     if (!NeedsNewType(actual))
     {
@@ -388,7 +400,9 @@ wil::com_ptr<IMFSample> VideoTransform::NextSample()
     {
         return nullptr;
     }
-    wil::com_ptr<IMFSample> sample = m_writer.Write(*frame);
+    m_dolbyVision.Read(*frame);
+    wil::com_ptr<IMFSample> sample =
+        m_writer.Write(m_dolbyVision.Instructions() ? m_dolbyVision.Convert(*frame) : *frame);
 
     int64_t duration = frame->duration;
     if (duration <= 0 && m_announced.frameRate.num > 0)
@@ -457,6 +471,7 @@ void VideoTransform::OpenDevice()
         }
     }
     m_writer.SetDevice(m_device ? m_manager.get() : nullptr, m_device.get());
+    m_dolbyVision.SetDevice(m_device.get());
     if (m_decoder)
     {
         m_decoder->SetDevice(m_device.get());

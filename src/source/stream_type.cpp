@@ -2,6 +2,7 @@
 
 #include "source/stream_type.h"
 #include "codecs/color.h"
+#include "codecs/dolby_vision.h"
 #include "common/guids.h"
 
 #include <mmreg.h>
@@ -94,6 +95,10 @@ bool Is420(const AVCodecParameters& parameters, int maximumDepth) noexcept
 // a name they know. That is of use for programs that pass a stream on as it is.
 bool CanOthersDecode(const AVCodecParameters& parameters, bool isConverted) noexcept
 {
+    if (HasDolbyVisionColors(parameters))
+    {
+        return false; // they would not know what the colours mean
+    }
     switch (parameters.codec_id)
     {
     case AV_CODEC_ID_H264:
@@ -162,6 +167,10 @@ wil::com_ptr<IMFMediaType> CreateVideoType(AVFormatContext& context, AVStream& s
     }
     WriteColor(type.get(), {parameters.color_primaries, parameters.color_trc, parameters.color_space,
                             parameters.color_range, parameters.chroma_location});
+    if (parameters.codec_id == AV_CODEC_ID_HEVC && HasDolbyVisionColors(parameters))
+    {
+        THROW_IF_FAILED(type->SetString(MF_MT_VIDEO_RENDERER_EXTENSION_PROFILE, kDolbyVisionProfile5));
+    }
 
     switch (parameters.codec_id)
     {

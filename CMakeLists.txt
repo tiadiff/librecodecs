@@ -71,6 +71,25 @@ function(lc_add_version_info target LC_FILE_NAME LC_FILE_TYPE LC_FILE_DESCRIPTIO
     target_sources(${target} PRIVATE "${version_file}")
 endfunction()
 
+# Compiles a function of an .hlsl file to a header with an array of the same name, which begins with a k.
+find_program(LIBRECODECS_FXC fxc REQUIRED
+    HINTS "$ENV{WindowsSdkVerBinPath}/x64" "$ENV{WindowsSdkVerBinPath}/x86"
+    DOC "The shader compiler of the Windows SDK"
+)
+function(lc_add_shader target source profile entry)
+    set(header "${CMAKE_CURRENT_BINARY_DIR}/shaders/${entry}.h")
+    cmake_path(ABSOLUTE_PATH source)
+    add_custom_command(
+        OUTPUT "${header}"
+        COMMAND "${CMAKE_COMMAND}" -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/shaders"
+        COMMAND "${LIBRECODECS_FXC}" /nologo /WX /O3 /T ${profile} /E ${entry} /Vn k${entry} /Fh "${header}" "${source}"
+        DEPENDS "${source}"
+        COMMENT "Compiling shader ${entry}"
+        VERBATIM
+    )
+    target_sources(${target} PRIVATE "${source}" "${header}")
+endfunction()
+
 # --- The codecs -----------------------------------------------------------------------------------------
 
 add_library(lc_core STATIC
@@ -80,6 +99,8 @@ add_library(lc_core STATIC
     src/codecs/codec_table.h
     src/codecs/color.cpp
     src/codecs/color.h
+    src/codecs/dolby_vision.cpp
+    src/codecs/dolby_vision.h
     src/codecs/packet_reader.cpp
     src/codecs/packet_reader.h
     src/codecs/palette.cpp
@@ -135,12 +156,22 @@ add_library(lc_core STATIC
     src/transforms/audio_transform.h
     src/transforms/decoder_transform.cpp
     src/transforms/decoder_transform.h
+    src/transforms/dolby_vision_converter.cpp
+    src/transforms/dolby_vision_converter.h
+    src/transforms/dolby_vision_cpu.cpp
+    src/transforms/dolby_vision_cpu.h
+    src/transforms/dolby_vision_shader.cpp
+    src/transforms/dolby_vision_shader.h
     src/transforms/frame_writer.cpp
     src/transforms/frame_writer.h
     src/transforms/video_transform.cpp
     src/transforms/video_transform.h
 )
-target_include_directories(lc_core PUBLIC src)
+lc_add_shader(lc_core src/transforms/dolby_vision.hlsl vs_4_0 Corner)
+lc_add_shader(lc_core src/transforms/dolby_vision.hlsl ps_4_0 ReshapeChroma)
+lc_add_shader(lc_core src/transforms/dolby_vision.hlsl ps_4_0 ConvertLuma)
+lc_add_shader(lc_core src/transforms/dolby_vision.hlsl ps_4_0 ConvertChroma)
+target_include_directories(lc_core PUBLIC src PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 target_precompile_headers(lc_core PRIVATE src/pch.h)
 target_link_libraries(lc_core
     PUBLIC lc_options WIL::WIL

@@ -4,6 +4,7 @@
 
 #include "codecs/video_decoder.h"
 #include "transforms/decoder_transform.h"
+#include "transforms/dolby_vision_converter.h"
 #include "transforms/frame_writer.h"
 
 namespace lc
@@ -74,6 +75,7 @@ private:
 
     StreamFormat m_stream;
     std::unique_ptr<VideoDecoder> m_decoder;
+    DolbyVisionConverter m_dolbyVision;
     FrameWriter m_writer;
     PictureFormat m_announced;              // what OutputTypes() describes
     std::optional<OutputFormat> m_selected; // what the caller chose

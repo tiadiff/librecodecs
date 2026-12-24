@@ -1,6 +1,7 @@
 #include "pch.h"
 
 #include "codecs/stream_format.h"
+#include "codecs/dolby_vision.h"
 #include "common/guids.h"
 
 namespace lc
@@ -103,6 +104,15 @@ void ReadColors(IMFMediaType* type, std::span<const uint8_t> sampleEntry, Stream
     }
     const auto pixelFormat = ReadBlob(type, MT_PIXEL_FORMAT);
     format.pixelFormat = av_get_pix_fmt(std::string(pixelFormat.begin(), pixelFormat.end()).c_str());
+}
+
+// The MP4 source of Windows says for which kind of Dolby Vision the renderer needs an extension.
+bool ReadDolbyVisionColors(IMFMediaType* type)
+{
+    wil::unique_cotaskmem_string profile;
+    UINT32 length = 0;
+    return SUCCEEDED(type->GetAllocatedString(MF_MT_VIDEO_RENDERER_EXTENSION_PROFILE, &profile, &length)) &&
+           std::wstring_view(profile.get(), length) == kDolbyVisionProfile5;
 }
 
 // {9668DDE5-C869-4D6A-B02E-463B7C231B53}: undocumented, the name of the format in a Matroska file.
@@ -316,6 +326,7 @@ StreamFormat ReadStreamFormat(IMFMediaType* type)
         format.rotation = MFGetAttributeUINT32(type, MF_MT_VIDEO_ROTATION, 0);
         format.videoDelay = static_cast<int>(std::min(MFGetAttributeUINT32(type, MT_VIDEO_DELAY, 0), kMaxVideoDelay));
         format.color = ReadColor(type);
+        format.hasDolbyVisionColors = ReadDolbyVisionColors(type);
         format.hdr = ReadHdr(type);
         const auto description = ReadBlob(type, MF_MT_MPEG4_SAMPLE_DESCRIPTION);
         const auto sampleEntry =

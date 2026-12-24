@@ -4,6 +4,7 @@ include(GoogleTest)
 add_executable(lc_tests
     audio_test.cpp
     decode_test.cpp
+    dolby_vision_test.cpp
     image_test.cpp
     picture_times_test.cpp
     player_test.cpp

@@ -30,6 +30,7 @@ struct StreamFormat
     AVPixelFormat pixelFormat = AV_PIX_FMT_NONE; // only known when the stream comes from our own source
     int videoDelay = 0;                          // the same; how many pictures wait for others to be sorted
     ColorDescription color;
+    bool hasDolbyVisionColors = false; // see dolby_vision.h; not every source knows it
     HdrMetadata hdr;
     Palette palette;
 

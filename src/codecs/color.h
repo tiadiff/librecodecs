@@ -21,6 +21,8 @@ struct ColorDescription
     ColorDescription CompletedBy(const ColorDescription& other) const noexcept;
 };
 
+inline constexpr ColorDescription kHdr10{AVCOL_PRI_BT2020, AVCOL_TRC_SMPTE2084, AVCOL_SPC_BT2020_NCL, AVCOL_RANGE_MPEG};
+
 // SMPTE ST 2086 and CTA-861.3 metadata in the units of the media type attributes.
 struct HdrMetadata
 {
