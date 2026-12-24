@@ -18,12 +18,17 @@ struct StreamFormat
     std::vector<uint8_t> extradata; // in the layout FFmpeg expects
 
     // Video. The values are those of the container, which are not always right: the bitstream decides.
-    int width = 0;
+    int width = 0; // of what is meant to be seen
     int height = 0;
+    int codedWidth = 0; // of the whole pictures, which may be larger
+    int codedHeight = 0;
+    int left = 0; // where in them the visible part begins
+    int top = 0;
     AVRational frameRate{0, 1};
     AVRational pixelAspect{0, 1};
     uint32_t rotation = 0;
     AVPixelFormat pixelFormat = AV_PIX_FMT_NONE; // only known when the stream comes from our own source
+    int videoDelay = 0;                          // the same; how many pictures wait for others to be sorted
     ColorDescription color;
     HdrMetadata hdr;
     Palette palette;
@@ -35,6 +40,7 @@ struct StreamFormat
     int blockAlign = 0;
     int64_t bitRate = 0;
     std::vector<uint8_t> packetHeader; // belongs in front of every sample
+    bool hasCalculatedTimes = false;   // only the first sample has one that is worth something
 };
 
 // Throws MF_E_INVALIDMEDIATYPE when the type is not one LibreCodecs can decode.

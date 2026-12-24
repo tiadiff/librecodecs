@@ -48,6 +48,10 @@ inline constexpr GUID MT_BITS_PER_CODED_SAMPLE = {0x46fb8017, 0x4ca0, 0x4a57, 0x
 // {ACCECF3D-7B81-422B-951A-82026E607D8D}
 inline constexpr GUID MT_PIXEL_FORMAT = {0xaccecf3d, 0x7b81, 0x422b, 0x95, 0x1a, 0x82, 0x02, 0x6e, 0x60, 0x7d, 0x8d};
 
+// UINT32 media type attribute: AVCodecParameters::video_delay, how many pictures have to wait for others to be sorted.
+// {27B0E4C5-59E3-4EF0-9F9D-4B8C22A9D0E6}
+inline constexpr GUID MT_VIDEO_DELAY = {0x27b0e4c5, 0x59e3, 0x4ef0, 0x9f, 0x9d, 0x4b, 0x8c, 0x22, 0xa9, 0xd0, 0xe6};
+
 // clang-format on
 
 } // namespace lc

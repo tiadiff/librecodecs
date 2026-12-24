@@ -8,6 +8,9 @@ namespace lc
 namespace
 {
 
+// No format sorts more pictures than H.264 and those after it.
+constexpr UINT32 kMaxVideoDelay = 16;
+
 std::vector<uint8_t> ReadBlob(IMFAttributes* attributes, const GUID& key)
 {
     UINT32 size = 0;
@@ -102,6 +105,18 @@ void ReadColors(IMFMediaType* type, std::span<const uint8_t> sampleEntry, Stream
     format.pixelFormat = av_get_pix_fmt(std::string(pixelFormat.begin(), pixelFormat.end()).c_str());
 }
 
+// {9668DDE5-C869-4D6A-B02E-463B7C231B53}: undocumented, the name of the format in a Matroska file.
+constexpr GUID kMatroskaName = {0x9668dde5, 0xc869, 0x4d6a, 0xb0, 0x2e, 0x46, 0x3b, 0x7c, 0x23, 0x1b, 0x53};
+
+// WAV and AVI files have no times for sound. The sources of Windows calculate them with a rate from the headers, and
+// that is often wrong. The types of other sources, and of ours, have at least one of these.
+bool HasCalculatedTimes(IMFMediaType* type)
+{
+    return std::ranges::none_of(
+        std::initializer_list<GUID>{MF_MT_ALL_SAMPLES_INDEPENDENT, MF_MT_MPEG4_SAMPLE_DESCRIPTION, kMatroskaName},
+        [&](const GUID& key) { return SUCCEEDED(type->GetItem(key, nullptr)); });
+}
+
 // Nobody needs a decoder for PCM, except when the type is wrong. The Matroska source of Windows counts only one channel
 // in the bytes per second, and then nothing else takes the stream. Everything else is refused, so that ours does not
 // get in the way.
@@ -113,8 +128,6 @@ AVCodecID IdentifyPcm(IMFMediaType* type, bool isFloat)
                                                     MFGetAttributeUINT32(type, MF_MT_AUDIO_SAMPLES_PER_SECOND, 0);
     THROW_HR_IF(MF_E_INVALIDMEDIATYPE, isConsistent && bits <= 32);
 
-    // {9668DDE5-C869-4D6A-B02E-463B7C231B53}: undocumented, the name of the format in a Matroska file.
-    constexpr GUID kMatroskaName = {0x9668dde5, 0xc869, 0x4d6a, 0xb0, 0x2e, 0x46, 0x3b, 0x7c, 0x23, 0x1b, 0x53};
     wil::unique_cotaskmem_string name;
     UINT32 length = 0;
     const bool isBigEndian = SUCCEEDED(type->GetAllocatedString(kMatroskaName, &name, &length)) &&
@@ -134,6 +147,21 @@ AVCodecID IdentifyPcm(IMFMediaType* type, bool isFloat)
         return AV_CODEC_ID_PCM_F64LE;
     default:
         THROW_HR(MF_E_INVALIDMEDIATYPE);
+    }
+}
+
+// AAC has one name for several wrappings. In two of them the stream has headers of its own, and what the sources of
+// Windows make of those is not always right: with eight channels, it is not even valid.
+void ReadAacWrapping(IMFMediaType* type, StreamFormat& format)
+{
+    constexpr UINT32 kAdts = 1;
+    constexpr UINT32 kLoas = 3;
+    const UINT32 wrapping = MFGetAttributeUINT32(type, MF_MT_AAC_PAYLOAD_TYPE, 0);
+    if (wrapping == kAdts || wrapping == kLoas)
+    {
+        format.codec = FindCodec(wrapping == kAdts ? AV_CODEC_ID_AAC : AV_CODEC_ID_AAC_LATM);
+        format.framing = Framing::Stream;
+        format.extradata.clear();
     }
 }
 
@@ -268,21 +296,25 @@ StreamFormat ReadStreamFormat(IMFMediaType* type)
         {
             THROW_HR_IF(MF_E_INVALIDMEDIATYPE, av_image_check_size(width, height, 0, nullptr) < 0);
         }
+        format.width = format.codedWidth = static_cast<int>(width);
+        format.height = format.codedHeight = static_cast<int>(height);
         // The frame size may include padding that is not meant to be seen.
         MFVideoArea aperture{};
         if (SUCCEEDED(type->GetBlob(MF_MT_MINIMUM_DISPLAY_APERTURE, reinterpret_cast<UINT8*>(&aperture),
                                     sizeof(aperture), nullptr)) &&
-            aperture.Area.cx > 0 && aperture.Area.cy > 0 && aperture.Area.cx <= static_cast<LONG>(width) &&
-            aperture.Area.cy <= static_cast<LONG>(height))
+            aperture.Area.cx > 0 && aperture.Area.cy > 0 && aperture.OffsetX.value >= 0 &&
+            aperture.OffsetY.value >= 0 && aperture.Area.cx <= format.codedWidth - aperture.OffsetX.value &&
+            aperture.Area.cy <= format.codedHeight - aperture.OffsetY.value)
         {
-            width = aperture.Area.cx;
-            height = aperture.Area.cy;
+            format.width = aperture.Area.cx;
+            format.height = aperture.Area.cy;
+            format.left = aperture.OffsetX.value;
+            format.top = aperture.OffsetY.value;
         }
-        format.width = static_cast<int>(width);
-        format.height = static_cast<int>(height);
         format.frameRate = ReadRatio(type, MF_MT_FRAME_RATE);
         format.pixelAspect = ReadRatio(type, MF_MT_PIXEL_ASPECT_RATIO);
         format.rotation = MFGetAttributeUINT32(type, MF_MT_VIDEO_ROTATION, 0);
+        format.videoDelay = static_cast<int>(std::min(MFGetAttributeUINT32(type, MT_VIDEO_DELAY, 0), kMaxVideoDelay));
         format.color = ReadColor(type);
         format.hdr = ReadHdr(type);
         const auto description = ReadBlob(type, MF_MT_MPEG4_SAMPLE_DESCRIPTION);
@@ -298,12 +330,17 @@ StreamFormat ReadStreamFormat(IMFMediaType* type)
         format.channelMask = MFGetAttributeUINT32(type, MF_MT_AUDIO_CHANNEL_MASK, 0);
         format.blockAlign = static_cast<int>(MFGetAttributeUINT32(type, MF_MT_AUDIO_BLOCK_ALIGNMENT, 0));
         format.bitRate = int64_t{MFGetAttributeUINT32(type, MF_MT_AUDIO_AVG_BYTES_PER_SECOND, 0)} * 8;
+        format.hasCalculatedTimes = HasCalculatedTimes(type);
         if (format.bitsPerCodedSample == 0)
         {
             format.bitsPerCodedSample = static_cast<int>(MFGetAttributeUINT32(type, MF_MT_AUDIO_BITS_PER_SAMPLE, 0));
         }
         THROW_HR_IF(MF_E_INVALIDMEDIATYPE, format.sampleRate < 0 || format.channels < 0 || format.channels > 64);
         format.extradata = ReadAudioExtradata(type, *format.codec, subtypeGuid);
+        if (subtypeGuid == MFAudioFormat_AAC)
+        {
+            ReadAacWrapping(type, format);
+        }
         if (format.codec->avCodecId == AV_CODEC_ID_PCM_DVD && !IsPrivate(*subtype))
         {
             format.packetHeader = MakeDvdPcmHeader(format);
@@ -328,9 +365,12 @@ void ApplyStreamFormat(const StreamFormat& format, AVCodecContext& context)
 
     if (format.codec->kind == MediaKind::Video)
     {
-        context.width = format.width;
-        context.height = format.height;
+        // Some decoders compare this with what the pictures say about themselves.
+        context.width = format.codedWidth;
+        context.height = format.codedHeight;
         context.framerate = format.frameRate;
+        // Without this, a decoder that does not find the number in the stream loses pictures until it has learnt it.
+        context.has_b_frames = format.videoDelay;
     }
     else
     {

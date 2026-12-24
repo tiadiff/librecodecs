@@ -95,6 +95,34 @@ TEST(CodecTable, KnowsTheNamesOfWindows)
     EXPECT_EQ(lc::FindSubtype(lc::MediaKind::Video, MFVideoFormat_NV12), nullptr);
 }
 
+// The four characters in the files of all kinds of programs and cameras. FFmpeg has collected them for decades.
+TEST(CodecTable, AgreesWithFFmpegAboutNames)
+{
+    const AVCodecTag* const names[] = {avformat_get_riff_video_tags(), nullptr};
+    int known = 0;
+    for (const lc::Codec& codec : lc::Codecs())
+    {
+        for (const lc::Subtype& subtype : lc::SubtypesOf(codec))
+        {
+            GUID base = subtype.guid;
+            base.Data1 = 0;
+            const uint32_t name = subtype.guid.Data1;
+            const bool isAvid = name == MAKEFOURCC('A', 'V', 'R', 'n'); // JPEG, or not compressed at all
+            if (codec.kind != lc::MediaKind::Video || base != MFVideoFormat_Base || isAvid)
+            {
+                continue;
+            }
+            const AVCodecID theirs = av_codec_get_id(names, name);
+            if (theirs != AV_CODEC_ID_NONE)
+            {
+                EXPECT_EQ(theirs, codec.avCodecId) << codec.id << ": " << avcodec_get_name(theirs);
+                ++known;
+            }
+        }
+    }
+    EXPECT_GT(known, 200);
+}
+
 // Windows decodes AAC, but not all of it, and MP3. It knows one name for DV, and QuickTime files use another.
 TEST(Support, AsksForWhatNobodyElseDecodes)
 {

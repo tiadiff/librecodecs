@@ -54,6 +54,16 @@ AVPixelFormat LayoutOf(const AVFrame& frame) noexcept
     return static_cast<AVPixelFormat>(frame.format);
 }
 
+// What the pictures probably look like when neither the source nor their headers tell.
+AVPixelFormat GuessPixelFormat(const StreamFormat& stream, const ColorDescription& color) noexcept
+{
+    if (stream.codec->avCodecId == AV_CODEC_ID_PNG)
+    {
+        return stream.bitsPerCodedSample == 32 ? AV_PIX_FMT_RGBA : AV_PIX_FMT_RGB24;
+    }
+    return IsHdr(color) ? AV_PIX_FMT_YUV420P10LE : AV_PIX_FMT_YUV420P;
+}
+
 bool DifferOnlyInPalette(IMFMediaType* first, IMFMediaType* second)
 {
     const auto withoutPalette = [](IMFMediaType* type) {
@@ -153,7 +163,7 @@ void VideoTransform::BeginStream(IMFMediaType* type)
     }
     if (m_announced.pixelFormat == AV_PIX_FMT_NONE)
     {
-        m_announced.pixelFormat = IsHdr(m_announced.color) ? AV_PIX_FMT_YUV420P10LE : AV_PIX_FMT_YUV420P;
+        m_announced.pixelFormat = GuessPixelFormat(m_stream, m_announced.color);
     }
 }
 

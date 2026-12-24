@@ -24,9 +24,11 @@ public:
     void SetPalette(const Palette& palette) { m_format.palette = palette; }
 
 private:
+    bool FollowsWithoutTime(IMFSample* sample);
     void Parse(const uint8_t* data, int size, int64_t pts, int64_t dts, std::deque<PacketPtr>& packets);
 
     StreamFormat m_format;
+    int64_t m_endOfInput = AV_NOPTS_VALUE; // where the source says that the last sample has ended
     CodecContextPtr m_parserContext;
     ParserPtr m_parser; // null when every sample is a complete frame
     std::vector<uint8_t> m_buffer;

@@ -29,6 +29,7 @@ const VideoCase kVideoCases[] = {
     {"hevc-main.mkv", MFVideoFormat_NV12, false, true},
     {"hevc-main.ts", MFVideoFormat_NV12, false, true},
     {"hevc-main.hevc", MFVideoFormat_NV12, true, true},
+    {"hevc-cropped.hevc", MFVideoFormat_NV12, true, true},
     {"hevc-main10-hdr.mp4", MFVideoFormat_P010, false, true},
     {"av1-main.mp4", MFVideoFormat_NV12, false, true},
     {"av1-main.mkv", MFVideoFormat_NV12, false, true},
@@ -52,6 +53,7 @@ const VideoCase kVideoCases[] = {
     {"utvideo-rgb.avi", MFVideoFormat_RGB32, true, true},
     {"cinepak.avi", MFVideoFormat_RGB32, false, true},
     {"qtrle.mov", MFVideoFormat_RGB32, false, true},
+    {"png.mov", MFVideoFormat_RGB32, false, true},
     {"smc.mov", MFVideoFormat_RGB32, false, true},
     {"msrle.avi", MFVideoFormat_RGB32, false, true},
     {"ffv1.mkv", MFVideoFormat_NV12, true, true},
@@ -62,6 +64,7 @@ const VideoCase kVideoCases[] = {
     {"movie-av1-opus.webm", MFVideoFormat_NV12, false, true},
     {"movie-mpeg2-ac3.ts", MFVideoFormat_NV12, false, false},
     {"movie-flv.flv", MFVideoFormat_NV12, true, false},
+    {"movie-amv.amv", MFVideoFormat_NV12, true, false},
 };
 
 std::string CaseName(const ::testing::TestParamInfo<VideoCase>& info)

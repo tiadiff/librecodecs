@@ -3,6 +3,8 @@
 #include "support/media.h"
 #include "codecs/codec_table.h"
 #include "common/guids.h"
+#include "setup/registration.h"
+#include "setup/support.h"
 
 #include <bcrypt.h>
 #include <gtest/gtest.h>
@@ -37,18 +39,14 @@ wil::com_ptr<IClassFactory> GetFactory(const GUID& clsid)
     return factory;
 }
 
+// For the same names as on a computer where LibreCodecs is installed.
 void RegisterDecoder(const GUID& clsid, const GUID& category, lc::MediaKind kind, const wchar_t* name)
 {
+    static const std::vector<lc::Subtype> subtypes = lc::SubtypesToAdd();
     std::vector<MFT_REGISTER_TYPE_INFO> inputs;
-    for (const lc::Codec& codec : lc::Codecs())
+    for (const GUID& subtype : lc::InputSubtypes(kind, subtypes))
     {
-        if (codec.kind == kind)
-        {
-            for (const lc::Subtype& subtype : lc::SubtypesOf(codec))
-            {
-                inputs.push_back({lc::MajorType(kind), subtype.guid});
-            }
-        }
+        inputs.push_back({lc::MajorType(kind), subtype});
     }
     THROW_IF_FAILED(MFTRegisterLocal(GetFactory(clsid).get(), category, name, MFT_ENUM_FLAG_SYNCMFT,
                                      static_cast<UINT32>(inputs.size()), inputs.data(), 0, nullptr));

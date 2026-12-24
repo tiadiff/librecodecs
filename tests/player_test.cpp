@@ -73,6 +73,7 @@ constexpr PlayerCase kPlayerCases[] = {
     {"huffyuv.avi", true, false, true},
     {"sorenson.flv", true, false, true},
     {"movie-flv.flv", true, true, true},
+    {"movie-amv.amv", true, true, true},
     {"movie-av1-opus.webm", true, true, true},
     {"theora.ogv", true, false, true},
     {"rv20.rm", true, false, true},
@@ -81,7 +82,12 @@ constexpr PlayerCase kPlayerCases[] = {
     {"msrle-palettes.avi", true, false},
     {"alac.m4a", false, true},
     {"pcm.mkv", false, true},
+    {"flac.flac", false, true},
+    {"adpcm.wav", false, true}, // the decoder of Windows does not know 48 kHz
+    {"flac-32.flac", false, true, true},
     {"h264-422-10.mp4", true, false, true},
+    {"h264-422-10.ts", true, false, true},
+    {"aac-51-side.mp4", false, true, true},
 };
 
 INSTANTIATE_TEST_SUITE_P(Media, PlayerFile, ::testing::ValuesIn(kPlayerCases), [](const auto& info) {

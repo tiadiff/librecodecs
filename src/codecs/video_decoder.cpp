@@ -149,6 +149,8 @@ void VideoDecoder::Open()
     THROW_IF_NULL_ALLOC(context.get());
     ApplyStreamFormat(m_format, *context);
     context->opaque = this;
+    // What is not meant to be seen on the left goes away completely, and not only as far as it is convenient.
+    context->flags |= AV_CODEC_FLAG_UNALIGNED;
 
     if (m_options.lowLatency)
     {
@@ -215,7 +217,8 @@ VideoDecoder::Description VideoDecoder::Describe()
     {
         return description;
     }
-    if (context->width > 0 && context->height > 0)
+    const bool isNews = context->width != m_format.codedWidth || context->height != m_format.codedHeight;
+    if (isNews && context->width > 0 && context->height > 0)
     {
         description.width = context->width;
         description.height = context->height;
@@ -346,6 +349,38 @@ void VideoDecoder::ContinueOnCpu()
     }
 }
 
+// Reduces a picture to what is meant to be seen. FrameWriter finds the beginning of one on the GPU itself.
+void VideoDecoder::Crop(AVFrame& frame) const
+{
+    if (frame.hw_frames_ctx)
+    {
+        // FFmpeg has only taken away what the stream does not want on the right and at the bottom.
+        frame.width -= static_cast<int>(frame.crop_left);
+        frame.height -= static_cast<int>(frame.crop_top);
+    }
+
+    // The container may want even less. If it is right about the size, the stream does not say anything about that.
+    const bool isWhole = frame.width == m_format.codedWidth && frame.height == m_format.codedHeight;
+    if (!isWhole || (m_format.width == frame.width && m_format.height == frame.height))
+    {
+        return;
+    }
+    // Multiples of four leave the colours and the fields of interlaced pictures where they belong.
+    const int left = m_format.left & ~3;
+    const int top = m_format.top & ~3;
+    frame.crop_left += static_cast<size_t>(left);
+    frame.crop_top += static_cast<size_t>(top);
+    if (frame.hw_frames_ctx)
+    {
+        frame.width = m_format.width;
+        frame.height = m_format.height;
+        return;
+    }
+    frame.crop_right = static_cast<size_t>(frame.width - left - m_format.width);
+    frame.crop_bottom = static_cast<size_t>(frame.height - top - m_format.height);
+    ThrowIfAvFailed(av_frame_apply_cropping(&frame, AV_FRAME_CROP_UNALIGNED));
+}
+
 // Moves one frame from the decoder to the queue. Returns false when there is none.
 bool VideoDecoder::Receive()
 {
@@ -362,6 +397,7 @@ bool VideoDecoder::Receive()
                 m_gpuConfirmed = true;
                 m_replay.clear();
             }
+            Crop(*frame);
             m_frames.push_back(std::move(frame));
             return true;
         }

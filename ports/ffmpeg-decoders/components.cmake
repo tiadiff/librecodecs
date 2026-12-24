@@ -10,10 +10,10 @@ set(LC_VIDEO_DECODERS
     hevc av1 libdav1d vvc vp9 vp8 vp7
     # MPEG and H.26x family
     mpeg1video mpeg2video mpeg4 msmpeg4v1 msmpeg4v2 msmpeg4v3
-    h261 h263 h263i h263p h264 flv mjpeg mjpegb cavs
+    h261 h263 h263i h263p h264 flv mjpeg mjpegb amv sp5x cavs
     # Production and archival formats
     prores dnxhd cfhd ffv1 huffyuv ffvhuff utvideo magicyuv lagarith
-    hq_hqa hqx v210 r210 r10k jpeg2000 dvvideo hap aic speedhq apv rawvideo
+    hq_hqa hqx v210 r210 r10k jpeg2000 png dvvideo hap aic speedhq apv rawvideo
     # Formats of the web and of the CD-ROM era
     theora vp3 vp4 vp5 vp6 vp6a vp6f flashsv flashsv2
     svq1 svq3 qtrle rpza smc cinepak indeo2 indeo3 indeo4 indeo5

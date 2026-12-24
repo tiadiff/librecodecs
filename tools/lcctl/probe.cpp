@@ -111,8 +111,8 @@ struct Decoded
     HRESULT result = S_OK;
     size_t samples = 0;
     bool onGpu = false;
-    LONGLONG end = 0;
-    double seconds = 0;
+    LONGLONG length = 0; // of all samples together
+    double seconds = 0;  // it has taken to decode them
 };
 
 Decoded DecodeAll(IMFSourceReader* reader, DWORD stream)
@@ -141,7 +141,7 @@ Decoded DecodeAll(IMFSourceReader* reader, DWORD stream)
         {
             LONGLONG duration = 0;
             sample->GetSampleDuration(&duration);
-            decoded.end = time + duration;
+            decoded.length += duration;
             ++decoded.samples;
             wil::com_ptr<IMFMediaBuffer> buffer;
             THROW_IF_FAILED(sample->GetBufferByIndex(0, &buffer));
@@ -176,8 +176,9 @@ bool ProbeStream(IMFSourceReader* reader, DWORD stream, IMFMediaType* type)
     }
     else
     {
-        wprintf(L"  %zu blocks in %.2f s: %.0f times as fast as playback\n", decoded.samples, decoded.seconds,
-                static_cast<double>(decoded.end) / lc::kTicksPerSecond / decoded.seconds);
+        const double length = static_cast<double>(decoded.length) / lc::kTicksPerSecond;
+        wprintf(L"  %.2f s of sound in %.2f s: %.0f times as fast as playback\n", length, decoded.seconds,
+                length / decoded.seconds);
     }
     return true;
 }

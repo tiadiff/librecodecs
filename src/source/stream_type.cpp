@@ -11,6 +11,7 @@
 extern "C"
 {
 #include <libavutil/display.h>
+#include <libavutil/intreadwrite.h>
 }
 
 namespace lc
@@ -50,6 +51,30 @@ uint32_t RotationOf(const AVCodecParameters& parameters)
     return static_cast<uint32_t>(((quarter % 4) + 4) % 4) * 90;
 }
 
+// MP4 and Matroska files may want less to be seen than there is in the pictures.
+void SetAperture(IMFMediaType* type, const AVCodecParameters& parameters)
+{
+    const AVPacketSideData* side =
+        av_packet_side_data_get(parameters.coded_side_data, parameters.nb_coded_side_data, AV_PKT_DATA_FRAME_CROPPING);
+    if (!side || side->size < 4 * sizeof(uint32_t))
+    {
+        return;
+    }
+    const auto edge = [&](int index) { return int64_t{AV_RL32(side->data + index * sizeof(uint32_t))}; };
+    const int64_t top = edge(0);
+    const int64_t left = edge(2);
+    const int64_t width = parameters.width - left - edge(3);
+    const int64_t height = parameters.height - top - edge(1);
+    if (width > 0 && height > 0 && left <= SHRT_MAX && top <= SHRT_MAX)
+    {
+        const MFVideoArea area{.OffsetX = {.value = static_cast<short>(left)},
+                               .OffsetY = {.value = static_cast<short>(top)},
+                               .Area = {static_cast<LONG>(width), static_cast<LONG>(height)}};
+        THROW_IF_FAILED(
+            type->SetBlob(MF_MT_MINIMUM_DISPLAY_APERTURE, reinterpret_cast<const UINT8*>(&area), sizeof(area)));
+    }
+}
+
 // The four-character code by which the raw video decoder recognises a pixel format.
 uint32_t RawVideoTag(const AVCodecParameters& parameters) noexcept
 {
@@ -72,10 +97,11 @@ bool CanOthersDecode(const AVCodecParameters& parameters, bool isConverted) noex
     switch (parameters.codec_id)
     {
     case AV_CODEC_ID_H264:
-        // They need the headers in the stream, which is only certain when the filter has put them there.
-        return isConverted && Is420(parameters, 8);
+        // They need the headers in the stream, which is only certain when the filter has put them there. The number of
+        // the profile has more bits above, which say what a stream does not use. Beyond High there is lossless video.
+        return isConverted && Is420(parameters, 8) && (parameters.profile & 0xff) <= AV_PROFILE_H264_HIGH;
     case AV_CODEC_ID_HEVC:
-        return isConverted && Is420(parameters, 10);
+        return isConverted && Is420(parameters, 10) && parameters.profile <= AV_PROFILE_HEVC_MAIN_STILL_PICTURE;
     case AV_CODEC_ID_AV1:
     case AV_CODEC_ID_VP9:
         return Is420(parameters, 10);
@@ -111,6 +137,7 @@ wil::com_ptr<IMFMediaType> CreateVideoType(AVFormatContext& context, AVStream& s
     THROW_IF_FAILED(type->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Video));
     THROW_IF_FAILED(type->SetGUID(MF_MT_SUBTYPE, subtype));
     THROW_IF_FAILED(MFSetAttributeSize(type.get(), MF_MT_FRAME_SIZE, parameters.width, parameters.height));
+    SetAperture(type.get(), parameters);
 
     const AVRational rate = av_guess_frame_rate(&context, &stream, nullptr);
     if (rate.num > 0 && rate.den > 0)
@@ -161,6 +188,10 @@ wil::com_ptr<IMFMediaType> CreateVideoType(AVFormatContext& context, AVStream& s
     {
         THROW_IF_FAILED(type->SetUINT32(MT_BITS_PER_CODED_SAMPLE, parameters.bits_per_coded_sample));
     }
+    if (parameters.video_delay > 0)
+    {
+        THROW_IF_FAILED(type->SetUINT32(MT_VIDEO_DELAY, parameters.video_delay));
+    }
     // Otherwise the decoder would only notice with the first picture that there are 10 bits, for example.
     if (const char* format = av_get_pix_fmt_name(static_cast<AVPixelFormat>(parameters.format)))
     {
@@ -169,8 +200,21 @@ wil::com_ptr<IMFMediaType> CreateVideoType(AVFormatContext& context, AVStream& s
     return type;
 }
 
-// The sampling rate in an AudioSpecificConfig, the header of AAC. 0 when there is none.
-int SamplingRateOf(std::span<const uint8_t> configuration) noexcept
+// What the header of AAC says, which is called AudioSpecificConfig. Zero stands for what is not there.
+struct AacHeader
+{
+    int kind = 0; // the audio object type
+    int samplingRate = 0;
+    int layout = 0;              // the number of an arrangement of loudspeakers
+    bool hasShortFrames = false; // 960 samples instead of 1024, as in digital radio
+};
+
+constexpr int kAacLowComplexity = 2;
+constexpr int kAacWithSbr = 5; // HE-AAC
+constexpr int kAacWithParametricStereo = 29;
+constexpr int kUnifiedSpeechAndAudio = 42; // xHE-AAC
+
+AacHeader ReadAacHeader(std::span<const uint8_t> configuration) noexcept
 {
     constexpr int kRates[] = {96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350};
     uint64_t bits = 0;
@@ -183,20 +227,30 @@ int SamplingRateOf(std::span<const uint8_t> configuration) noexcept
         bits <<= count;
         return static_cast<int>(value);
     };
-    if (take(5) == 31) // the kind of AAC
+    const auto takeKind = [&] {
+        const int kind = take(5);
+        return kind == 31 ? 32 + take(6) : kind;
+    };
+    const auto takeRate = [&] {
+        const int index = take(4);
+        return index == 15 ? take(24) : index < static_cast<int>(std::size(kRates)) ? kRates[index] : 0;
+    };
+    AacHeader header{.kind = takeKind(), .samplingRate = takeRate(), .layout = take(4)};
+    if (header.kind == kAacWithSbr || header.kind == kAacWithParametricStereo)
     {
-        take(6);
+        takeRate();
+        takeKind(); // of what is below it
     }
-    const int index = take(4);
-    return index == 15 ? take(24) : index < static_cast<int>(std::size(kRates)) ? kRates[index] : 0;
+    header.hasShortFrames = header.kind != kUnifiedSpeechAndAudio && take(1) != 0;
+    return header;
 }
 
-// The decoder of Windows takes everything that is called AAC, but it only knows these.
+// What the decoder of Windows gets from our source. It is asked before ours, so it has to be certain.
 bool IsCommonAac(const AVCodecParameters& parameters) noexcept
 {
     constexpr int kProfiles[] = {AV_PROFILE_UNKNOWN, AV_PROFILE_AAC_LOW, AV_PROFILE_AAC_HE, AV_PROFILE_AAC_HE_V2};
-    return std::ranges::find(kProfiles, parameters.profile) != std::end(kProfiles) &&
-           parameters.ch_layout.nb_channels <= 6 && parameters.sample_rate <= 48000;
+    return parameters.extradata_size > 0 && std::ranges::find(kProfiles, parameters.profile) != std::end(kProfiles) &&
+           parameters.sample_rate <= 48000 && !IsUnusualAac(parameters);
 }
 
 struct AudioDescription
@@ -236,10 +290,8 @@ AudioDescription DescribeAudio(const AVCodecParameters& parameters)
             description.subtype = SubtypesOf(*FindCodec(parameters.codec_id)).back().guid;
             break;
         }
-        // HEAACWAVEINFO without its WAVEFORMATEX, followed by the AudioSpecificConfig. Streams without a
-        // configuration carry ADTS headers.
+        // HEAACWAVEINFO without its WAVEFORMATEX, followed by the AudioSpecificConfig.
         HEAACWAVEINFO info{};
-        info.wPayloadType = extradata.empty() ? 1 : 0;
         info.wAudioProfileLevelIndication = 0xfe; // unspecified
         const auto* fields = reinterpret_cast<const uint8_t*>(&info) + sizeof(WAVEFORMATEX);
         description.userData.assign(fields, fields + sizeof(HEAACWAVEINFO) - sizeof(WAVEFORMATEX));
@@ -304,6 +356,7 @@ wil::com_ptr<IMFMediaType> CreateAudioType(const AVCodecParameters& parameters)
     THROW_IF_FAILED(MFCreateMediaType(&type));
     THROW_IF_FAILED(type->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Audio));
     THROW_IF_FAILED(type->SetGUID(MF_MT_SUBTYPE, description.subtype));
+    THROW_IF_FAILED(type->SetUINT32(MF_MT_ALL_SAMPLES_INDEPENDENT, TRUE));
     THROW_IF_FAILED(type->SetUINT32(MF_MT_AUDIO_NUM_CHANNELS, channels));
     THROW_IF_FAILED(type->SetUINT32(MF_MT_AUDIO_SAMPLES_PER_SECOND, parameters.sample_rate));
     if (description.bitsPerSample > 0)
@@ -322,13 +375,17 @@ wil::com_ptr<IMFMediaType> CreateAudioType(const AVCodecParameters& parameters)
         THROW_IF_FAILED(type->SetUINT32(MF_MT_AUDIO_AVG_BYTES_PER_SECOND,
                                         static_cast<UINT32>(std::min<int64_t>(bytesPerSecond, UINT32_MAX))));
     }
-    if (parameters.ch_layout.order == AV_CHANNEL_ORDER_NATIVE && parameters.ch_layout.u.mask < (1u << 18))
+    // The AAC decoder of Windows finds this out itself, and does not work with four channels if it is told.
+    const bool isForWindows = description.subtype == MFAudioFormat_AAC;
+    if (!isForWindows && parameters.ch_layout.order == AV_CHANNEL_ORDER_NATIVE &&
+        parameters.ch_layout.u.mask < (1u << 18))
     {
         THROW_IF_FAILED(type->SetUINT32(MF_MT_AUDIO_CHANNEL_MASK, static_cast<UINT32>(parameters.ch_layout.u.mask)));
     }
     if (parameters.codec_id == AV_CODEC_ID_AAC)
     {
-        THROW_IF_FAILED(type->SetUINT32(MF_MT_AAC_PAYLOAD_TYPE, parameters.extradata_size > 0 ? 0 : 1));
+        const bool isAdts = parameters.extradata_size == 0; // every frame has a header instead
+        THROW_IF_FAILED(type->SetUINT32(MF_MT_AAC_PAYLOAD_TYPE, isAdts ? 1 : 0));
     }
     if (parameters.codec_tag != 0)
     {
@@ -374,12 +431,32 @@ BitstreamFilterPtr CreateBitstreamFilter(const AVStream& stream)
     return filter;
 }
 
+bool IsUnusualAacLayout(int layout) noexcept
+{
+    constexpr int kOwnDescription = 0;
+    constexpr int kLargest = 6; // 5.1
+    return layout == kOwnDescription || layout > kLargest;
+}
+
+bool IsUnusualAac(const AVCodecParameters& parameters) noexcept
+{
+    const auto configuration = ExtradataOf(parameters);
+    if (configuration.empty())
+    {
+        return false; // nobody knows yet
+    }
+    constexpr int kKnown[] = {kAacLowComplexity, kAacWithSbr, kAacWithParametricStereo};
+    const AacHeader header = ReadAacHeader(configuration);
+    return header.kind != kUnifiedSpeechAndAudio && (std::ranges::find(kKnown, header.kind) == std::end(kKnown) ||
+                                                     header.hasShortFrames || IsUnusualAacLayout(header.layout));
+}
+
 wil::com_ptr<IMFMediaType> CreateStreamType(AVFormatContext& context, AVStream& stream, const AVBSFContext* filter)
 {
     if (stream.codecpar->codec_id == AV_CODEC_ID_AAC && stream.codecpar->profile == AV_PROFILE_UNKNOWN)
     {
         // FFmpeg has not looked at the stream. In FLV files with surround sound, 44100 Hz are only its guess.
-        if (const int rate = SamplingRateOf(ExtradataOf(*stream.codecpar)))
+        if (const int rate = ReadAacHeader(ExtradataOf(*stream.codecpar)).samplingRate)
         {
             stream.codecpar->sample_rate = rate;
         }

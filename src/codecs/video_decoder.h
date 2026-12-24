@@ -74,6 +74,7 @@ private:
     void Close() noexcept;
     void Submit(const AVPacket* packet);
     bool Receive();
+    void Crop(AVFrame& frame) const;
     void ContinueOnCpu();
     static AVPixelFormat ChooseFormat(AVCodecContext* context, const AVPixelFormat* formats);
 

@@ -7,6 +7,8 @@ vcpkg_from_github(
     PATCHES
         # From the ffmpeg port of vcpkg (MIT): recognise cl.exe when it does not speak English.
         localized-msvc.patch
+        # From FFmpeg itself (ce821f1886), later than 9.1: read the files Apple writes with IMA4 and iLBC.
+        caf-packet-table.patch
 )
 
 if(SOURCE_PATH MATCHES " ")

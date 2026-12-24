@@ -5,6 +5,7 @@
 #include "codecs/codec_table.h"
 #include "codecs/stream_format.h"
 #include "common/input_stream.h"
+#include "source/stream_type.h"
 #include "support/media.h"
 
 #include <gtest/gtest.h>
@@ -126,13 +127,11 @@ struct ContainerCase
 };
 
 const ContainerCase kContainers[] = {
-    {"movie-flv.flv", 2, 1.0, true},       {"movie-hevc-eac3.mkv", 2, 1.0, true},
-    {"movie-av1-opus.webm", 2, 1.0, true}, {"movie-mpeg2-ac3.ts", 2, 1.0, true},
-    {"hevc-main.mp4", 1, 1.0, true},       {"dnxhr-hq.mxf", 1, 0.2, true},
-    {"theora.ogv", 1, 0.33, true},         {"rv20.rm", 1, 1.0, true},
-    {"huffyuv.avi", 1, 0.13, true},        {"mpeg2.mpg", 1, 1.0, true},
-    {"av1-main.ivf", 1, 1.0, true},        {"hevc-main.hevc", 1, 0, false},
-    {"dts-51.dts", 1, 1.0, true},          {"vorbis.ogg", 1, 1.0, true},
+    {"movie-flv.flv", 2, 1.0, true},       {"movie-hevc-eac3.mkv", 2, 1.0, true}, {"movie-amv.amv", 2, 0, false},
+    {"movie-av1-opus.webm", 2, 1.0, true}, {"movie-mpeg2-ac3.ts", 2, 1.0, true},  {"hevc-main.mp4", 1, 1.0, true},
+    {"dnxhr-hq.mxf", 1, 0.2, true},        {"theora.ogv", 1, 0.33, true},         {"rv20.rm", 1, 1.0, true},
+    {"huffyuv.avi", 1, 0.13, true},        {"mpeg2.mpg", 1, 1.0, true},           {"av1-main.ivf", 1, 1.0, true},
+    {"hevc-main.hevc", 1, 0, false},       {"dts-51.dts", 1, 1.0, true},          {"vorbis.ogg", 1, 1.0, true},
     {"wavpack.wv", 1, 1.0, true},          {"mpeg2-422.mxf", 1, 0.5, true},
 };
 
@@ -342,19 +341,101 @@ TEST(MediaSource, KeepsWhatOthersCannotDecode)
     EXPECT_EQ(subtypeOf("hevc-422-10.mp4"), onlyOurs("hevc"));
     EXPECT_EQ(subtypeOf("aac-51.flv", kFirstAudio), MFAudioFormat_AAC);
     EXPECT_EQ(subtypeOf("aac-71.mkv", kFirstAudio), onlyOurs("aac"));
+    EXPECT_EQ(subtypeOf("aac-51-side.mp4", kFirstAudio), onlyOurs("aac"));
+    EXPECT_EQ(subtypeOf("aac-51-side.ts", kFirstAudio), onlyOurs("aac"));
+}
+
+// H.264 without any loss has another number in its headers, and only few decoders know it.
+TEST(MediaSource, KeepsLosslessVideo)
+{
+    std::vector<uint8_t> file = ReadFile(MediaPath("h264.flv"));
+    constexpr uint8_t kHigh = 100;
+    constexpr uint8_t kHigh444 = 244;
+    int changes = 0;
+    for (size_t i = 1; i < 1000; ++i)
+    {
+        const bool isAfterStart = file[i - 1] == 1 || file[i - 1] == 0x67; // of the configuration, of the sequence
+        if (isAfterStart && file[i] == kHigh)
+        {
+            file[i] = kHigh444;
+            ++changes;
+        }
+    }
+    ASSERT_EQ(changes, 2);
+    wil::com_ptr<IMFMediaSource> source;
+    ASSERT_HRESULT_SUCCEEDED(OpenWithOurSource(StreamFromMemory(file).get(), L"video.flv", &source));
+    wil::com_ptr<IMFSourceReader> reader;
+    ASSERT_HRESULT_SUCCEEDED(MFCreateSourceReaderFromMediaSource(source.get(), nullptr, &reader));
+    wil::com_ptr<IMFMediaType> type;
+    ASSERT_HRESULT_SUCCEEDED(reader->GetNativeMediaType(kFirstVideo, 0, &type));
+    GUID subtype{};
+    ASSERT_HRESULT_SUCCEEDED(type->GetGUID(MF_MT_SUBTYPE, &subtype));
+    EXPECT_EQ(subtype, lc::SubtypesOf(*lc::FindCodec("h264")).back().guid);
+}
+
+// Pictures are not shown in the order in which they are decoded. A decoder that does not know how far that goes loses
+// some of them in the beginning.
+TEST(MediaSource, TellsHowManyPicturesWait)
+{
+    wil::com_ptr<IMFMediaType> type;
+    const auto reader = OpenReader(MediaPath("h264.flv"), {.ourSource = true});
+    ASSERT_HRESULT_SUCCEEDED(reader->GetNativeMediaType(kFirstVideo, 0, &type));
+    const lc::StreamFormat format = lc::ReadStreamFormat(type.get());
+    EXPECT_EQ(format.videoDelay, 2);
+    const lc::CodecContextPtr context(avcodec_alloc_context3(nullptr));
+    lc::ApplyStreamFormat(format, *context);
+    EXPECT_EQ(context->has_b_frames, 2);
+}
+
+// The AAC decoder of Windows stops working with some arrangements of loudspeakers when it is told what it has to find
+// out itself.
+TEST(MediaSource, LetsWindowsFindTheLoudspeakersOfAac)
+{
+    wil::com_ptr<IMFMediaType> type;
+    const auto reader = OpenReader(MediaPath("aac-51.flv"), {.ourSource = true});
+    ASSERT_HRESULT_SUCCEEDED(reader->GetNativeMediaType(kFirstAudio, 0, &type));
+    EXPECT_EQ(MFGetAttributeUINT32(type.get(), MF_MT_AUDIO_NUM_CHANNELS, 0), 6u);
+    EXPECT_EQ(type->GetItem(MF_MT_AUDIO_CHANNEL_MASK, nullptr), MF_E_ATTRIBUTENOTFOUND);
 }
 
 // Windows opens these files itself. Only when it would fail with what is inside, ours takes them.
 TEST(RescueHandler, TakesWhatWindowsCannotPlay)
 {
     const std::pair<const char*, bool> files[] = {
-        {"h264-422-10.mp4", true},   {"hevc-422-10.mp4", true}, {"ffv1.mkv", true},
-        {"aac-71.mkv", true},        {"mpeg2-422.mkv", true},   {"mpeg2.mpg", false},
-        {"mp2.mp4", true},           {"mp3.mp4", false},        {"hevc-main10-hdr.mp4", false},
-        {"av1-main10.mp4", false},   {"eac3-51.mp4", false},    {"alac.m4a", false},
-        {"prores-422hq.mov", false}, {"dnxhr-hq.mov", false},   {"movie-hevc-eac3.mkv", false},
-        {"dts-51.mkv", false},       {"pcm.mkv", false},        {"movie-av1-opus.webm", false},
+        {"h264-422-10.mp4", true},
+        {"hevc-422-10.mp4", true},
+        {"ffv1.mkv", true},
+        {"aac-71.mkv", true},
+        {"mpeg2-422.mkv", true},
+        {"mpeg2.mpg", false},
+        {"mp2.mp4", true},
+        {"mp3.mp4", false},
+        {"hevc-main10-hdr.mp4", false},
+        {"av1-main10.mp4", false},
+        {"eac3-51.mp4", false},
+        {"alac.m4a", false},
+        {"prores-422hq.mov", false},
+        {"dnxhr-hq.mov", false},
+        {"movie-hevc-eac3.mkv", false},
+        {"dts-51.mkv", false},
+        {"pcm.mkv", false},
+        {"movie-av1-opus.webm", false},
         {"h264.flv", false},
+        {"aac-51-side.mp4", true},
+        {"alac-51.mkv", true},
+        {"flac.flac", false},
+        {"flac-32.flac", true},
+        // The headers of broadcasts and DVDs are in the stream.
+        {"h264-422-10.ts", true},
+        {"aac-51-side.ts", true},
+        {"bluray-pcm.m2ts", true},
+        {"mpeg2-422.mpg", true},
+        {"aac-71.aac", true},
+        {"mpeg2.ts", false},
+        {"movie-mpeg2-ac3.ts", false},
+        {"hevc-main.ts", false},
+        {"mpeg1.mpg", false},
+        {"dvd-pcm.mpg", false},
     };
     for (const auto& [file, isExpected] : files)
     {
@@ -374,6 +455,117 @@ TEST(RescueHandler, TakesWhatWindowsCannotPlay)
             EXPECT_EQ(position, 0u) << file << " has to be as it was for the next one";
         }
     }
+}
+
+// Old QuickTime sound. The headers say what it is, so the sound of another file will do.
+TEST(RescueHandler, TakesSoundOfOldQuickTimeFiles)
+{
+    const std::vector<uint8_t> file = ReadFile(MediaPath("alac.m4a"));
+    for (const std::string_view name : {"QDM2", "QDMC", "ilbc", "ima4", "agsm", "Qclp", "alac"})
+    {
+        std::vector<uint8_t> changed = file;
+        constexpr std::string_view kDescription = "stsd";
+        const auto description = std::search(changed.begin(), changed.end(), kDescription.begin(), kDescription.end());
+        ASSERT_GT(changed.end() - description, 20);
+        std::ranges::copy(name, description + 16); // of its first entry
+        wil::com_ptr<IMFMediaSource> source;
+        const HRESULT result = OpenWithOurSource(StreamFromMemory(changed).get(), L"sound.mov", &source, true);
+        EXPECT_EQ(result, name == "alac" ? MF_E_UNSUPPORTED_BYTESTREAM_TYPE : S_OK) << name;
+        if (source)
+        {
+            EXPECT_HRESULT_SUCCEEDED(source->Shutdown());
+        }
+    }
+}
+
+// Windows does not see that the bytes of these numbers have the other order, and plays noise.
+TEST(RescueHandler, TakesPcmOfOtherProcessors)
+{
+    std::vector<uint8_t> file = ReadFile(MediaPath("pcm.mkv"));
+    constexpr std::string_view kLittleEndian = "A_PCM/INT/LIT";
+    const auto name = std::search(file.begin(), file.end(), kLittleEndian.begin(), kLittleEndian.end());
+    ASSERT_NE(name, file.end());
+    std::ranges::copy(std::string_view("BIG"), name + 10);
+    wil::com_ptr<IMFMediaSource> source;
+    EXPECT_EQ(OpenWithOurSource(StreamFromMemory(file).get(), L"sound.mkv", &source, true), S_OK);
+    if (source)
+    {
+        EXPECT_HRESULT_SUCCEEDED(source->Shutdown());
+    }
+}
+
+// The first bits of its header say which kind of AAC it is.
+TEST(RescueHandler, KnowsWhichAacIsUnusual)
+{
+    const std::pair<std::vector<uint8_t>, bool> headers[] = {
+        {{}, false},                       // ADTS, which has it in the stream
+        {{0x11, 0xb0}, false},             // 5.1
+        {{0x11, 0xb8}, true},              // 7.1
+        {{0x11, 0xe0}, true},              // 7.1 again, with another arrangement
+        {{0x11, 0x80}, true},              // one that the stream describes itself
+        {{0x12, 0x10}, false},             // Low Complexity
+        {{0x2b, 0x92, 0x08, 0x00}, false}, // with SBR
+        {{0xeb, 0x8a, 0x08, 0x00}, false}, // with parametric stereo
+        {{0xf9, 0x46, 0x41}, false},       // USAC
+        {{0x0a, 0x10}, true},              // Main
+        {{0x22, 0x10}, true},              // Long Term Prediction
+        {{0x12, 0x14}, true},              // Low Complexity with frames of 960 samples
+        {{0xba, 0x10}, true},              // Low Delay
+        {{0xf8, 0xe8, 0x40}, true},        // Enhanced Low Delay
+    };
+    for (const auto& [header, isUnusual] : headers)
+    {
+        AVCodecParameters parameters{};
+        parameters.extradata = const_cast<uint8_t*>(header.data());
+        parameters.extradata_size = static_cast<int>(header.size());
+        EXPECT_EQ(lc::IsUnusualAac(parameters), isUnusual) << ::testing::PrintToString(header);
+    }
+}
+
+// The programs of Apple put a table without entries before the data, which FFmpeg 9.1 took for an error.
+TEST(MediaSource, OpensSoundsMadeByApple)
+{
+    constexpr int kPackets = 100;
+    constexpr int kPacketSize = 34;
+    constexpr int kFrames = kPackets * 64 - 10; // the last packet is not full
+    std::vector<uint8_t> file;
+    const auto addName = [&](std::string_view name) { file.insert(file.end(), name.begin(), name.end()); };
+    const auto addNumber = [&](uint64_t value, int bytes) {
+        for (int i = bytes - 1; i >= 0; --i)
+        {
+            file.push_back(static_cast<uint8_t>(value >> (8 * i)));
+        }
+    };
+    addName("caff");
+    addNumber(0x00010000, 4);
+    addName("desc");
+    addNumber(32, 8);
+    addNumber(std::bit_cast<uint64_t>(44100.0), 8);
+    addName("ima4");
+    addNumber(0, 4);
+    addNumber(kPacketSize, 4);
+    addNumber(64, 4); // frames in a packet
+    addNumber(1, 4);  // channels
+    addNumber(0, 4);
+    addName("pakt");
+    addNumber(24, 8);
+    addNumber(0, 8); // no entries
+    addNumber(kFrames, 8);
+    addNumber(0, 4);
+    addNumber(10, 4); // frames missing in the last packet
+    addName("data");
+    addNumber(4 + kPackets * kPacketSize, 8);
+    addNumber(0, 4);
+    file.resize(file.size() + kPackets * kPacketSize);
+
+    wil::com_ptr<IMFMediaSource> source;
+    ASSERT_HRESULT_SUCCEEDED(OpenWithOurSource(StreamFromMemory(file).get(), L"sound.caf", &source));
+    wil::com_ptr<IMFPresentationDescriptor> presentation;
+    ASSERT_HRESULT_SUCCEEDED(source->CreatePresentationDescriptor(&presentation));
+    UINT64 duration = 0;
+    ASSERT_HRESULT_SUCCEEDED(presentation->GetUINT64(MF_PD_DURATION, &duration));
+    EXPECT_NEAR(static_cast<double>(duration) / kSecond, kFrames / 44100.0, 0.001);
+    EXPECT_HRESULT_SUCCEEDED(source->Shutdown());
 }
 
 TEST(MediaSource, GoesAwayAfterShutdown)
@@ -484,9 +676,11 @@ void PlayDamaged(std::span<const uint8_t> data, const wchar_t* name)
     }
     wil::com_ptr<IMFSourceReader> reader;
     ASSERT_HRESULT_SUCCEEDED(MFCreateSourceReaderFromMediaSource(source.get(), nullptr, &reader));
+    wil::com_ptr<IMFMediaType> video;
+    const bool hasVideo = SUCCEEDED(reader->GetNativeMediaType(kFirstVideo, 0, &video));
     try
     {
-        DecodeVideo(reader.get(), MFVideoFormat_NV12);
+        hasVideo ? void(DecodeVideo(reader.get(), MFVideoFormat_NV12)) : void(DecodeAudio(reader.get()));
     }
     catch (const wil::ResultException&)
     {
@@ -525,7 +719,8 @@ INSTANTIATE_TEST_SUITE_P(Media, DamagedFile,
                                            "dnxhr-hq.mxf", "ffv1.mkv", "theora.ogv", "sorenson.flv", "h264.flv",
                                            "xvid.avi", "utvideo-rgb.avi", "cinepak.avi", "rv20.rm",
                                            "movie-hevc-eac3.mkv", "movie-flv.flv", "mpeg2-422.mxf", "h264-422-10.mxf",
-                                           "prores-interlaced.mov", "qtrle.mov", "smc.mov", "dv.mov"),
+                                           "prores-interlaced.mov", "qtrle.mov", "smc.mov", "dv.mov", "h264-422-10.ts",
+                                           "aac-51-side.ts", "aac-71.aac", "flac-32.flac"),
                          [](const auto& info) {
                              std::string name = info.param;
                              std::ranges::replace_if(

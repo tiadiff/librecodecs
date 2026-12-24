@@ -74,6 +74,7 @@ PacketReader::PacketReader(const StreamFormat& format) : m_format(format)
 
 void PacketReader::Reset()
 {
+    m_endOfInput = AV_NOPTS_VALUE;
     if (m_format.framing != Framing::Stream)
     {
         return;
@@ -86,6 +87,23 @@ void PacketReader::Reset()
     m_parser.reset(av_parser_init(m_format.codec->avCodecId));
 }
 
+// Whether a sample comes right after the one before, and its time is only the result of a calculation.
+bool PacketReader::FollowsWithoutTime(IMFSample* sample)
+{
+    LONGLONG time = 0;
+    LONGLONG duration = 0;
+    if (!m_format.hasCalculatedTimes || FAILED(sample->GetSampleTime(&time)) ||
+        FAILED(sample->GetSampleDuration(&duration)))
+    {
+        m_endOfInput = AV_NOPTS_VALUE;
+        return false;
+    }
+    constexpr int64_t kRounding = kTicksPerSecond / 1000;
+    const bool follows = m_endOfInput != AV_NOPTS_VALUE && std::abs(time - m_endOfInput) <= kRounding;
+    m_endOfInput = time + duration;
+    return follows;
+}
+
 void PacketReader::Read(IMFSample* sample, std::deque<PacketPtr>& packets)
 {
     DWORD size = 0;
@@ -95,7 +113,7 @@ void PacketReader::Read(IMFSample* sample, std::deque<PacketPtr>& packets)
         return;
     }
     THROW_HR_IF(MF_E_INVALID_STREAM_DATA, size > INT_MAX / 2);
-    const SampleTimes times = ReadTimes(sample);
+    const SampleTimes times = FollowsWithoutTime(sample) ? SampleTimes{} : ReadTimes(sample);
 
     if (!m_parser)
     {

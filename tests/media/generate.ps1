@@ -22,6 +22,10 @@ $pattern = 'testsrc2=size=320x180:rate=30:duration=1'
 $tone = 'sine=frequency=440:sample_rate=48000:duration=1'
 $surround = 'aevalsrc=0.2*sin(2*PI*220*t)|0.2*sin(2*PI*330*t)|0.2*sin(2*PI*440*t)|0.2*sin(2*PI*60*t)|0.2*sin(2*PI*550*t)|0.2*sin(2*PI*660*t):c=5.1:s=48000:d=1'
 
+# FFmpeg gives most surround sound this arrangement, for which AAC has no number.
+$side = 'pan=5.1(side)|c0=c0|c1=c1|c2=c2|c3=c3|c4=c4|c5=c5'
+$eight = 'pan=7.1|c0=c0|c1=c1|c2=c2|c3=c3|c4=c4|c5=c5|c6=c0|c7=c1'
+
 $palette = 'split[a][b];[a]palettegen[p];[b][p]paletteuse'
 $palettes = 'split[a][b];[a]palettegen=stats_mode=single[p];[b][p]paletteuse=new=1' # a new one for every picture
 
@@ -55,6 +59,8 @@ $video = [ordered]@{
     'mpeg2-422.mkv'         = @('-c:v', 'mpeg2video', '-profile:v', '0', '-level:v', '2', '-q:v', '4', '-pix_fmt', 'yuv422p', '-frames:v', '6')
     'h264-422-10.mxf'       = @('-c:v', 'libx264', '-preset', 'veryfast', '-threads', '1', '-g', '1', '-pix_fmt', 'yuv422p10le', '-frames:v', '6')
     'h264-422-10.mp4'       = @('-c:v', 'libx264', '-preset', 'veryfast', '-threads', '1', '-g', '1', '-pix_fmt', 'yuv422p10le', '-frames:v', '6')
+    'h264-422-10.ts'        = @('-c:v', 'libx264', '-preset', 'veryfast', '-threads', '1', '-g', '1', '-pix_fmt', 'yuv422p10le', '-frames:v', '4')
+    'mpeg2-422.mpg'         = @('-c:v', 'mpeg2video', '-profile:v', '0', '-level:v', '2', '-q:v', '4', '-pix_fmt', 'yuv422p', '-frames:v', '4')
     'prores-422hq.mov'      = @('-c:v', 'prores_ks', '-profile:v', '3', '-pix_fmt', 'yuv422p10le', '-frames:v', '6')
     # The height is not a multiple of 4, like that of television in America.
     'prores-interlaced.mov' = @('-vf', 'tinterlace=interleave_top,setfield=tff,crop=320:178', '-c:v', 'prores_ks', '-profile:v', '2', '-flags:v', '+bitexact+ildct', '-pix_fmt', 'yuv422p10le', '-frames:v', '6')
@@ -71,6 +77,7 @@ $video = [ordered]@{
     'h264.flv'              = @('-c:v', 'libx264', '-preset', 'veryfast', '-threads', '1', '-pix_fmt', 'yuv420p')
     'cinepak.avi'           = @('-c:v', 'cinepak', '-pix_fmt', 'rgb24', '-frames:v', '6')
     'qtrle.mov'             = @('-c:v', 'qtrle', '-pix_fmt', 'rgb24', '-frames:v', '4')
+    'png.mov'               = @('-c:v', 'png', '-pix_fmt', 'rgb24', '-frames:v', '4')
     # 256 colours, described by the file
     'smc.mov'               = @('-vf', $palette, '-c:v', 'smc', '-frames:v', '4')
     'msrle.avi'             = @('-vf', $palette, '-c:v', 'msrle', '-frames:v', '4')
@@ -97,11 +104,19 @@ $audio = [ordered]@{
     'tta.tta'          = @('tone', '-c:a', 'tta')
     'dvd-pcm.mpg'      = @('tone', '-c:a', 'pcm_dvd', '-f', 'vob')
     'pcm.mkv'          = @('tone', '-c:a', 'pcm_s16le', '-ac', '2', '-t', '0.3')
+    'adpcm.wav'        = @('tone', '-c:a', 'adpcm_ima_wav')
     'mp2.mp4'          = @('tone', '-c:a', 'mp2', '-b:a', '64k')
     'mp3.mp4'          = @('tone', '-c:a', 'libmp3lame', '-b:a', '48k', '-t', '0.5')
     'alac.m4a'         = @('tone', '-c:a', 'alac')
     'aac-51.flv'       = @('surround', '-c:a', 'aac', '-b:a', '384k')
-    'aac-71.mkv'       = @('surround', '-af', 'pan=7.1|c0=c0|c1=c1|c2=c2|c3=c3|c4=c4|c5=c5|c6=c0|c7=c1', '-c:a', 'aac', '-b:a', '256k', '-t', '0.2')
+    'aac-51-side.mp4'  = @('surround', '-af', $side, '-c:a', 'aac', '-b:a', '384k')
+    'aac-51-side.ts'   = @('surround', '-af', $side, '-c:a', 'aac', '-b:a', '384k')
+    'aac-71.mkv'       = @('surround', '-af', $eight, '-c:a', 'aac', '-b:a', '256k', '-t', '0.2')
+    'aac-71.aac'       = @('surround', '-af', $eight, '-c:a', 'aac', '-b:a', '256k', '-t', '0.2')
+    'alac-51.mkv'      = @('surround', '-c:a', 'alac', '-sample_fmt', 's16p', '-t', '0.1')
+    'flac.flac'        = @('tone', '-c:a', 'flac', '-sample_fmt', 's16')
+    'flac-32.flac'     = @('tone', '-c:a', 'flac', '-sample_fmt', 's32', '-bits_per_raw_sample', '32', '-strict', '-2')
+    'bluray-pcm.m2ts'  = @('tone', '-c:a', 'pcm_bluray', '-t', '0.1', '-f', 'mpegts', '-mpegts_m2ts_mode', '1')
 }
 
 # Audio and video together: the case a player actually meets.
@@ -110,6 +125,9 @@ $movies = [ordered]@{
     'movie-av1-opus.webm' = $aom + @('-pix_fmt', 'yuv420p', '-c:a', 'libopus', '-b:a', '128k')
     'movie-mpeg2-ac3.ts'  = @('-c:v', 'mpeg2video', '-q:v', '4', '-bf', '2', '-g', '12', '-pix_fmt', 'yuv420p', '-c:a', 'ac3', '-b:a', '384k')
     'movie-flv.flv'       = @('-c:v', 'flv', '-q:v', '4', '-pix_fmt', 'yuv420p', '-c:a', 'libmp3lame', '-ar', '44100', '-ac', '2')
+    # A picture always comes together with its sound, which takes 1/30 s.
+    'movie-amv.amv'       = @('-vf', 'scale=160:120', '-c:v', 'amv', '-strict', '-1', '-q:v', '4', '-pix_fmt', 'yuvj420p',
+        '-c:a', 'adpcm_ima_amv', '-ar', '22050', '-ac', '1', '-block_size', '735')
 }
 
 # Long enough that the end stays far away while a player jumps from one place to another.
@@ -149,6 +167,7 @@ function Write-Checksums([string]$file, [string]$target) {
     $format = & $probe -v error -select_streams v:0 -show_entries stream=pix_fmt -of csv=p=0 $target | Select-Object -First 1
     $delivered = @{
         'yuv420p'     = 'nv12'
+        'yuvj420p'    = 'nv12'
         'yuv420p10le' = 'p010le'
         'yuv422p'     = 'yuyv422'
         'yuv422p10le' = 'y210le'
@@ -172,6 +191,9 @@ foreach ($file in $audio.Keys) {
 }
 # A video of a phone that was turned.
 Invoke-FFmpeg 'hevc-rotated.mp4' @('-display_rotation', '90', '-i', (Join-Path $OutputDirectory 'hevc-main.mp4'), '-c', 'copy')
+# A stream that wants less to be seen than there is in its pictures.
+Invoke-FFmpeg 'hevc-cropped.hevc' @('-i', (Join-Path $OutputDirectory 'hevc-small.hevc'), '-c', 'copy',
+    '-bsf:v', 'hevc_metadata=crop_left=6:crop_right=10:crop_top=2:crop_bottom=6')
 foreach ($file in $pictures.Keys) {
     $source = @('-i', (Join-Path $PSScriptRoot 'picture.png'))
     Invoke-FFmpeg $file ($source + $pictures[$file] + @('-c:v', 'libaom-av1', '-still-picture', '1', '-crf', '18'))

@@ -100,6 +100,48 @@ TEST(VideoTransform, DescribesThePictures)
     EXPECT_EQ(height, 180u); // the headers know it, although the container says 184
 }
 
+// QuickTime files may want less to be seen than there is in the pictures. The decoder still has to know all of it.
+TEST(VideoTransform, ShowsWhatTheContainerWantsToBeSeen)
+{
+    constexpr UINT32 kWidth = 96;
+    constexpr UINT32 kHeight = 32;
+    constexpr UINT32 kRowSize = 256; // six pixels are 16 bytes, and rows end at a multiple of 128
+    const auto lumaAt = [](UINT32 x, UINT32 y) { return 16 + 10 * (x / 6) + y; };
+    std::vector<uint32_t> words;
+    for (UINT32 y = 0; y < kHeight; ++y)
+    {
+        for (UINT32 x = 0; x < kWidth; x += 6)
+        {
+            constexpr uint32_t kGray = 512;
+            const uint32_t luma = lumaAt(x, y) * 4;
+            words.insert(words.end(), {kGray | luma << 10 | kGray << 20, luma | kGray << 10 | luma << 20,
+                                       kGray | luma << 10 | kGray << 20, luma | kGray << 10 | luma << 20});
+        }
+    }
+    ASSERT_EQ(words.size() * sizeof(uint32_t), kRowSize * kHeight);
+
+    GUID v210 = MFVideoFormat_Base;
+    v210.Data1 = MAKEFOURCC('v', '2', '1', '0');
+    const auto type = MakeType(MFMediaType_Video, v210);
+    ASSERT_HRESULT_SUCCEEDED(MFSetAttributeSize(type.get(), MF_MT_FRAME_SIZE, kWidth, kHeight));
+    const MFVideoArea area{.OffsetX = {.value = 12}, .OffsetY = {.value = 9}, .Area = {64, 20}};
+    ASSERT_HRESULT_SUCCEEDED(
+        type->SetBlob(MF_MT_MINIMUM_DISPLAY_APERTURE, reinterpret_cast<const UINT8*>(&area), sizeof(area)));
+
+    TransformRunner runner(CreateVideoDecoder(), type.get(), MFVideoFormat_NV12);
+    runner.Send(MakeSample({reinterpret_cast<const uint8_t*>(words.data()), kRowSize * kHeight}).get());
+    runner.Drain();
+    ASSERT_EQ(runner.samples.size(), 1u);
+    EXPECT_EQ(runner.formatChanges, 0);
+    const std::vector<uint8_t> picture = Contents(runner.samples[0].get());
+    ASSERT_EQ(picture.size(), 64u * 20 * 3 / 2);
+    for (const auto& [x, y] : {std::pair(0u, 0u), std::pair(63u, 0u), std::pair(0u, 19u), std::pair(63u, 19u)})
+    {
+        // It begins a row higher, so that the fields of interlaced pictures stay in their places.
+        EXPECT_NEAR(picture[y * 64 + x], lumaAt(x + 12, y + 8), 1) << x << ", " << y;
+    }
+}
+
 // --- The flow of samples -------------------------------------------------------------------------------------------
 
 TEST(VideoTransform, TakesInputOrGivesOutputButNeverRefusesBoth)

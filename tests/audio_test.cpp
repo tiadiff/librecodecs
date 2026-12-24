@@ -56,7 +56,12 @@ const SoundCase kSounds[] = {
     {"dvd-pcm.mpg", false, kMono},
     {"alac.m4a", false, kMono},
     {"aac-51.flv", true, kBack51},
+    {"aac-51-side.mp4", true, kBack51},
+    {"aac-51-side.ts", true, kBack51},
+    {"flac.flac", false, kMono},
+    {"flac-32.flac", false, kMono},
     {"alac.m4a", false, kMono, 0.2, false},
+    {"adpcm.wav", false, kMono, 0.2, false},
 };
 
 std::string CaseName(const ::testing::TestParamInfo<SoundCase>& info)
@@ -137,8 +142,8 @@ TEST_P(SoundFile, HasTheRightToneOnEveryChannel)
         LONGLONG duration = 0;
         ASSERT_HRESULT_SUCCEEDED(runner.samples[i]->GetSampleTime(&time));
         ASSERT_HRESULT_SUCCEEDED(runner.samples[i]->GetSampleDuration(&duration));
-        // The first block may be up to 20 ms late or early, the others follow without a gap.
-        ASSERT_LE(std::abs(time - expectedTime), i == 0 ? 200'000 : 1) << "block " << i;
+        // The first block may be up to a frame late or early, the others follow without a gap.
+        ASSERT_LE(std::abs(time - expectedTime), i == 0 ? 220'000 : 1) << "block " << i;
         expectedTime = time + duration;
     }
 
@@ -244,6 +249,26 @@ TEST(AudioDecoder, OnlyTakesPcmThatIsDescribedWrongly)
         std::ranges::copy(Contents(sample.get()), std::back_inserter(received));
     }
     EXPECT_EQ(received, data);
+}
+
+// In files without a container, every frame of AAC has a header. The source of Windows makes another one of it for the
+// type, which is not valid with eight channels.
+TEST(AudioDecoder, UnderstandsAacWithItsOwnHeaders)
+{
+    const auto reader = OpenReader(MediaPath("aac-71.aac"));
+    const CompressedStream stream =
+        ReadCompressed(reader.get(), static_cast<DWORD>(MF_SOURCE_READER_FIRST_AUDIO_STREAM));
+    TransformRunner runner(CreateComponent<IMFTransform>(lc::CLSID_AudioDecoder), stream.type.get(),
+                           MFAudioFormat_Float);
+    for (const auto& sample : stream.samples)
+    {
+        runner.Send(sample.get());
+    }
+    runner.Drain();
+    wil::com_ptr<IMFMediaType> type;
+    ASSERT_HRESULT_SUCCEEDED(runner.Transform()->GetOutputCurrentType(0, &type));
+    EXPECT_EQ(MFGetAttributeUINT32(type.get(), MF_MT_AUDIO_NUM_CHANNELS, 0), 8u);
+    EXPECT_NEAR(static_cast<double>(Join(runner.samples).size()) / 8 / 48000, 0.2, 0.05) << "seconds";
 }
 
 TEST(AudioDecoder, DeliversPcm)

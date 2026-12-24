@@ -87,9 +87,16 @@ constexpr Container kContainers[] = {
 
 // Windows looks at the MIME type first. The extension is for computers where the types have none.
 constexpr const wchar_t* kRescuedTypes[] = {
-    L".mp4",  L"video/mp4",       L".m4v", L"video/x-m4v",      L".m4a",  L"audio/mp4", L"audio/x-m4a",
-    L".mov",  L"video/quicktime", L".mkv", L"video/x-matroska", L".mk3d", L".mka",      L"audio/x-matroska",
+    // clang-format off
+    L".mp4", L"video/mp4", L".m4v", L"video/x-m4v", L".m4a", L"audio/mp4", L"audio/x-m4a",
+    L".mov", L"video/quicktime",
+    L".mkv", L"video/x-matroska", L".mk3d", L".mka", L"audio/x-matroska",
     L".webm", L"video/webm",
+    L".ts", L".m2ts", L".mts", L".m2t", L"video/vnd.dlna.mpeg-tts",
+    L".mpg", L".mpeg", L".vob", L"video/mpeg",
+    L".aac", L".adts", L"audio/aac", L"audio/vnd.dlna.adts",
+    L".flac", L"audio/x-flac",
+    // clang-format on
 };
 
 } // namespace

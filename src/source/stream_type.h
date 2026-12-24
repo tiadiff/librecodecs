@@ -11,6 +11,14 @@ namespace lc
 // from the form used in MP4, Matroska and FLV files, or null when it is not needed.
 BitstreamFilterPtr CreateBitstreamFilter(const AVStream& stream);
 
+// The decoder of Windows takes everything that is called AAC. This is what it then fails with, some of it silently.
+bool IsUnusualAac(const AVCodecParameters& parameters) noexcept;
+
+// The part of that which is about the loudspeakers. AAC has numbers for the common arrangements, and zero for others,
+// which the stream describes itself. FFmpeg does so for 5.1 with speakers at the side, as in every film that had
+// Dolby Digital before.
+bool IsUnusualAacLayout(int layout) noexcept;
+
 // The type of a stream after the filter, if there is one. Null when neither Windows nor LibreCodecs can decode it.
 wil::com_ptr<IMFMediaType> CreateStreamType(AVFormatContext& context, AVStream& stream, const AVBSFContext* filter);
 

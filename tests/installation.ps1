@@ -42,6 +42,12 @@ foreach ($file in 'hevc-main.mp4', 'av1-main.mkv', 'mpeg2.mpg', 'movie-flv.flv',
     & $tool probe (Join-Path $PSScriptRoot "media\$file")
     Assert-Success "Decoding $file"
 }
+# Windows plays the first of these itself, and that has to stay so. With the others it is silent.
+foreach ($file in 'flac.flac', 'aac-51-side.mp4', 'aac-51-side.ts') {
+    & $tool probe (Join-Path $PSScriptRoot "media\$file") | Tee-Object -Variable result
+    Assert-Success "Decoding $file"
+    if ("$result" -notmatch '(0\.9|1\.0)\d s of sound') { throw "Something is missing from $file." }
+}
 & $TestProgram '--gtest_also_run_disabled_tests' '--gtest_filter=StoreApp.*' '--gtest_brief=1'
 Assert-Success 'Playing files in a Store app'
 
