@@ -15,6 +15,7 @@ if(DEFINED ENV{VSINSTALLDIR} AND NOT DEFINED ENV{VCPKG_VISUAL_STUDIO_PATH})
 endif()
 
 # The version is in one place only.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS vcpkg.json)
 file(READ vcpkg.json manifest)
 string(JSON version GET "${manifest}" version)
 
