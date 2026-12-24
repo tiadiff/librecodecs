@@ -78,7 +78,8 @@ const std::vector<Row>& Rows()
          .mp4 = "avc1|avc2|avc3|avc4|ai5p|ai5q|ai52|ai53|ai55|ai56|ai1p|ai1q|ai12|ai13|ai15|ai16|aivx|AVin|rv64|"
                 "xalg|avlg|dva1|dvav",
          .guids = {}},
-        {.codec = {"mpeg4", "MPEG-4 Part 2 (DivX, Xvid)", Video, AV_CODEC_ID_MPEG4, true},
+        // The decoder of Windows leaves most of the pictures black when FFmpeg has made the file and used B-frames.
+        {.codec = {"mpeg4", "MPEG-4 Part 2 (DivX, Xvid)", Video, AV_CODEC_ID_MPEG4, true, Rank::First},
          .riff = "MP4V|mp4v|XVID|xvid|DIVX|divx|DX50|dx50|FMP4|MP4S|M4S2|3IV2|3iv2|3IVX|RMP4|SEDG|WV1F|SMP4|"
                  "PM4V|DXGM|BLZ0|UMP4|XVIX|HDX4|DIV1|div1|ZMP4|WAWV|FFDS|FVFW|DCOD|MVXM|VIDM|M4T3|GEOX|GEOV|G264|"
                  "DM4V|DMK2|DYM4|DIGI|EPHV|EM4A|M4CC|SN40|VSPX|ULDX|SIPP|SM4V|DreX|QMP4|PLV1|GLV4|GMP4|MNM4|GTM4",

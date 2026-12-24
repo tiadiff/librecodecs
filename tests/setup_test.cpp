@@ -287,13 +287,14 @@ TEST_F(RegistrationTest, SetsUpStoreAppsForTheUser)
     };
     const auto decoderFor = [&](const GUID& subtype) { return preferred(kDecoders, nameOf(subtype)); };
     std::vector<lc::Subtype> subtypes;
-    for (const char* codec : {"hevc", "av1", "dts", "aac", "opus"})
+    for (const char* codec : {"hevc", "av1", "mpeg4", "dts", "aac", "opus"})
     {
         std::ranges::copy(lc::SubtypesOf(*lc::FindCodec(codec)), std::back_inserter(subtypes));
     }
     lc::Approve(lc::Scope::AllUsers, subtypes);
     EXPECT_EQ(decoderFor(MFVideoFormat_HEVC), nameOf(lc::CLSID_VideoDecoder));
     EXPECT_EQ(decoderFor(MFVideoFormat_AV1), nameOf(lc::CLSID_VideoDecoder));
+    EXPECT_EQ(decoderFor(MFVideoFormat_MP4V), nameOf(lc::CLSID_VideoDecoder)) << "Windows spoils many of these";
     EXPECT_EQ(decoderFor(MFAudioFormat_DTS), nameOf(lc::CLSID_AudioDecoder));
     EXPECT_EQ(decoderFor(MFAudioFormat_AAC), L"") << "Windows can do this itself";
     EXPECT_EQ(decoderFor(MFAudioFormat_Opus), nameOf(lc::CLSID_AudioDecoder)) << "Windows only knows stereo";

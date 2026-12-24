@@ -25,7 +25,7 @@ enum class Rank : uint8_t
 {
     Substitute, // not needed: the one of Windows takes every stream
     Reserve,    // behind it, for the streams it refuses
-    First,      // before it: it refuses too many, and not every program asks for another decoder then
+    First,      // before it: it refuses too many or spoils them, and not every program asks for another decoder then
 };
 
 struct Codec
