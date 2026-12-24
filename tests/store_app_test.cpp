@@ -44,7 +44,7 @@ TEST(StoreApp, DISABLED_PlaysWhatWindowsCannot)
     MFTUnregisterLocal(nullptr); // only what is installed counts
     ObeyTheRulesForStoreApps();
     for (const char* name : {"hevc-main10-hdr.mp4", "av1-main.mp4", "prores-422hq.mov", "sorenson.flv", "mpeg2-422.mxf",
-                             "h264-422-10.mp4", "ffv1.mkv"})
+                             "h264-422-10.mp4", "h264-422-10.avi", "ffv1.mkv", "subtitles.mp4"})
     {
         const Playback playback = Play(MediaPath(name), false);
         EXPECT_HRESULT_SUCCEEDED(playback.result) << name;
