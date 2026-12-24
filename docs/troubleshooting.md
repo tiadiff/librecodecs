@@ -31,8 +31,9 @@ computer has to run `lcctl install` once, in `C:\Program Files\LibreCodecs`.
 
 **`.flac` files end too soon, or have gaps.** That was a defect of version 0.1.0. Install the current one.
 
-**A video plays, but the player offers no subtitles.** Look at the video with `lcctl probe`. If it is H.264 with 10 bits,
-for example, LibreCodecs has opened the file instead of Windows, which could not play it. It does not pass subtitles on.
+**The player shows no subtitles.** They are off until somebody chooses them in the player. If it offers none, the file
+may have a kind that is not supported, such as teletext, or none at all: in many films they are part of the pictures or
+in a separate file. Not every program can show the ones inside of a file. The media player of Windows 11 can.
 
 **An `.ogv` or `.ogg` file does not play, and `lcctl probe` ends with 0xC00DA7FC.** The *Web Media Extensions* of
 Microsoft open Ogg files before LibreCodecs is asked, and fail with a few of them. Uninstall them in *Settings > Apps*;

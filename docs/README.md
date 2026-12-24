@@ -30,7 +30,7 @@ H["HEIC e AVIF"] --> W["WIC e miniature"] --> A
 
 ## Dove inizia una riproduzione
 
-L’applicazione chiama Media Foundation per una risorsa. Windows sceglie il gestore del flusso di byte, normalmente in funzione dell’estensione o del tipo di contenuto. Un contenitore già gestito dal sistema può usare un decodificatore aggiuntivo per le tracce che espone; un nuovo decoder, invece, non può recuperare una traccia che il lettore del contenitore non rende visibile. È la prima distinzione da fare nella diagnosi. Per i file MP4, QuickTime, Matroska, MPEG (flussi di trasporto e di programma), AAC e FLAC presenti sul computer o in rete locale interviene prima il [gestore di soccorso](../src/source/rescue.cpp): legge l’inizio del file e se ne fa carico soltanto se Windows lo aprirebbe senza riuscire a riprodurlo, o senza farne sentire l’audio.
+L’applicazione chiama Media Foundation per una risorsa. Windows sceglie il gestore del flusso di byte, normalmente in funzione dell’estensione o del tipo di contenuto. Un contenitore già gestito dal sistema può usare un decodificatore aggiuntivo per le tracce che espone; un nuovo decoder, invece, non può recuperare una traccia che il lettore del contenitore non rende visibile. È la prima distinzione da fare nella diagnosi. Per i file MP4, QuickTime, Matroska, AVI, MPEG (flussi di trasporto e di programma), AAC e FLAC presenti sul computer o in rete locale interviene prima il [gestore di soccorso](../src/source/rescue.cpp): legge l’inizio del file e se ne fa carico soltanto se Windows lo aprirebbe senza riuscire a riprodurlo, senza farne sentire l’audio o senza vederne i sottotitoli.
 
 La sorgente descrive i flussi e consegna campioni compressi. La trasformazione negozia il tipo, riceve il campione, prepara i pacchetti e restituisce i fotogrammi o i campioni audio nel formato richiesto. `PacketReader` adatta i confini dei campioni a quelli del decoder. L’uscita del decoder video passa a `FrameWriter`, che distingue memoria di sistema e texture. Una singola lettura del file non corrisponde necessariamente a un fotogramma visualizzabile.
 
@@ -41,8 +41,8 @@ La sorgente descrive i flussi e consegna campioni compressi. La trasformazione n
 | Componente | Responsabilità e invarianti |
 | --- | --- |
 | [common](../src/common) | Integrazione con FFmpeg, flussi Windows e diagnostica. Lo stato della risorsa deve sopravvivere alle chiamate che lo usano. |
-| [source](../src/source) | Gestori del byte stream, demultiplexing, descrizione dei flussi, coda di lavoro e sorgente Media Foundation; scelta dei file di Windows da prendere in carico. |
-| [codecs](../src/codecs) | Tabella dei formati, lettura dei pacchetti, metadati e conversioni relative al colore. Uscita del decodificatore separata dal contratto MFT. |
+| [source](../src/source) | Gestori del byte stream, demultiplexing, descrizione dei flussi, sottotitoli, coda di lavoro e sorgente Media Foundation; scelta dei file di Windows da prendere in carico. |
+| [codecs](../src/codecs) | Tabella dei formati, lettura dei pacchetti, istante in cui mostrare ogni immagine, metadati e conversioni relative al colore. Uscita del decodificatore separata dal contratto MFT. |
 | [transforms](../src/transforms) | Adattatori MFT audio/video e consegna del risultato al chiamante; negoziazione e disponibilità di ingresso e uscita. |
 | [image](../src/image) | Immagini HEIC e AVIF tramite WIC e provider delle miniature per Explorer. Una miniatura non dimostra che sia disponibile la decodifica completa. |
 | [dll](../src/dll) | Punti di ingresso COM ed esportazioni. |
@@ -111,7 +111,7 @@ L’installazione e la disinstallazione modificano la registrazione Windows. La 
 
 ## Limiti e pubblicazione
 
-La documentazione di progetto segnala i file che restano a Windows anche quando non li riproduce (video dal web e AVI), l’assenza dei sottotitoli in quelli aperti da LibreCodecs e la resa cromatica non corretta per Dolby Vision profilo 5. I contenuti protetti non sono supportati. I moduli vengono caricati da altre applicazioni: non includere componenti superflui e valutare ogni nuovo formato con materiale di prova autorizzato.
+La documentazione di progetto segnala i video dal web, che restano a Windows anche quando non li riproduce, i sottotitoli che non vengono offerti (televideo e trasmissioni, DVD senza tavola dei colori, Windows 10 prima della versione 2004) e la resa cromatica non corretta per Dolby Vision profilo 5. I contenuti protetti non sono supportati. I moduli vengono caricati da altre applicazioni: non includere componenti superflui e valutare ogni nuovo formato con materiale di prova autorizzato.
 
 Le versioni pubblicate sono compilate da GitHub Actions a partire dal tag, senza riutilizzare dipendenze già compilate; accanto al pacchetto si trovano i sorgenti di FFmpeg impiegati. I file non sono firmati, quindi Windows avvisa prima di avviarli; `gh attestation verify` permette di controllarne la provenienza.
 

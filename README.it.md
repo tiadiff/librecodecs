@@ -7,9 +7,12 @@ LibreCodecs insegna a Windows 10 e 11 ad aprire HEVC e HEIC, AV1, MPEG-2, ProRes
 è un lettore: aggiunge i decoder nei punti in cui i programmi per Windows li cercano. Così il lettore
 multimediale di Windows 11, Foto, Esplora file e gli altri programmi che si affidano a Windows funzionano e basta.
 
-L'elenco dei formati, i dettagli e le prestazioni misurate sono nel [README in inglese](README.md). La versione 0.2.0 è
-stata provata anche con i 1675 file con cui si collauda FFmpeg: la *media session* di Windows, usata da molti lettori,
-da sola ne riproduce 248, con LibreCodecs 1410.
+Nei file che apre LibreCodecs il lettore offre anche i sottotitoli incorporati: SRT, WebVTT, ASS, il testo degli `.mp4`
+e le immagini di Blu-ray e DVD.
+
+L'elenco dei formati, i dettagli e le prestazioni misurate sono nel [README in inglese](README.md). La versione 0.3.0 è
+stata provata anche con 1682 filmati e suoni della raccolta con cui si collauda FFmpeg: la *media session* di Windows,
+usata da molti lettori, da sola ne riproduce 269, con LibreCodecs 1456.
 
 ## Installazione
 
@@ -56,9 +59,10 @@ dello Store e le immagini HEIC, ognuno deve eseguire una volta `lcctl install` n
 
 ## Cosa non funziona
 
-- Nei file che LibreCodecs deve aprire da sé i programmi non vedono i sottotitoli incorporati.
-- I video in arrivo dal web e gli `.avi` restano a Windows, anche quando non riesce a riprodurli. Succede con l'H.264 a
-  10 bit o 4:2:2, l'AAC con più di sei canali e l'MPEG-2 4:2:2 se è installata l'estensione MPEG-2 di Microsoft.
+- I video in arrivo dal web restano a Windows, anche quando non riesce a riprodurli. Succede con l'H.264 a 10 bit o
+  4:2:2, l'AAC con più di sei canali e l'MPEG-2 4:2:2 se è installata l'estensione MPEG-2 di Microsoft.
+- Il televideo e i sottotitoli delle trasmissioni non vengono mostrati, quelli dei DVD solo se il file ne indica i
+  colori. Prima della versione 2004 di Windows 10 i file aperti da LibreCodecs non hanno sottotitoli.
 - I colori di Dolby Vision profilo 5 sono sbagliati, perché i suoi metadati non vengono usati.
 - I contenuti protetti, come i Blu-ray e lo streaming, non si possono decodificare.
 - LibreCodecs legge e basta: non salva e non converte.

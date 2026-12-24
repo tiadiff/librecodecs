@@ -25,10 +25,11 @@ that belong to others, next to other code, on files from anywhere.
    file needs to be [rescued](#files-that-need-to-be-rescued).
 2. The handler creates a *media source* that delivers compressed samples and describes them with a media type.
 3. For every stream the pipeline looks for a transform that takes this type. Ours is asked when Windows has no
-   decoder, or when its decoder refuses the stream. Only for Opus it is the first.
+   decoder, or when its decoder refuses the stream. Only for Opus and MPEG-4 it is the first.
 4. `PacketReader` turns samples into packets with exactly one frame each. `VideoDecoder` feeds them to FFmpeg, on
    the graphics card if there is a Direct3D 11 device and the driver supports the stream. If the driver gives up,
-   the packets since the last key frame are decoded again on the processor.
+   the packets since the last key frame are decoded again on the processor. `PictureTimes` says when to show each
+   frame, also when the source [does not know it](#what-we-had-to-find-out-about-windows).
 5. `FrameWriter` copies the frame to a sample in the format the pipeline has chosen. Frames from the graphics card
    stay there.
 
@@ -43,18 +44,18 @@ decoders, the registration and `lcctl` are all driven by it.
 Most formats have many identifiers, because every kind of file brings its own, and Windows may know only some of them.
 So `lcctl` looks at each one and registers our decoders for those that nobody else decodes. Where Windows has a decoder,
 the *rank* in the table says what happens: ours stays away, as with FLAC and MP3, or waits for the streams the other one
-refuses, as with AAC and G.711, or comes first, as with Opus.
+refuses, as with AAC and G.711, or comes first, as with Opus and MPEG-4.
 
 Every format also has a private identifier, which only our own media source uses. With it, a stream is certain to get
 our decoder. The source gives official names only to what others are known to decode well.
 
 ### Files that need to be rescued
 
-Windows opens MP4, QuickTime and Matroska files, broadcasts and DVDs, AAC and FLAC itself, and that is best: it knows
-about subtitles, for example. But the media engine plays nothing at all of a file when one of its streams cannot be
-decoded. That happens to more files than one would think: H.264 with 10 bits from anime, or with 4:2:2 from cameras, AAC
-with eight channels, MP2 from television in MP4 files, ProRes, FFV1 or WavPack in Matroska files, the PCM of Blu-ray
-Discs.
+Windows opens MP4, QuickTime, Matroska and AVI files, broadcasts and DVDs, AAC and FLAC itself, and that is best: nobody
+knows better what its players expect. But the media engine plays nothing at all of a file when one of its streams cannot
+be decoded. That happens to more files than one would think: H.264 with 10 bits from anime, or with 4:2:2 from cameras,
+AAC with eight channels, MP2 from television in MP4 files, ProRes, FFV1 or WavPack in Matroska files, FLAC in AVI files,
+the PCM of Blu-ray Discs. And it plays others without telling anybody that they have subtitles.
 
 So a second handler is registered for these types, `RescueHandler`. [`rescue.cpp`](../src/source/rescue.cpp) reads the
 headers with FFmpeg and knows what Windows fails with. Broadcasts have no headers in front, so there it reads until
@@ -63,7 +64,28 @@ with its own. That takes less than a millisecond for sound and Matroska, and thr
 MP4 film of two hours has long tables, for which it takes 70, about as long as Windows itself. Streams from the network
 are refused without looking at them.
 
-The list in `rescue.cpp` is deliberately one of failures, not of successes: whatever is not on it stays with Windows.
+The list in `rescue.cpp` is deliberately one of failures, not of successes: whatever is not on it stays with Windows. And
+subtitles are only worth it when we know every stream of the file, and nothing about it is special. Panoramas,
+stereoscopic films and Dolby Vision stay where they are.
+
+### Subtitles
+
+`Demuxer` reads subtitles together with the sound and the pictures. `SubtitleConverter` brings them to one of the four
+forms Windows has a decoder for: SRT, ASS, the pictures of Blu-ray Discs and those of DVDs. Text from MP4 files and web
+pages becomes SRT, with its bold and italic parts. `SubtitleFeed` hands them to the player.
+
+How it does that is not documented. Players ask the media source of a file for a service with the identifier
+`{9BAB4243-E655-4C99-8B02-5CF3656126C0}`, and only the sources of Windows have it. But there is one that everybody can
+use: `Windows.Media.Core.MediaStreamSource`, the class for apps that read files themselves. It accepts subtitles since
+version 2004 of Windows 10, and with the documented `MF_MEDIASOURCE_SERVICE` it reveals the media source inside, which
+has that service. So our source keeps such an object at its side and lets it answer the players. It has all the
+subtitles of the file, and a sound for which there never is any data: without another stream, players could not switch
+subtitles on and off. The player starts reading a track when somebody chooses it. Until then, what comes by is kept for a
+minute, because somebody may want to know what was just said.
+
+After a jump, the subtitle that should be on the screen began before the new place. The index of a Matroska file knows
+where it is, so `Demuxer::Seek()` fetches it. In MP4 files every track has an index of its own, and FFmpeg goes to the
+right place in each.
 
 ### Jumping to another place
 
@@ -163,6 +185,16 @@ request, like those that were waiting when it was stopped. Others ask for the fi
 `Start()` has returned, long before the source has got there. If such a request is forgotten with the older ones, which
 happens now and then, the player waits forever. So requests go through the same queue as all other calls.
 
+**The end has to be told again.** Sources are far ahead of what is seen, so near the end of a film they have delivered
+everything long before. After a pause the media engine wants to hear about the end once more. The sources of Windows
+repeat `MEEndOfStream` and `MEEndOfPresentation` with every start, and without that the film never ends.
+
+**The first picture is a signal.** The decoders of Windows ask for a new output type when they have seen the first
+picture, even if the one before was right. `MediaPlayer`, the class for apps, relies on it. If nobody has given it a place
+to show the film yet, because only the sound is of interest or the window comes later, it prepares its output at that
+moment, and waits forever if it does not come. So ours do the same. They add `MF_MT_GEOMETRIC_APERTURE` to the type,
+because the pipeline only passes it on when it is a different one.
+
 **The source reader waits for itself.** When a source has just ended and the program jumps back, `IMFSourceReader` now
 and then waits for an event that has already been. This also happens with an MP4 file and nothing but components of
 Windows. Players do not use it.
@@ -190,6 +222,12 @@ samples all the time, and that crackles. Ours follows them only where something 
 the attributes that the others have and these do not: `MF_MT_ALL_SAMPLES_INDEPENDENT`, a sample description of MP4, or
 the name in a Matroska file.
 
+**AVI files know no times for pictures either.** They follow each other in the order in which they are decoded. That is
+what the source of Windows takes for their time, although B-frames are shown before pictures that were decoded earlier.
+The decoder of Windows for MPEG-4 puts that right. The one for H.264 does not, and the pictures jump back and forth.
+FFmpeg notices the problem, but then takes the moment at which a picture leaves the decoder, which is one or two pictures
+too late. `PictureTimes` hands the times out in the order in which the pictures are shown.
+
 **Old QuickTime files count bytes.** Their first version describes compressed sound as if it was not compressed, one
 sample at a time. The source of Windows takes that literally and delivers IMA ADPCM byte by byte.
 
@@ -201,11 +239,13 @@ only then: it must not get in the way of all other sound that is not compressed.
 of the `D3DFMT_…` constants, whatever the rest says. The private identifiers of version 0.1.0 were numbered like the
 decoders of FFmpeg. There Sorenson Spark is 21, like `D3DFMT_A8R8G8B8`, and it did not play.
 
-**Some decoders of Windows are wrong, not missing.** The one for Motion JPEG uses only every second block of the colours
-when a picture has 4:2:2 and the program wants NV12. The one for Apple Lossless leaves surround sound in the order of the
-file, so that the centre comes out of the left speaker. In MP4 files ours takes its place: Apple Lossless has a second name
-there, which the source offers first and the decoder of Windows does not know. The source delivers the header without the
-box around it, which FFmpeg wants.
+**Some decoders of Windows are wrong, not missing.** The one for MPEG-4 leaves most pictures black when FFmpeg has
+encoded them with B-frames: two of three, if there are two between the others. With files from Xvid it has no problem.
+So ours comes first. The one for Motion JPEG uses only every second block of the colours when a picture has 4:2:2 and
+the program wants NV12. The one for Apple Lossless leaves surround sound in the order of the file, so that the centre
+comes out of the left speaker. In MP4 files ours takes its place: Apple Lossless has a second name there, which the
+source offers first and the decoder of Windows does not know. The source delivers the header without the box around it,
+which FFmpeg wants.
 
 **A surprise costs a picture.** Matroska files do not say in advance that VP9 or AV1 has 10 bits. The decoder finds out with
 the first picture and changes its type. If the program wants NV12, the source reader then puts a converter behind the
@@ -218,14 +258,15 @@ The library parses files from anywhere inside the processes of others. Therefore
 
 - FFmpeg is configured from a list of what we need. Encoders, muxers, filters, protocols and network code do not
   exist in the library.
-- Because of the rescue, the headers of MP4 and Matroska files and the beginning of broadcasts, AAC and FLAC are read in
-  every program that opens them with Media Foundation. FFmpeg's code for that is tested continuously by
+- Because of the rescue, the headers of MP4, Matroska and AVI files and the beginning of broadcasts, AAC and FLAC are read
+  in every program that opens them with Media Foundation. FFmpeg's code for that is tested continuously by
   [OSS-Fuzz](https://google.github.io/oss-fuzz/).
 - Everything is compiled with Control Flow Guard and marked as compatible with shadow stacks. Imported libraries are
   only loaded from `System32`.
 - Exceptions never leave a COM method. Damaged data leads to missing frames or an error, not to the end of the
-  process. The tests check that with systematically damaged files. A build of version 0.2.0 with AddressSanitizer has
-  also run the tests, and has read the 1675 files FFmpeg is tested with while jumping around in them.
+  process. The tests check that with systematically damaged files. A build of version 0.3.0 with AddressSanitizer has
+  also run the tests, and has read 1682 films and sounds from the collection FFmpeg is tested with while jumping around in
+  them.
 - Nothing is printed and no files are written. Messages go to Event Tracing for Windows, see
   [Troubleshooting](troubleshooting.md).
 

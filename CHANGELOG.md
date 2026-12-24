@@ -3,6 +3,32 @@
 The format follows [Keep a Changelog](https://keepachangelog.com), the versions
 [Semantic Versioning](https://semver.org).
 
+## [0.3.0] - 2026-12-24
+
+### Added
+
+- Subtitles inside of films. Players also offer them for the files LibreCodecs opens now: SRT, WebVTT, ASS, the text in
+  `.mp4` files, and the pictures of Blu-ray Discs and DVDs. This needs Windows 11, or Windows 10 from version 2004.
+- Windows plays `.mp4` and `.mov` files with text, and `.mkv` and `.webm` files with WebVTT, but does not see these
+  subtitles. LibreCodecs opens such files instead.
+- `.avi` files that Windows opens and then cannot play: those with sound in FLAC, for which it waits forever, and those
+  with H.264 in 10 bits or 4:2:2, or MPEG-2 in 4:2:2.
+- Players know the languages of the sound in files LibreCodecs opens.
+
+### Changed
+
+- MPEG-4 (DivX, Xvid) is decoded by LibreCodecs, also where Windows has a decoder. That one leaves two of three pictures
+  black when FFmpeg has made the file with B-frames, as many converters do.
+
+### Fixed
+
+- Windows shows the pictures of `.avi` files with H.264 in the wrong order if there are B-frames. LibreCodecs opens these
+  files now.
+- In `.avi` files with B-frames and in some old `.mov` and `.rm` files, every picture was shown a little too late, and
+  the last ones out of order.
+- Programs that only play the sound of a film, or say later where to show it, waited forever.
+- A film did not come to its end when it was paused shortly before.
+
 ## [0.2.0] - 2026-12-24
 
 **Please update from 0.1.0.** With that version, most players only play fragments of `.flac` files.
@@ -69,5 +95,6 @@ The first version.
 - A package that offers the decoders to Store apps.
 - `lcctl` to install and remove all of this, and to find out who decodes what.
 
+[0.3.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.3.0
 [0.2.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.2.0
 [0.1.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.1.0

@@ -37,7 +37,8 @@ W -->|D3D11| G["Texture supportata"]
 | --- | --- | --- |
 | [InputStream](common/input_stream.cpp) · [gestore MF](source/byte_stream_handler.cpp) | Fornire i byte al lettore e distinguere la fine effettiva dei dati dalla capacità del buffer. | Letture parziali, fine del file e dipendenza dalla posizione iniziale. |
 | [Demuxer](source/demuxer.cpp) · [MediaSource](source/media_source.cpp) | Descrivere gli stream, selezionarli e associare ogni richiesta al campione prodotto. Le richieste passano dalla stessa coda delle altre chiamate: quella che arriva subito dopo un salto appartiene già alla nuova posizione. | Una traccia mancante non si corregge cambiando il formato di uscita del decoder. |
-| [Soccorso](source/rescue.cpp) | Leggere le intestazioni dei file MP4, QuickTime e Matroska locali, e l’inizio di quelli MPEG, AAC e FLAC, e accettare solo quelli con flussi che Windows non riproduce. | Il rifiuto è l’esito normale: il file prosegue con il lettore di Windows. |
+| [Soccorso](source/rescue.cpp) | Leggere le intestazioni dei file MP4, QuickTime, Matroska e AVI locali, e l’inizio di quelli MPEG, AAC e FLAC, e accettare solo quelli con flussi che Windows non riproduce o con sottotitoli che non vede. | Il rifiuto è l’esito normale: il file prosegue con il lettore di Windows. |
+| [Conversione dei sottotitoli](source/subtitles.cpp) · [consegna al lettore](source/subtitle_feed.cpp) | Ricondurre ogni traccia a una delle quattro forme che Windows sa mostrare e farla offrire da un `MediaStreamSource` affiancato alla sorgente. | Una traccia assente dal menu non è una traccia che nessuno ha ancora scelto: le letture cominciano quando qualcuno la accende. |
 | [Coda di lavoro](source/work_queue.cpp) · [StreamType](source/stream_type.cpp) | Separare consegna asincrona, descrizione iniziale, rotazione e metadati del formato. | Non scambiare una pausa con un arresto, né un seek con un nuovo file. |
 | [Mappa dei codec](codecs/codec_table.cpp) · [PacketReader](codecs/packet_reader.cpp) | Identificare i sottotipi e adattare il confine dei campioni ai pacchetti per il decoder. | Un input può produrre più dati oppure ritardare l’uscita. |
 | [Contratto della trasformazione](transforms/decoder_transform.cpp) · [Audio](transforms/audio_transform.cpp) | Separare il protocollo MF dalle scelte del backend. | Un drenaggio emette la coda; un flush la scarta. Verificare canali, frequenza e rappresentazione PCM separatamente. |
@@ -78,7 +79,7 @@ Nel [contratto della palette](codecs/palette.h) una tavola completa ha 256 voci 
 
 ### Preferenze e disponibilità non sono sinonimi
 
-Il rilevamento lavora sui sottotipi, non solo sul nome del codec. `SubtypesToAdd` considera sia le limitazioni note sia la disponibilità di un’altra trasformazione funzionante. `SubtypesToApprove` esclude le voci già coperte da un componente Store funzionante. La registrazione delle preferenze per l’utente esclude anche i sottotipi privati, i nomi con due significati e i codec per i quali il decoder di Windows resta la prima scelta, conservando le scelte di terzi già presenti. L’eccezione è Opus, il cui decoder di sistema conosce solo mono e stereo. La colonna `Rank` della tabella esprime questa scelta: `Substitute` lascia il campo a Windows, `Reserve` subentra per i flussi che rifiuta, `First` precede. FLAC è del primo tipo per un motivo preciso: nella versione 0.1.0 i lettori preferivano il decoder di LibreCodecs, che consegna campioni in virgola mobile, ma il lettore FLAC di Windows non gli passava fotogrammi interi e il suono si interrompeva. Registrare un decoder dove Windows basta a sé stesso non è mai innocuo. Un formato decodificabile direttamente dalla sorgente interna non è perciò necessariamente il primo per tutte le applicazioni.
+Il rilevamento lavora sui sottotipi, non solo sul nome del codec. `SubtypesToAdd` considera sia le limitazioni note sia la disponibilità di un’altra trasformazione funzionante. `SubtypesToApprove` esclude le voci già coperte da un componente Store funzionante. La registrazione delle preferenze per l’utente esclude anche i sottotipi privati, i nomi con due significati e i codec per i quali il decoder di Windows resta la prima scelta, conservando le scelte di terzi già presenti. Le eccezioni sono Opus, il cui decoder di sistema conosce solo mono e stereo, e MPEG-4, il cui decoder lascia nere molte immagini codificate da FFmpeg con B-frame. La colonna `Rank` della tabella esprime questa scelta: `Substitute` lascia il campo a Windows, `Reserve` subentra per i flussi che rifiuta, `First` precede. FLAC è del primo tipo per un motivo preciso: nella versione 0.1.0 i lettori preferivano il decoder di LibreCodecs, che consegna campioni in virgola mobile, ma il lettore FLAC di Windows non gli passava fotogrammi interi e il suono si interrompeva. Registrare un decoder dove Windows basta a sé stesso non è mai innocuo. Un formato decodificabile direttamente dalla sorgente interna non è perciò necessariamente il primo per tutte le applicazioni.
 
 <a id="sezione-04"></a>
 
@@ -100,6 +101,14 @@ Quando il buffer di destinazione richiede dimensioni pari, la conversione può r
 ### Salti da un punto all’altro
 
 `Demuxer::Seek` non dà per buona la posizione trovata da FFmpeg: legge avanti finché incontra un fotogramma chiave precedente all’istante richiesto e, se non c’è, riprova più indietro. Nei formati senza indice, o quando si torna vicino all’inizio, riapre il contenitore e scarta ciò che precede. `MediaSource.JumpsToTheBeginningAndToTheEnd` confronta i primi campioni dopo un salto con quelli dell’apertura in ogni tipo di contenitore. Pochi decoder di FFmpeg conservano dati dopo `avcodec_flush_buffers`: `RemembersAfterFlush` li elenca, e vengono riaperti.
+
+### Tempi delle immagini
+
+Un file AVI non dice quando mostrare le immagini: la sorgente di Windows consegna l’istante in cui vanno decodificate, che con i B-frame è un altro. [PictureTimes](codecs/picture_times.cpp) se ne accorge perché quei tempi non tornano mai indietro, e li riassegna nell’ordine di uscita dal decoder. `PictureTimes.SurviveLostPictures` verifica che un pacchetto perso non sposti tutto ciò che segue. Dove la sorgente conosce i tempi giusti nulla cambia.
+
+### Sottotitoli
+
+[SubtitleConverter](source/subtitles.cpp) produce SRT, ASS, immagini di Blu-ray e immagini di DVD; il testo degli MP4 e il WebVTT diventano SRT con grassetto, corsivo e sottolineato. [SubtitleFeed](source/subtitle_feed.cpp) li passa a Windows tramite `MediaStreamSource`, disponibile per questo scopo da Windows 10 versione 2004. Dopo un salto `Demuxer::FindEarlierSubtitles` recupera dall’indice Matroska il sottotitolo che dovrebbe già essere sullo schermo. Se Windows non accetta una traccia restano le altre.
 
 ### Tempi dell’audio
 
