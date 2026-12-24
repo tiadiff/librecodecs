@@ -338,6 +338,27 @@ std::optional<bool> FailsInWindows(AVCodecID codec, std::span<const uint8_t> dat
     }
 }
 
+// The source of Windows for broadcasts and DVDs only looks at the first 4 KiB of a file. There have to be ten packets
+// in a row, or a pack. But what was cut out of a recording may begin anywhere, and Video CDs have a lot of nothing in
+// front.
+bool IsRecognized(const AVFormatContext& context, Container container)
+{
+    std::array<uint8_t, 4096> data{};
+    const int64_t place = avio_tell(context.pb);
+    const int count =
+        avio_seek(context.pb, 0, SEEK_SET) == 0 ? avio_read(context.pb, data.data(), static_cast<int>(data.size())) : 0;
+    avio_seek(context.pb, place, SEEK_SET);
+    const std::span<const uint8_t> beginning(data.data(), static_cast<size_t>(std::max(count, 0)));
+    if (container == Container::ProgramStream)
+    {
+        constexpr std::array<uint8_t, 4> kPack{0, 0, 1, 0xba};
+        return !std::ranges::search(beginning, kPack).empty();
+    }
+    constexpr size_t kLongest = PacketLayout::kSize + 4; // It does not know those with something against damage.
+    const auto layout = FindPackets(beginning);
+    return layout && layout->distance <= kLongest && layout->first + 10 * layout->distance <= data.size();
+}
+
 File Describe(const AVFormatContext& context)
 {
     const std::string_view name = context.iformat->name;
@@ -356,15 +377,11 @@ File Describe(const AVFormatContext& context)
         // Some receivers leave out the tables, and Windows refuses the file. Or they leave out the clock, and it plays
         // nothing.
         file.announcements = ReadAnnouncements(context);
-        file.isUnreadable = file.announcements.empty() || !HasClock(context);
+        file.isUnreadable = file.announcements.empty() || !HasClock(context) || !IsRecognized(context, file.container);
     }
     if (file.container == Container::ProgramStream)
     {
-        // Video CDs have another header in front, and what was cut out of a film may begin anywhere.
-        constexpr uint32_t kPack = 0x000001ba;
-        const int64_t place = avio_tell(context.pb);
-        file.isUnreadable = avio_seek(context.pb, 0, SEEK_SET) == 0 && avio_rb32(context.pb) != kPack;
-        avio_seek(context.pb, place, SEEK_SET);
+        file.isUnreadable = !IsRecognized(context, file.container);
     }
     // How far the sources of Windows read to find out what there is. That for broadcasts needs all of it.
     constexpr int64_t kSearchedInBroadcasts = 257 * 1024;

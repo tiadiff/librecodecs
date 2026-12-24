@@ -831,16 +831,29 @@ TEST(RescueHandler, TakesBroadcastsThatSayTooLittle)
     }
 }
 
-// The source of Windows for DVDs wants to see one of their packs at the very beginning.
+// The source of Windows only looks at the first 4 KiB to find out whether it knows this kind of file.
 TEST(RescueHandler, TakesFilmsThatBeginWithSomethingElse)
 {
+    const std::vector<uint8_t> broadcast = ReadFile(MediaPath("movie-mpeg2-ac3.ts"));
     const std::vector<uint8_t> film = ReadLongDvd("mpeg2.mpg");
-    EXPECT_FALSE(IsTaken(film, L"film.mpg"));
-    EXPECT_TRUE(IsTaken(std::span(film).subspan(14), L"film.mpg"));
-    std::vector<uint8_t> videoCd{'R', 'I', 'F', 'F', 0, 0, 0, 0, 'C', 'D', 'X', 'A', 'f', 'm', 't', ' '};
-    videoCd.resize(44);
-    videoCd.insert(videoCd.end(), film.begin(), film.end());
-    EXPECT_TRUE(IsTaken(videoCd, L"film.mpg"));
+    for (const auto& [length, isExpected] :
+         {std::pair(0, false), std::pair(100, false), std::pair(2000, false), std::pair(4096, true)})
+    {
+        std::vector<uint8_t> file(static_cast<size_t>(length), 0x55);
+        file.insert(file.end(), film.begin(), film.end());
+        EXPECT_EQ(IsTaken(file, L"film.mpg"), isExpected) << length;
+        file.resize(static_cast<size_t>(length));
+        file.insert(file.end(), broadcast.begin(), broadcast.end());
+        EXPECT_EQ(IsTaken(file, L"film.ts"), isExpected) << length;
+    }
+    std::vector<uint8_t> withParity;
+    for (size_t begin = 0; begin < broadcast.size(); begin += 188)
+    {
+        withParity.insert(withParity.end(), broadcast.begin() + static_cast<ptrdiff_t>(begin),
+                          broadcast.begin() + static_cast<ptrdiff_t>(begin + 188));
+        withParity.resize(withParity.size() + 16);
+    }
+    EXPECT_TRUE(IsTaken(withParity, L"film.ts"));
 }
 
 // Whoever only asks for a name gets nothing for a film that was called something else. Others find the right one.

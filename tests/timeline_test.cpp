@@ -512,6 +512,54 @@ TEST(Timeline, LeavesOutWhatWasBeforeTheRecording)
     }
 }
 
+// One or two damaged times at the beginning are hours away. All streams have to go on together nevertheless.
+TEST(Demuxer, DoesNotBelieveAWrongTimeAtTheBeginning)
+{
+    const std::vector<uint8_t> recording = MoveClock(ReadFile(MediaPath("movie-mpeg2-ac3.ts")), kNumbers / 2);
+    const std::vector<Unit> expected = ReadUnits(*Open(recording, L"film.ts"));
+    for (const uint8_t stream : {uint8_t{0xe0}, uint8_t{0xbd}}) // of the pictures, and of the sound
+    {
+        for (const int count : {1, 2})
+        {
+            for (const uint8_t bits : {uint8_t{0x01}, uint8_t{0x0f}}) // the first ones of an earlier and a later time
+            {
+                SCOPED_TRACE(::testing::Message()
+                             << count << " of stream " << int{stream} << " begin with " << int{bits});
+                std::vector<uint8_t> file = recording;
+                const std::array<uint8_t, 4> beginning{0, 0, 1, stream};
+                auto place = file.begin();
+                for (int i = 0; i < count; ++i)
+                {
+                    place = std::search(place + 1, file.end(), beginning.begin(), beginning.end());
+                    ASSERT_NE(place, file.end());
+                    ASSERT_EQ(place[9] & 0x0f, 0x09);
+                    place[9] = static_cast<uint8_t>((place[9] & 0xf0) | bits);
+                    if ((place[7] & 0x40) != 0)
+                    {
+                        place[14] = static_cast<uint8_t>((place[14] & 0xf0) | bits);
+                    }
+                }
+                const std::vector<Unit> units = ReadUnits(*Open(file, L"film.ts"));
+                ASSERT_EQ(units.size(), expected.size());
+                const int64_t difference = units.back().time - expected.back().time;
+                EXPECT_NEAR(static_cast<double>(difference), 0.0, 0.3 * kSecond);
+                for (size_t i = 0; i < units.size(); ++i)
+                {
+                    ASSERT_NEAR(static_cast<double>(units[i].time), static_cast<double>(expected[i].time),
+                                0.5 * kSecond)
+                        << "unit " << i;
+                    if (i >= units.size() / 2)
+                    {
+                        ASSERT_NEAR(static_cast<double>(units[i].time - expected[i].time),
+                                    static_cast<double>(difference), 0.05 * kSecond)
+                            << "sound and pictures do not fit together any more";
+                    }
+                }
+            }
+        }
+    }
+}
+
 // The source of Windows loses the pictures there, so it does not get such files.
 TEST(RescueHandler, TakesRecordingsWhoseClockStartsOver)
 {

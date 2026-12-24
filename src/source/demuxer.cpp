@@ -145,7 +145,6 @@ void Demuxer::MeasureTime()
         // The last pictures are shown some time after the last thing the clock says.
         const int64_t last = Timeline::OnTheClock(end) + m_timeline->Shifts().back() - m_startTime;
         m_duration = last > m_duration && last < m_duration + 10 * kTicksPerSecond ? last : m_duration;
-        m_jumpTime = 0; // it may start over right after the beginning, and not for all streams at once
     }
 }
 
@@ -426,7 +425,7 @@ void Demuxer::StartOver()
     m_context = std::move(context);
     Forget();
     m_isAtBeginning = true;
-    m_jumpTime = m_timeline ? std::optional<int64_t>(0) : std::nullopt;
+    m_jumpTime = 0;
 }
 
 // Reads everything from the beginning, and keeps what follows the last key frame before the position.
@@ -486,19 +485,32 @@ void Demuxer::ConvertTimes(AVPacket& packet, const AVStream& stream) const noexc
     Shift(packet, (isOnClock ? Timeline::OnTheClock(time) - time : 0) - m_startTime);
 }
 
-// What has to be added to the time of a packet so that it goes on from the one before, or after a jump, from where that
-// has ended. Nothing when it does not fit to anything.
+// How far the presentation has come. Nothing when that is not known after a jump.
+std::optional<int64_t> Demuxer::Now() const noexcept
+{
+    std::optional<int64_t> now;
+    for (const Track& track : m_tracks)
+    {
+        now = std::max(now, track.continuation.lastTime);
+    }
+    return now ? now : m_jumpTime;
+}
+
+// What has to be added to the time of a packet so that it goes on from the one before, or from the other streams if
+// there was none. Nothing when it does not fit to anything.
 std::optional<int64_t> Demuxer::FindShift(const Continuation& continuation, int64_t time) const noexcept
 {
+    const std::optional<int64_t> now = Now();
     const bool isFirst = !continuation.lastTime;
     const int64_t shift = isFirst ? m_latestShift : continuation.shift;
-    if (isFirst && !m_jumpTime)
+    if (isFirst && !now)
     {
         return shift;
     }
-    const int64_t expected = isFirst ? *m_jumpTime : *continuation.lastTime;
-    const int64_t earliest = expected - (isFirst ? 5 * kTicksPerSecond : kTicksPerSecond / 2);
-    const int64_t latest = expected + 10 * kTicksPerSecond;
+    // Streams that belong together are never far from each other in a file, and one that has paused comes back where
+    // the others are.
+    const int64_t earliest = isFirst ? *now - 5 * kTicksPerSecond : *continuation.lastTime - kTicksPerSecond / 2;
+    const int64_t latest = *now + 10 * kTicksPerSecond;
     const auto fits = [&](int64_t candidate) { return time + candidate > earliest && time + candidate < latest; };
 
     // Another stream may have been the first to start over, or the clock has used all of its bits.
@@ -509,13 +521,13 @@ std::optional<int64_t> Demuxer::FindShift(const Continuation& continuation, int6
             return candidate;
         }
     }
-    if (!isFirst)
+    if (isFirst && m_timeline)
     {
-        return std::nullopt;
+        // Close to the end of a part, not all streams are in the same one.
+        const auto other = std::ranges::find_if(m_timeline->Shifts(), fits);
+        return other != m_timeline->Shifts().end() ? std::optional(*other) : std::nullopt;
     }
-    // Close to the end of a part, not all streams are in the same one.
-    const auto other = std::ranges::find_if(m_timeline->Shifts(), fits);
-    return other != m_timeline->Shifts().end() ? *other : shift;
+    return std::nullopt;
 }
 
 // The times of a broadcast may start over in the middle: when somebody has put two recordings together, or when a
@@ -538,17 +550,10 @@ void Demuxer::ContinueTimes(Track& track, AVPacket& packet) noexcept
     if (!shift)
     {
         // Perhaps this one is just damaged. The next will tell.
-        continuation.doubt = {time, continuation.shift};
-        const int64_t step = time + continuation.shift - *continuation.lastTime;
-        if (step < 0 || step > Timeline::kLongestPause)
-        {
-            int64_t end = 0;
-            for (const Track& other : m_tracks)
-            {
-                end = std::max(end, other.continuation.lastTime.value_or(0));
-            }
-            continuation.doubt->shift = end + packet.duration - time;
-        }
+        const int64_t now = Now().value_or(0);
+        const int64_t step = time + continuation.shift - now;
+        const bool isPause = continuation.lastTime && step >= 0 && step < Timeline::kLongestPause;
+        continuation.doubt = {time, isPause ? continuation.shift : now + packet.duration - time};
         Shift(packet, continuation.doubt->shift);
         return;
     }
