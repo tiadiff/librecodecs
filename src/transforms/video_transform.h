@@ -11,9 +11,8 @@ namespace lc
 
 class VideoTransform final : public Microsoft::WRL::RuntimeClass<TransformFlags, DecoderTransform, ICodecAPI>
 {
-InspectableClass(L"LibreCodecs.VideoDecoder", BaseTrust)
-
-    public : VideoTransform();
+public:
+    VideoTransform();
 
     // ICodecAPI: the settings are the attributes of the transform with the same names.
     IFACEMETHODIMP IsSupported(const GUID* api) override;

@@ -31,13 +31,15 @@ void Unregister(Scope scope);
 // The library registered in a scope, if any.
 std::optional<std::filesystem::path> RegisteredLibrary(Scope scope);
 
-// Puts the decoders on the list of approved ones of the current user. Some components accept no others, among
-// them the HEIF Image Extensions of Microsoft. The list for all users is protected by Windows. Formats Windows
-// can decode itself, if not every stream, are left out.
-void ApproveDecoders(const std::vector<Subtype>& subtypes);
+// Puts the decoders and the media source on the lists of what the current user prefers. Store apps only accept what is
+// there, and so do some components of Windows, among them the HEIF Image Extensions. The lists for all users are
+// protected by Windows. What Windows opens or decodes itself stays with it, apart from formats where we come first.
+// The scope is that of the registration: Store apps cannot load what is registered for one user, so the lists only name
+// what is missing in Windows then.
+void Approve(Scope scope, const std::vector<Subtype>& subtypes);
 
-// Takes them off the list again.
-void WithdrawDecoders();
+// Takes them off the lists again.
+void WithdrawApproval();
 
 // What is registered for these subtypes: the ones of a kind, and everything our own media source delivers.
 std::vector<GUID> InputSubtypes(MediaKind kind, const std::vector<Subtype>& subtypes);

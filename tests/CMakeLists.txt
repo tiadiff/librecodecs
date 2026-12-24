@@ -5,11 +5,15 @@ add_executable(lc_tests
     audio_test.cpp
     decode_test.cpp
     image_test.cpp
+    player_test.cpp
     setup_test.cpp
     source_test.cpp
+    store_app_test.cpp
     transform_test.cpp
     support/media.cpp
     support/media.h
+    support/player.cpp
+    support/player.h
 )
 target_include_directories(lc_tests PRIVATE . "${PROJECT_SOURCE_DIR}/src")
 target_precompile_headers(lc_tests PRIVATE "${PROJECT_SOURCE_DIR}/src/pch.h")

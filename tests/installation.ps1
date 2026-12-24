@@ -12,7 +12,10 @@
 [CmdletBinding()]
 param(
     # What build.ps1 has made, or an extracted release.
-    [Parameter(Mandatory)][string]$Folder
+    [Parameter(Mandatory)][string]$Folder,
+
+    # The test suite, which can also play files the way a Store app does.
+    [string]$TestProgram = (Join-Path $PSScriptRoot '..\build\x64\bin\lc_tests.exe')
 )
 
 $ErrorActionPreference = 'Stop'
@@ -32,17 +35,21 @@ $command = (Get-ItemProperty $listEntry).UninstallString
 if ($command -ne "`"$tool`" uninstall --all-users") { throw "The settings of Windows would run: $command" }
 
 & $tool version
-& $tool status
+& $tool status | Tee-Object -Variable status
 Assert-Success 'lcctl status'
+if ("$status" -notmatch 'Store apps +supported') { throw 'Store apps are not supported.' }
 foreach ($file in 'hevc-main.mp4', 'av1-main.mkv', 'mpeg2.mpg', 'movie-flv.flv', 'dts-51.dts') {
     & $tool probe (Join-Path $PSScriptRoot "media\$file")
     Assert-Success "Decoding $file"
 }
+& $TestProgram '--gtest_also_run_disabled_tests' '--gtest_filter=StoreApp.*' '--gtest_brief=1'
+Assert-Success 'Playing files in a Store app'
 
 & $tool uninstall --all-users
 Assert-Success 'The removal'
 $left = @(
     Get-Item $programFolder, $listEntry -ErrorAction Ignore
+    Get-Item 'HKCU:\Software\Classes\MediaFoundation' -ErrorAction Ignore
     Get-ChildItem 'HKLM:\SOFTWARE\Classes\CLSID', 'HKLM:\SOFTWARE\Classes\WOW6432Node\CLSID' -ErrorAction Ignore |
         Where-Object { $_.GetValue('') -like 'LibreCodecs*' }
 )

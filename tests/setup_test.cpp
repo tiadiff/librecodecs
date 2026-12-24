@@ -51,6 +51,7 @@ TEST(CodecTable, IsUnambiguous)
         EXPECT_EQ(subtypes[0].guid, lc::PreferredSubtype(codec));
         EXPECT_EQ(std::ranges::count_if(subtypes, lc::IsPrivate), 1) << codec.id;
         EXPECT_TRUE(lc::IsPrivate(subtypes.back())) << codec.id;
+        EXPECT_GT(subtypes.back().guid.Data1, 0xffffu) << codec.id << " looks like a format of Direct3D";
         for (const lc::Subtype& subtype : subtypes)
         {
             EXPECT_TRUE(guids[codec.kind].insert(subtype.guid).second)
@@ -228,40 +229,59 @@ TEST_F(RegistrationTest, RespectsOtherPrograms)
     }
 }
 
-TEST_F(RegistrationTest, ApprovesDecodersForTheUser)
+TEST_F(RegistrationTest, SetsUpStoreAppsForTheUser)
 {
-    constexpr wchar_t kPreferred[] = L"Software\\Classes\\MediaFoundation\\Transforms\\Preferred";
+    constexpr wchar_t kDecoders[] = L"Software\\Classes\\MediaFoundation\\Transforms\\Preferred";
+    constexpr wchar_t kSources[] = L"Software\\Classes\\MediaFoundation\\MediaSources\\Preferred";
     constexpr wchar_t kOther[] = L"{11111111-1111-1111-1111-111111111111}";
     const auto nameOf = [](const GUID& guid) {
         wchar_t text[39] = {};
         EXPECT_NE(StringFromGUID2(guid, text, ARRAYSIZE(text)), 0);
         return std::wstring(text);
     };
-    const auto preferred = [&](const GUID& subtype) {
-        return wil::reg::try_get_value_string(HKEY_CURRENT_USER, kPreferred, nameOf(subtype).c_str()).value_or(L"");
+    const auto preferred = [](const wchar_t* list, const std::wstring& name) {
+        return wil::reg::try_get_value_string(HKEY_CURRENT_USER, list, name.c_str()).value_or(L"");
     };
+    const auto decoderFor = [&](const GUID& subtype) { return preferred(kDecoders, nameOf(subtype)); };
     std::vector<lc::Subtype> subtypes;
-    for (const char* codec : {"hevc", "av1", "dts", "aac"})
+    for (const char* codec : {"hevc", "av1", "dts", "aac", "opus"})
     {
         std::ranges::copy(lc::SubtypesOf(*lc::FindCodec(codec)), std::back_inserter(subtypes));
     }
-    const auto approve = [&] { lc::ApproveDecoders(subtypes); };
-    approve();
-    EXPECT_EQ(preferred(MFVideoFormat_HEVC), nameOf(lc::CLSID_VideoDecoder));
-    EXPECT_EQ(preferred(MFVideoFormat_AV1), nameOf(lc::CLSID_VideoDecoder));
-    EXPECT_EQ(preferred(MFAudioFormat_DTS), nameOf(lc::CLSID_AudioDecoder));
-    EXPECT_EQ(preferred(MFAudioFormat_AAC), L"") << "Windows can do this itself";
-    lc::WithdrawDecoders();
+    lc::Approve(lc::Scope::AllUsers, subtypes);
+    EXPECT_EQ(decoderFor(MFVideoFormat_HEVC), nameOf(lc::CLSID_VideoDecoder));
+    EXPECT_EQ(decoderFor(MFVideoFormat_AV1), nameOf(lc::CLSID_VideoDecoder));
+    EXPECT_EQ(decoderFor(MFAudioFormat_DTS), nameOf(lc::CLSID_AudioDecoder));
+    EXPECT_EQ(decoderFor(MFAudioFormat_AAC), L"") << "Windows can do this itself";
+    EXPECT_EQ(decoderFor(MFAudioFormat_Opus), nameOf(lc::CLSID_AudioDecoder)) << "Windows only knows stereo";
+    EXPECT_EQ(preferred(kSources, L".flv"), nameOf(lc::CLSID_ByteStreamHandler));
+    EXPECT_EQ(preferred(kSources, L"video/x-flv"), nameOf(lc::CLSID_ByteStreamHandler));
+    EXPECT_EQ(preferred(kSources, L".mkv"), L"") << "Windows opens this itself";
+    // The decoder of Windows is still approved, in case LibreCodecs is removed by another user.
+    EXPECT_EQ(decoderFor(lc::SubtypesOf(*lc::FindCodec("opus")).back().guid),
+              wil::reg::try_get_value_string(HKEY_LOCAL_MACHINE, kDecoders, nameOf(MFAudioFormat_Opus).c_str())
+                  .value_or(L""));
+    lc::WithdrawApproval();
     EXPECT_LE(Dump(root.get()).size(), 2u) << "only Software and Classes may be left";
 
-    // Another program has decided about AV1 before.
-    wil::reg::set_value_string(HKEY_CURRENT_USER, kPreferred, nameOf(MFVideoFormat_AV1).c_str(), kOther);
-    approve();
-    EXPECT_EQ(preferred(MFVideoFormat_HEVC), nameOf(lc::CLSID_VideoDecoder));
-    EXPECT_EQ(preferred(MFVideoFormat_AV1), kOther);
-    lc::WithdrawDecoders();
-    EXPECT_EQ(preferred(MFVideoFormat_HEVC), L"");
-    EXPECT_EQ(preferred(MFVideoFormat_AV1), kOther);
+    // Store apps cannot load what is registered for one user, so they must keep what Windows has.
+    lc::Approve(lc::Scope::CurrentUser, subtypes);
+    EXPECT_EQ(decoderFor(MFVideoFormat_HEVC), nameOf(lc::CLSID_VideoDecoder));
+    EXPECT_EQ(decoderFor(MFAudioFormat_Opus), L"");
+    EXPECT_EQ(preferred(kSources, L".flv"), L"");
+    lc::WithdrawApproval();
+
+    // Another program has decided about AV1 and Flash before.
+    wil::reg::set_value_string(HKEY_CURRENT_USER, kDecoders, nameOf(MFVideoFormat_AV1).c_str(), kOther);
+    wil::reg::set_value_string(HKEY_CURRENT_USER, kSources, L".flv", kOther);
+    lc::Approve(lc::Scope::AllUsers, subtypes);
+    EXPECT_EQ(decoderFor(MFVideoFormat_HEVC), nameOf(lc::CLSID_VideoDecoder));
+    EXPECT_EQ(decoderFor(MFVideoFormat_AV1), kOther);
+    EXPECT_EQ(preferred(kSources, L".flv"), kOther);
+    lc::WithdrawApproval();
+    EXPECT_EQ(decoderFor(MFVideoFormat_HEVC), L"");
+    EXPECT_EQ(decoderFor(MFVideoFormat_AV1), kOther);
+    EXPECT_EQ(preferred(kSources, L".flv"), kOther);
 }
 
 TEST_F(RegistrationTest, TakesOnlyWhatIsAskedFor)
@@ -274,9 +294,7 @@ TEST_F(RegistrationTest, TakesOnlyWhatIsAskedFor)
     EXPECT_FALSE(contains(MFVideoFormat_HEVC_ES)) << "another name for the same format";
     EXPECT_FALSE(contains(MFVideoFormat_H264));
     // What our own media source delivers can always be decoded.
-    GUID privateH264 = lc::PrivateVideoFormat_Base;
-    privateH264.Data1 = AV_CODEC_ID_H264;
-    EXPECT_TRUE(contains(privateH264));
+    EXPECT_TRUE(contains(lc::SubtypesOf(*lc::FindCodec("h264")).back().guid));
     EXPECT_THROW(lc::Register(lc::Scope::CurrentUser, {.library = L"librecodecs.dll"}), wil::ResultException);
 }
 

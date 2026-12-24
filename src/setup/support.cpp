@@ -127,7 +127,7 @@ std::vector<Subtype> SubtypesWithout(const OtherDecoders& others)
     for (const Codec& codec : Codecs())
     {
         std::ranges::copy_if(SubtypesOf(codec), std::back_inserter(result), [&](const Subtype& subtype) {
-            return codec.isLimitedInWindows || !OtherDecoders::Contain(others.registered, subtype);
+            return codec.rank != Rank::Substitute || !OtherDecoders::Contain(others.registered, subtype);
         });
     }
     return result;

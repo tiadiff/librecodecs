@@ -18,8 +18,11 @@ namespace
 constexpr wchar_t kClassesKey[] = L"Software\\Classes";
 constexpr wchar_t kMediaFoundationKey[] = L"Software\\Classes\\MediaFoundation";
 constexpr wchar_t kTransformsKey[] = L"Software\\Classes\\MediaFoundation\\Transforms";
-// The decoder to prefer for a subtype. Being named here is also what makes a decoder an approved one.
-constexpr wchar_t kPreferredKey[] = L"Software\\Classes\\MediaFoundation\\Transforms\\Preferred";
+constexpr wchar_t kSourcesKey[] = L"Software\\Classes\\MediaFoundation\\MediaSources";
+// The decoder to prefer for a subtype, and the media source for an extension or content type. Being named here is also
+// what makes a component an approved one.
+constexpr wchar_t kPreferredDecodersKey[] = L"Software\\Classes\\MediaFoundation\\Transforms\\Preferred";
+constexpr wchar_t kPreferredSourcesKey[] = L"Software\\Classes\\MediaFoundation\\MediaSources\\Preferred";
 constexpr wchar_t kHandlersKey[] = L"Software\\Microsoft\\Windows Media Foundation\\ByteStreamHandlers";
 constexpr wchar_t kProductKey[] = L"Software\\LibreCodecs";
 
@@ -360,6 +363,66 @@ void UnregisterFileTypes(const View& view)
     }
 }
 
+std::optional<std::wstring> FindText(HKEY key, const std::wstring& name)
+{
+    return key ? wil::reg::try_get_value_string(key, name.c_str()) : std::nullopt;
+}
+
+// Names a component in a list of the user. The choice of another program stays.
+void Prefer(HKEY list, const std::wstring& name, const std::wstring& clsid)
+{
+    if (!FindText(list, name))
+    {
+        wil::reg::set_value_string(list, name.c_str(), clsid.c_str());
+    }
+}
+
+// A second name for the decoder of Windows, which nobody asks for. The list of the user replaces the one of Windows
+// name by name: where it says that ours comes first, the other one is not approved any more, and Store apps would have
+// none after somebody else has removed LibreCodecs.
+std::wstring SpareName(const Codec& codec)
+{
+    return ToText(SubtypesOf(codec).back().guid, true);
+}
+
+void PreferDecoders(const View& view, const View& windows, Scope scope, const std::vector<Subtype>& subtypes)
+{
+    const wil::unique_hkey list = view.Create(kPreferredDecodersKey);
+    const wil::unique_hkey listOfWindows = windows.Open(kPreferredDecodersKey);
+    for (const Subtype& subtype : subtypes)
+    {
+        const Codec& codec = *subtype.codec;
+        const bool comesFirst = codec.rank == Rank::First && scope == Scope::AllUsers;
+        if (IsPrivate(subtype) || (codec.rank != Rank::Substitute && !comesFirst))
+        {
+            continue; // nobody else asks for it, or the decoder of Windows stays the first choice
+        }
+        const std::wstring name = ToText(subtype.guid, true);
+        Prefer(list.get(), name,
+               ToText(codec.kind == MediaKind::Video ? CLSID_VideoDecoder : CLSID_AudioDecoder, true));
+        if (const auto displaced = FindText(listOfWindows.get(), name); displaced && comesFirst)
+        {
+            Prefer(list.get(), SpareName(codec), *displaced);
+        }
+    }
+}
+
+void PreferSources(const View& view, const View& windows)
+{
+    const wil::unique_hkey list = view.Create(kPreferredSourcesKey);
+    const wil::unique_hkey listOfWindows = windows.Open(kPreferredSourcesKey);
+    for (const Container& container : Containers())
+    {
+        for (const wchar_t* name : {container.extension, container.mimeType})
+        {
+            if (!FindText(listOfWindows.get(), name)) // otherwise Windows opens it itself
+            {
+                Prefer(list.get(), name, ToText(CLSID_ByteStreamHandler, true));
+            }
+        }
+    }
+}
+
 } // namespace
 
 std::vector<GUID> InputSubtypes(MediaKind kind, const std::vector<Subtype>& subtypes)
@@ -485,41 +548,43 @@ std::optional<std::filesystem::path> RegisteredLibrary(Scope scope)
     return path ? std::optional<std::filesystem::path>(*path) : std::nullopt;
 }
 
-void ApproveDecoders(const std::vector<Subtype>& subtypes)
+void Approve(Scope scope, const std::vector<Subtype>& subtypes)
 {
-    WithdrawDecoders();
+    WithdrawApproval();
+    const View windows(Scope::AllUsers, KEY_WOW64_64KEY);
     for (const View& view : ViewsOf(Scope::CurrentUser))
     {
-        const wil::unique_hkey key = view.Create(kPreferredKey);
-        for (const Subtype& subtype : subtypes)
+        PreferDecoders(view, windows, scope, subtypes);
+        if (scope == Scope::AllUsers)
         {
-            if (subtype.codec->isLimitedInWindows || IsPrivate(subtype))
-            {
-                continue; // the decoder of Windows stays the first choice, or nobody else asks for it
-            }
-            const std::wstring name = ToText(subtype.guid, true);
-            if (!wil::reg::try_get_value_string(key.get(), name.c_str())) // the choice of another program stays
-            {
-                const bool isVideo = subtype.codec->kind == MediaKind::Video;
-                const std::wstring decoder = ToText(isVideo ? CLSID_VideoDecoder : CLSID_AudioDecoder, true);
-                wil::reg::set_value_string(key.get(), name.c_str(), decoder.c_str());
-            }
+            PreferSources(view, windows);
         }
     }
 }
 
-void WithdrawDecoders()
+void WithdrawApproval()
 {
+    std::vector<std::wstring> ours; // what we have written: a value, or the name of one
+    for (const GUID& clsid : {CLSID_VideoDecoder, CLSID_AudioDecoder, CLSID_ByteStreamHandler})
+    {
+        ours.push_back(ToText(clsid, true));
+    }
+    std::ranges::transform(Codecs(), std::back_inserter(ours), SpareName);
+    const auto isOurs = [&](const std::wstring& text) { return std::ranges::find(ours, text) != ours.end(); };
     for (const View& view : ViewsOf(Scope::CurrentUser))
     {
-        for (const auto& [subtype, clsid] : ValuesOf(view, kPreferredKey))
+        for (const wchar_t* list : {kPreferredDecodersKey, kPreferredSourcesKey})
         {
-            if (clsid == ToText(CLSID_VideoDecoder, true) || clsid == ToText(CLSID_AudioDecoder, true))
+            for (const auto& [name, clsid] : ValuesOf(view, list))
             {
-                RegDeleteValueW(view.Open(kPreferredKey, KEY_READ | KEY_WRITE).get(), subtype.c_str());
+                if (isOurs(name) || isOurs(clsid))
+                {
+                    RegDeleteValueW(view.Open(list, KEY_READ | KEY_WRITE).get(), name.c_str());
+                }
             }
+            view.DeleteIfEmpty(list);
         }
-        view.DeleteIfEmpty(kPreferredKey);
+        view.DeleteIfEmpty(kSourcesKey);
         DeleteTransformsIfEmpty(view);
     }
 }

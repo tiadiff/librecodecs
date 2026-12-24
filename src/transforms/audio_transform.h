@@ -10,9 +10,8 @@ namespace lc
 
 class AudioTransform final : public Microsoft::WRL::RuntimeClass<TransformFlags, DecoderTransform>
 {
-InspectableClass(L"LibreCodecs.AudioDecoder", BaseTrust)
-
-    public : AudioTransform();
+public:
+    AudioTransform();
 
 protected:
     void BeginStream(IMFMediaType* type) override;

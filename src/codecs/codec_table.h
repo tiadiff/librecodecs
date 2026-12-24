@@ -20,6 +20,14 @@ enum class Framing : uint8_t
     Stream, // samples are arbitrary pieces of an elementary stream, which has to be parsed
 };
 
+// The place of our decoder when Windows has one for the format too.
+enum class Rank : uint8_t
+{
+    Substitute, // not needed: the one of Windows takes every stream
+    Reserve,    // behind it, for the streams it refuses
+    First,      // before it: it refuses too many, and not every program asks for another decoder then
+};
+
 struct Codec
 {
     const char* id;          // stable name, used on the command line and in the registry
@@ -27,9 +35,7 @@ struct Codec
     MediaKind kind;
     AVCodecID avCodecId;
     bool canBeInterlaced;
-    // Windows decodes the format, but not every stream: its Opus decoder knows no surround sound, for
-    // example. Ours is then added behind the one of Windows.
-    bool isLimitedInWindows;
+    Rank rank;
 };
 
 struct Subtype

@@ -135,16 +135,13 @@ target_link_libraries(lc_core
     PRIVATE dxguid
     PUBLIC FFmpeg::decoders
     PRIVATE d3d11 dxgi mf mfplat mfuuid strmiids propsys shell32 shlwapi windowscodecs gdi32 advapi32 ole32 oleaut32
-            runtimeobject
 )
 
 add_library(librecodecs SHARED
-    src/dll/decoder_service.cpp
-    src/dll/decoder_service.h
     src/dll/exports.cpp
     src/dll/librecodecs.def
 )
-target_link_libraries(librecodecs PRIVATE lc_core)
+target_link_libraries(librecodecs PRIVATE lc_core runtimeobject) # the class factories of WRL need it
 target_link_options(librecodecs PRIVATE /CETCOMPAT)
 lc_add_version_info(librecodecs librecodecs.dll VFT_DLL "LibreCodecs media decoders")
 
@@ -156,13 +153,12 @@ add_executable(lcctl
     tools/lcctl/lcctl.rc
     tools/lcctl/main.cpp
     tools/lcctl/probe.cpp
-    tools/lcctl/resource.h
     tools/lcctl/status.cpp
     tools/lcctl/store_apps.cpp
     tools/lcctl/store_apps.h
 )
 target_precompile_headers(lcctl PRIVATE src/pch.h)
-target_link_libraries(lcctl PRIVATE lc_core mfreadwrite)
+target_link_libraries(lcctl PRIVATE lc_core mfreadwrite runtimeobject)
 target_link_options(lcctl PRIVATE /CETCOMPAT)
 lc_add_version_info(lcctl lcctl.exe VFT_APP "LibreCodecs control tool")
 

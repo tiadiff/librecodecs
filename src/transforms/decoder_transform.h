@@ -4,24 +4,15 @@
 //
 // A decoder works as soon as it gets a sample and queues what comes out. That keeps the contract simple:
 // input is accepted exactly when no output is waiting, so a caller is never told both to wait and to go on.
-//
-// The transforms are Windows Runtime objects too, because the media pipeline of Store apps wants a
-// "media extension".
-
-#include <windows.media.h>
 
 namespace lc
 {
 
-using TransformFlags = Microsoft::WRL::RuntimeClassFlags<Microsoft::WRL::WinRtClassicComMix>;
+using TransformFlags = Microsoft::WRL::RuntimeClassFlags<Microsoft::WRL::ClassicCom>;
 
-class DecoderTransform : public Microsoft::WRL::Implements<TransformFlags, ABI::Windows::Media::IMediaExtension,
-                                                           IMFTransform, Microsoft::WRL::FtmBase>
+class DecoderTransform : public Microsoft::WRL::Implements<TransformFlags, IMFTransform, Microsoft::WRL::FtmBase>
 {
 public:
-    // IMediaExtension
-    IFACEMETHODIMP SetProperties(ABI::Windows::Foundation::Collections::IPropertySet* configuration) override;
-
     // IMFTransform
     IFACEMETHODIMP GetStreamLimits(DWORD* inputMinimum, DWORD* inputMaximum, DWORD* outputMinimum,
                                    DWORD* outputMaximum) override;

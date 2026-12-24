@@ -22,7 +22,7 @@ std::optional<DecoderInfo> FindActiveDecoder(const Codec& codec);
 // decoder, that is still asked first, and ours takes over when it is gone.
 std::vector<Subtype> SubtypesToAdd();
 
-// The ones among them that nobody else decodes for the current user.
+// The ones among them that the current user has no decoder from the Store for.
 std::vector<Subtype> SubtypesToApprove();
 
 struct GpuSupport

@@ -28,8 +28,8 @@ constexpr wchar_t kTool[] = L"lcctl.exe";
 constexpr const wchar_t* kProgramFiles[] = {
     kLibrary, kTool, L"x86\\librecodecs.dll", L"LICENSE.txt", L"THIRD-PARTY-NOTICES.txt",
 };
-// What InstallPackage() adds.
-constexpr const wchar_t* kGeneratedFiles[] = {
+// What version 0.1.0 has added for Store apps.
+constexpr const wchar_t* kOldFiles[] = {
     L"AppxManifest.xml",
     L"Assets\\Logo.png",
     L"microsoft.system.package.metadata",
@@ -91,18 +91,23 @@ void DeleteFolderIfEmpty(const fs::path& folder)
     fs::remove(folder, error); // refuses to delete anything else
 }
 
+void DeleteOldFiles(const fs::path& folder)
+{
+    for (const wchar_t* file : kOldFiles)
+    {
+        DeleteOrMoveAway(folder / file);
+    }
+    DeleteFolderIfEmpty(folder / L"Assets");
+}
+
 void DeleteProgram(const fs::path& folder)
 {
-    for (const auto& files :
-         {std::span<const wchar_t* const>(kProgramFiles), std::span<const wchar_t* const>(kGeneratedFiles)})
+    for (const wchar_t* file : kProgramFiles)
     {
-        for (const wchar_t* file : files)
-        {
-            DeleteOrMoveAway(folder / file);
-        }
+        DeleteOrMoveAway(folder / file);
     }
+    DeleteOldFiles(folder);
     DeleteFolderIfEmpty(folder / L"x86");
-    DeleteFolderIfEmpty(folder / L"Assets");
     DeleteFolderIfEmpty(folder);
 }
 
@@ -185,40 +190,21 @@ int RunElevated(const std::wstring& arguments)
     return static_cast<int>(exitCode);
 }
 
-void ReportStoreApps(HRESULT result)
-{
-    if (SUCCEEDED(result))
-    {
-        wprintf(L"Store apps, like the media player of Windows 11, can use the decoders too.\n");
-    }
-    else if (result == HRESULT_FROM_WIN32(ERROR_INSTALL_POLICY_FAILURE))
-    {
-        wprintf(L"\nStore apps, like the media player of Windows 11, cannot use the decoders yet: that needs the\n"
-                L"developer mode of Windows. Turn it on in the settings under System > Advanced (on older\n"
-                L"versions: For developers) and install LibreCodecs again.\n");
-    }
-    else
-    {
-        wprintf(L"\nStore apps, like the media player of Windows 11, cannot use the decoders: Windows has refused\n"
-                L"the package with the error 0x%08lX.\n",
-                result);
-    }
-}
-
 // The part that needs the rights for the scope.
 void InstallProgram(Scope scope, const fs::path& source, const fs::path& folder)
 {
     if (folder != source)
     {
         CopyProgram(source, folder);
+        DeleteOldFiles(folder);
     }
+    AllowSandboxedProcesses(folder);
     lc::Registration registration{.library = folder / kLibrary, .subtypes = lc::SubtypesToAdd()};
     if (fs::exists(folder / L"x86" / kLibrary))
     {
         registration.library32 = folder / L"x86" / kLibrary;
     }
     lc::Register(scope, registration);
-    CreatePackage(folder, registration.subtypes);
     ListAsInstalledApp(scope, folder);
 }
 
@@ -234,18 +220,27 @@ void UninstallProgram(Scope scope)
     }
 }
 
-// What Windows keeps for every user separately, even if the decoders are there for all of them.
-void SetUpForUser(const fs::path& folder)
+// What Windows keeps for every user separately, even if LibreCodecs is there for all of them.
+void SetUpForUser(Scope scope)
 {
-    lc::ApproveDecoders(lc::SubtypesToApprove());
-    ReportStoreApps(InstallPackage(folder));
+    lc::Approve(scope, lc::SubtypesToApprove());
+    if (scope == Scope::AllUsers)
+    {
+        wprintf(L"Store apps, like the media player of Windows 11, can use it too. For them and for HEIC\n"
+                L"pictures, every other user has to run \"lcctl install\" once.\n");
+    }
+    else
+    {
+        wprintf(L"Store apps, like the media player of Windows 11, cannot use it. They need an installation for\n"
+                L"all users: lcctl install --all-users\n");
+    }
     wprintf(L"\nPrograms that are already running notice it after a restart.\n");
 }
 
 void CleanUpForUser()
 {
-    lc::WithdrawDecoders();
-    RemovePackage();
+    lc::WithdrawApproval();
+    RemoveOldPackage();
 }
 
 } // namespace
@@ -261,10 +256,11 @@ int Install(Arguments arguments)
         throw UsageError{L"--in-place only works for the current user"};
     }
 
+    RemoveOldPackage();
     if (const auto library = lc::RegisteredLibrary(Scope::AllUsers); library && scope == Scope::CurrentUser)
     {
         wprintf(L"LibreCodecs is already installed for all users in %ls\n", library->parent_path().c_str());
-        SetUpForUser(library->parent_path());
+        SetUpForUser(Scope::AllUsers);
         return 0;
     }
 
@@ -292,7 +288,7 @@ int Install(Arguments arguments)
         UninstallProgram(Scope::CurrentUser); // one is enough
     }
     wprintf(L"LibreCodecs is installed for %ls in %ls\n", Describe(scope), folder.c_str());
-    SetUpForUser(folder);
+    SetUpForUser(scope);
     return 0;
 }
 

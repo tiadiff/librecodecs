@@ -4,7 +4,6 @@
 
 #include "common/guids.h"
 #include "common/log.h"
-#include "dll/decoder_service.h"
 #include "image/image_decoder.h"
 #include "image/thumbnail_provider.h"
 #include "source/byte_stream_handler.h"
@@ -106,20 +105,7 @@ STDAPI DllGetClassObject(REFCLSID clsid, REFIID iid, void** object)
     return CLASS_E_CLASSNOTAVAILABLE;
 }
 
-STDAPI DllGetActivationFactory(HSTRING classId, IActivationFactory** factory)
-{
-    RETURN_HR_IF_NULL(E_POINTER, factory);
-    *factory = nullptr;
-    InProcModule::GetModule();
-    if (std::wstring_view(WindowsGetStringRawBuffer(classId, nullptr)) == lc::kDecoderServiceClass)
-    {
-        return lc::CreateDecoderServiceFactory(factory);
-    }
-    return CLASS_E_CLASSNOTAVAILABLE;
-}
-
 STDAPI DllCanUnloadNow()
 {
-    // C++/WinRT counts the objects of the app service, WRL all others.
-    return InProcModule::GetModule().GetObjectCount() == 0 && lc::DecoderServiceCanUnload() ? S_OK : S_FALSE;
+    return InProcModule::GetModule().GetObjectCount() == 0 ? S_OK : S_FALSE;
 }

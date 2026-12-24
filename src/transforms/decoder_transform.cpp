@@ -73,11 +73,6 @@ void DecoderTransform::SetDeviceManager(IUnknown*)
     THROW_HR(E_NOTIMPL);
 }
 
-IFACEMETHODIMP DecoderTransform::SetProperties(ABI::Windows::Foundation::Collections::IPropertySet*)
-{
-    return S_OK; // there is nothing to configure
-}
-
 IFACEMETHODIMP DecoderTransform::GetStreamLimits(DWORD* inputMinimum, DWORD* inputMaximum, DWORD* outputMinimum,
                                                  DWORD* outputMaximum)
 {

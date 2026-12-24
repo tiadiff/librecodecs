@@ -190,10 +190,12 @@ const std::vector<Row>& Rows()
 
         // --- General purpose audio -------------------------------------------------------------------
         {.codec = {"vorbis", "Vorbis", Audio, AV_CODEC_ID_VORBIS}, .guids = {MFAudioFormat_Vorbis}},
-        {.codec = {"opus", "Opus", Audio, AV_CODEC_ID_OPUS, false, true}, .waveTags = {WAVE_FORMAT_OPUS}},
-        {.codec = {"flac", "FLAC", Audio, AV_CODEC_ID_FLAC, false, true}, .mp4 = "fLaC", .waveTags = {WAVE_FORMAT_FLAC}},
+        // The decoder of Windows knows mono and stereo.
+        {.codec = {"opus", "Opus", Audio, AV_CODEC_ID_OPUS, false, Rank::First}, .waveTags = {WAVE_FORMAT_OPUS}},
+        {.codec = {"flac", "FLAC", Audio, AV_CODEC_ID_FLAC, false, Rank::Reserve},
+         .mp4 = "fLaC", .waveTags = {WAVE_FORMAT_FLAC}},
         {.codec = {"alac", "Apple Lossless", Audio, AV_CODEC_ID_ALAC}, .mp4 = "alac", .waveTags = {WAVE_FORMAT_ALAC}},
-        {.codec = {"aac", "AAC", Audio, AV_CODEC_ID_AAC, false, true},
+        {.codec = {"aac", "AAC", Audio, AV_CODEC_ID_AAC, false, Rank::Reserve},
          .waveTags = {WAVE_FORMAT_MPEG_HEAAC, WAVE_FORMAT_RAW_AAC1}},
         {.codec = {"aac_latm", "AAC LATM", Audio, AV_CODEC_ID_AAC_LATM},
          .framing = Framing::Stream,
@@ -285,6 +287,11 @@ GUID WithData1(GUID base, uint32_t data1) noexcept
     return base;
 }
 
+const GUID& PrivateBase(MediaKind kind) noexcept
+{
+    return kind == Video ? PrivateVideoFormat_Base : PrivateAudioFormat_Base;
+}
+
 uint32_t LittleEndianCode(std::string_view code) noexcept
 {
     return MKTAG(code[0], code[1], code[2], code[3]);
@@ -344,8 +351,8 @@ struct Table
                 add(WithData1(MFAudioFormat_Base, WAVE_FORMAT_MPEG_ADTS_AAC), Framing::Stream);
             }
 
-            const GUID& privateBase = codec->kind == Video ? PrivateVideoFormat_Base : PrivateAudioFormat_Base;
-            add(WithData1(privateBase, static_cast<uint32_t>(codec->avCodecId)), Framing::Units);
+            const GUID& privateBase = PrivateBase(codec->kind);
+            add(WithData1(privateBase, privateBase.Data1 + static_cast<uint32_t>(codec->avCodecId)), Framing::Units);
         }
     }
 };
@@ -404,8 +411,7 @@ std::vector<Subtype> SubtypesOf(const Codec& codec)
 
 bool IsPrivate(const Subtype& subtype) noexcept
 {
-    const GUID& base = subtype.codec->kind == Video ? PrivateVideoFormat_Base : PrivateAudioFormat_Base;
-    return WithData1(base, subtype.guid.Data1) == subtype.guid;
+    return WithData1(PrivateBase(subtype.codec->kind), subtype.guid.Data1) == subtype.guid;
 }
 
 GUID PreferredSubtype(const Codec& codec) noexcept

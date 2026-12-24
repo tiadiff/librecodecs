@@ -29,8 +29,9 @@ inline constexpr GUID CLSID_ThumbnailProvider = {0xbc2ada92, 0xe683, 0x4e61, 0xa
 // {EC7A9F4E-1A2D-41AD-871D-4CD97F73CA22}
 inline constexpr GUID VENDOR_LibreCodecs = {0xec7a9f4e, 0x1a2d, 0x41ad, 0x87, 0x1d, 0x4c, 0xd9, 0x7f, 0x73, 0xca, 0x22};
 
-// Subtypes for codecs that have no official one. Data1 is the AVCodecID. Only the media source of
-// LibreCodecs produces them and only its decoders accept them.
+// Subtypes for codecs that have no official one: the AVCodecID is added to Data1. Only the media source of
+// LibreCodecs produces them and only its decoders accept them. Data1 must not be the AVCodecID alone: Windows often
+// looks at this part only, and would take Sorenson Spark (21) for uncompressed pictures (D3DFMT_A8R8G8B8).
 // {5B87B5AC-DAB8-43ED-8DD2-836752AA3E65}
 inline constexpr GUID PrivateVideoFormat_Base = {0x5b87b5ac, 0xdab8, 0x43ed, 0x8d, 0xd2, 0x83, 0x67, 0x52, 0xaa, 0x3e, 0x65};
 // {B4051E43-278E-45D8-83C3-A74E2FE54395}

@@ -44,7 +44,10 @@ void ShowInstallation()
         wprintf(L"LibreCodecs is not installed.\n");
         return;
     }
-    wprintf(L"%-20ls %ls\n", L"Store apps", IsPackageInstalled() ? L"supported" : L"not supported");
+    wprintf(L"%-20ls %ls\n", L"Store apps",
+            !machine                  ? L"need an installation for all users"
+            : AreStoreAppsSupported() ? L"supported"
+                                      : L"not set up for you yet, run lcctl install");
     wprintf(L"%-20ls %ls\n", L"HEIC and AVIF",
             HeifExtensionBlocksPictures() ? L"blocked by the HEIF Image Extensions of Microsoft" : L"supported");
 }
