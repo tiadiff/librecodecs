@@ -56,6 +56,7 @@ constexpr PlayerCase kPlayerCases[] = {
     {"movie-flv.flv", true, true, true},   {"movie-av1-opus.webm", true, true, true},
     {"theora.ogv", true, false, true},     {"rv20.rm", true, false, true},
     {"opus.ogg", false, true, true},       {"wavpack.wv", false, true, true},
+    {"msrle-palettes.avi", true, false},   {"alac.m4a", false, true},
 };
 
 INSTANTIATE_TEST_SUITE_P(Media, PlayerFile, ::testing::ValuesIn(kPlayerCases), [](const auto& info) {

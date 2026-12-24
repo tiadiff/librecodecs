@@ -169,6 +169,36 @@ wil::com_ptr<IMFMediaType> CreateVideoType(AVFormatContext& context, AVStream& s
     return type;
 }
 
+// The sampling rate in an AudioSpecificConfig, the header of AAC. 0 when there is none.
+int SamplingRateOf(std::span<const uint8_t> configuration) noexcept
+{
+    constexpr int kRates[] = {96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350};
+    uint64_t bits = 0;
+    for (size_t i = 0; i < sizeof(bits); ++i)
+    {
+        bits = bits << 8 | (i < configuration.size() ? configuration[i] : 0);
+    }
+    const auto take = [&](int count) {
+        const uint64_t value = bits >> (64 - count);
+        bits <<= count;
+        return static_cast<int>(value);
+    };
+    if (take(5) == 31) // the kind of AAC
+    {
+        take(6);
+    }
+    const int index = take(4);
+    return index == 15 ? take(24) : index < static_cast<int>(std::size(kRates)) ? kRates[index] : 0;
+}
+
+// The decoder of Windows takes everything that is called AAC, but it only knows these.
+bool IsCommonAac(const AVCodecParameters& parameters) noexcept
+{
+    constexpr int kProfiles[] = {AV_PROFILE_UNKNOWN, AV_PROFILE_AAC_LOW, AV_PROFILE_AAC_HE, AV_PROFILE_AAC_HE_V2};
+    return std::ranges::find(kProfiles, parameters.profile) != std::end(kProfiles) &&
+           parameters.ch_layout.nb_channels <= 6 && parameters.sample_rate <= 48000;
+}
+
 struct AudioDescription
 {
     GUID subtype = GUID_NULL;
@@ -201,6 +231,11 @@ AudioDescription DescribeAudio(const AVCodecParameters& parameters)
 
     case AV_CODEC_ID_AAC:
     {
+        if (!IsCommonAac(parameters))
+        {
+            description.subtype = SubtypesOf(*FindCodec(parameters.codec_id)).back().guid;
+            break;
+        }
         // HEAACWAVEINFO without its WAVEFORMATEX, followed by the AudioSpecificConfig. Streams without a
         // configuration carry ADTS headers.
         HEAACWAVEINFO info{};
@@ -335,6 +370,14 @@ BitstreamFilterPtr CreateBitstreamFilter(const AVStream& stream)
 
 wil::com_ptr<IMFMediaType> CreateStreamType(AVFormatContext& context, AVStream& stream, const AVBSFContext* filter)
 {
+    if (stream.codecpar->codec_id == AV_CODEC_ID_AAC && stream.codecpar->profile == AV_PROFILE_UNKNOWN)
+    {
+        // FFmpeg has not looked at the stream. In FLV files with surround sound, 44100 Hz are only its guess.
+        if (const int rate = SamplingRateOf(ExtradataOf(*stream.codecpar)))
+        {
+            stream.codecpar->sample_rate = rate;
+        }
+    }
     const AVCodecParameters& parameters = filter ? *filter->par_out : *stream.codecpar;
     return parameters.codec_type == AVMEDIA_TYPE_VIDEO ? CreateVideoType(context, stream, parameters, filter != nullptr)
                                                        : CreateAudioType(parameters);

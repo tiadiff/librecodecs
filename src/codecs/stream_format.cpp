@@ -89,9 +89,14 @@ void ReadColors(IMFMediaType* type, std::span<const uint8_t> sampleEntry, Stream
         constexpr GUID kAviBitCount = {0xc496f370, 0x2f8b, 0x4f51, 0xae, 0x46, 0x9c, 0xfc, 0x1b, 0xc8, 0x2a, 0x47};
         format.bitsPerCodedSample = static_cast<int>(MFGetAttributeUINT32(type, kAviBitCount, 0));
     }
-    if (format.palette.empty() && format.bitsPerCodedSample <= 8)
+    if (format.palette.empty() && format.bitsPerCodedSample > 0 && format.bitsPerCodedSample <= 8)
     {
+        // The AVI source uses the first one for uncompressed video, and the second for everything else.
         format.palette = ReadAviPalette(ReadBlob(type, MF_MT_PALETTE));
+        if (format.palette.empty())
+        {
+            format.palette = ReadAviPalette(ReadBlob(type, MF_MT_USER_DATA));
+        }
     }
     const auto pixelFormat = ReadBlob(type, MT_PIXEL_FORMAT);
     format.pixelFormat = av_get_pix_fmt(std::string(pixelFormat.begin(), pixelFormat.end()).c_str());
@@ -112,6 +117,12 @@ std::vector<uint8_t> ReadAudioExtradata(IMFMediaType* type, const Codec& codec, 
         // HEAACWAVEINFO has 12 bytes after the WAVEFORMATEX part; the AudioSpecificConfig follows them.
         constexpr size_t kHeaderSize = 12;
         userData.erase(userData.begin(), userData.begin() + std::min(kHeaderSize, userData.size()));
+    }
+    if (codec.avCodecId == AV_CODEC_ID_ALAC && userData.size() == 24)
+    {
+        // The sources of Windows deliver what is in the box of the MP4 file, but FFmpeg wants the whole box.
+        constexpr uint8_t kBoxHeader[] = {0, 0, 0, 36, 'a', 'l', 'a', 'c', 0, 0, 0, 0};
+        userData.insert(userData.begin(), std::begin(kBoxHeader), std::end(kBoxHeader));
     }
     return userData;
 }

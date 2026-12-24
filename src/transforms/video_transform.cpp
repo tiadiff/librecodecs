@@ -54,6 +54,21 @@ AVPixelFormat LayoutOf(const AVFrame& frame) noexcept
     return static_cast<AVPixelFormat>(frame.format);
 }
 
+bool DifferOnlyInPalette(IMFMediaType* first, IMFMediaType* second)
+{
+    const auto withoutPalette = [](IMFMediaType* type) {
+        wil::com_ptr<IMFAttributes> attributes;
+        THROW_IF_FAILED(MFCreateAttributes(&attributes, 16));
+        THROW_IF_FAILED(type->CopyAllItems(attributes.get()));
+        THROW_IF_FAILED(attributes->DeleteItem(MF_MT_PALETTE));
+        THROW_IF_FAILED(attributes->DeleteItem(MF_MT_USER_DATA));
+        return attributes;
+    };
+    BOOL same = FALSE;
+    THROW_IF_FAILED(withoutPalette(first)->Compare(withoutPalette(second).get(), MF_ATTRIBUTES_MATCH_ALL_ITEMS, &same));
+    return same != FALSE;
+}
+
 bool SameSubtypes(const std::vector<OutputFormat>& first, const std::vector<OutputFormat>& second) noexcept
 {
     return std::ranges::equal(first, second, {}, &OutputFormat::subtype, &OutputFormat::subtype);
@@ -140,6 +155,19 @@ void VideoTransform::BeginStream(IMFMediaType* type)
     {
         m_announced.pixelFormat = IsHdr(m_announced.color) ? AV_PIX_FMT_YUV420P10LE : AV_PIX_FMT_YUV420P;
     }
+}
+
+bool VideoTransform::ContinueStream(IMFMediaType* before, IMFMediaType* now)
+{
+    // The AVI source delivers a new type when the colours change, between two pictures that belong together.
+    StreamFormat stream = ReadStreamFormat(now);
+    if (m_stream.palette.empty() || stream.palette.empty() || !DifferOnlyInPalette(before, now))
+    {
+        return false;
+    }
+    m_stream = std::move(stream);
+    m_decoder->SetPalette(m_stream.palette);
+    return true;
 }
 
 void VideoTransform::EndStream()

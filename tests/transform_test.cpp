@@ -211,6 +211,92 @@ TEST(VideoTransform, AnnouncesNewPictureSizes)
     EXPECT_EQ(Contents(runner.samples.back().get()).size(), 192u * 108 * 3 / 2);
 }
 
+// The player of Windows gives a decoder new types in the middle of a stream without asking for an output type again.
+TEST(VideoTransform, TakesNewInputTypesOnTheWay)
+{
+    const auto smallType = MakeType(MFMediaType_Video, MFVideoFormat_HEVC_ES);
+    ASSERT_HRESULT_SUCCEEDED(MFSetAttributeSize(smallType.get(), MF_MT_FRAME_SIZE, 192, 108));
+    const auto smallStream = MakeSample(ReadFile(MediaPath("hevc-small.hevc")));
+    const auto subtypeOf = [](IMFTransform* transform) {
+        wil::com_ptr<IMFMediaType> type;
+        GUID subtype{};
+        return SUCCEEDED(transform->GetOutputCurrentType(0, &type)) ? (type->GetGUID(MF_MT_SUBTYPE, &subtype), subtype)
+                                                                    : GUID_NULL;
+    };
+    TransformRunner runner(CreateVideoDecoder(), HevcStream().type.get(), MFVideoFormat_YV12);
+    const auto sendStream = [&] {
+        for (const auto& sample : HevcStream().samples)
+        {
+            runner.Send(sample.get());
+        }
+        runner.Drain();
+    };
+    sendStream();
+    ASSERT_EQ(runner.samples.size(), 30u);
+
+    // The pictures stay as they were, so nobody has to do anything.
+    ASSERT_HRESULT_SUCCEEDED(runner.Transform()->SetInputType(0, HevcStream().type.get(), 0));
+    EXPECT_EQ(subtypeOf(runner.Transform()), MFVideoFormat_YV12);
+    sendStream();
+    ASSERT_EQ(runner.samples.size(), 60u);
+    EXPECT_EQ(runner.formatChanges, 0);
+    EXPECT_EQ(Contents(runner.samples[59].get()), Contents(runner.samples[29].get()));
+
+    // Now they get smaller.
+    ASSERT_HRESULT_SUCCEEDED(runner.Transform()->SetInputType(0, smallType.get(), 0));
+    EXPECT_EQ(subtypeOf(runner.Transform()), GUID_NULL);
+    runner.Send(smallStream.get());
+    runner.Drain();
+    ASSERT_EQ(runner.samples.size(), 70u);
+    EXPECT_GE(runner.formatChanges, 1);
+    EXPECT_EQ(Contents(runner.samples.back().get()).size(), 192u * 108 * 3 / 2);
+}
+
+TEST(VideoTransform, GoesOnWithNewColors)
+{
+    // The pictures of this file are built upon each other, and the type tells the 256 colours.
+    const CompressedStream stream = ReadCompressed(OpenReader(MediaPath("msrle.avi")).get(), kFirstVideo);
+    UINT32 size = 0;
+    ASSERT_HRESULT_SUCCEEDED(stream.type->GetBlobSize(MF_MT_USER_DATA, &size));
+    std::vector<uint8_t> palette(size);
+    ASSERT_HRESULT_SUCCEEDED(stream.type->GetBlob(MF_MT_USER_DATA, palette.data(), size, nullptr));
+    std::ranges::transform(palette, palette.begin(), [](uint8_t value) { return static_cast<uint8_t>(~value); });
+    const auto inverted = MakeType(MFMediaType_Video, MFVideoFormat_RGB32);
+    ASSERT_HRESULT_SUCCEEDED(stream.type->CopyAllItems(inverted.get()));
+    ASSERT_HRESULT_SUCCEEDED(inverted->SetBlob(MF_MT_USER_DATA, palette.data(), size));
+
+    TransformRunner original(CreateVideoDecoder(), stream.type.get(), MFVideoFormat_RGB32);
+    TransformRunner changed(CreateVideoDecoder(), stream.type.get(), MFVideoFormat_RGB32);
+    for (size_t i = 0; i < stream.samples.size(); ++i)
+    {
+        if (i == 2)
+        {
+            ASSERT_HRESULT_SUCCEEDED(changed.Transform()->SetInputType(0, inverted.get(), 0));
+        }
+        original.Send(stream.samples[i].get());
+        changed.Send(stream.samples[i].get());
+    }
+    original.Drain();
+    changed.Drain();
+    ASSERT_EQ(original.samples.size(), stream.samples.size());
+    ASSERT_EQ(changed.samples.size(), stream.samples.size());
+    EXPECT_EQ(changed.formatChanges, 0);
+    for (size_t i = 0; i < stream.samples.size(); ++i)
+    {
+        const std::vector<uint8_t> expected = Contents(original.samples[i].get());
+        const std::vector<uint8_t> actual = Contents(changed.samples[i].get());
+        ASSERT_EQ(actual.size(), expected.size());
+        size_t wrong = 0;
+        for (size_t position = 0; position < expected.size(); ++position)
+        {
+            const bool isColor = position % 4 != 3;
+            const int value = i >= 2 ? 255 - expected[position] : expected[position];
+            wrong += isColor && actual[position] != value;
+        }
+        EXPECT_EQ(wrong, 0u) << "picture " << i;
+    }
+}
+
 TEST(VideoTransform, SkipsDamagedFrames)
 {
     TransformRunner runner(CreateVideoDecoder(), HevcStream().type.get(), MFVideoFormat_NV12);

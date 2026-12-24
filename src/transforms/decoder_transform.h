@@ -44,6 +44,8 @@ protected:
 
     // Prepares for a new stream. Throws MF_E_INVALIDMEDIATYPE when it cannot be decoded.
     virtual void BeginStream(IMFMediaType* type) = 0;
+    // Goes on with the same stream after its type has changed. False when it has to begin anew.
+    virtual bool ContinueStream(IMFMediaType* before, IMFMediaType* now);
     virtual void EndStream() = 0;
 
     // The types the current stream can be delivered in, the best one first.
@@ -77,6 +79,7 @@ protected:
 private:
     wil::com_ptr<IMFMediaType> m_inputType;
     wil::com_ptr<IMFMediaType> m_outputType;
+    bool m_outputTypeExpired = false; // the caller does not know yet that a new input type has made it invalid
     wil::com_ptr<IMFAttributes> m_attributes;
     wil::com_ptr<IMFAttributes> m_outputStreamAttributes;
 };

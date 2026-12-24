@@ -19,6 +19,7 @@ namespace
 
 constexpr LONGLONG kSecond = 10'000'000;
 constexpr auto kFirstVideo = static_cast<DWORD>(MF_SOURCE_READER_FIRST_VIDEO_STREAM);
+constexpr auto kFirstAudio = static_cast<DWORD>(MF_SOURCE_READER_FIRST_AUDIO_STREAM);
 
 wil::com_ptr<IMFMediaSource> OpenSource(const std::string& name)
 {
@@ -318,9 +319,9 @@ TEST(MediaSource, KnowsTheOrientationOfPhones)
 // The decoders of Windows are asked first. They accept such streams too, and fail when it is too late.
 TEST(MediaSource, KeepsWhatOthersCannotDecode)
 {
-    const auto subtypeOf = [](const char* file) {
+    const auto subtypeOf = [](const char* file, DWORD stream = kFirstVideo) {
         wil::com_ptr<IMFMediaType> type;
-        THROW_IF_FAILED(OpenReader(MediaPath(file), {.ourSource = true})->GetNativeMediaType(kFirstVideo, 0, &type));
+        THROW_IF_FAILED(OpenReader(MediaPath(file), {.ourSource = true})->GetNativeMediaType(stream, 0, &type));
         GUID subtype{};
         THROW_IF_FAILED(type->GetGUID(MF_MT_SUBTYPE, &subtype));
         return subtype;
@@ -332,6 +333,8 @@ TEST(MediaSource, KeepsWhatOthersCannotDecode)
     EXPECT_EQ(subtypeOf("mpeg2-422.mxf"), onlyOurs("mpeg2"));
     EXPECT_EQ(subtypeOf("hevc-main10-hdr.mp4"), MFVideoFormat_HEVC);
     EXPECT_EQ(subtypeOf("hevc-422-10.mp4"), onlyOurs("hevc"));
+    EXPECT_EQ(subtypeOf("aac-51.flv", kFirstAudio), MFAudioFormat_AAC);
+    EXPECT_EQ(subtypeOf("aac-71.mkv", kFirstAudio), onlyOurs("aac"));
 }
 
 TEST(MediaSource, GoesAwayAfterShutdown)

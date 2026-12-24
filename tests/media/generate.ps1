@@ -23,6 +23,7 @@ $tone = 'sine=frequency=440:sample_rate=48000:duration=1'
 $surround = 'aevalsrc=0.2*sin(2*PI*220*t)|0.2*sin(2*PI*330*t)|0.2*sin(2*PI*440*t)|0.2*sin(2*PI*60*t)|0.2*sin(2*PI*550*t)|0.2*sin(2*PI*660*t):c=5.1:s=48000:d=1'
 
 $palette = 'split[a][b];[a]palettegen[p];[b][p]paletteuse'
+$palettes = 'split[a][b];[a]palettegen=stats_mode=single[p];[b][p]paletteuse=new=1' # a new one for every picture
 
 $x265 = @('-c:v', 'libx265', '-preset', 'medium', '-x265-params', 'log-level=error:keyint=15:bframes=3:pools=1:frame-threads=1')
 $aom = @('-c:v', 'libaom-av1', '-cpu-used', '6', '-crf', '30', '-g', '15', '-threads', '1')
@@ -71,6 +72,7 @@ $video = [ordered]@{
     # 256 colours, described by the file
     'smc.mov'               = @('-vf', $palette, '-c:v', 'smc', '-frames:v', '4')
     'msrle.avi'             = @('-vf', $palette, '-c:v', 'msrle', '-frames:v', '4')
+    'msrle-palettes.avi'    = @('-vf', $palettes, '-c:v', 'msrle', '-frames:v', '4')
     'dv.mov'                = @('-vf', 'scale=720:480', '-r', '30000/1001', '-c:v', 'dvvideo', '-pix_fmt', 'yuv411p', '-frames:v', '2')
     'rv20.rm'               = @('-vf', 'scale=352:288', '-c:v', 'rv20', '-q:v', '4', '-pix_fmt', 'yuv420p')
 }
@@ -92,6 +94,9 @@ $audio = [ordered]@{
     'wavpack.wv'       = @('tone', '-c:a', 'wavpack')
     'tta.tta'          = @('tone', '-c:a', 'tta')
     'dvd-pcm.mpg'      = @('tone', '-c:a', 'pcm_dvd', '-f', 'vob')
+    'alac.m4a'         = @('tone', '-c:a', 'alac')
+    'aac-51.flv'       = @('surround', '-c:a', 'aac', '-b:a', '384k')
+    'aac-71.mkv'       = @('surround', '-af', 'pan=7.1|c0=c0|c1=c1|c2=c2|c3=c3|c4=c4|c5=c5|c6=c0|c7=c1', '-c:a', 'aac', '-b:a', '256k', '-t', '0.2')
 }
 
 # Audio and video together: the case a player actually meets.
@@ -126,7 +131,8 @@ function Invoke-FFmpeg([string]$file, [string[]]$arguments) {
 # These pictures can be delivered without any loss, so the tests compare them bit by bit with what this
 # ffmpeg.exe decodes. It is a different build than the one inside LibreCodecs.
 function Write-Checksums([string]$file, [string]$target) {
-    if ($file -like 'picture*') { return }
+    # The AVI source of Windows says that the palette changes, but not the new colours. So they cannot be right.
+    if ($file -like 'picture*' -or $file -eq 'msrle-palettes.avi') { return }
     $probe = Join-Path (Split-Path (Get-Command $FFmpeg).Source) 'ffprobe.exe'
     $format = & $probe -v error -select_streams v:0 -show_entries stream=pix_fmt -of csv=p=0 $target | Select-Object -First 1
     $delivered = @{

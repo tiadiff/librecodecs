@@ -30,6 +30,9 @@ public:
     void SetDevice(ID3D11Device* device);
     void SetOptions(const VideoDecoderOptions& options);
 
+    // The colours of the pictures from now on.
+    void SetPalette(const Palette& palette) { m_reader.SetPalette(palette); }
+
     // Decodes a sample. Damaged data is skipped, not reported.
     void Decode(IMFSample* sample);
 

@@ -40,6 +40,13 @@ bool Matches(IMFMediaType* offered, IMFMediaType* requested)
     return true;
 }
 
+// True when the caller has nothing to learn from what is offered now.
+bool IsUpToDate(IMFMediaType* selected, IMFMediaType* offered)
+{
+    BOOL same = FALSE;
+    return SUCCEEDED(offered->Compare(selected, MF_ATTRIBUTES_MATCH_OUR_ITEMS, &same)) && same;
+}
+
 wil::com_ptr<IMFMediaType> Copy(IMFMediaType* type)
 {
     wil::com_ptr<IMFMediaType> copy;
@@ -71,6 +78,11 @@ IMFAttributes* DecoderTransform::OutputStreamAttributes()
 void DecoderTransform::SetDeviceManager(IUnknown*)
 {
     THROW_HR(E_NOTIMPL);
+}
+
+bool DecoderTransform::ContinueStream(IMFMediaType*, IMFMediaType*)
+{
+    return false;
 }
 
 IFACEMETHODIMP DecoderTransform::GetStreamLimits(DWORD* inputMinimum, DWORD* inputMaximum, DWORD* outputMinimum,
@@ -211,6 +223,7 @@ try
             EndStream();
             m_inputType.reset();
             m_outputType.reset();
+            m_outputTypeExpired = false;
         }
         return S_OK;
     }
@@ -230,11 +243,31 @@ try
     }
 
     wil::com_ptr<IMFMediaType> copy = Copy(type);
+    if (m_inputType && ContinueStream(m_inputType.get(), copy.get()))
+    {
+        m_inputType = std::move(copy);
+        return S_OK;
+    }
+    const wil::com_ptr<IMFMediaType> selected = std::exchange(m_outputType, nullptr);
+    m_outputTypeExpired = false;
     EndStream();
     m_inputType.reset();
-    m_outputType.reset();
     BeginStream(copy.get());
     m_inputType = std::move(copy);
+    if (selected)
+    {
+        // The player of Windows changes the input type in the middle of a stream and goes on. The output type
+        // stays if it can; otherwise the caller hears from ProcessOutput() that it has to select one.
+        const auto types = OutputTypes();
+        const auto match =
+            std::ranges::find_if(types, [&](const auto& type) { return IsUpToDate(selected.get(), type.get()); });
+        m_outputTypeExpired = match == types.end();
+        if (!m_outputTypeExpired)
+        {
+            SelectOutputType(static_cast<size_t>(match - types.begin()), selected.get());
+            m_outputType = selected;
+        }
+    }
     return S_OK;
 }
 CATCH_RETURN();
@@ -251,6 +284,7 @@ try
         if (!testOnly)
         {
             m_outputType.reset();
+            m_outputTypeExpired = false;
         }
         return S_OK;
     }
@@ -270,6 +304,7 @@ try
         wil::com_ptr<IMFMediaType> copy = Copy(type);
         SelectOutputType(static_cast<size_t>(match - types.begin()), copy.get());
         m_outputType = std::move(copy);
+        m_outputTypeExpired = false;
     }
     return S_OK;
 }
@@ -409,13 +444,14 @@ try
     *status = 0;
     buffers[0].dwStatus = 0;
     buffers[0].pEvents = nullptr;
-    if (!m_inputType || !m_outputType)
+    if (!m_inputType || (!m_outputType && !m_outputTypeExpired))
     {
         return MF_E_TRANSFORM_TYPE_NOT_SET;
     }
-    if (FormatChanged())
+    if (m_outputTypeExpired || FormatChanged())
     {
         // The caller asks for the new types and selects one before it goes on.
+        m_outputTypeExpired = false;
         m_outputType.reset();
         buffers[0].dwStatus = MFT_OUTPUT_DATA_BUFFER_FORMAT_CHANGE;
         return MF_E_TRANSFORM_STREAM_CHANGE;

@@ -33,6 +33,7 @@ public:
 
 protected:
     void BeginStream(IMFMediaType* type) override;
+    bool ContinueStream(IMFMediaType* before, IMFMediaType* now) override;
     void EndStream() override;
     std::vector<wil::com_ptr<IMFMediaType>> OutputTypes() override;
     void SelectOutputType(size_t index, IMFMediaType* type) override;

@@ -22,6 +22,7 @@ struct SoundCase
     bool isSurround;
     UINT32 channelMask;
     double lowFrequencyAmplitude = 0.2; // some encoders change this channel
+    bool ourSource = true;
 };
 
 constexpr UINT32 kSide51 = SPEAKER_FRONT_LEFT | SPEAKER_FRONT_RIGHT | SPEAKER_FRONT_CENTER | SPEAKER_LOW_FREQUENCY |
@@ -37,19 +38,32 @@ constexpr double kTones[] = {440};
 constexpr double kAmplitude = 0.125;
 
 const SoundCase kSounds[] = {
-    {"ac3-51.ac3", true, kSide51},    {"ac3-51.mkv", true, kSide51},         {"eac3-51.mp4", true, kSide51},
-    {"eac3-51.mkv", true, kSide51},   {"dts-51.mkv", true, kSide51, 0.0644}, {"dts-51.dts", true, kSide51, 0.0644},
-    {"truehd-51.mkv", true, kSide51}, {"opus-51.mkv", true, kBack51},        {"vorbis-51.mkv", true, kBack51, 0.237},
-    {"vorbis.ogg", false, kMono},     {"vorbis.mkv", false, kMono},          {"opus.mkv", false, kMono},
-    {"opus.ogg", false, kMono},       {"wavpack.wv", false, kMono},          {"tta.tta", false, kMono},
+    {"ac3-51.ac3", true, kSide51},
+    {"ac3-51.mkv", true, kSide51},
+    {"eac3-51.mp4", true, kSide51},
+    {"eac3-51.mkv", true, kSide51},
+    {"dts-51.mkv", true, kSide51, 0.0644},
+    {"dts-51.dts", true, kSide51, 0.0644},
+    {"truehd-51.mkv", true, kSide51},
+    {"opus-51.mkv", true, kBack51},
+    {"vorbis-51.mkv", true, kBack51, 0.237},
+    {"vorbis.ogg", false, kMono},
+    {"vorbis.mkv", false, kMono},
+    {"opus.mkv", false, kMono},
+    {"opus.ogg", false, kMono},
+    {"wavpack.wv", false, kMono},
+    {"tta.tta", false, kMono},
     {"dvd-pcm.mpg", false, kMono},
+    {"alac.m4a", false, kMono},
+    {"aac-51.flv", true, kBack51},
+    {"alac.m4a", false, kMono, 0.2, false},
 };
 
 std::string CaseName(const ::testing::TestParamInfo<SoundCase>& info)
 {
     std::string name = info.param.file;
     std::ranges::replace_if(name, [](char c) { return !isalnum(static_cast<unsigned char>(c)); }, '_');
-    return name;
+    return info.param.ourSource ? name : name + "_source_of_Windows";
 }
 
 std::vector<float> Join(const std::vector<wil::com_ptr<IMFSample>>& samples)
@@ -94,9 +108,10 @@ class SoundFile : public ::testing::TestWithParam<SoundCase>
 TEST_P(SoundFile, HasTheRightToneOnEveryChannel)
 {
     const SoundCase& test = GetParam();
-    const auto reader = OpenReader(MediaPath(test.file), {.ourSource = true});
+    const auto reader = OpenReader(MediaPath(test.file), {.ourSource = test.ourSource});
     const CompressedStream stream =
         ReadCompressed(reader.get(), static_cast<DWORD>(MF_SOURCE_READER_FIRST_AUDIO_STREAM));
+    EXPECT_EQ(MFGetAttributeUINT32(stream.type.get(), MF_MT_AUDIO_SAMPLES_PER_SECOND, 0), 48000u);
     TransformRunner runner(CreateComponent<IMFTransform>(lc::CLSID_AudioDecoder), stream.type.get(),
                            MFAudioFormat_Float);
     for (const auto& sample : stream.samples)

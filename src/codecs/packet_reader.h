@@ -21,6 +21,8 @@ public:
     // Forgets partial data, before a seek.
     void Reset();
 
+    void SetPalette(const Palette& palette) { m_format.palette = palette; }
+
 private:
     void Parse(const uint8_t* data, int size, int64_t pts, int64_t dts, std::deque<PacketPtr>& packets);
 
