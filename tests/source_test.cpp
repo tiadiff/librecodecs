@@ -230,6 +230,28 @@ TEST(MediaSource, PausesAndContinues)
     EXPECT_EQ(MFGetAttributeUINT32(third.get(), MFSampleExtension_Discontinuity, 0), 0u);
 }
 
+// The source is far ahead of what is seen, so this happens whenever somebody pauses near the end of a film.
+TEST(MediaSource, TellsTheEndAgainAfterAPause)
+{
+    Session session("dnxhr-hq.mxf");
+    session.StartAndWait(0, MESourceStarted, MEStreamStarted);
+    MediaEventType type = MEUnknown;
+    for (int i = 0; i < 100 && type != MEEndOfStream; ++i)
+    {
+        ASSERT_HRESULT_SUCCEEDED(session.stream->RequestSample(nullptr));
+        type = TypeOf(NextEvent(session.stream.get()).get());
+    }
+    ASSERT_EQ(type, MEEndOfStream);
+    EXPECT_EQ(TypeOf(NextEvent(session.source.get()).get()), MEEndOfPresentation);
+
+    ASSERT_HRESULT_SUCCEEDED(session.source->Pause());
+    EXPECT_EQ(TypeOf(NextEvent(session.source.get()).get()), MESourcePaused);
+    EXPECT_EQ(TypeOf(NextEvent(session.stream.get()).get()), MEStreamPaused);
+    session.StartAndWait(std::nullopt, MESourceStarted, MEStreamStarted);
+    EXPECT_EQ(TypeOf(NextEvent(session.stream.get()).get()), MEEndOfStream);
+    EXPECT_EQ(TypeOf(NextEvent(session.source.get()).get()), MEEndOfPresentation);
+}
+
 TEST(MediaSource, TakesCallsWithoutWaitingForTheEvents)
 {
     Session session("hevc-main.mkv");

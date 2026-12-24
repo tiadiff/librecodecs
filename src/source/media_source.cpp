@@ -303,10 +303,9 @@ void MediaSource::DoStart(const std::vector<bool>& selection, std::optional<int6
         }
         if (selection[i])
         {
-            if (seek || !wasSelected)
-            {
-                stream.m_ended = false;
-            }
+            // Whoever goes on after a pause has to hear once more that there is nothing left. Players would wait for
+            // it.
+            stream.m_ended = false;
             THROW_IF_FAILED(m_events->QueueEventParamUnk(wasSelected ? MEUpdatedStream : MENewStream, GUID_NULL, S_OK,
                                                          static_cast<IMFMediaStream*>(&stream)));
         }
