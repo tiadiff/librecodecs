@@ -411,18 +411,11 @@ Sound DecodeAudio(IMFSourceReader* reader)
     }
 }
 
-bool DescribeTheSame(IMFMediaType* first, IMFMediaType* second)
+bool IsStillRight(IMFMediaType* before, IMFMediaType* now)
 {
-    const auto essence = [](IMFMediaType* type) {
-        wil::com_ptr<IMFAttributes> attributes;
-        THROW_IF_FAILED(MFCreateAttributes(&attributes, 16));
-        THROW_IF_FAILED(type->CopyAllItems(attributes.get()));
-        THROW_IF_FAILED(attributes->DeleteItem(MF_MT_GEOMETRIC_APERTURE)); // only a sign that a picture has been seen
-        return attributes;
-    };
-    BOOL same = FALSE;
-    THROW_IF_FAILED(essence(first)->Compare(essence(second).get(), MF_ATTRIBUTES_MATCH_ALL_ITEMS, &same));
-    return same != FALSE;
+    BOOL isRight = FALSE;
+    THROW_IF_FAILED(before->Compare(now, MF_ATTRIBUTES_MATCH_OUR_ITEMS, &isRight));
+    return isRight != FALSE;
 }
 
 TransformRunner::TransformRunner(wil::com_ptr<IMFTransform> transform, IMFMediaType* inputType,
@@ -469,7 +462,7 @@ void TransformRunner::Collect()
             const wil::com_ptr<IMFMediaType> before = m_outputType;
             SelectOutputType();
             ++announcements;
-            formatChanges += !DescribeTheSame(before.get(), m_outputType.get());
+            formatChanges += !IsStillRight(before.get(), m_outputType.get());
             continue;
         }
         THROW_IF_FAILED(result);

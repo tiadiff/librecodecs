@@ -20,6 +20,8 @@ namespace
 {
 
 using winrt::Windows::Foundation::TimeSpan;
+using winrt::Windows::Foundation::Collections::CollectionChange;
+using winrt::Windows::Foundation::Collections::IVectorChangedEventArgs;
 using winrt::Windows::Media::Core::IMediaCue;
 using winrt::Windows::Media::Core::MediaSource;
 using winrt::Windows::Media::Core::TimedMetadataTrack;
@@ -105,9 +107,10 @@ catch (const winrt::hresult_error&)
     return false;
 }
 
-AppPlayback PlayInApp(const std::filesystem::path& path, bool ourSource, std::optional<std::pair<double, double>> jump)
+AppPlayback PlayInApp(const std::filesystem::path& path, const AppPlaybackOptions& options)
 {
-    const auto replacement = ourSource ? std::make_unique<SourceReplacement>(path.extension().wstring()) : nullptr;
+    const auto replacement =
+        options.ourSource ? std::make_unique<SourceReplacement>(path.extension().wstring()) : nullptr;
     const std::wstring name = std::filesystem::canonical(path).wstring();
     const MediaPlaybackItem item(MediaSource::CreateFromStorageFile(StorageFile::GetFileFromPathAsync(name).get()));
 
@@ -120,6 +123,7 @@ AppPlayback PlayInApp(const std::filesystem::path& path, bool ourSource, std::op
         wil::critical_section lock;
         AppPlayback playback;
         wil::unique_event opened{wil::EventOptions::ManualReset};
+        wil::unique_event tracksFound{wil::EventOptions::ManualReset};
         wil::unique_event done{wil::EventOptions::ManualReset};
 
         void Finish(HRESULT result)
@@ -135,32 +139,48 @@ AppPlayback PlayInApp(const std::filesystem::path& path, bool ourSource, std::op
     player.MediaFailed([state](const auto&, const MediaPlayerFailedEventArgs& failure) {
         state->Finish(FAILED(failure.ExtendedErrorCode()) ? static_cast<HRESULT>(failure.ExtendedErrorCode()) : E_FAIL);
     });
-    player.Source(item);
-    THROW_HR_IF(HRESULT_FROM_WIN32(ERROR_TIMEOUT), !state->opened.wait(30'000));
 
-    const auto tracks = item.TimedMetadataTracks();
     const auto session = player.PlaybackSession();
-    for (uint32_t i = 0; i < tracks.Size(); ++i)
-    {
-        const TimedMetadataTrack track = tracks.GetAt(i);
-        state->playback.languages.emplace_back(track.Language());
-        track.CueEntered([state, session, i](const auto&, const auto& event) {
+    item.TimedMetadataTracksChanged([state, session, wanted = options.tracks](const MediaPlaybackItem& changed,
+                                                                              const IVectorChangedEventArgs& change) {
+        if (change.CollectionChange() != CollectionChange::ItemInserted)
+        {
+            return;
+        }
+        const uint32_t index = change.Index();
+        const auto tracks = changed.TimedMetadataTracks();
+        const TimedMetadataTrack track = tracks.GetAt(index);
+        track.CueEntered([state, session, index](const auto&, const auto& event) {
             const IMediaCue cue = event.Cue();
             const auto guard = state->lock.lock();
             state->playback.subtitles.push_back(
-                {i, TextOf(cue), Seconds(cue.StartTime()), Seconds(session.Position())});
+                {index, TextOf(cue), Seconds(cue.StartTime()), Seconds(session.Position())});
         });
-        tracks.SetPresentationMode(i, TimedMetadataTrackPresentationMode::ApplicationPresented);
+        tracks.SetPresentationMode(index, TimedMetadataTrackPresentationMode::ApplicationPresented);
+
+        const auto guard = state->lock.lock();
+        auto& languages = state->playback.languages;
+        languages.insert(languages.begin() + std::min<size_t>(index, languages.size()), std::wstring(track.Language()));
+        if (languages.size() >= wanted)
+        {
+            state->tracksFound.SetEvent();
+        }
+    });
+    player.Source(item);
+    THROW_HR_IF(HRESULT_FROM_WIN32(ERROR_TIMEOUT), !state->opened.wait(30'000));
+    if (options.tracks > 0)
+    {
+        state->tracksFound.wait(10'000);
     }
     player.Play();
-    if (jump)
+    if (options.jump)
     {
-        const auto position = std::chrono::duration<double>(jump->first);
+        const auto position = std::chrono::duration<double>(options.jump->first);
         for (int i = 0; i < 1000 && session.Position() < std::chrono::duration_cast<TimeSpan>(position); ++i)
         {
             Sleep(10);
         }
-        session.Position(std::chrono::duration_cast<TimeSpan>(std::chrono::duration<double>(jump->second)));
+        session.Position(std::chrono::duration_cast<TimeSpan>(std::chrono::duration<double>(options.jump->second)));
     }
     THROW_HR_IF(HRESULT_FROM_WIN32(ERROR_TIMEOUT), !state->done.wait(30'000));
     player.Source(nullptr);

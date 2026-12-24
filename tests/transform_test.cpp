@@ -167,7 +167,7 @@ TEST(VideoTransform, AnnouncesTheFirstPicture)
     BOOL same = TRUE;
     ASSERT_HRESULT_SUCCEEDED(before->Compare(after.get(), MF_ATTRIBUTES_MATCH_ALL_ITEMS, &same));
     EXPECT_FALSE(same) << "the pipeline would not tell the program about it";
-    EXPECT_TRUE(DescribeTheSame(before.get(), after.get()));
+    EXPECT_TRUE(IsStillRight(before.get(), after.get()));
     ASSERT_HRESULT_SUCCEEDED(transform->SetOutputType(0, after.get(), 0));
     EXPECT_HRESULT_SUCCEEDED(GetOutput(transform.get()));
 }

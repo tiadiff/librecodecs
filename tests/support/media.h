@@ -86,8 +86,8 @@ struct Sound
 // Decodes the first audio stream to 32-bit float.
 Sound DecodeAudio(IMFSourceReader* reader);
 
-// Whether two types are the same but for the sign that a decoder has seen a picture.
-bool DescribeTheSame(IMFMediaType* first, IMFMediaType* second);
+// Whether everything a type says is also true for a later one, which may say more.
+bool IsStillRight(IMFMediaType* before, IMFMediaType* now);
 
 // Feeds a decoder by hand, the way the media pipeline does, and collects what comes out.
 class TransformRunner
@@ -105,7 +105,7 @@ public:
     IMFTransform* Transform() const noexcept { return m_transform.get(); }
     std::vector<wil::com_ptr<IMFSample>> samples;
     int announcements = 0; // how often the decoder has asked to select a type again
-    int formatChanges = 0; // how often that was really another one
+    int formatChanges = 0; // how often the one before was wrong
 
 private:
     void SelectOutputType();

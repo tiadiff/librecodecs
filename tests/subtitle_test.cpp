@@ -281,7 +281,7 @@ TEST_F(AppPlayer, PlaysWithoutAPlaceForThePictures)
     for (const auto& [name, ourSource] : {std::pair("hevc-main.mp4", false), std::pair("av1-main10.mp4", false),
                                           std::pair("ffv1.mkv", true), std::pair("h264-422-10.ts", true)})
     {
-        EXPECT_HRESULT_SUCCEEDED(PlayInApp(MediaPath(name), ourSource).result) << name;
+        EXPECT_HRESULT_SUCCEEDED(PlayInApp(MediaPath(name), {.ourSource = ourSource}).result) << name;
     }
 }
 
@@ -291,7 +291,7 @@ TEST_F(AppPlayer, ShowsSubtitles)
     {
         GTEST_SKIP() << "this version of Windows cannot do that";
     }
-    const AppPlayback playback = PlayInApp(MediaPath("subtitles.mkv"), true);
+    const AppPlayback playback = PlayInApp(MediaPath("subtitles.mkv"), {.ourSource = true, .tracks = 5});
     EXPECT_HRESULT_SUCCEEDED(playback.result);
     ASSERT_EQ(playback.languages.size(), 5u);
     const std::map<std::wstring, std::array<const wchar_t*, 2>> expected = {
@@ -327,7 +327,8 @@ TEST_F(AppPlayer, ShowsSubtitlesAfterAJump)
     // Forward to where the second subtitle has been on the screen for a while, and back to before the first one.
     const auto textsAfter = [](double from, double to) {
         std::vector<std::wstring> texts;
-        for (const SeenSubtitle& subtitle : PlayInApp(MediaPath("subtitles.mp4"), true, std::pair(from, to)).subtitles)
+        const AppPlaybackOptions options{.ourSource = true, .tracks = 1, .jump = std::pair(from, to)};
+        for (const SeenSubtitle& subtitle : PlayInApp(MediaPath("subtitles.mp4"), options).subtitles)
         {
             texts.push_back(subtitle.text.substr(0, subtitle.text.find(L' ')));
         }

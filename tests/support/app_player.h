@@ -26,10 +26,14 @@ struct AppPlayback
     std::vector<SeenSubtitle> subtitles; // in the order in which they appeared
 };
 
-// Opens the file with the media source of LibreCodecs, or with the one of Windows. While it plays, it jumps from one
-// place to another, in seconds, if that is asked for.
-AppPlayback PlayInApp(const std::filesystem::path& path, bool ourSource,
-                      std::optional<std::pair<double, double>> jump = std::nullopt);
+struct AppPlaybackOptions
+{
+    bool ourSource = false; // open the file with the media source of LibreCodecs, and not with the one of Windows
+    size_t tracks = 0;      // of subtitles to wait for before it starts: they may turn up later than the film
+    std::optional<std::pair<double, double>> jump; // from one place to another while it plays, in seconds
+};
+
+AppPlayback PlayInApp(const std::filesystem::path& path, const AppPlaybackOptions& options);
 
 // Computers without the parts of Windows for media have no such class.
 bool HasAppPlayer();
