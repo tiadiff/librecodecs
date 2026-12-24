@@ -28,6 +28,7 @@ private:
     void Parse(const uint8_t* data, int size, int64_t pts, int64_t dts, std::deque<PacketPtr>& packets);
 
     StreamFormat m_format;
+    bool m_isFromDvd = false;              // see HasDvdHeader()
     int64_t m_endOfInput = AV_NOPTS_VALUE; // where the source says that the last sample has ended
     CodecContextPtr m_parserContext;
     ParserPtr m_parser; // null when every sample is a complete frame

@@ -42,6 +42,29 @@ SampleTimes ReadTimes(IMFSample* sample)
     return times;
 }
 
+// Pieces of DTS on a DVD begin with the number of their stream, how many frames start in them, and where the first of
+// them does, counted from the last of these four bytes. For other formats, the source of Windows removes that. For DTS
+// it does not, and the bytes would spoil every frame that is spread over two pieces.
+constexpr int kDvdHeaderSize = 4;
+
+bool HasDvdHeader(std::span<const uint8_t> data) noexcept
+{
+    return data.size() > kDvdHeaderSize && (data[0] & 0xf8) == 0x88;
+}
+
+// The same, but sure enough to rely on it from then on.
+bool HasDvdHeaderBeforeFrame(std::span<const uint8_t> data) noexcept
+{
+    constexpr uint8_t kFrameStart[] = {0x7f, 0xfe, 0x80, 0x01};
+    if (!HasDvdHeader(data))
+    {
+        return false;
+    }
+    const size_t frame = kDvdHeaderSize - 1 + (size_t{data[2]} << 8 | data[3]);
+    return frame + std::size(kFrameStart) <= data.size() &&
+           std::ranges::equal(data.subspan(frame, std::size(kFrameStart)), kFrameStart);
+}
+
 void CopySample(IMFSample* sample, uint8_t* target, DWORD capacity)
 {
     DWORD count = 0;
@@ -141,7 +164,10 @@ void PacketReader::Read(IMFSample* sample, std::deque<PacketPtr>& packets)
 
     m_buffer.assign(size + AV_INPUT_BUFFER_PADDING_SIZE, 0);
     CopySample(sample, m_buffer.data(), size);
-    Parse(m_buffer.data(), static_cast<int>(size), times.pts, times.dts, packets);
+    const std::span<const uint8_t> data(m_buffer.data(), size);
+    m_isFromDvd = m_isFromDvd || (m_format.codec->avCodecId == AV_CODEC_ID_DTS && HasDvdHeaderBeforeFrame(data));
+    const int skipped = m_isFromDvd && HasDvdHeader(data) ? kDvdHeaderSize : 0;
+    Parse(m_buffer.data() + skipped, static_cast<int>(size) - skipped, times.pts, times.dts, packets);
 }
 
 void PacketReader::Finish(std::deque<PacketPtr>& packets)

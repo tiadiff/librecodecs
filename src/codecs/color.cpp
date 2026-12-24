@@ -87,6 +87,33 @@ T Either(T first, T second, T unspecified) noexcept
     return first == unspecified ? second : first;
 }
 
+// Players of Windows do not look at the matrix. They take the one that belongs to the primaries, and when these are not
+// known, they guess, wrongly in small pictures. So the primaries have to be of the same family as the matrix, whatever
+// the film says: a wrong matrix is much easier to see. Only wider ones are taken for what they are.
+AVColorPrimaries PrimariesToTell(const ColorDescription& color) noexcept
+{
+    const bool isUnknown = color.primaries == AVCOL_PRI_UNSPECIFIED;
+    switch (color.matrix)
+    {
+    case AVCOL_SPC_BT709:
+    {
+        const bool isOlder = color.primaries == AVCOL_PRI_BT470M || color.primaries == AVCOL_PRI_BT470BG ||
+                             color.primaries == AVCOL_PRI_SMPTE170M || color.primaries == AVCOL_PRI_SMPTE240M;
+        return isUnknown || isOlder ? AVCOL_PRI_BT709 : color.primaries;
+    }
+    case AVCOL_SPC_BT470BG:
+        return isUnknown || color.primaries == AVCOL_PRI_BT709 ? AVCOL_PRI_BT470BG : color.primaries;
+    case AVCOL_SPC_SMPTE170M:
+    case AVCOL_SPC_FCC:
+        return isUnknown || color.primaries == AVCOL_PRI_BT709 ? AVCOL_PRI_SMPTE170M : color.primaries;
+    case AVCOL_SPC_BT2020_NCL:
+    case AVCOL_SPC_BT2020_CL:
+        return isUnknown ? AVCOL_PRI_BT2020 : color.primaries;
+    default:
+        return color.primaries;
+    }
+}
+
 uint32_t Round(AVRational value, int scale) noexcept
 {
     const int64_t scaled = value.den != 0 ? av_rescale(value.num, scale, value.den) : 0;
@@ -124,7 +151,7 @@ ColorDescription ReadColor(IMFAttributes* type)
 
 void WriteColor(IMFAttributes* type, const ColorDescription& color)
 {
-    ToMf(kPrimaries, type, MF_MT_VIDEO_PRIMARIES, color.primaries);
+    ToMf(kPrimaries, type, MF_MT_VIDEO_PRIMARIES, PrimariesToTell(color));
     ToMf(kTransfer, type, MF_MT_TRANSFER_FUNCTION, color.transfer);
     ToMf(kMatrix, type, MF_MT_YUV_MATRIX, color.matrix);
     ToMf(kRange, type, MF_MT_VIDEO_NOMINAL_RANGE, color.range);

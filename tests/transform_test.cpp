@@ -3,6 +3,7 @@
 #include "pch.h"
 
 #include "codecs/codec_table.h"
+#include "codecs/color.h"
 #include "common/guids.h"
 #include "support/media.h"
 #include "transforms/frame_writer.h"
@@ -550,6 +551,40 @@ TEST(VideoTransform, KnowsTheDepthInAdvance)
     runner.Drain();
     EXPECT_EQ(runner.samples.size(), 30u);
     EXPECT_EQ(runner.formatChanges, 0);
+}
+
+// --- Colours --------------------------------------------------------------------------------------------------------
+
+// The players of Windows look at the primaries to find out which matrix the pictures were made with.
+TEST(Color, HasPrimariesThatFitTheMatrix)
+{
+    struct Case
+    {
+        AVColorPrimaries primaries;
+        AVColorSpace matrix;
+        UINT32 expected;
+    };
+    const Case cases[] = {
+        {AVCOL_PRI_UNSPECIFIED, AVCOL_SPC_BT709, MFVideoPrimaries_BT709},
+        {AVCOL_PRI_BT709, AVCOL_SPC_BT709, MFVideoPrimaries_BT709},
+        {AVCOL_PRI_SMPTE170M, AVCOL_SPC_BT709, MFVideoPrimaries_BT709},
+        {AVCOL_PRI_SMPTE432, AVCOL_SPC_BT709, MFVideoPrimaries_DCI_P3},
+        {AVCOL_PRI_UNSPECIFIED, AVCOL_SPC_SMPTE170M, MFVideoPrimaries_SMPTE170M},
+        {AVCOL_PRI_BT709, AVCOL_SPC_SMPTE170M, MFVideoPrimaries_SMPTE170M},
+        {AVCOL_PRI_BT470BG, AVCOL_SPC_SMPTE170M, MFVideoPrimaries_BT470_2_SysBG},
+        {AVCOL_PRI_BT709, AVCOL_SPC_BT470BG, MFVideoPrimaries_BT470_2_SysBG},
+        {AVCOL_PRI_UNSPECIFIED, AVCOL_SPC_BT2020_NCL, MFVideoPrimaries_BT2020},
+        {AVCOL_PRI_BT709, AVCOL_SPC_UNSPECIFIED, MFVideoPrimaries_BT709},
+        {AVCOL_PRI_BT709, AVCOL_SPC_RGB, MFVideoPrimaries_BT709},
+        {AVCOL_PRI_UNSPECIFIED, AVCOL_SPC_UNSPECIFIED, MFVideoPrimaries_Unknown},
+    };
+    for (const Case& test : cases)
+    {
+        const auto type = MakeType(MFMediaType_Video, MFVideoFormat_NV12);
+        lc::WriteColor(type.get(), {.primaries = test.primaries, .matrix = test.matrix});
+        EXPECT_EQ(MFGetAttributeUINT32(type.get(), MF_MT_VIDEO_PRIMARIES, MFVideoPrimaries_Unknown), test.expected)
+            << av_color_primaries_name(test.primaries) << " with " << av_color_space_name(test.matrix);
+    }
 }
 
 // --- Formats of the pictures ---------------------------------------------------------------------------------------

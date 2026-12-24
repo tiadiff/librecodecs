@@ -221,6 +221,45 @@ TEST(AudioDecoder, UnderstandsDvdsTheWayWindowsReadsThem)
     EXPECT_EQ(Join(stripped.samples), expected);
 }
 
+// DTS is cut into pieces there that have nothing to do with its frames, and Windows leaves the description of every
+// piece in front of it.
+TEST(AudioDecoder, UnderstandsDtsFromDvds)
+{
+    const auto reader = OpenReader(MediaPath("dts-51.mkv"), {.ourSource = true});
+    const CompressedStream stream =
+        ReadCompressed(reader.get(), static_cast<DWORD>(MF_SOURCE_READER_FIRST_AUDIO_STREAM));
+    TransformRunner complete(CreateComponent<IMFTransform>(lc::CLSID_AudioDecoder), stream.type.get(),
+                             MFAudioFormat_Float);
+    TransformRunner inPieces(CreateComponent<IMFTransform>(lc::CLSID_AudioDecoder), stream.type.get(),
+                             MFAudioFormat_Float);
+    std::vector<uint8_t> data;
+    std::vector<size_t> frames; // where they begin
+    for (const auto& sample : stream.samples)
+    {
+        complete.Send(sample.get());
+        frames.push_back(data.size());
+        std::ranges::copy(Contents(sample.get()), std::back_inserter(data));
+    }
+    constexpr size_t kPieceSize = 2009;
+    for (size_t start = 0; start < data.size(); start += kPieceSize)
+    {
+        const size_t end = std::min(start + kPieceSize, data.size());
+        const auto first = std::ranges::lower_bound(frames, start);
+        const auto count = std::ranges::lower_bound(frames, end) - first;
+        const size_t position = count > 0 ? *first - start + 1 : 0;
+        std::vector<uint8_t> piece{0x88, static_cast<uint8_t>(count), static_cast<uint8_t>(position >> 8),
+                                   static_cast<uint8_t>(position)};
+        piece.insert(piece.end(), data.begin() + static_cast<ptrdiff_t>(start),
+                     data.begin() + static_cast<ptrdiff_t>(end));
+        inPieces.Send(MakeSample(piece).get());
+    }
+    complete.Drain();
+    inPieces.Drain();
+    const std::vector<float> expected = Join(complete.samples);
+    EXPECT_GT(expected.size(), 6u * 40000);
+    EXPECT_EQ(Join(inPieces.samples), expected);
+}
+
 // The Matroska source of Windows counts only one channel in the bytes per second, and nothing else plays that. Ours
 // must not be in the way of all other sound that is not compressed.
 TEST(AudioDecoder, OnlyTakesPcmThatIsDescribedWrongly)
