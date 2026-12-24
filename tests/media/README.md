@@ -17,11 +17,11 @@ Matrice dei confronti video con ingresso, riferimento, risoluzione, numero di im
 
 Qui convivono media sintetici, programmi che li producono e riferimenti per il confronto dei fotogrammi decodificati. Non sono tre copie equivalenti del contenuto. Per riprodurre una regressione conservare sia i parametri di generazione sia il flusso originale e il riferimento effettivamente usato dal test. Il nome del codec non basta: contenitore, profilo e formato d’uscita cambiano il tratto di codice attraversato.
 
-Il vettore `kVideoCases` di [decode_test](../decode_test.cpp) contiene **43 ingressi**, di cui 19 richiedono la sorgente interna. Per 29 è indicato `isExact`. Sono presenti 51 riferimenti con il relativo input. La differenza riguarda campioni esterni a questo vettore: non indica file mancanti né casi falliti.
+Il vettore `kVideoCases` di [decode_test](../decode_test.cpp) contiene **48 ingressi**, di cui 22 richiedono la sorgente interna. Per 32 è indicato `isExact`. Sono presenti 57 riferimenti con il relativo input. La differenza riguarda campioni esterni a questo vettore: non indica file mancanti né casi falliti.
 
 | Uscita MF | Formato prodotto dal generatore | Significato | Casi |
 | --- | --- | --- | --- |
-| NV12 | nv12 | 4:2:0 a 8 bit, luminanza e UV intercalate | 25 |
+| NV12 | nv12 | 4:2:0 a 8 bit, luminanza e UV intercalate | 30 |
 | P010 | p010le | 4:2:0 a 10 bit in parole a 16 bit | 3 |
 | YUY2 | yuyv422 | 4:2:2 a 8 bit impacchettato | 3 |
 | Y210 | y210le | 4:2:2 a 10 bit impacchettato | 6 |
@@ -34,7 +34,7 @@ Il vettore `kVideoCases` di [decode_test](../decode_test.cpp) contiene **43 ingr
 Gli estremi in pixel e le righe video provengono dai riferimenti salvati, non da una nuova decodifica. **Interna** significa che il test richiede la sorgente di questo progetto. **Percorso ordinario** non impone un particolare decoder. La colonna `isExact` è la scelta del codice per il caso, non il risultato del confronto né una misura di fedeltà visiva.
 
 <details>
-<summary>Apri le 51 coppie input–riferimento</summary>
+<summary>Apri le 57 coppie input–riferimento</summary>
 
 | Ingresso | Dati attesi | Pixel | Frame di riferimento | Uscita | Sorgente nel test | isExact |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -46,6 +46,7 @@ Gli estremi in pixel e le righe video provengono dai riferimenti salvati, non da
 | [dnxhr-hq.mov](dnxhr-hq.mov) | [riferimento](dnxhr-hq.mov.framemd5) | 320 × 180 | 6 | — | Fuori da kVideoCases | — |
 | [dnxhr-hq.mxf](dnxhr-hq.mxf) | [riferimento](dnxhr-hq.mxf.framemd5) | 320 × 180 | 6 | YUY2 | Interna | No |
 | [ffv1.mkv](ffv1.mkv) | [riferimento](ffv1.mkv.framemd5) | 320 × 180 | 6 | NV12 | Interna | Sì |
+| [h263-plus.avi](h263-plus.avi) | [riferimento](h263-plus.avi.framemd5) | 320 × 180 | 10 | NV12 | Percorso ordinario | No |
 | [h264-422-10.avi](h264-422-10.avi) | [riferimento](h264-422-10.avi.framemd5) | 320 × 180 | 6 | Y210 | Interna | Sì |
 | [h264-422-10.mp4](h264-422-10.mp4) | [riferimento](h264-422-10.mp4.framemd5) | 320 × 180 | 6 | Y210 | Interna | Sì |
 | [h264-422-10.mxf](h264-422-10.mxf) | [riferimento](h264-422-10.mxf.framemd5) | 320 × 180 | 6 | Y210 | Interna | Sì |
@@ -53,6 +54,7 @@ Gli estremi in pixel e le righe video provengono dai riferimenti salvati, non da
 | [h264-no-b.avi](h264-no-b.avi) | [riferimento](h264-no-b.avi.framemd5) | 320 × 180 | 4 | — | Fuori da kVideoCases | — |
 | [h264.avi](h264.avi) | [riferimento](h264.avi.framemd5) | 320 × 180 | 15 | NV12 | Interna | Sì |
 | [h264.flv](h264.flv) | [riferimento](h264.flv.framemd5) | 320 × 180 | 30 | — | Fuori da kVideoCases | — |
+| [h264.mpg](h264.mpg) | [riferimento](h264.mpg.framemd5) | 320 × 180 | 15 | NV12 | Interna | Sì |
 | [hevc-422-10.mp4](hevc-422-10.mp4) | [riferimento](hevc-422-10.mp4.framemd5) | 320 × 180 | 30 | Y210 | Percorso ordinario | Sì |
 | [hevc-cropped.hevc](hevc-cropped.hevc) | [riferimento](hevc-cropped.hevc.framemd5) | 176 × 104 | 10 | NV12 | Interna | Sì |
 | [hevc-main.hevc](hevc-main.hevc) | [riferimento](hevc-main.hevc.framemd5) | 320 × 180 | 30 | NV12 | Interna | Sì |
@@ -62,11 +64,13 @@ Gli estremi in pixel e le righe video provengono dai riferimenti salvati, non da
 | [hevc-main10-hdr.mp4](hevc-main10-hdr.mp4) | [riferimento](hevc-main10-hdr.mp4.framemd5) | 320 × 180 | 30 | P010 | Percorso ordinario | Sì |
 | [hevc-rotated.mp4](hevc-rotated.mp4) | [riferimento](hevc-rotated.mp4.framemd5) | 180 × 320 | 30 | — | Fuori da kVideoCases | — |
 | [hevc-small.hevc](hevc-small.hevc) | [riferimento](hevc-small.hevc.framemd5) | 192 × 108 | 10 | — | Fuori da kVideoCases | — |
+| [hevc-untimed.hevc](hevc-untimed.hevc) | [riferimento](hevc-untimed.hevc.framemd5) | 64 × 64 | 125 | — | Fuori da kVideoCases | — |
 | [huffyuv.avi](huffyuv.avi) | [riferimento](huffyuv.avi.framemd5) | 320 × 180 | 4 | YUY2 | Interna | Sì |
 | [movie-amv.amv](movie-amv.amv) | [riferimento](movie-amv.amv.framemd5) | 160 × 120 | 30 | NV12 | Interna | No |
 | [movie-av1-opus.webm](movie-av1-opus.webm) | [riferimento](movie-av1-opus.webm.framemd5) | 320 × 180 | 30 | NV12 | Percorso ordinario | Sì |
 | [movie-flv.flv](movie-flv.flv) | [riferimento](movie-flv.flv.framemd5) | 320 × 180 | 30 | NV12 | Interna | No |
 | [movie-hevc-eac3.mkv](movie-hevc-eac3.mkv) | [riferimento](movie-hevc-eac3.mkv.framemd5) | 320 × 180 | 30 | NV12 | Percorso ordinario | Sì |
+| [movie-mpeg1-mp2.mpg](movie-mpeg1-mp2.mpg) | [riferimento](movie-mpeg1-mp2.mpg.framemd5) | 128 × 96 | 6 | NV12 | Interna | No |
 | [movie-mpeg2-ac3.ts](movie-mpeg2-ac3.ts) | [riferimento](movie-mpeg2-ac3.ts.framemd5) | 320 × 180 | 30 | NV12 | Percorso ordinario | No |
 | [mpeg1.mpg](mpeg1.mpg) | [riferimento](mpeg1.mpg.framemd5) | 320 × 180 | 30 | NV12 | Interna | No |
 | [mpeg2-422.mkv](mpeg2-422.mkv) | [riferimento](mpeg2-422.mkv.framemd5) | 320 × 180 | 6 | — | Fuori da kVideoCases | — |
@@ -85,6 +89,8 @@ Gli estremi in pixel e le righe video provengono dai riferimenti salvati, non da
 | [sorenson.flv](sorenson.flv) | [riferimento](sorenson.flv.framemd5) | 320 × 180 | 30 | NV12 | Interna | No |
 | [theora.ogv](theora.ogv) | [riferimento](theora.ogv.framemd5) | 320 × 180 | 10 | NV12 | Interna | Sì |
 | [utvideo-rgb.avi](utvideo-rgb.avi) | [riferimento](utvideo-rgb.avi.framemd5) | 320 × 180 | 4 | RGB32 | Interna | Sì |
+| [vc1.m2ts](vc1.m2ts) | [riferimento](vc1.m2ts.framemd5) | 320 × 180 | 15 | NV12 | Interna | Sì |
+| [vc1.mkv](vc1.mkv) | [riferimento](vc1.mkv.framemd5) | 320 × 180 | 15 | NV12 | Percorso ordinario | Sì |
 | [vp8.webm](vp8.webm) | [riferimento](vp8.webm.framemd5) | 320 × 180 | 30 | NV12 | Percorso ordinario | Sì |
 | [vp9-profile0.webm](vp9-profile0.webm) | [riferimento](vp9-profile0.webm.framemd5) | 320 × 180 | 30 | NV12 | Percorso ordinario | Sì |
 | [vp9-profile2.webm](vp9-profile2.webm) | [riferimento](vp9-profile2.webm.framemd5) | 320 × 180 | 30 | P010 | Percorso ordinario | Sì |
@@ -103,9 +109,12 @@ Gli estremi in pixel e le righe video provengono dai riferimenti salvati, non da
 5. **Salti.** Neppure `movie-long.flv` ha un riferimento: dura dieci secondi invece di uno perché la prova salta venticinque volte da un punto all’altro. In un filmato di un secondo la traccia audio finirebbe subito, e un salto in quel preciso istante può fermare il motore di Windows anche quando il file lo apre lui.
 6. **Suoni che si perdono in silenzio.** `flac.flac` verifica che il file resti ai componenti di Windows, `aac-51-side.mp4` e `aac-51-side.ts` che non ci restino: Windows li apre senza errori ma non ne esce alcun suono. In questi casi conta la durata del suono ottenuto, non l’assenza di errori.
 7. **Ordine delle immagini negli AVI.** `h264.avi` ha B-frame e deve passare alla sorgente interna, `h264-no-b.avi` deve restare a Windows. Per ogni `.avi` la prova controlla anche che l’immagine n-esima cada a n volte la durata di una.
-8. **Sottotitoli.** `subtitles.mkv` contiene tutte le forme previste, `subtitles.mp4` e `subtitles.webm` il testo che le sorgenti di Windows ignorano. Le frasi e gli istanti attesi sono nel [test](../subtitle_test.cpp), non in un file di riferimento.
+8. **Sottotitoli.** `subtitles.mkv` contiene tutte le forme previste, `subtitles.mp4` e `subtitles.webm` il testo che le sorgenti di Windows ignorano, `subtitles.m2ts` le immagini di un Blu-ray, divise in pezzi come sul disco. Le frasi e gli istanti attesi sono nel [test](../subtitle_test.cpp), non in un file di riferimento.
 9. **Dolby Vision.** `dolby-vision-5.mp4` (HEVC) e `dolby-vision-10.mkv` (AV1) contengono quattro volte la stessa immagine, ogni volta con istruzioni di tipo diverso. `dolby-vision-hdr10.mp4` mostra ciò che ne deve uscire. Sono codificati senza perdita, ma i valori vengono arrotondati sia nel file sia dopo la conversione: per questo il confronto ammette due livelli di differenza su 1023.
-10. **Immagini e audio.** Le immagini includono orientamenti, riflessione, tessere, trasparenza e spazio colore. Hanno criteri distinti dal video. Le tracce audio usano toni sintetici, compresi segnali diversi per i canali 5.1: controllare ordine e missaggio oltre alla durata.
+10. **File troppo corti per Windows.** Tutti i `.mpg` di questa cartella devono passare alla sorgente interna, perché quella di Windows vuole vedere 3 MiB. La prova `RescueHandler.LeavesLongFilesFromDvds` allunga in memoria un file con pacchetti vuoti e verifica che allora resti a Windows; `RescueHandler.KnowsWhatWindowsSeesInBroadcasts` fa lo stesso con 256 KiB e cambia il modo in cui l’audio di `movie-mpeg2-ac3.ts` viene annunciato.
+11. **Suoni che Windows non trova.** `truehd.m2ts`, `aac.m2ts`, `opus.ts`, `alac.mp4` e `ac3.mov` durano due decimi di secondo: servono solo a decidere chi apre il file. In `aac.m2ts` nessuna tabella dice di che formato si tratta.
+12. **VC-1.** `vc1.m2ts` è fatto come su un Blu-ray, `vc1.mkv` come lo scrive FFmpeg, senza il byte che il decoder di Windows pretende davanti alle intestazioni.
+13. **Immagini e audio.** Le immagini includono orientamenti, riflessione, tessere, trasparenza e spazio colore. Hanno criteri distinti dal video. Le tracce audio usano toni sintetici, compresi segnali diversi per i canali 5.1: controllare ordine e missaggio oltre alla durata.
 
 <a id="sezione-04"></a>
 
@@ -118,5 +127,7 @@ Il flusso ruotato usa come sorgente [hevc-main.mp4](hevc-main.mp4) nella directo
 I filmati con sottotitoli vengono dal [generatore dedicato](generate_subtitles.py), che richiede soltanto `ffmpeg` con libx264 e libvpx: disegna da sé i sottotitoli dei Blu-ray, da cui FFmpeg ricava quelli dei DVD.
 
 I filmati Dolby Vision vengono da un [altro generatore](generate_dolby_vision.py), che richiede NumPy e un `ffmpeg` con libx265 e libaom. Nessun codificatore libero produce il profilo 5: lo script disegna l’immagine, la converte nello spazio colore giusto e scrive nel flusso le istruzioni per tornare indietro.
+
+Neppure per il VC-1 esiste un codificatore libero: il [suo generatore](generate_vc1.py) fa comprimere il motivo di prova a Windows, poi con `ffmpeg` riporta il flusso alla forma che ha su un disco.
 
 Per aggiungere una copertura documentare il difetto, il campione minimo riproducibile, il formato di uscita e la suite che lo usa. Evitare materiale di terzi o privato. La matrice riporta dichiarazioni e risorse presenti, non l’esecuzione di GoogleTest o di FFmpeg.

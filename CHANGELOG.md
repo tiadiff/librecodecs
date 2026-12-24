@@ -3,6 +3,35 @@
 The format follows [Keep a Changelog](https://keepachangelog.com), the versions
 [Semantic Versioning](https://semver.org).
 
+## [0.5.0] - 2026-12-24
+
+For this version, 946 files with every combination of a format and a kind of file were played, listened to and looked at.
+What follows are the ones that people really have.
+
+### Added
+
+- VC-1, the third format of Blu-ray Discs. Windows does not see it in `.m2ts` and `.ts` files, and refuses it in `.mkv`
+  and `.avi` files that FFmpeg has made.
+- The subtitles of Blu-ray Discs in `.m2ts` files. Windows plays such files, but does not see them.
+- More files that Windows opens and then cannot play, or plays without sound:
+  - `.m2ts` and `.ts` with TrueHD, with which some programs played noise, with Opus, and with MP2, MP3, AAC, DTS or
+    MPEG-4 that is not announced the way Windows wants it. In files shorter than 256 KiB also DTS and MP3;
+  - `.mpg` and `.vob` shorter than 3 MiB, or with other pictures than MPEG-1 and MPEG-2;
+  - `.mp4` with Apple Lossless from FFmpeg and programs that use it, and `.mov` with Dolby Digital or DTS.
+
+### Changed
+
+- H.263 is decoded by LibreCodecs, also where Windows has a decoder. That one accepts H.263+, and never shows a picture
+  of it.
+
+### Fixed
+
+- DTS from DVDs had gaps: every second piece of it was lost.
+- The colours of films that only say which matrix they were made with were slightly wrong in players.
+- H.264 and HEVC without a container, as surveillance cameras record it, was played many times too fast after the first
+  two seconds if the stream does not tell its rate.
+- When two recordings were put together in a file LibreCodecs opens, players stopped where the second begins.
+
 ## [0.4.0] - 2026-12-24
 
 ### Added
@@ -103,6 +132,7 @@ The first version.
 - A package that offers the decoders to Store apps.
 - `lcctl` to install and remove all of this, and to find out who decodes what.
 
+[0.5.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.5.0
 [0.4.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.4.0
 [0.3.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.3.0
 [0.2.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.2.0

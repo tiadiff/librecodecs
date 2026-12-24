@@ -14,14 +14,15 @@ the media player of Windows 11, Photos, Explorer and other programs that rely on
 
 | | Formats |
 |---|---|
-| **Video** | HEVC (H.265) and AV1, also with HDR10, HLG and Dolby Vision, VVC (H.266), H.264 with 10 bits, VP8, VP9, MPEG-1, MPEG-2, Theora, VP3 to VP7, Flash, RealVideo, Cinepak, Indeo, … |
+| **Video** | HEVC (H.265) and AV1, also with HDR10, HLG and Dolby Vision, VVC (H.266), H.264 with 10 bits, VP8, VP9, MPEG-1, MPEG-2, VC-1, Theora, VP3 to VP7, Flash, RealVideo, Cinepak, Indeo, … |
 | **Video production** | H.264, HEVC and MPEG-2 with 4:2:2 as cameras record them, ProRes, DNxHD and DNxHR, CineForm, DV and DVCPRO, FFV1, HuffYUV, Ut Video, MagicYUV, Lagarith, JPEG 2000, Hap, … |
 | **Pictures** | HEIC, HEIF, AVIF, with thumbnails in Explorer |
 | **Audio** | Dolby Digital, Dolby Digital Plus, TrueHD, DTS and DTS-HD, Opus and AAC with more channels than Windows supports, PCM in `.mkv` files, Vorbis, Monkey's Audio, WavPack, TTA, TAK, Musepack, DSD, … |
 | **Subtitles** | SRT, WebVTT, ASS, the text in `.mp4` files and the pictures of Blu-ray Discs and DVDs, in the files LibreCodecs opens |
-| **Files** | What Windows opens itself, like `.mp4`, `.mkv` and `.mpg`, and also `.flv` `.f4v` `.ogv` `.mxf` `.rm` `.rmvb` `.vob` `.m2v` `.hevc` `.ivf` `.ogg` `.opus` `.ape` `.wv` `.dts` `.thd` … |
+| **Files** | What Windows opens itself, like `.mp4`, `.mkv`, `.mpg` and `.m2ts`, and also `.flv` `.f4v` `.ogv` `.mxf` `.rm` `.rmvb` `.vob` `.m2v` `.hevc` `.ivf` `.ogg` `.opus` `.ape` `.wv` `.dts` `.thd` … |
 
-- **Fast.** HEVC, AV1, VP9, MPEG-2 and H.264 are decoded by the graphics card if it can, by the processor otherwise.
+- **Fast.** HEVC, AV1, VP9, MPEG-2, VC-1 and H.264 are decoded by the graphics card if it can, by the processor
+  otherwise.
 - **Considerate.** What Windows does well stays with Windows. LibreCodecs adds what is missing, and only takes a file
   over if Windows would fail with it or not see its subtitles. Where a format depends on an extension from the Store,
   LibreCodecs steps in when that is gone. Removing LibreCodecs leaves nothing behind.
@@ -30,8 +31,8 @@ the media player of Windows 11, Photos, Explorer and other programs that rely on
   and has no code for the network.
 - **Tested.** The test suite plays files in the important formats, also with the media engine that the media player of
   Windows 11 uses. It compares the pictures bit by bit with an independent decoder, the sound with the tones that went
-  in, and tries hundreds of damaged files. Version 0.4.0 has also been tried with 1682 films and sounds from the
-  collection FFmpeg is tested with: the media session of Windows plays 269 of them alone, and 1456 with LibreCodecs.
+  in, and tries hundreds of damaged files. Version 0.5.0 has also been tried with 1682 films and sounds from the
+  collection FFmpeg is tested with: the media session of Windows plays 269 of them alone, and 1464 with LibreCodecs.
 
 ## Installation
 

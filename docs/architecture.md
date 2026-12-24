@@ -25,7 +25,7 @@ that belong to others, next to other code, on files from anywhere.
    file needs to be [rescued](#files-that-need-to-be-rescued).
 2. The handler creates a *media source* that delivers compressed samples and describes them with a media type.
 3. For every stream the pipeline looks for a transform that takes this type. Ours is asked when Windows has no
-   decoder, or when its decoder refuses the stream. Only for Opus and MPEG-4 it is the first.
+   decoder, or when its decoder refuses the stream. Only for Opus, MPEG-4 and H.263 it is the first.
 4. `PacketReader` turns samples into packets with exactly one frame each. `VideoDecoder` feeds them to FFmpeg, on
    the graphics card if there is a Direct3D 11 device and the driver supports the stream. If the driver gives up,
    the packets since the last key frame are decoded again on the processor. `PictureTimes` says when to show each
@@ -44,7 +44,7 @@ decoders, the registration and `lcctl` are all driven by it.
 Most formats have many identifiers, because every kind of file brings its own, and Windows may know only some of them.
 So `lcctl` looks at each one and registers our decoders for those that nobody else decodes. Where Windows has a decoder,
 the *rank* in the table says what happens: ours stays away, as with FLAC and MP3, or waits for the streams the other one
-refuses, as with AAC and G.711, or comes first, as with Opus and MPEG-4.
+refuses, as with AAC, G.711 and VC-1, or comes first, as with Opus, MPEG-4 and H.263.
 
 Every format also has a private identifier, which only our own media source uses. With it, a stream is certain to get
 our decoder. The source gives official names only to what others are known to decode well.
@@ -55,7 +55,7 @@ Windows opens MP4, QuickTime, Matroska and AVI files, broadcasts and DVDs, AAC a
 knows better what its players expect. But the media engine plays nothing at all of a file when one of its streams cannot
 be decoded. That happens to more files than one would think: H.264 with 10 bits from anime, or with 4:2:2 from cameras,
 AAC with eight channels, MP2 from television in MP4 files, ProRes, FFV1 or WavPack in Matroska files, FLAC in AVI files,
-the PCM of Blu-ray Discs. And it plays others without telling anybody that they have subtitles.
+the PCM, the TrueHD and the VC-1 of Blu-ray Discs. And it plays others without telling anybody that they have subtitles.
 
 So a second handler is registered for these types, `RescueHandler`. [`rescue.cpp`](../src/source/rescue.cpp) reads the
 headers with FFmpeg and knows what Windows fails with. Broadcasts have no headers in front, so there it reads until
@@ -64,8 +64,12 @@ with its own. That takes less than a millisecond for sound and Matroska, and thr
 MP4 film of two hours has long tables, for which it takes 70, about as long as Windows itself. Streams from the network
 are refused without looking at them.
 
-The list in `rescue.cpp` is deliberately one of failures, not of successes: whatever is not on it stays with Windows. And
-subtitles are only worth it when we know every stream of the file, and nothing about it is special. Panoramas,
+The list in `rescue.cpp` is deliberately one of failures, not of successes: whatever is not on it stays with Windows. The
+only exception are broadcasts, for which there is a list of what Windows sees. A broadcast announces each of its streams
+with a number for the type and some descriptors, and Windows does not even look at most of the possible ones.
+[`program_map.cpp`](../src/source/program_map.cpp) reads these announcements, because FFmpeg does not pass them on.
+
+Subtitles are only worth it when we know every stream of the file, and nothing about it is special. Panoramas,
 stereoscopic films and Dolby Vision stay where they are.
 
 ### Subtitles
@@ -129,6 +133,15 @@ without a table of key frames takes up to two, because FFmpeg reads everything u
 Most decoders of FFmpeg forget everything with `avcodec_flush_buffers()`. A few do not, and are opened again instead;
 see `RemembersAfterFlush()`. Sorenson Video 3 would deliver a picture from before the jump, with a time far in the
 future, and the renderer would wait for that time.
+
+### Times that start over
+
+Two recordings can be put together with `copy /b`, and a station may switch to another studio. Then the times in the file
+start over, or go on from anywhere. Players do not mind when they jump ahead. But pictures from long ago are never shown,
+and the player waits forever, also with the source of Windows. So `Demuxer::ContinueTimes()` goes on where the first part
+has ended. All streams have to be moved by the same amount, or the sound would not fit any more, although they do not
+start over at the same place in the file. And a single time that does not fit is just damaged: only the second one in a
+row counts. The duration of such a file is still that of its last part, because FFmpeg only looks at both ends.
 
 ## What we had to find out about Windows
 
@@ -257,6 +270,31 @@ The decoder of Windows for MPEG-4 puts that right. The one for H.264 does not, a
 FFmpeg notices the problem, but then takes the moment at which a picture leaves the decoder, which is one or two pictures
 too late. `PictureTimes` hands the times out in the order in which the pictures are shown.
 
+**Sources only look at the beginning.** The one for broadcasts wants to see 256 KiB to find out what is in a stream. In
+a shorter file it believes what is announced, and does not see DTS at all. In others it recognises MP3, Dolby Digital and
+DTS by their content, but only looks at streams with certain types: `01` to `04`, `0f`, `11`, `1b`, `24`, `80` to `87`,
+`a1`, `a2`, and three that are rare. Private data (`06`) is only looked at if there is one of the descriptors for
+Dolby Digital. That is enough for European television. But TrueHD, and all else that comes with `80` or `83`, is taken for
+PCM. The source for DVDs looks for pictures and sound in the first 3 MiB. When a file ends before it is certain, it gives
+up, although it could play what is there. It refuses many clips of a second, and all that have no sound or no pictures.
+
+**Sound on DVDs has a header of its own.** Four bytes come before each piece, and the source of Windows removes them for
+Dolby Digital. For DTS it does not, and those between two halves of a frame spoil it: every second one was lost.
+`PacketReader` recognises them.
+
+**One box too many.** The description of Apple Lossless in an MP4 file is a box in a box. FFmpeg adds another one with the
+bit rate, as the standard allows. Windows then does not see the sound. It also refuses QuickTime files with Dolby Digital
+or DTS, although it knows both in MP4 files.
+
+**VC-1 has one byte more.** Programs of Microsoft put it in front of the headers, and other programs follow them. Its
+decoder refuses the headers without that byte. FFmpeg leaves it out, so films it has copied from a Blu-ray Disc into a
+Matroska file do not play.
+
+**Players do not look at the matrix.** The type of a picture says with which matrix its colours were made. But the video
+processor and the renderer go by the primaries, and take the matrix that belongs to them. When these are not known, they
+guess, and small pictures get the wrong one. So our decoders tell the primaries that belong to the matrix, unless the
+film has wider ones.
+
 **Old QuickTime files count bytes.** Their first version describes compressed sound as if it was not compressed, one
 sample at a time. The source of Windows takes that literally and delivers IMA ADPCM byte by byte.
 
@@ -270,11 +308,11 @@ decoders of FFmpeg. There Sorenson Spark is 21, like `D3DFMT_A8R8G8B8`, and it d
 
 **Some decoders of Windows are wrong, not missing.** The one for MPEG-4 leaves most pictures black when FFmpeg has
 encoded them with B-frames: two of three, if there are two between the others. With files from Xvid it has no problem.
-So ours comes first. The one for Motion JPEG uses only every second block of the colours when a picture has 4:2:2 and
-the program wants NV12. The one for Apple Lossless leaves surround sound in the order of the file, so that the centre
-comes out of the left speaker. In MP4 files ours takes its place: Apple Lossless has a second name there, which the
-source offers first and the decoder of Windows does not know. The source delivers the header without the box around it,
-which FFmpeg wants.
+So ours comes first. The one for H.263 also accepts H.263+, and never delivers a picture of it. The one for Motion JPEG
+uses only every second block of the colours when a picture has 4:2:2 and the program wants NV12. The one for Apple
+Lossless leaves surround sound in the order of the file, so that the centre comes out of the left speaker. In MP4 files
+ours takes its place: Apple Lossless has a second name there, which the source offers first and the decoder of Windows
+does not know. The source delivers the header without the box around it, which FFmpeg wants.
 
 **The renderer has extensions.** Microsoft shows Dolby Vision with an extension from the Store that is not part of the
 decoder but of the renderer. For MP4 files the source of Windows says which one is needed, in
@@ -300,7 +338,7 @@ The library parses files from anywhere inside the processes of others. Therefore
 - Everything is compiled with Control Flow Guard and marked as compatible with shadow stacks. Imported libraries are
   only loaded from `System32`.
 - Exceptions never leave a COM method. Damaged data leads to missing frames or an error, not to the end of the
-  process. The tests check that with systematically damaged files. A build of version 0.4.0 with AddressSanitizer has
+  process. The tests check that with systematically damaged files. A build of version 0.5.0 with AddressSanitizer has
   also run the tests, and has read 1682 films and sounds from the collection FFmpeg is tested with while jumping around in
   them.
 - Nothing is printed and no files are written. Messages go to Event Tracing for Windows, see
