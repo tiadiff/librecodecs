@@ -71,6 +71,12 @@ void Shift(AVPacket& packet, int64_t time) noexcept
 Demuxer::Demuxer(std::unique_ptr<InputStream> input, const wchar_t* url)
     : m_input(std::move(input)), m_url(url ? url : L""), m_context(Open(*m_input, m_url.c_str()))
 {
+    if (const int64_t beginning = FindBeginning(*m_context))
+    {
+        m_context.reset();
+        m_input->StartAt(beginning);
+        m_context = Open(*m_input, m_url.c_str());
+    }
     for (AVStream* stream : std::span(m_context->streams, m_context->nb_streams))
     {
         stream->discard = AVDISCARD_ALL;
@@ -93,38 +99,53 @@ Demuxer::Demuxer(std::unique_ptr<InputStream> input, const wchar_t* url)
 // Finds out when the presentation starts, and how long it takes.
 void Demuxer::MeasureTime()
 {
-    if (m_context->duration != AV_NOPTS_VALUE && m_context->duration > 0)
-    {
-        m_duration = av_rescale_q(m_context->duration, AV_TIME_BASE_Q, kTimeBase);
-    }
+    int64_t start = 0;
     if (m_context->start_time != AV_NOPTS_VALUE)
     {
-        m_startTime = av_rescale_q(m_context->start_time, AV_TIME_BASE_Q, kTimeBase);
+        start = av_rescale_q(m_context->start_time, AV_TIME_BASE_Q, kTimeBase);
+    }
+    int64_t end = start;
+    if (m_context->duration != AV_NOPTS_VALUE && m_context->duration > 0)
+    {
+        end += av_rescale_q(m_context->duration, AV_TIME_BASE_Q, kTimeBase);
     }
     if (FindProgram(*m_context))
     {
         // That was from the first beginning to the last end of all programs, whose clocks have nothing in common.
-        int64_t start = INT64_MAX;
-        int64_t end = INT64_MIN;
+        // FFmpeg even believes that some of them have started over.
+        std::optional<int64_t> first;
         for (const Track& track : m_tracks)
         {
             const AVStream& stream = *m_context->streams[track.index];
-            if (!track.subtitles && stream.start_time != AV_NOPTS_VALUE)
+            if (track.subtitles || stream.start_time == AV_NOPTS_VALUE)
             {
-                start = std::min(start, av_rescale_q(stream.start_time, stream.time_base, kTimeBase));
-                const int64_t duration = stream.duration != AV_NOPTS_VALUE ? stream.duration : 0;
-                end = std::max(end, av_rescale_q(stream.start_time + duration, stream.time_base, kTimeBase));
+                continue;
             }
+            const int64_t time = Timeline::OnTheClock(av_rescale_q(stream.start_time, stream.time_base, kTimeBase));
+            if (!first)
+            {
+                first = start = end = time;
+            }
+            const int64_t later = Timeline::OnTheClock(time - *first);
+            const int64_t beginning = *first + later - (later < Timeline::kTurn / 2 ? 0 : Timeline::kTurn);
+            const int64_t duration = stream.duration != AV_NOPTS_VALUE ? stream.duration : 0;
+            start = std::min(start, beginning);
+            end = std::max(end, beginning + av_rescale_q(duration, stream.time_base, kTimeBase));
         }
-        m_startTime = start != INT64_MAX ? start : 0;
-        m_duration = std::max(end, start) - start;
     }
+    m_startTime = start;
+    m_duration = end - start;
+
     m_timeline = Timeline::Create(*m_context);
     if (m_timeline)
     {
+        m_startTime = Timeline::OnTheClock(start);
+        m_timeline->BeginWith(m_startTime);
         m_duration = m_timeline->Duration();
-        m_startTime = Timeline::OnTheClock(m_startTime);
-        m_jumpTime = 0; // it may start over right at the beginning, and not for all streams at once
+        // The last pictures are shown some time after the last thing the clock says.
+        const int64_t last = Timeline::OnTheClock(end) + m_timeline->Shifts().back() - m_startTime;
+        m_duration = last > m_duration && last < m_duration + 10 * kTicksPerSecond ? last : m_duration;
+        m_jumpTime = 0; // it may start over right after the beginning, and not for all streams at once
     }
 }
 
@@ -492,17 +513,9 @@ std::optional<int64_t> Demuxer::FindShift(const Continuation& continuation, int6
     {
         return std::nullopt;
     }
-    if (fits(shift - Timeline::kTurn))
-    {
-        return shift - Timeline::kTurn; // the others have started over already
-    }
-    if (m_timeline)
-    {
-        // The jump may have ended right before the next part.
-        const auto next = std::ranges::find_if(m_timeline->Shifts(), fits);
-        return next != m_timeline->Shifts().end() ? *next : shift;
-    }
-    return shift;
+    // Close to the end of a part, not all streams are in the same one.
+    const auto other = std::ranges::find_if(m_timeline->Shifts(), fits);
+    return other != m_timeline->Shifts().end() ? *other : shift;
 }
 
 // The times of a broadcast may start over in the middle: when somebody has put two recordings together, or when a

@@ -21,6 +21,10 @@ public:
     AVIOContext* Context() const noexcept { return m_context; }
     bool IsSeekable() const noexcept { return m_seekable; }
 
+    // Leaves out what is before a place, as if the file only began there. This gives a new context, so nobody may use
+    // the old one any more.
+    void StartAt(int64_t place);
+
 protected:
     InputStream() = default;
 
@@ -33,8 +37,10 @@ protected:
 private:
     static int Read(void* opaque, uint8_t* buffer, int size) noexcept;
     static int64_t Seek(void* opaque, int64_t offset, int whence) noexcept;
+    void Close() noexcept;
 
     AVIOContext* m_context = nullptr;
+    int64_t m_beginning = 0; // from where all positions are counted
     int64_t m_position = 0;
     int64_t m_length = -1;
     bool m_seekable = false;

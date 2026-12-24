@@ -109,7 +109,7 @@ private:
     int64_t m_startTime = 0;            // of the presentation, in units of 100 ns
     std::optional<Timeline> m_timeline; // if the times start over somewhere
     int64_t m_latestShift = 0;          // since they have started over in one of the streams
-    std::optional<int64_t> m_jumpTime;  // of what comes next after a jump, if that is known
+    std::optional<int64_t> m_jumpTime;  // of what comes next after a jump, which only the timeline knows
     bool m_isAtBeginning = true;        // as long as nothing was skipped
     bool m_endReached = false;
 };

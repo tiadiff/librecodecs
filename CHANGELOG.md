@@ -11,6 +11,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com), the versions
   recordings that last two hours. It also does where somebody has put several recordings into one file, like the clips
   of a camcorder, and in `.vob` files with more than one film. From there on, Windows loses the pictures. LibreCodecs
   opens such files now, and plays them to the end.
+- Recordings that begin with a few packets from before, which the receiver still had in its memory. Windows believes
+  that they last for a day.
 
 ### Changed
 

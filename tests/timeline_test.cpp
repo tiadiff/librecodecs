@@ -9,6 +9,9 @@
 
 #include <gtest/gtest.h>
 
+#include <cmath>
+#include <iterator>
+#include <limits>
 #include <numeric>
 
 namespace lctest
@@ -359,18 +362,23 @@ void ExpectSameAfterJump(lc::Demuxer& demuxer, int64_t target, const std::vector
         {
             break;
         }
-        const auto same = std::ranges::find_if(
-            all, [&](const Unit& each) { return each.stream == unit->stream && each.place == unit->place; });
-        if (same == all.end())
+        // Several frames of sound may begin at the same place.
+        double difference = std::numeric_limits<double>::infinity();
+        for (const Unit& each : all)
+        {
+            if (each.stream == unit->stream && each.place == unit->place)
+            {
+                const bool isTimed = each.time != AV_NOPTS_VALUE && unit->time != AV_NOPTS_VALUE;
+                difference =
+                    std::min(difference, isTimed ? std::abs(static_cast<double>(each.time - unit->time)) : 0.0);
+            }
+        }
+        if (std::isinf(difference))
         {
             ASSERT_LE(++fragments, 2);
             continue;
         }
-        if (same->time != AV_NOPTS_VALUE && unit->time != AV_NOPTS_VALUE)
-        {
-            ASSERT_NEAR(static_cast<double>(unit->time), static_cast<double>(same->time), tolerance * kSecond)
-                << "stream " << unit->stream;
-        }
+        ASSERT_LE(difference, tolerance * kSecond) << "stream " << unit->stream << " at " << unit->time;
         if (unit->stream == 0 && !std::exchange(hasPicture, true))
         {
             ASSERT_TRUE(unit->isKeyFrame);
@@ -452,8 +460,7 @@ TEST(Timeline, GoesOnAfterADay)
         SCOPED_TRACE(::testing::Message() << "after " << passed << " ticks");
         const std::vector<uint8_t> moved = MoveClock(recording, kNumbers - start - passed);
         const auto demuxer = Open(moved, L"film.ts");
-        EXPECT_NEAR(static_cast<double>(demuxer->Duration()), static_cast<double>(original->Duration()),
-                    0.15 * kSecond);
+        EXPECT_NEAR(static_cast<double>(demuxer->Duration()), static_cast<double>(original->Duration()), 10);
         const std::vector<Unit> units = ReadUnits(*demuxer);
         ASSERT_EQ(units.size(), expected.size());
         for (size_t i = 0; i < units.size(); ++i)
@@ -465,6 +472,42 @@ TEST(Timeline, GoesOnAfterADay)
         for (int64_t target = 0; target < demuxer->Duration() && !HasFatalFailure(); target += kSecond * 4 / 10)
         {
             ExpectSameAfterJump(*demuxer, target, units, 0.001);
+        }
+    }
+}
+
+// What was still in the memory of the receiver when somebody has changed the channel. It must not decide about
+// anything.
+TEST(Timeline, LeavesOutWhatWasBeforeTheRecording)
+{
+    const std::vector<uint8_t> recording = ReadFile(MediaPath("movie-mpeg2-ac3.ts"));
+    const auto original = Open(recording, L"film.ts");
+    const std::vector<Unit> expected = ReadUnits(*original);
+    for (const int hours : {1, 20})
+    {
+        const std::vector<uint8_t> other = MoveClock(recording, hours * 3600 * kClockSecond);
+        for (size_t count = 4; count < 200; count += 4) // packets, with more and more of the clock
+        {
+            SCOPED_TRACE(::testing::Message() << count << " packets from " << hours << " hours later");
+            const std::vector<uint8_t> file =
+                Join({{other.begin(), other.begin() + static_cast<ptrdiff_t>(count * kPacketSize)}, recording});
+            EXPECT_TRUE(lc::ClockStartsOver(*OpenedFile(file).context));
+            const auto demuxer = Open(file, L"film.ts");
+            EXPECT_NEAR(static_cast<double>(demuxer->Duration()), static_cast<double>(original->Duration()),
+                        0.6 * kSecond);
+            const std::vector<Unit> units = ReadUnits(*demuxer);
+            ASSERT_GE(units.size(), expected.size() - 4);
+            EXPECT_NEAR(static_cast<double>(units.front().time), 0.0, 0.1 * kSecond);
+            const int64_t difference = units.back().time - expected.back().time;
+            EXPECT_NEAR(static_cast<double>(difference), 0.0, 0.7 * kSecond);
+            for (size_t i = 1; i < 40; ++i) // the sound still fits to the pictures
+            {
+                const Unit& unit = units[units.size() - i];
+                const Unit& same = expected[expected.size() - i];
+                ASSERT_EQ(unit.stream, same.stream);
+                ASSERT_NEAR(static_cast<double>(unit.time - same.time), static_cast<double>(difference), 10);
+            }
+            ExpectSameAfterJump(*demuxer, demuxer->Duration() / 2, units, 0.7);
         }
     }
 }
@@ -504,11 +547,24 @@ TEST(RescueHandler, TakesRecordingsWhoseClockStartsOver)
 TEST(Demuxer, PlaysTheFirstProgram)
 {
     const std::vector<uint8_t> file = ReadFile(MediaPath("two-programs.ts"));
-    for (const int hours : {0, 1, 20})
+    std::vector<uint8_t> late; // It takes a while until the table comes that says what the first one consists of.
+    for (size_t begin = 0; begin < file.size(); begin += kPacketSize)
     {
-        for (const std::vector<int>& streams : {std::vector{0x100, 0x101}, std::vector{0x102, 0x103}})
+        const auto packet = std::span(file).subspan(begin, kPacketSize);
+        const bool isTable = (packet[1] & 0x1f) == 0x10 && packet[2] == 0x00;
+        if (!isTable || begin > file.size() / 2)
         {
-            const auto demuxer = Open(MoveClock(file, hours * 3600 * kClockSecond, streams), L"film.ts");
+            late.insert(late.end(), packet.begin(), packet.end());
+        }
+    }
+    for (const std::vector<uint8_t>& recording : {file, late})
+    {
+        for (const auto& [hours, streams] :
+             {std::pair(0, std::vector{0x100, 0x101}), std::pair(1, std::vector{0x100, 0x101}),
+              std::pair(1, std::vector{0x102, 0x103}), std::pair(20, std::vector{0x102, 0x103})})
+        {
+            SCOPED_TRACE(::testing::Message() << "stream " << streams[0] << " is " << hours << " hours later");
+            const auto demuxer = Open(MoveClock(recording, hours * 3600 * kClockSecond, streams), L"film.ts");
             ASSERT_EQ(demuxer->Streams().size(), 2u);
             UINT32 width = 0;
             UINT32 height = 0;
@@ -517,9 +573,19 @@ TEST(Demuxer, PlaysTheFirstProgram)
             EXPECT_EQ(width, 160u);
             EXPECT_NEAR(static_cast<double>(demuxer->Duration()), 1.0 * kSecond, 0.1 * kSecond);
             const std::vector<Unit> units = ReadUnits(*demuxer);
-            ASSERT_GT(units.size(), 40u);
-            EXPECT_NEAR(static_cast<double>(units.front().time), 0.0, 0.1 * kSecond);
-            EXPECT_NEAR(static_cast<double>(units.back().time), 1.0 * kSecond, 0.15 * kSecond);
+            for (const size_t stream : {0, 1})
+            {
+                std::vector<Unit> own;
+                std::ranges::copy_if(units, std::back_inserter(own),
+                                     [&](const Unit& unit) { return unit.stream == stream; });
+                ASSERT_GT(own.size(), 20u);
+                EXPECT_NEAR(static_cast<double>(own.front().time), 0.0, 0.1 * kSecond) << "stream " << stream;
+                EXPECT_NEAR(static_cast<double>(own.back().time), 1.0 * kSecond, 0.15 * kSecond) << "stream " << stream;
+            }
+            for (int64_t target = 0; target < demuxer->Duration() && !HasFatalFailure(); target += kSecond / 5)
+            {
+                ExpectSameAfterJump(*demuxer, target, units, 0.001);
+            }
         }
     }
 }

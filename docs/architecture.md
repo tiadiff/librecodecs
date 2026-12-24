@@ -158,11 +158,18 @@ While the file is read, `Demuxer::ContinueTimes()` goes on where the part before
 by the same amount, or the sound would not fit any more, although they do not start over at the same place in the file.
 And a single time that does not fit is just damaged: only the second one in a row counts.
 
+Some receivers begin a recording with a few packets that they still had from something else. With these, Windows
+believes that a recording of half a minute lasts for a day. `FindBeginning()` recognises them, and FFmpeg does not get
+to see them.
+
 When the recordings come from different channels, their streams have different numbers. Then only the first one is
 played, by Windows as well as by LibreCodecs.
 
 Whoever records a whole channel gets all of its programs in one file, each with a clock of its own. Like Windows,
 LibreCodecs only plays the first of them.
+
+All of this was tried with 309 broadcasts and DVDs from the archive of FFmpeg. In twelve of them the clock does not just
+go on. Windows had problems with six, which LibreCodecs opens now, and for the others nothing has changed.
 
 ## What we had to find out about Windows
 

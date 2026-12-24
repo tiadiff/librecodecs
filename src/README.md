@@ -113,6 +113,8 @@ Trasmissioni e DVD contengono un orologio a 33 bit, che riparte da zero ogni 26 
 
 Durante la lettura `Demuxer::ContinueTimes` prosegue i tempi da dove era arrivata la parte precedente, con lo stesso spostamento per audio e immagini, altrimenti perderebbero il sincrono. Un solo tempo fuori posto è un pacchetto danneggiato e non sposta nulla. Le prove di [timeline_test](../tests/timeline_test.cpp) spostano l’orologio in decine di punti diversi e confrontano ogni salto con la lettura continua.
 
+Alcuni ricevitori iniziano la registrazione con pochi pacchetti rimasti in memoria da prima: Windows crede allora che duri un giorno intero. `FindBeginning` li riconosce e `InputStream::StartAt` li toglie, così FFmpeg non li vede nemmeno.
+
 Se le registrazioni unite provengono da canali diversi, i flussi hanno numeri diversi e si riproduce solo la prima, come in Windows. Di una registrazione con più programmi si riproduce soltanto il primo, perché ognuno ha un orologio proprio.
 
 ### Matrice e colori primari

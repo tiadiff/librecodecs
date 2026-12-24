@@ -375,12 +375,43 @@ void ClockReader::ReadDvd(std::span<const uint8_t> data, int64_t place, std::vec
     }
 }
 
+int64_t FindBeginning(const AVFormatContext& context)
+{
+    ClockReader reader(context);
+    if (!reader.IsPossible())
+    {
+        return 0;
+    }
+    const auto goBack = KeepPlace(context.pb);
+    const std::vector<ClockReading> run = reader.ReadRun(0, kSecond / 4);
+    if (run.empty())
+    {
+        return 0;
+    }
+    const ClockReading& beginning = run.front();
+    const int64_t needed = (run.back().time - beginning.time) * beginning.place / (run.back().place - beginning.place);
+    for (const ClockReading& reading : reader.Read(0, beginning.place + kStep))
+    {
+        // It has gone on since then if it did not need much more time than the data in between.
+        const int64_t step = (beginning.time - reading.time) & (kNumbers - 1);
+        if (reading.place < beginning.place && step > 10 * kSecond + 4 * needed && step < kNumbers - kSecond / 2)
+        {
+            return beginning.place;
+        }
+    }
+    return 0;
+}
+
 bool ClockStartsOver(const AVFormatContext& context)
 {
     ClockReader reader(context);
     if (!reader.IsPossible())
     {
         return false;
+    }
+    if (FindBeginning(context) > 0)
+    {
+        return true;
     }
     const auto goBack = KeepPlace(context.pb);
     Search search(reader, true);
@@ -397,7 +428,7 @@ std::optional<Timeline> Timeline::Create(const AVFormatContext& context)
     }
     const auto goBack = KeepPlace(context.pb);
     Search search(timeline.m_reader, false);
-    if (!search.Run() || search.joints.empty())
+    if (!search.Run() || (search.joints.empty() && !FindProgram(context)))
     {
         return std::nullopt;
     }
@@ -418,6 +449,19 @@ std::optional<Timeline> Timeline::Create(const AVFormatContext& context)
         timeline.m_shifts.push_back(av_rescale_q(shift, kClockBase, kTimeBase));
     }
     return timeline;
+}
+
+void Timeline::BeginWith(int64_t time) noexcept
+{
+    const int64_t beginning = av_rescale_q(m_parts.front().time, kClockBase, kTimeBase);
+    const auto shift = std::ranges::find_if(m_shifts, [&](int64_t each) {
+        const int64_t ahead = time + each - beginning;
+        return ahead > -kTicksPerSecond && ahead < 10 * kTicksPerSecond;
+    });
+    if (shift != m_shifts.end())
+    {
+        std::ranges::for_each(m_shifts, [first = *shift](int64_t& each) { each -= first; });
+    }
 }
 
 int64_t Timeline::Duration() const noexcept

@@ -103,11 +103,26 @@ std::unique_ptr<InputStream> InputStream::Create(IStream* stream)
 
 InputStream::~InputStream()
 {
+    Close();
+}
+
+void InputStream::Close() noexcept
+{
     if (m_context)
     {
         av_freep(&m_context->buffer); // FFmpeg may have replaced the one we allocated
         avio_context_free(&m_context);
     }
+}
+
+void InputStream::StartAt(int64_t place)
+{
+    THROW_IF_FAILED(MoveTo(m_beginning + place));
+    m_beginning += place;
+    m_position = 0;
+    m_beyondEnd = false;
+    Close();
+    Open(m_length >= 0 ? m_length - place : -1, m_seekable);
 }
 
 void InputStream::Open(int64_t length, bool seekable)
@@ -169,7 +184,7 @@ int64_t InputStream::Seek(void* opaque, int64_t offset, int whence) noexcept
     // Damaged files point anywhere. What a stream does beyond its end depends on its kind: the ones in memory
     // start over after 4 GiB, which looks like a file without an end. So such a position is only remembered.
     const bool beyondEnd = self->m_length >= 0 && target > self->m_length;
-    if (target < 0 || (!beyondEnd && FAILED(self->MoveTo(target))))
+    if (target < 0 || (!beyondEnd && FAILED(self->MoveTo(self->m_beginning + target))))
     {
         return AVERROR(EINVAL);
     }

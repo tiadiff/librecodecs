@@ -50,6 +50,10 @@ private:
     std::optional<int> m_stream; // that has the clock of a broadcast
 };
 
+// Some receivers begin a recording with a few packets that they still had from something else. This is where it really
+// begins, mostly at zero.
+int64_t FindBeginning(const AVFormatContext& context);
+
 // Whether the clock starts over anywhere in the file. It is read in ten to twenty places, and more if they do not fit
 // together. The position in the file stays as it is.
 bool ClockStartsOver(const AVFormatContext& context);
@@ -58,7 +62,7 @@ bool ClockStartsOver(const AVFormatContext& context);
 class Timeline
 {
 public:
-    // Nothing when the clock just goes on.
+    // Nothing when the clock just goes on. Then FFmpeg finds the way alone, unless there are several clocks.
     static std::optional<Timeline> Create(const AVFormatContext& context);
 
     int64_t Duration() const noexcept;
@@ -74,6 +78,10 @@ public:
 
     // What has to be added to the times in each of the parts.
     const std::vector<int64_t>& Shifts() const noexcept { return m_shifts; }
+
+    // The first time that is shown, as the file says it. It may already belong to the second part, because these times
+    // are ahead of the clock. Then nothing has to be added in that one.
+    void BeginWith(int64_t time) noexcept;
 
     // After this time, all bits of the clock were used.
     static constexpr int64_t kTurn = ((int64_t{1} << 33) * kTicksPerSecond + 45'000) / 90'000;
