@@ -1,6 +1,7 @@
 #include "pch.h"
 
 #include "source/subtitle_feed.h"
+#include "common/log.h"
 
 #include <wil/cppwinrt.h>
 #include <winrt/Windows.Foundation.Metadata.h>
@@ -93,14 +94,14 @@ struct SubtitleFeed::State
 
     struct Track
     {
-        explicit Track(const SubtitleTrack& track) : descriptor(Describe(track)) {}
-
-        const TimedMetadataStreamDescriptor descriptor;
-        std::deque<PacketPtr> subtitles; // that nobody has asked for yet
+        TimedMetadataStreamDescriptor descriptor{nullptr}; // null when this version of Windows does not know the format
+        std::deque<PacketPtr> subtitles;                   // that nobody has asked for yet
         std::optional<Request> request;
         bool isWatched = false;
     };
 
+    // The track with a stream, or null if there is none: the sound is one, too.
+    Track* Find(const TimedMetadataStreamDescriptor& descriptor);
     void HandleRequest(const MediaStreamSourceSampleRequest& request);
     void HandleSwitch(const IMediaStreamDescriptor& before);
 
@@ -114,6 +115,12 @@ struct SubtitleFeed::State
     std::optional<Request> silence;
 };
 
+SubtitleFeed::State::Track* SubtitleFeed::State::Find(const TimedMetadataStreamDescriptor& descriptor)
+{
+    const auto track = descriptor ? std::ranges::find(tracks, descriptor, &Track::descriptor) : tracks.end();
+    return track != tracks.end() ? &*track : nullptr;
+}
+
 void SubtitleFeed::State::HandleRequest(const MediaStreamSourceSampleRequest& request)
 {
     const auto descriptor = request.StreamDescriptor().try_as<TimedMetadataStreamDescriptor>();
@@ -121,8 +128,8 @@ void SubtitleFeed::State::HandleRequest(const MediaStreamSourceSampleRequest& re
     PacketPtr subtitle;
     {
         const auto guard = lock.lock();
-        const auto track = std::ranges::find(tracks, descriptor, &Track::descriptor);
-        if (track == tracks.end())
+        Track* track = Find(descriptor);
+        if (!track)
         {
             silence = later; // which is never broken
             return;
@@ -141,9 +148,9 @@ void SubtitleFeed::State::HandleRequest(const MediaStreamSourceSampleRequest& re
 
 void SubtitleFeed::State::HandleSwitch(const IMediaStreamDescriptor& before)
 {
+    const auto descriptor = before.try_as<TimedMetadataStreamDescriptor>();
     const auto guard = lock.lock();
-    const auto track = std::ranges::find(tracks, before.try_as<TimedMetadataStreamDescriptor>(), &Track::descriptor);
-    if (track != tracks.end())
+    if (Track* track = Find(descriptor))
     {
         track->isWatched = false;
     }
@@ -167,7 +174,19 @@ SubtitleFeed::SubtitleFeed(std::span<const SubtitleTrack> tracks) : m_state(std:
     MediaStreamSource source(AudioStreamDescriptor(AudioEncodingProperties::CreatePcm(8000, 1, 16)));
     for (const SubtitleTrack& track : tracks)
     {
-        source.AddStreamDescriptor(m_state->tracks.emplace_back(track).descriptor);
+        State::Track& ours = m_state->tracks.emplace_back();
+        try
+        {
+            const TimedMetadataStreamDescriptor descriptor = Describe(track);
+            source.AddStreamDescriptor(descriptor);
+            ours.descriptor = descriptor;
+        }
+        catch (const winrt::hresult_error& error)
+        {
+            // The others may be fine.
+            Log(LogLevel::Warning, "no subtitles from track %zu: 0x%08lX", m_state->tracks.size() - 1,
+                static_cast<unsigned long>(error.code()));
+        }
     }
     source.CanSeek(true);
     source.BufferTime(TimeSpan(0));
@@ -233,6 +252,10 @@ void SubtitleFeed::Add(size_t index, PacketPtr subtitle)
     {
         const auto guard = m_state->lock.lock();
         State::Track& track = m_state->tracks.at(index);
+        if (!track.descriptor)
+        {
+            return;
+        }
         request = std::exchange(track.request, std::nullopt);
         if (!request)
         {
