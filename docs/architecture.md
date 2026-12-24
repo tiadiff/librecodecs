@@ -55,7 +55,8 @@ Windows opens MP4, QuickTime, Matroska and AVI files, broadcasts and DVDs, AAC a
 knows better what its players expect. But the media engine plays nothing at all of a file when one of its streams cannot
 be decoded. That happens to more files than one would think: H.264 with 10 bits from anime, or with 4:2:2 from cameras,
 AAC with eight channels, MP2 from television in MP4 files, ProRes, FFV1 or WavPack in Matroska files, FLAC in AVI files,
-the PCM, the TrueHD and the VC-1 of Blu-ray Discs. And it plays others without telling anybody that they have subtitles.
+the PCM, the TrueHD and the VC-1 of Blu-ray Discs. It plays others without telling anybody that they have subtitles, and
+loses the pictures of recordings whose [clock starts over](#times-that-start-over).
 
 So a second handler is registered for these types, `RescueHandler`. [`rescue.cpp`](../src/source/rescue.cpp) reads the
 headers with FFmpeg and knows what Windows fails with. Broadcasts have no headers in front, so there it reads until
@@ -136,12 +137,32 @@ future, and the renderer would wait for that time.
 
 ### Times that start over
 
-Two recordings can be put together with `copy /b`, and a station may switch to another studio. Then the times in the file
-start over, or go on from anywhere. Players do not mind when they jump ahead. But pictures from long ago are never shown,
-and the player waits forever, also with the source of Windows. So `Demuxer::ContinueTimes()` goes on where the first part
-has ended. All streams have to be moved by the same amount, or the sound would not fit any more, although they do not
-start over at the same place in the file. And a single time that does not fit is just damaged: only the second one in a
-row counts. The duration of such a file is still that of its last part, because FFmpeg only looks at both ends.
+Broadcasts and DVDs contain a clock, to which the times of their pictures and sounds refer. It has 33 bits, so it starts
+over every 26.5 hours. And where another recording begins in the same file it says anything: because somebody has used
+`copy /b`, because there are several films on a DVD, or because a station has switched to another studio. Players do not
+mind when it jumps ahead. But pictures from long ago are never shown, also with the source of Windows, so
+`RescueHandler` takes such files.
+
+To notice it, [`timeline.cpp`](../src/source/timeline.cpp) reads the clock in ten to twenty places of the file. They are
+closer to each other near both ends, where a short recording would be missed otherwise. If the clock says less than
+further ahead, it starts over in between. Perhaps it also does where much less time has passed than the data in between
+need, so these parts are looked at more closely. For a recording of two hours that takes 15 ms. Only the clock is
+trusted when several readings in a row fit together, because a single one may be damaged.
+
+When `Demuxer` opens such a file, a `Timeline` finds out where exactly each part begins. With that the duration is right,
+which FFmpeg calculates from the first and the last time in the file. A jump leads to the right part and to the right
+place in it. FFmpeg would search for a number that is there several times, or not at all. Holes of more than five minutes
+are left out: two recordings from one week should not look like one that lasts for days.
+
+While the file is read, `Demuxer::ContinueTimes()` goes on where the part before has ended. All streams have to be moved
+by the same amount, or the sound would not fit any more, although they do not start over at the same place in the file.
+And a single time that does not fit is just damaged: only the second one in a row counts.
+
+When the recordings come from different channels, their streams have different numbers. Then only the first one is
+played, by Windows as well as by LibreCodecs.
+
+Whoever records a whole channel gets all of its programs in one file, each with a clock of its own. Like Windows,
+LibreCodecs only plays the first of them.
 
 ## What we had to find out about Windows
 
@@ -162,6 +183,11 @@ having a class identifier (`MFT_TRANSFORM_CLSID_Attribute`).
 components from the Store get it before ours, whatever the registry says, and the media engine always does. It
 recognises these files by their content, not by their names. A few videos with Theora fail there, like the trailer of
 Sintel, which plays when ours is asked.
+
+**The source for broadcasts does not survive a new clock.** Where the clock in a `.ts` or `.m2ts` file goes back, the
+pictures end, also when the stream announces it as the standard asks for. In a `.vob` file some are missing, and others
+come in the wrong order. Nobody has to do anything wrong for that: the clock goes back every 26.5 hours, so it does in
+one of 13 recordings that last two hours.
 
 **Registration works for one user.** Media Foundation reads transforms and byte stream handlers from
 `HKEY_CURRENT_USER` too, although `MFTRegister` only writes for all users. Elevated processes and Store apps do not look

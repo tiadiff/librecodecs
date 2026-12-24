@@ -3,6 +3,25 @@
 The format follows [Keep a Changelog](https://keepachangelog.com), the versions
 [Semantic Versioning](https://semver.org).
 
+## [0.6.0] - 2026-12-24
+
+### Added
+
+- Recordings whose clock starts over. The clock of a broadcast does that every 26.5 hours, so it happens in one of 13
+  recordings that last two hours. It also does where somebody has put several recordings into one file, like the clips
+  of a camcorder, and in `.vob` files with more than one film. From there on, Windows loses the pictures. LibreCodecs
+  opens such files now, and plays them to the end.
+
+### Changed
+
+- If somebody has recorded a whole channel, only the first of its programs is played, as Windows does it. They were all
+  offered together so far, but they do not even agree about the time.
+- `install.cmd` says what it is going to change, and how to get rid of it, before Windows asks for permission.
+
+### Fixed
+
+- In files with several recordings, the duration was wrong, and jumps only led to the first one or anywhere.
+
 ## [0.5.0] - 2026-12-24
 
 For this version, 946 files with every combination of a format and a kind of file were played, listened to and looked at.
@@ -132,6 +151,7 @@ The first version.
 - A package that offers the decoders to Store apps.
 - `lcctl` to install and remove all of this, and to find out who decodes what.
 
+[0.6.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.6.0
 [0.5.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.5.0
 [0.4.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.4.0
 [0.3.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.3.0

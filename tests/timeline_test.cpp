@@ -44,6 +44,12 @@ struct Recording
 
 constexpr int kReadingsPerSecond = 25;
 
+// From one time the clock is read to the next.
+int64_t PacketsIn(const Recording& recording)
+{
+    return recording.bytesPerSecond / kReadingsPerSecond / static_cast<int64_t>(kPacketSize);
+}
+
 void AddPacket(std::vector<uint8_t>& file, std::optional<int64_t> clock)
 {
     const size_t begin = file.size();
@@ -73,11 +79,10 @@ std::vector<uint8_t> MakeFile(const std::vector<Recording>& recordings)
     std::vector<uint8_t> file;
     for (const Recording& recording : recordings)
     {
-        const int others = recording.bytesPerSecond / kReadingsPerSecond / static_cast<int>(kPacketSize) - 1;
         for (int i = 0; i < recording.seconds * kReadingsPerSecond; ++i)
         {
             AddPacket(file, (recording.start * kClockSecond + i * kClockSecond / kReadingsPerSecond) % kNumbers);
-            for (int k = 0; k < others; ++k)
+            for (int64_t k = 1; k < PacketsIn(recording); ++k)
             {
                 AddPacket(file, std::nullopt);
             }
@@ -119,30 +124,30 @@ TEST(Timeline, FindsEveryRecording)
         const int seconds = TotalSeconds(recordings);
         EXPECT_NEAR(static_cast<double>(timeline->Duration()), static_cast<double>(seconds * kSecond), 0.2 * kSecond);
 
-        // Any time leads to a place where the clock says it, and not much more has to be read.
+        // Any time leads to the place where the clock says it.
         int64_t place = 0;
         int before = 0;
         for (const Recording& recording : recordings)
         {
+            const int64_t second = kReadingsPerSecond * PacketsIn(recording) * static_cast<int64_t>(kPacketSize);
             for (int i = 0; i < recording.seconds; ++i)
             {
-                const lc::Timeline::Position found = timeline->Find((before + i) * kSecond + kSecond / 2);
-                const double expected = static_cast<double>(place) + (i + 0.5) * recording.bytesPerSecond;
-                EXPECT_LE(static_cast<double>(found.place), expected) << "second " << before + i;
-                EXPECT_GT(static_cast<double>(found.place), expected - 200'000) << "second " << before + i;
-                EXPECT_LE(found.time, (before + i) * kSecond + kSecond / 2);
-                EXPECT_GT(found.time, (before + i) * kSecond - kSecond / 2);
+                SCOPED_TRACE(::testing::Message() << "second " << before + i);
+                const int64_t wanted = (before + i) * kSecond + kSecond / 2;
+                const lc::Timeline::Position found = timeline->Find(wanted);
+                EXPECT_LE(found.place, place + i * second + second / 2);
+                EXPECT_GE(found.place, place + i * second + second * 4 / 10);
+                EXPECT_LE(found.time, wanted);
+                EXPECT_GE(found.time, wanted - kSecond / 10);
 
                 // What the file says there, together with the shift, is that time.
-                std::vector<lc::ClockReading> run = lc::ClockReader(*file.context).ReadRun(found.place);
+                const std::vector<lc::ClockReading> run = lc::ClockReader(*file.context).ReadRun(found.place);
                 ASSERT_FALSE(run.empty());
                 const double shifted =
                     static_cast<double>(run.front().time) / kClockSecond + static_cast<double>(found.shift) / kSecond;
                 EXPECT_NEAR(shifted - recordings[0].start, static_cast<double>(found.time) / kSecond, 0.1);
             }
-            place += static_cast<int64_t>(recording.seconds) * kReadingsPerSecond *
-                     (recording.bytesPerSecond / kReadingsPerSecond / static_cast<int>(kPacketSize)) *
-                     static_cast<int64_t>(kPacketSize);
+            place += recording.seconds * second;
             before += recording.seconds;
         }
     }
@@ -187,21 +192,24 @@ TEST(Timeline, LeavesOutWhatNobodyHasRecorded)
 
 TEST(Timeline, IgnoresDamage)
 {
-    std::vector<uint8_t> data = MakeFile({{100, 30}});
     uint32_t random = 1;
-    size_t clocks = 0;
-    for (size_t begin = 0; begin < data.size(); begin += kPacketSize)
+    for (const int seconds : {6, 30}) // all of the first file is read, but only parts of the second
     {
-        if (data[begin + 1] == 0x01 && ++clocks % 10 == 0)
+        std::vector<uint8_t> data = MakeFile({{100, seconds}});
+        int clocks = 0;
+        for (size_t begin = 0; begin < data.size(); begin += kPacketSize)
         {
-            random = random * 1664525 + 1013904223;
-            data[begin + 6 + random / 256 % 4] = static_cast<uint8_t>(random >> 16);
+            if (data[begin + 1] == 0x01 && ++clocks % 10 == 0)
+            {
+                random = random * 1664525 + 1013904223;
+                data[begin + 6 + random / 256 % 4] = static_cast<uint8_t>(random >> 16);
+            }
         }
+        ASSERT_EQ(clocks, seconds * kReadingsPerSecond);
+        const OpenedFile file(data);
+        EXPECT_FALSE(lc::ClockStartsOver(*file.context)) << seconds;
+        EXPECT_FALSE(lc::Timeline::Create(*file.context)) << seconds;
     }
-    ASSERT_GT(clocks, 700u);
-    const OpenedFile file(data);
-    EXPECT_FALSE(lc::ClockStartsOver(*file.context));
-    EXPECT_FALSE(lc::Timeline::Create(*file.context));
 }
 
 TEST(Timeline, KnowsTheClocksOfDvds)
@@ -242,7 +250,8 @@ void MoveTime(std::span<uint8_t> field, int64_t ticks)
 // The same broadcast at another time of the day. Perhaps only some of its streams.
 std::vector<uint8_t> MoveClock(std::vector<uint8_t> file, int64_t ticks, const std::vector<int>& streams = {})
 {
-    for (size_t begin = 0; begin + kPacketSize <= file.size(); begin += kPacketSize)
+    const size_t inFront = file[0] == 0x47 ? 0 : 4; // the packets of Blu-ray Discs begin with the time of their arrival
+    for (size_t begin = inFront; begin + kPacketSize <= file.size(); begin += inFront + kPacketSize)
     {
         const auto packet = std::span(file).subspan(begin, kPacketSize);
         const int stream = (packet[1] & 0x1f) << 8 | packet[2];
@@ -307,7 +316,7 @@ struct Unit
 std::unique_ptr<lc::Demuxer> Open(std::span<const uint8_t> file, const wchar_t* name)
 {
     auto demuxer = std::make_unique<lc::Demuxer>(lc::InputStream::Create(StreamFromMemory(file).get()), name);
-    for (size_t i = 0; i < demuxer->Streams().size(); ++i)
+    for (size_t i = 0; i < demuxer->Streams().size() + demuxer->Subtitles().size(); ++i)
     {
         demuxer->Select(i, true);
     }
@@ -335,69 +344,110 @@ std::vector<Unit> ReadUnits(lc::Demuxer& demuxer)
     return units;
 }
 
-// Jumps to many places, also in the parts after the first. There has to be the same as when everything is played. The
-// clock of a DVD is not as exact as the times of its pictures.
-void ExpectSameAfterJumps(lc::Demuxer& demuxer, const std::vector<Unit>& all, double tolerance)
+// After a jump there has to be the same as when everything is played. The clock of a DVD is not as exact as the times
+// of its pictures.
+void ExpectSameAfterJump(lc::Demuxer& demuxer, int64_t target, const std::vector<Unit>& all, double tolerance)
 {
-    const size_t video = demuxer.Streams()[0].kind == lc::MediaKind::Video ? 0 : 1;
-    for (int64_t target = 0; target < demuxer.Duration(); target += kSecond * 3 / 10)
+    SCOPED_TRACE(::testing::Message() << "after a jump to " << target);
+    demuxer.Seek(target);
+    bool hasPicture = false;
+    int fragments = 0; // of what begins before the place where the reading starts
+    for (int i = 0; i < 60; ++i)
     {
-        demuxer.Seek(target);
-        std::vector<bool> seen(demuxer.Streams().size());
-        for (int i = 0; i < 60; ++i)
+        const auto unit = ReadUnit(demuxer);
+        if (!unit)
         {
-            const auto unit = ReadUnit(demuxer);
-            if (!unit)
-            {
-                break;
-            }
-            const auto same = std::ranges::find_if(
-                all, [&](const Unit& each) { return each.stream == unit->stream && each.place == unit->place; });
-            ASSERT_NE(same, all.end());
-            if (same->time != AV_NOPTS_VALUE && unit->time != AV_NOPTS_VALUE)
-            {
-                ASSERT_NEAR(static_cast<double>(unit->time), static_cast<double>(same->time), tolerance * kSecond)
-                    << "stream " << unit->stream << " after a jump to " << target;
-            }
-            if (unit->stream == video && !seen[video])
-            {
-                ASSERT_TRUE(unit->isKeyFrame) << "after a jump to " << target;
-                ASSERT_LE(unit->time, target + kSecond / 10) << "after a jump to " << target;
-                ASSERT_GT(unit->time, target - kSecond * 3 / 2) << "after a jump to " << target;
-            }
-            seen[unit->stream] = true;
+            break;
+        }
+        const auto same = std::ranges::find_if(
+            all, [&](const Unit& each) { return each.stream == unit->stream && each.place == unit->place; });
+        if (same == all.end())
+        {
+            ASSERT_LE(++fragments, 2);
+            continue;
+        }
+        if (same->time != AV_NOPTS_VALUE && unit->time != AV_NOPTS_VALUE)
+        {
+            ASSERT_NEAR(static_cast<double>(unit->time), static_cast<double>(same->time), tolerance * kSecond)
+                << "stream " << unit->stream;
+        }
+        if (unit->stream == 0 && !std::exchange(hasPicture, true))
+        {
+            ASSERT_TRUE(unit->isKeyFrame);
+            ASSERT_LE(unit->time, target + kSecond / 10);
+            ASSERT_GT(unit->time, target - kSecond * 3 / 2);
         }
     }
+    ASSERT_TRUE(hasPicture);
 }
 
 TEST(Timeline, LeadsThroughRecordingsPutTogether)
 {
-    for (const auto& [name, file] : {std::pair("movie-mpeg2-ac3.ts", L"film.ts"), std::pair("mpeg2.mpg", L"film.mpg"),
-                                     std::pair("hevc-main.ts", L"film.ts")})
+    const std::pair<const char*, const wchar_t*> cases[] = {
+        {"movie-mpeg2-ac3.ts", L"film.ts"},
+        {"hevc-main.ts", L"film.ts"},
+        {"subtitles.m2ts", L"film.m2ts"},
+        {"mpeg2.mpg", L"film.mpg"},
+    };
+    for (const auto& [name, file] : cases)
     {
         SCOPED_TRACE(name);
         const std::vector<uint8_t> recording = ReadFile(MediaPath(name));
         const auto single = Open(recording, file);
         const size_t count = ReadUnits(*single).size();
-        const auto demuxer = Open(Join({recording, recording, recording}), file);
-        EXPECT_NEAR(static_cast<double>(demuxer->Duration()), 3.0 * static_cast<double>(single->Duration()),
-                    0.7 * kSecond);
+        std::vector<std::vector<uint8_t>> films{Join({recording, recording, recording})};
+        if (file != std::wstring_view(L"film.mpg"))
+        {
+            films.push_back(Join({MoveClock(recording, 3000 * kClockSecond), recording,
+                                  MoveClock(recording, 5000 * kClockSecond), MoveClock(recording, kClockSecond)}));
+        }
+        for (const std::vector<uint8_t>& film : films)
+        {
+            const auto demuxer = Open(film, file);
+            const auto parts = static_cast<double>(film.size() / recording.size());
+            EXPECT_NEAR(static_cast<double>(demuxer->Duration()), parts * static_cast<double>(single->Duration()),
+                        0.7 * kSecond);
+            const std::vector<Unit> all = ReadUnits(*demuxer);
+            EXPECT_EQ(static_cast<double>(all.size()), parts * static_cast<double>(count));
+            for (int64_t target = 0; target < demuxer->Duration() && !HasFatalFailure(); target += kSecond * 3 / 10)
+            {
+                ExpectSameAfterJump(*demuxer, target, all, 0.5);
+            }
+        }
+    }
+}
+
+// The first thing that is read of a stream may already belong to the next recording.
+TEST(Timeline, KnowsWhatComesRightBeforeAnotherRecording)
+{
+    const std::vector<uint8_t> recording = ReadFile(MediaPath("movie-mpeg2-ac3.ts"));
+    const std::vector<uint8_t> first = MoveClock(recording, 3000 * kClockSecond);
+    for (size_t missing = 0; missing < 120; missing += 4) // packets
+    {
+        SCOPED_TRACE(::testing::Message() << "without the last " << missing);
+        const std::vector<uint8_t> film =
+            Join({{first.begin(), first.end() - static_cast<ptrdiff_t>(missing * kPacketSize)}, recording});
+        const auto demuxer = Open(film, L"film.ts");
         const std::vector<Unit> all = ReadUnits(*demuxer);
-        EXPECT_EQ(all.size(), 3 * count);
-        ExpectSameAfterJumps(*demuxer, all, 0.5);
+        for (int64_t target = kSecond / 2; target < kSecond * 6 / 5 && !HasFatalFailure(); target += kSecond / 50)
+        {
+            ExpectSameAfterJump(*demuxer, target, all, 0.25);
+        }
     }
 }
 
 // It may do that anywhere, and the sound is not always at the same place in the file as the pictures.
 TEST(Timeline, GoesOnAfterADay)
 {
-    const std::vector<uint8_t> recording = ReadFile(MediaPath("movie-mpeg2-ac3.ts"));
+    const std::vector<uint8_t> second = ReadFile(MediaPath("movie-mpeg2-ac3.ts"));
+    const std::vector<uint8_t> recording =
+        Join({second, MoveClock(second, kClockSecond), MoveClock(second, 2 * kClockSecond)});
     const auto original = Open(recording, L"film.ts");
     const std::vector<Unit> expected = ReadUnits(*original);
-    ASSERT_GT(expected.size(), 50u);
+    ASSERT_GT(expected.size(), 150u);
     const OpenedFile file(recording);
     const int64_t start = lc::ClockReader(*file.context).ReadRun(0).front().time;
-    for (int64_t passed = -kClockSecond; passed < 2 * kClockSecond; passed += kClockSecond / 20 + 7)
+    for (int64_t passed = -kClockSecond / 10; passed < 4 * kClockSecond; passed += kClockSecond / 20 + 7)
     {
         SCOPED_TRACE(::testing::Message() << "after " << passed << " ticks");
         const std::vector<uint8_t> moved = MoveClock(recording, kNumbers - start - passed);
@@ -412,7 +462,10 @@ TEST(Timeline, GoesOnAfterADay)
             ASSERT_NEAR(static_cast<double>(units[i].decodingTime), static_cast<double>(expected[i].decodingTime), 10)
                 << "unit " << i;
         }
-        ExpectSameAfterJumps(*demuxer, units, 0.001);
+        for (int64_t target = 0; target < demuxer->Duration() && !HasFatalFailure(); target += kSecond * 4 / 10)
+        {
+            ExpectSameAfterJump(*demuxer, target, units, 0.001);
+        }
     }
 }
 

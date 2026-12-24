@@ -39,6 +39,7 @@ W -->|D3D11| G["Texture supportata"]
 | [Demuxer](source/demuxer.cpp) · [MediaSource](source/media_source.cpp) | Descrivere gli stream, selezionarli e associare ogni richiesta al campione prodotto. Le richieste passano dalla stessa coda delle altre chiamate: quella che arriva subito dopo un salto appartiene già alla nuova posizione. | Una traccia mancante non si corregge cambiando il formato di uscita del decoder. |
 | [Soccorso](source/rescue.cpp) | Leggere le intestazioni dei file MP4, QuickTime, Matroska e AVI locali, e l’inizio di quelli MPEG, AAC e FLAC, e accettare solo quelli con flussi che Windows non riproduce o con sottotitoli che non vede. | Il rifiuto è l’esito normale: il file prosegue con il lettore di Windows. |
 | [Annunci delle trasmissioni](source/program_map.cpp) | Leggere dalla tabella del programma il tipo e i descrittori con cui un `.ts` o un `.m2ts` presenta ogni flusso: Windows guarda solo quelli di un tipo che conosce. | Il formato riconosciuto da FFmpeg non basta: lo stesso Dolby Digital si sente o non esiste a seconda di come è annunciato. |
+| [Orologio e linea del tempo](source/timeline.cpp) | Trovare in pochi punti di lettura dove l’orologio di una trasmissione o di un DVD torna indietro, e ricavarne durata e posizioni. | Una lettura isolata può essere danneggiata: contano solo quelle che si accordano con le vicine. |
 | [Conversione dei sottotitoli](source/subtitles.cpp) · [consegna al lettore](source/subtitle_feed.cpp) | Ricondurre ogni traccia a una delle quattro forme che Windows sa mostrare e farla offrire da un `MediaStreamSource` affiancato alla sorgente. | Una traccia assente dal menu non è una traccia che nessuno ha ancora scelto: le letture cominciano quando qualcuno la accende. |
 | [Coda di lavoro](source/work_queue.cpp) · [StreamType](source/stream_type.cpp) | Separare consegna asincrona, descrizione iniziale, rotazione e metadati del formato. | Non scambiare una pausa con un arresto, né un seek con un nuovo file. |
 | [Mappa dei codec](codecs/codec_table.cpp) · [PacketReader](codecs/packet_reader.cpp) | Identificare i sottotipi e adattare il confine dei campioni ai pacchetti per il decoder. | Un input può produrre più dati oppure ritardare l’uscita. |
@@ -106,7 +107,13 @@ Quando il buffer di destinazione richiede dimensioni pari, la conversione può r
 
 ### Tempi che ricominciano
 
-Due registrazioni unite con `copy /b`, o un’emittente che cambia studio, fanno ripartire da capo i tempi a metà del file: un lettore aspetterebbe all’infinito. `Demuxer::ContinueTimes` li prosegue da dove era arrivata la prima parte, con lo stesso spostamento per audio e immagini, altrimenti perderebbero il sincrono. Un solo tempo fuori posto è un pacchetto danneggiato e non sposta nulla: lo verificano `Demuxer.GoesOnWhenTimesStartOver` e `Demuxer.DoesNotBelieveASingleWrongTime`. I salti in avanti restano come sono, perché i lettori li superano. La durata indicata resta quella dell’ultima parte.
+Trasmissioni e DVD contengono un orologio a 33 bit, che riparte da zero ogni 26 ore e mezza e cambia ora dove nel file comincia un’altra registrazione: per una giunzione con `copy /b`, per più filmati nello stesso `.vob`, per un’emittente che cambia studio. Quando torna indietro, la sorgente di Windows perde le immagini successive; per questo il gestore di soccorso si fa carico di quei file.
+
+[timeline.cpp](source/timeline.cpp) legge l’orologio in una decina o ventina di punti, più fitti verso i due estremi, e approfondisce gli intervalli in cui il tempo diminuisce o è troppo poco per i dati che contengono. `ClockStartsOver` si ferma al primo indizio certo e serve al soccorso; `Timeline` individua tutti i punti e dà al demultiplexer la durata complessiva e la posizione nel file di ogni istante. I vuoti di più di cinque minuti vengono tolti.
+
+Durante la lettura `Demuxer::ContinueTimes` prosegue i tempi da dove era arrivata la parte precedente, con lo stesso spostamento per audio e immagini, altrimenti perderebbero il sincrono. Un solo tempo fuori posto è un pacchetto danneggiato e non sposta nulla. Le prove di [timeline_test](../tests/timeline_test.cpp) spostano l’orologio in decine di punti diversi e confrontano ogni salto con la lettura continua.
+
+Se le registrazioni unite provengono da canali diversi, i flussi hanno numeri diversi e si riproduce solo la prima, come in Windows. Di una registrazione con più programmi si riproduce soltanto il primo, perché ognuno ha un orologio proprio.
 
 ### Matrice e colori primari
 

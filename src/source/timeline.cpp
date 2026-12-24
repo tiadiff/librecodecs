@@ -452,6 +452,14 @@ Timeline::Position Timeline::Find(int64_t time)
             end = middle;
         }
     }
+    if (wanted > part.start)
+    {
+        for (const ClockReading& reading : m_reader.Read(begin.place, end))
+        {
+            const bool isBetween = reading.time >= begin.time && part.start + reading.time - part.time <= wanted;
+            begin = isBetween ? reading : begin;
+        }
+    }
     return {
         .place = begin.place,
         .time = av_rescale_q(part.start + begin.time - part.time, kClockBase, kTimeBase),
