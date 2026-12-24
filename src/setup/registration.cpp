@@ -377,9 +377,18 @@ void Prefer(HKEY list, const std::wstring& name, const std::wstring& clsid)
     }
 }
 
-// A second name for the decoder of Windows, which nobody asks for. The list of the user replaces the one of Windows
-// name by name: where it says that ours comes first, the other one is not approved any more, and Store apps would have
-// none after somebody else has removed LibreCodecs.
+// The lists do not tell video from sound: the name of RLE with 16 colours is also that of Microsoft ADPCM. Such names
+// are left to Windows. Our decoders are approved by their other names.
+bool HasTwoMeanings(const Subtype& subtype) noexcept
+{
+    const bool isVideo = subtype.codec->kind == MediaKind::Video;
+    return FindSubtype(isVideo ? MediaKind::Audio : MediaKind::Video, subtype.guid) != nullptr;
+}
+
+// A second name for what Windows has for a format, which nobody asks for. The list of the user replaces the one of
+// Windows name by name: where it names our decoder, the other one is not approved any more. But that can still be of
+// use: some pass sound on to an amplifier as it is, and Store apps would have no decoder for Opus after another user
+// has removed LibreCodecs.
 std::wstring SpareName(const Codec& codec)
 {
     return ToText(SubtypesOf(codec).back().guid, true);
@@ -393,14 +402,14 @@ void PreferDecoders(const View& view, const View& windows, Scope scope, const st
     {
         const Codec& codec = *subtype.codec;
         const bool comesFirst = codec.rank == Rank::First && scope == Scope::AllUsers;
-        if (IsPrivate(subtype) || (codec.rank != Rank::Substitute && !comesFirst))
+        if (IsPrivate(subtype) || HasTwoMeanings(subtype) || (codec.rank != Rank::Substitute && !comesFirst))
         {
             continue; // nobody else asks for it, or the decoder of Windows stays the first choice
         }
         const std::wstring name = ToText(subtype.guid, true);
         Prefer(list.get(), name,
                ToText(codec.kind == MediaKind::Video ? CLSID_VideoDecoder : CLSID_AudioDecoder, true));
-        if (const auto displaced = FindText(listOfWindows.get(), name); displaced && comesFirst)
+        if (const auto displaced = FindText(listOfWindows.get(), name))
         {
             Prefer(list.get(), SpareName(codec), *displaced);
         }

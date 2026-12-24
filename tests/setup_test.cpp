@@ -284,6 +284,45 @@ TEST_F(RegistrationTest, SetsUpStoreAppsForTheUser)
     EXPECT_EQ(preferred(kSources, L".flv"), kOther);
 }
 
+// A name we take away from Windows must not be the only one that approves a working decoder.
+TEST_F(RegistrationTest, KeepsTheDecodersOfWindowsApproved)
+{
+    const auto listIn = [](HKEY hive) {
+        std::map<std::wstring, std::wstring> decoders;
+        wil::unique_hkey key;
+        if (RegOpenKeyExW(hive, L"Software\\Classes\\MediaFoundation\\Transforms\\Preferred", 0, KEY_READ, &key) ==
+            ERROR_SUCCESS)
+        {
+            for (const auto& value : wil::make_range(wil::reg::value_iterator(key.get()), wil::reg::value_iterator()))
+            {
+                std::wstring name = value.name;
+                std::ranges::transform(name, name.begin(), towupper);
+                decoders[name] = wil::reg::get_value_string(key.get(), value.name.c_str());
+            }
+        }
+        return decoders;
+    };
+    lc::Approve(lc::Scope::AllUsers, lc::SubtypesToApprove());
+
+    const auto listOfWindows = listIn(HKEY_LOCAL_MACHINE);
+    std::map<std::wstring, std::wstring> now = listIn(HKEY_CURRENT_USER);
+    EXPECT_FALSE(now.empty());
+    now.insert(listOfWindows.begin(), listOfWindows.end()); // the choices of the user stay
+    for (const auto& [name, text] : listOfWindows)
+    {
+        GUID clsid{};
+        ASSERT_HRESULT_SUCCEEDED(CLSIDFromString(text.c_str(), &clsid));
+        const bool isApproved = std::ranges::any_of(now, [&](const auto& entry) {
+            GUID other{};
+            return SUCCEEDED(CLSIDFromString(entry.second.c_str(), &other)) && other == clsid;
+        });
+        wil::com_ptr<IMFTransform> decoder;
+        EXPECT_TRUE(isApproved ||
+                    FAILED(CoCreateInstance(clsid, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&decoder))))
+            << std::filesystem::path(name + L" " + text).string();
+    }
+}
+
 TEST_F(RegistrationTest, TakesOnlyWhatIsAskedFor)
 {
     const lc::Subtype* hevc = lc::FindSubtype(lc::MediaKind::Video, MFVideoFormat_HEVC);
