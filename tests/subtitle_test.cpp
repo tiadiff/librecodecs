@@ -319,6 +319,21 @@ TEST_F(AppPlayer, ShowsSubtitles)
     }
 }
 
+// There, every part of a picture is on its own.
+TEST_F(AppPlayer, ShowsSubtitlesOfBluRayDiscs)
+{
+    if (!lc::SubtitleFeed::IsSupported())
+    {
+        GTEST_SKIP() << "this version of Windows cannot do that";
+    }
+    const AppPlayback playback = PlayInApp(MediaPath("subtitles.m2ts"), {.ourSource = true, .tracks = 1});
+    EXPECT_HRESULT_SUCCEEDED(playback.result);
+    EXPECT_EQ(playback.languages.size(), 1u);
+    ASSERT_EQ(playback.subtitles.size(), 2u);
+    EXPECT_NEAR(playback.subtitles[0].start, 0.5, 0.001);
+    EXPECT_NEAR(playback.subtitles[1].start, 1.4, 0.001);
+}
+
 TEST_F(AppPlayer, ShowsSubtitlesAfterAJump)
 {
     if (!lc::SubtitleFeed::IsSupported())

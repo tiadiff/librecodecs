@@ -142,6 +142,8 @@ add_library(lc_core STATIC
     src/source/language.h
     src/source/media_source.cpp
     src/source/media_source.h
+    src/source/program_map.cpp
+    src/source/program_map.h
     src/source/rescue.cpp
     src/source/rescue.h
     src/source/stream_type.cpp

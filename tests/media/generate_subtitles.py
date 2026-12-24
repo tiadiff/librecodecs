@@ -131,6 +131,9 @@ def main() -> None:
         web = ["-c:v", "libvpx", "-crf", "30", "-b:v", "100k", "-g", "5", "-threads", "1"]
         write("subtitles.webm", "-i", "text.vtt", "-map", "0:v", "-map", "1", *web, "-c:s", "copy")
         write("subtitles.mp4", "-i", "text.srt", "-map", "0:v", "-map", "1", *h264, "-pix_fmt", "yuv420p", "-c:s", "mov_text")
+        disc = ["-metadata:s:s:0", "language=fre", "-f", "mpegts", "-mpegts_m2ts_mode", "1"]
+        pictures = ["-itsoffset", "0.5", "-i", "pictures.sup", "-map", "0:v", "-map", "1"]
+        write("subtitles.m2ts", *pictures, *h264, "-pix_fmt", "yuv420p", "-c:s", "copy", *disc)
 
 
 if __name__ == "__main__":

@@ -35,6 +35,10 @@ public:
     IFACEMETHODIMP Invoke(IMFAsyncResult*) override
     {
         const HRESULT status = Open();
+        if (FAILED(status))
+        {
+            m_byteStream->SetCurrentPosition(0); // for the next one who is asked, if the stream can go back at all
+        }
         LOG_IF_FAILED(m_result->SetStatus(status));
         LOG_IF_FAILED(MFInvokeCallback(m_result.get()));
         return S_OK;
@@ -75,9 +79,7 @@ private:
         {
             return false;
         }
-        const bool result = NeedsRescue(*InputStream::Create(m_byteStream.get()), m_url.c_str());
-        THROW_IF_FAILED(m_byteStream->SetCurrentPosition(0));
-        return result;
+        return NeedsRescue(*InputStream::Create(m_byteStream.get()), m_url.c_str());
     }
 
     wil::com_ptr<IMFByteStream> m_byteStream;

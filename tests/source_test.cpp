@@ -5,6 +5,7 @@
 #include "codecs/codec_table.h"
 #include "codecs/stream_format.h"
 #include "common/input_stream.h"
+#include "source/demuxer.h"
 #include "source/stream_type.h"
 #include "source/subtitle_feed.h"
 #include "support/media.h"
@@ -13,6 +14,11 @@
 #include <mfreadwrite.h>
 #include <propvarutil.h>
 #include <shlwapi.h>
+
+extern "C"
+{
+#include <libavutil/crc.h>
+}
 
 namespace lctest
 {
@@ -488,6 +494,19 @@ TEST(MediaSource, KeepsLosslessVideo)
     EXPECT_EQ(subtype, lc::SubtypesOf(*lc::FindCodec("h264")).back().guid);
 }
 
+// Without a container nobody says when the pictures are to be seen. They just follow each other, in a stream that does
+// not tell its rate 25 times in a second.
+TEST(MediaSource, KnowsTheTimesInBareStreams)
+{
+    const auto reader = OpenReader(MediaPath("hevc-untimed.hevc"), {.ourSource = true});
+    const Video video = DecodeVideo(reader.get(), MFVideoFormat_NV12);
+    ASSERT_EQ(video.pictures.size(), 125u);
+    for (size_t i = 0; i < video.pictures.size(); ++i)
+    {
+        ASSERT_NEAR(static_cast<double>(video.pictures[i].time), static_cast<double>(i) * kSecond / 25, 10'000) << i;
+    }
+}
+
 // Pictures are not shown in the order in which they are decoded. A decoder that does not know how far that goes loses
 // some of them in the beginning.
 TEST(MediaSource, TellsHowManyPicturesWait)
@@ -522,13 +541,14 @@ TEST(RescueHandler, TakesWhatWindowsCannotPlay)
         {"ffv1.mkv", true},
         {"aac-71.mkv", true},
         {"mpeg2-422.mkv", true},
-        {"mpeg2.mpg", false},
         {"mp2.mp4", true},
         {"mp3.mp4", false},
         {"hevc-main10-hdr.mp4", false},
         {"av1-main10.mp4", false},
         {"eac3-51.mp4", false},
         {"alac.m4a", false},
+        {"alac.mp4", true}, // says more about its sound than Windows understands
+        {"ac3.mov", true},
         {"prores-422hq.mov", false},
         {"dnxhr-hq.mov", false},
         {"movie-hevc-eac3.mkv", false},
@@ -544,21 +564,31 @@ TEST(RescueHandler, TakesWhatWindowsCannotPlay)
         {"h264.avi", true}, // it would show the pictures in the wrong order
         {"h264-no-b.avi", false},
         {"flac.avi", true},
+        {"vc1.mkv", true}, // its headers are written in another way than Windows does it
         {"xvid.avi", false},
         // It could play these, but would not show their subtitles.
         {"subtitles.mp4", lc::SubtitleFeed::IsSupported()},
         {"subtitles.webm", lc::SubtitleFeed::IsSupported()},
+        {"subtitles.m2ts", lc::SubtitleFeed::IsSupported()},
         // The headers of broadcasts and DVDs are in the stream.
         {"h264-422-10.ts", true},
         {"aac-51-side.ts", true},
         {"bluray-pcm.m2ts", true},
+        {"vc1.m2ts", true},
+        {"truehd.m2ts", true},
+        {"opus.ts", true},
+        {"aac.m2ts", true}, // the file does not say what it is
         {"mpeg2-422.mpg", true},
+        {"h264.mpg", true},
         {"aac-71.aac", true},
         {"mpeg2.ts", false},
         {"movie-mpeg2-ac3.ts", false},
         {"hevc-main.ts", false},
-        {"mpeg1.mpg", false},
-        {"dvd-pcm.mpg", false},
+        // Too short for the source of Windows
+        {"mpeg1.mpg", true},
+        {"mpeg2.mpg", true},
+        {"dvd-pcm.mpg", true},
+        {"movie-mpeg1-mp2.mpg", true},
     };
     for (const auto& [file, isExpected] : files)
     {
@@ -576,6 +606,215 @@ TEST(RescueHandler, TakesWhatWindowsCannotPlay)
             QWORD position = 1;
             EXPECT_HRESULT_SUCCEEDED(stream->GetCurrentPosition(&position));
             EXPECT_EQ(position, 0u) << file << " has to be as it was for the next one";
+        }
+    }
+}
+
+// A broadcast whose second stream is announced in another way, with a new type and what is said about it in addition.
+// The table with that can be changed further before it gets its checksum.
+std::vector<uint8_t> Announce(
+    const std::vector<uint8_t>& broadcast, uint8_t type, const std::vector<uint8_t>& descriptors,
+    const std::function<void(std::vector<uint8_t>&)>& change = [](auto&) {})
+{
+    constexpr size_t kPacketSize = 188;
+    constexpr size_t kFirstStream = 12;
+    std::vector<uint8_t> result;
+    uint8_t count = 0;
+    for (size_t start = 0; start + kPacketSize <= broadcast.size(); start += kPacketSize)
+    {
+        const auto packet = std::span(broadcast).subspan(start, kPacketSize);
+        const bool isMap = (packet[1] & 0x5f) == 0x50 && packet[2] == 0; // the number FFmpeg gives it, and a beginning
+        if (!isMap)
+        {
+            result.insert(result.end(), packet.begin(), packet.end());
+            continue;
+        }
+        const auto before = packet.subspan(5);
+        std::vector<uint8_t> table(before.begin(), before.begin() + kFirstStream + 5 + before[kFirstStream + 4]);
+        const size_t second = table.size();
+        table.insert(table.end(),
+                     {type, before[second + 1], before[second + 2],
+                      static_cast<uint8_t>(0xf0 | descriptors.size() >> 8), static_cast<uint8_t>(descriptors.size())});
+        table.insert(table.end(), descriptors.begin(), descriptors.end());
+        const size_t size = table.size() + 4 - 3; // what follows this number, together with the checksum
+        table[1] = static_cast<uint8_t>(0xb0 | size >> 8);
+        table[2] = static_cast<uint8_t>(size);
+        change(table);
+        const uint32_t checksum = av_crc(av_crc_get_table(AV_CRC_32_IEEE), UINT32_MAX, table.data(), table.size());
+        for (int shift = 0; shift < 32; shift += 8)
+        {
+            table.push_back(static_cast<uint8_t>(checksum >> shift));
+        }
+        table.insert(table.begin(), 0); // it begins right here
+        for (size_t written = 0; written < table.size(); written += kPacketSize - 4)
+        {
+            const uint8_t beginning = written == 0 ? 0x40 : 0;
+            result.insert(result.end(), {0x47, static_cast<uint8_t>(beginning | 0x10), 0,
+                                         static_cast<uint8_t>(0x10 | (count++ & 0x0f))});
+            const auto part = std::span(table).subspan(written, std::min(kPacketSize - 4, table.size() - written));
+            result.insert(result.end(), part.begin(), part.end());
+            result.resize(result.size() + kPacketSize - 4 - part.size(), 0xff);
+        }
+    }
+    return result;
+}
+
+// The source of Windows only looks at streams that are announced as something it knows. In a short file it does not
+// even look, but believes the announcement.
+TEST(RescueHandler, KnowsWhatWindowsSeesInBroadcasts)
+{
+    struct Case
+    {
+        uint8_t type;
+        std::vector<uint8_t> descriptors;
+        bool isLong;
+        bool isExpected;
+    };
+    // Something of 200 bytes that does not matter, so that the table is spread over two packets.
+    std::vector<uint8_t> verbose(202, 0x55);
+    verbose[0] = 0x80;
+    verbose[1] = 200;
+    verbose.insert(verbose.end(), {0x6a, 1, 0});
+    const Case cases[] = {
+        {0x81, {}, false, false},
+        {0x81, {}, true, false},
+        {0x06, {0x6a, 1, 0}, false, true}, // Dolby Digital in Europe
+        {0x06, {0x6a, 1, 0}, true, false},
+        {0x06, verbose, true, false},
+        {0x06, {5, 4, 'A', 'C', '-', '3'}, true, true}, // this is not enough for Windows
+        {0x06, {}, true, true},
+    };
+    const std::vector<uint8_t> broadcast = ReadFile(MediaPath("movie-mpeg2-ac3.ts"));
+    for (const Case& test : cases)
+    {
+        std::vector<uint8_t> file = Announce(broadcast, test.type, test.descriptors);
+        ASSERT_LT(file.size(), 256u * 1024);
+        while (test.isLong && file.size() < 300 * 1024)
+        {
+            file.insert(file.end(), {0x47, 0x1f, 0xff, 0x10}); // a packet without contents
+            file.resize(file.size() + 184, 0xff);
+        }
+        wil::com_ptr<IMFMediaSource> source;
+        EXPECT_EQ(OpenWithOurSource(StreamFromMemory(file).get(), L"film.ts", &source, true),
+                  test.isExpected ? S_OK : MF_E_UNSUPPORTED_BYTESTREAM_TYPE)
+            << int{test.type} << " " << ::testing::PrintToString(test.descriptors)
+            << (test.isLong ? " long" : " short");
+        if (source)
+        {
+            EXPECT_HRESULT_SUCCEEDED(source->Shutdown());
+        }
+    }
+}
+
+// Whoever makes a file that does not tell the truth can also make a checksum that is right.
+TEST(RescueHandler, SurvivesWrongAnnouncements)
+{
+    std::vector<uint8_t> broadcast = ReadFile(MediaPath("movie-mpeg2-ac3.ts"));
+    broadcast.resize(188 * 40);
+    uint32_t random = 1;
+    const auto next = [&random] {
+        random = random * 1664525 + 1013904223;
+        return random >> 8;
+    };
+    for (int variant = 0; variant < 1000; ++variant)
+    {
+        const std::vector<uint8_t> file =
+            Announce(broadcast, 0x06, {0x0a, 4, 'i', 't', 'a', 0, 0x6a, 1, 0}, [&](auto& table) {
+                for (int i = 0; i <= variant % 4; ++i)
+                {
+                    table[next() % table.size()] = static_cast<uint8_t>(next());
+                }
+            });
+        wil::com_ptr<IMFMediaSource> source;
+        if (SUCCEEDED(OpenWithOurSource(StreamFromMemory(file).get(), L"film.ts", &source, true)))
+        {
+            EXPECT_HRESULT_SUCCEEDED(source->Shutdown());
+        }
+    }
+}
+
+// When the times of all units in a file are to be shown, by stream.
+std::array<std::vector<int64_t>, 2> ReadTimes(const std::vector<uint8_t>& file)
+{
+    lc::Demuxer demuxer(lc::InputStream::Create(StreamFromMemory(file).get()), L"film.ts");
+    demuxer.Select(0, true);
+    demuxer.Select(1, true);
+    std::array<std::vector<int64_t>, 2> times;
+    while (const auto unit = demuxer.Read())
+    {
+        times.at(unit->stream).push_back(unit->packet->dts);
+    }
+    return times;
+}
+
+// Two recordings in one file, one simply after the other. Players would wait forever for the time to go on.
+TEST(Demuxer, GoesOnWhenTimesStartOver)
+{
+    const std::vector<uint8_t> recording = ReadFile(MediaPath("movie-mpeg2-ac3.ts"));
+    std::vector<uint8_t> file = recording;
+    file.insert(file.end(), recording.begin(), recording.end());
+    const auto once = ReadTimes(recording);
+    const auto twice = ReadTimes(file);
+    std::array<int64_t, 2> shifts{};
+    for (size_t stream = 0; stream < 2; ++stream)
+    {
+        const size_t count = once[stream].size();
+        ASSERT_GT(count, 20u);
+        ASSERT_EQ(twice[stream].size(), 2 * count);
+        for (size_t i = 1; i < 2 * count; ++i)
+        {
+            ASSERT_GT(twice[stream][i], twice[stream][i - 1]) << "stream " << stream << ", unit " << i;
+        }
+        shifts[stream] = twice[stream].back() - once[stream].back();
+        EXPECT_NEAR(static_cast<double>(shifts[stream]), 1.0 * kSecond, 0.1 * kSecond);
+    }
+    EXPECT_EQ(shifts[0], shifts[1]) << "sound and pictures do not fit together any more";
+}
+
+TEST(Demuxer, DoesNotBelieveASingleWrongTime)
+{
+    std::vector<uint8_t> file = ReadFile(MediaPath("movie-mpeg2-ac3.ts"));
+    const auto expected = ReadTimes(file);
+    constexpr std::array<uint8_t, 4> kSound{0, 0, 1, 0xbd};
+    constexpr std::array<uint8_t, 5> kZero{0x21, 0, 1, 0, 1};
+    auto place = file.begin();
+    for (int i = 0; i < 4; ++i)
+    {
+        place = std::search(place + 1, file.end(), kSound.begin(), kSound.end());
+        ASSERT_NE(place, file.end());
+    }
+    std::ranges::copy(kZero, place + 9);
+    const auto actual = ReadTimes(file);
+    EXPECT_EQ(actual[0], expected[0]);
+    ASSERT_EQ(actual[1].size(), expected[1].size());
+    EXPECT_EQ(actual[1].back(), expected[1].back());
+    for (size_t i = 0; i < actual[1].size(); ++i)
+    {
+        EXPECT_NEAR(static_cast<double>(actual[1][i]), static_cast<double>(expected[1][i]), 0.2 * kSecond) << i;
+    }
+}
+
+// Windows opens such files when they are longer than 3 MiB, unless there are pictures in them that it does not know.
+TEST(RescueHandler, LeavesLongFilesFromDvds)
+{
+    constexpr std::array<uint8_t, 6> kPaddingHeader{0, 0, 1, 0xbe, 0x07, 0xfa};
+    constexpr size_t kPacketSize = 2048;
+    for (const auto& [name, isExpected] : {std::pair("mpeg2.mpg", false), std::pair("mpeg2-422.mpg", true)})
+    {
+        std::vector<uint8_t> file = ReadFile(MediaPath(name));
+        while (file.size() < 3 * 1024 * 1024)
+        {
+            const size_t start = file.size();
+            file.resize(start + kPacketSize, 0xff);
+            std::ranges::copy(kPaddingHeader, file.begin() + static_cast<ptrdiff_t>(start));
+        }
+        wil::com_ptr<IMFMediaSource> source;
+        EXPECT_EQ(OpenWithOurSource(StreamFromMemory(file).get(), L"film.mpg", &source, true),
+                  isExpected ? S_OK : MF_E_UNSUPPORTED_BYTESTREAM_TYPE)
+            << name;
+        if (source)
+        {
+            EXPECT_HRESULT_SUCCEEDED(source->Shutdown());
         }
     }
 }
@@ -856,7 +1095,8 @@ INSTANTIATE_TEST_SUITE_P(Media, DamagedFile,
                                            "xvid.avi", "utvideo-rgb.avi", "cinepak.avi", "rv20.rm",
                                            "movie-hevc-eac3.mkv", "movie-flv.flv", "mpeg2-422.mxf", "h264-422-10.mxf",
                                            "prores-interlaced.mov", "qtrle.mov", "smc.mov", "dv.mov", "h264-422-10.ts",
-                                           "aac-51-side.ts", "aac-71.aac", "flac-32.flac"),
+                                           "aac-51-side.ts", "aac-71.aac", "flac-32.flac", "vc1.m2ts", "truehd.m2ts",
+                                           "movie-mpeg2-ac3.ts", "movie-mpeg1-mp2.mpg", "subtitles.m2ts"),
                          [](const auto& info) {
                              std::string name = info.param;
                              std::ranges::replace_if(

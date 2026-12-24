@@ -2,6 +2,8 @@
 
 #include "source/rescue.h"
 #include "codecs/codec_table.h"
+#include "codecs/dolby_vision.h"
+#include "source/program_map.h"
 #include "source/stream_type.h"
 #include "source/subtitle_feed.h"
 
@@ -20,6 +22,14 @@ enum class Container
     ProgramStream,   // DVDs
     Avi,
     Other,
+};
+
+struct File
+{
+    Container container = Container::Other;
+    std::string_view brand;                    // which kind of MP4 file it says it is
+    std::map<int, Announcement> announcements; // of the streams in a broadcast
+    bool isShort = false;                      // too short for the source of Windows to find out what is in it
 };
 
 // The source of Windows for Matroska files does not say what these are. So nobody finds a decoder for them, and some
@@ -45,10 +55,43 @@ constexpr AVCodecID kNamelessInMp4[] = {
 // that literally and delivers these byte by byte.
 constexpr AVCodecID kCutUpInMp4[] = {AV_CODEC_ID_ADPCM_IMA_QT, AV_CODEC_ID_GSM, AV_CODEC_ID_QCELP};
 
-// What the source of Windows for broadcasts leaves out, or takes for something else.
-constexpr AVCodecID kMissingInTransportStreams[] = {
-    AV_CODEC_ID_MPEG4, AV_CODEC_ID_VVC, AV_CODEC_ID_CAVS, AV_CODEC_ID_JPEG2000, AV_CODEC_ID_PCM_BLURAY,
+// The source of Windows refuses QuickTime files with these, although it knows them in MP4 files.
+constexpr AVCodecID kRefusedInQuickTime[] = {AV_CODEC_ID_AC3, AV_CODEC_ID_EAC3, AV_CODEC_ID_DTS};
+
+// The source of Windows for broadcasts only looks at streams that are announced with one of these types. In short files
+// it takes the type at its word, as far as that is clear. In others it finds out what is there. But everything that
+// could be the PCM of a Blu-ray Disc is PCM for it: with TrueHD, some programs play noise, and others nothing at all.
+struct KnownType
+{
+    uint8_t type;
+    AVCodecID codec;
+    bool isClear;
 };
+constexpr KnownType kKnownInTransportStreams[] = {
+    {0x01, AV_CODEC_ID_MPEG1VIDEO, true}, {0x01, AV_CODEC_ID_MPEG2VIDEO, true}, {0x02, AV_CODEC_ID_MPEG1VIDEO, true},
+    {0x02, AV_CODEC_ID_MPEG2VIDEO, true}, {0x03, AV_CODEC_ID_MP1, true},        {0x03, AV_CODEC_ID_MP2, true},
+    {0x03, AV_CODEC_ID_MP3, true},        {0x04, AV_CODEC_ID_MP1, true},        {0x04, AV_CODEC_ID_MP2, true},
+    {0x04, AV_CODEC_ID_MP3, true},        {0x0f, AV_CODEC_ID_AAC, true},        {0x11, AV_CODEC_ID_AAC_LATM, true},
+    {0x1b, AV_CODEC_ID_H264, true},       {0x24, AV_CODEC_ID_HEVC, true},       {0x81, AV_CODEC_ID_AC3, true},
+    {0x82, AV_CODEC_ID_DTS, false},       {0x84, AV_CODEC_ID_EAC3, false},      {0x85, AV_CODEC_ID_DTS, false},
+    {0x86, AV_CODEC_ID_DTS, false},       {0x87, AV_CODEC_ID_EAC3, true},       {0xa1, AV_CODEC_ID_EAC3, false},
+    {0xa2, AV_CODEC_ID_DTS, false},
+};
+
+bool IsKnownToWindows(const Announcement& announcement, AVCodecID codec, bool isShort) noexcept
+{
+    constexpr uint8_t kPrivate = 0x06;
+    if (announcement.type == kPrivate)
+    {
+        return announcement.isDolby && !isShort && (codec == AV_CODEC_ID_AC3 || codec == AV_CODEC_ID_EAC3);
+    }
+    return std::ranges::any_of(kKnownInTransportStreams, [&](const KnownType& known) {
+        return known.type == announcement.type && known.codec == codec && (known.isClear || !isShort);
+    });
+}
+
+// The only pictures its source for DVDs knows.
+constexpr AVCodecID kPicturesInProgramStreams[] = {AV_CODEC_ID_MPEG1VIDEO, AV_CODEC_ID_MPEG2VIDEO};
 
 template <size_t size>
 bool Contains(const AVCodecID (&codecs)[size], AVCodecID codec) noexcept
@@ -99,11 +142,23 @@ int ProfileInHeaders(const AVCodecParameters& parameters) noexcept
     }
 }
 
-bool FailsInWindows(const AVCodecParameters& parameters, Container container) noexcept
+// Programs of Microsoft put one more byte in front of the headers of VC-1. FFmpeg does not, and without it the decoder
+// of Windows refuses them.
+bool HasBareVc1Headers(const AVCodecParameters& parameters) noexcept
 {
+    constexpr uint8_t kStart[] = {0, 0, 1};
+    const std::span<const uint8_t> headers(parameters.extradata,
+                                           static_cast<size_t>(std::max(0, parameters.extradata_size)));
+    return parameters.codec_id == AV_CODEC_ID_VC1 && headers.size() > std::size(kStart) &&
+           std::ranges::equal(headers.first(std::size(kStart)), kStart);
+}
+
+bool FailsInWindows(const AVStream& stream, const File& file) noexcept
+{
+    const AVCodecParameters& parameters = *stream.codecpar;
     const AVCodecID codec = parameters.codec_id;
     const uint32_t name = parameters.codec_tag;
-    switch (container)
+    switch (file.container)
     {
     case Container::Matroska:
     {
@@ -111,7 +166,7 @@ bool FailsInWindows(const AVCodecParameters& parameters, Container container) no
         const bool isBigEndian =
             codec == AV_CODEC_ID_PCM_S16BE || codec == AV_CODEC_ID_PCM_S24BE || codec == AV_CODEC_ID_PCM_S32BE;
         const bool isSurroundAlac = codec == AV_CODEC_ID_ALAC && parameters.ch_layout.nb_channels > 2;
-        if (isBigEndian || isSurroundAlac || Contains(kNamelessInMatroska, codec))
+        if (isBigEndian || isSurroundAlac || HasBareVc1Headers(parameters) || Contains(kNamelessInMatroska, codec))
         {
             return true;
         }
@@ -120,21 +175,48 @@ bool FailsInWindows(const AVCodecParameters& parameters, Container container) no
     case Container::Mp4:
     {
         const bool isPcm = name == MKTAG('i', 'p', 'c', 'm') || name == MKTAG('f', 'p', 'c', 'm');
-        const bool isJpeg = name == MKTAG('m', 'p', '4', 'v') && codec == AV_CODEC_ID_MJPEG;
-        if (isPcm || isJpeg || Contains(kNamelessInMp4, codec) || Contains(kCutUpInMp4, codec))
+        // MPEG-4 lends its name to others.
+        const bool isPicture =
+            name == MKTAG('m', 'p', '4', 'v') &&
+            (codec == AV_CODEC_ID_MJPEG || codec == AV_CODEC_ID_JPEG2000 || codec == AV_CODEC_ID_PNG);
+        // Windows does not see ALAC when more is said about it than Apple does. Everything that comes from FFmpeg also
+        // has the bit rate there, unless it is for the programs of Apple.
+        const bool isQuickTime = file.brand == "qt  ";
+        const bool isVerboseAlac = codec == AV_CODEC_ID_ALAC && !isQuickTime && !file.brand.starts_with("M4");
+        if (isPcm || isPicture || isVerboseAlac || Contains(kNamelessInMp4, codec) || Contains(kCutUpInMp4, codec) ||
+            (isQuickTime && Contains(kRefusedInQuickTime, codec)))
         {
             return true;
         }
         break;
     }
     case Container::TransportStream:
-        if (Contains(kMissingInTransportStreams, codec))
+    {
+        const auto found = file.announcements.find(stream.id);
+        if (found == file.announcements.end() || !FindCodec(codec))
+        {
+            break;
+        }
+        // The second eye of stereoscopic films and what discs add for Dolby Vision are of no use alone.
+        constexpr uint8_t kSecondEye = 0x20;
+        const Announcement& announcement = found->second;
+        const bool isAddition = announcement.type == kSecondEye || IsSecondDolbyVisionLayer(parameters);
+        if (!isAddition && !IsKnownToWindows(announcement, codec, file.isShort))
+        {
+            return true;
+        }
+        break;
+    }
+    case Container::ProgramStream:
+        if (parameters.codec_type == AVMEDIA_TYPE_VIDEO && codec != AV_CODEC_ID_NONE &&
+            !Contains(kPicturesInProgramStreams, codec))
         {
             return true;
         }
         break;
     case Container::Avi:
-        if (codec == AV_CODEC_ID_FLAC) // Windows does not find its frames, and waits for them forever
+        // Windows does not find the frames of FLAC, and waits for them forever.
+        if (codec == AV_CODEC_ID_FLAC || HasBareVc1Headers(parameters))
         {
             return true;
         }
@@ -153,20 +235,20 @@ bool FailsInWindows(const AVCodecParameters& parameters, Container container) no
     }
 }
 
-// The headers do not tell everything. MP4 files have one name for MP3 and its predecessor MP2, which comes from
-// television, but Windows only knows MP3 there. Only the pictures of MPEG-2 say how much chroma they have, and those
-// of H.264 whether some are predicted from later ones. And in broadcasts the headers are in the stream, where they are
-// repeated for those who have just switched on.
-bool HasToBeRead(const AVCodecParameters& parameters, Container container) noexcept
+// The headers do not tell everything. MP4 files and broadcasts have one name for MP3 and its predecessor MP2. Windows
+// always takes it for MP3 in the first, and in short ones of the others for MP2. Only the pictures of MPEG-2 say how
+// much chroma they have, and those of H.264 whether some are predicted from later ones. And in broadcasts the headers
+// are in the stream, where they are repeated for those who have just switched on.
+bool HasToBeRead(const AVCodecParameters& parameters, const File& file) noexcept
 {
     switch (parameters.codec_id)
     {
     case AV_CODEC_ID_MPEG2VIDEO:
         return true;
     case AV_CODEC_ID_MP3:
-        return container == Container::Mp4;
+        return file.container == Container::Mp4 || (file.container == Container::TransportStream && file.isShort);
     case AV_CODEC_ID_H264:
-        return parameters.extradata_size == 0 || container == Container::Avi;
+        return parameters.extradata_size == 0 || file.container == Container::Avi;
     case AV_CODEC_ID_HEVC:
     case AV_CODEC_ID_AAC:
         return parameters.extradata_size == 0;
@@ -205,8 +287,13 @@ std::optional<bool> FailsInWindows(AVCodecID codec, std::span<const uint8_t> dat
     {
     case AV_CODEC_ID_MP3:
     {
-        constexpr int kLayer3 = 1; // the layers of MPEG audio are counted backwards
-        return data.size() > 1 ? std::optional((data[1] >> 1 & 3) != kLayer3) : std::nullopt;
+        // Every frame begins with eleven bits that are set. The layers are counted backwards.
+        if (data.size() < 2 || data[0] != 0xff || (data[1] & 0xe0) != 0xe0)
+        {
+            return std::nullopt;
+        }
+        const bool isLayer3 = (data[1] >> 1 & 3) == 1;
+        return isLayer3 == (container == Container::TransportStream);
     }
     case AV_CODEC_ID_AAC:
         // Every frame begins with twelve bits that are set. The layout is three bits, 23 bits later.
@@ -247,15 +334,30 @@ std::optional<bool> FailsInWindows(AVCodecID codec, std::span<const uint8_t> dat
     }
 }
 
-Container ContainerOf(const AVFormatContext& context) noexcept
+File Describe(const AVFormatContext& context)
 {
     const std::string_view name = context.iformat->name;
-    return name.starts_with("matroska") ? Container::Matroska
-           : name.starts_with("mov")    ? Container::Mp4
-           : name == "mpegts"           ? Container::TransportStream
-           : name == "mpeg"             ? Container::ProgramStream
-           : name == "avi"              ? Container::Avi
-                                        : Container::Other;
+    const AVDictionaryEntry* brand = av_dict_get(context.metadata, "major_brand", nullptr, 0);
+    File file{
+        .container = name.starts_with("matroska") ? Container::Matroska
+                     : name.starts_with("mov")    ? Container::Mp4
+                     : name == "mpegts"           ? Container::TransportStream
+                     : name == "mpeg"             ? Container::ProgramStream
+                     : name == "avi"              ? Container::Avi
+                                                  : Container::Other,
+        .brand = brand ? brand->value : std::string_view(),
+    };
+    if (file.container == Container::TransportStream)
+    {
+        file.announcements = ReadAnnouncements(context);
+    }
+    // How far the sources of Windows read to find out what there is. That for broadcasts needs all of it.
+    constexpr int64_t kSearchedInBroadcasts = 257 * 1024;
+    constexpr int64_t kSearchedOnDvds = 3 * 1024 * 1024;
+    const int64_t size = avio_size(context.pb);
+    file.isShort = size >= 0 && ((file.container == Container::TransportStream && size < kSearchedInBroadcasts) ||
+                                 (file.container == Container::ProgramStream && size < kSearchedOnDvds));
+    return file;
 }
 
 bool HasSideData(const AVCodecParameters& parameters, AVPacketSideDataType type) noexcept
@@ -264,13 +366,14 @@ bool HasSideData(const AVCodecParameters& parameters, AVPacketSideDataType type)
 }
 
 // The sources of Windows leave out the text in MP4 files, which most programs for downloading and converting films put
-// there, and that of web pages. This is no reason to take a file from them when they know something about it that we do
-// not: how to look around in it, for example.
+// there, that of web pages, and the pictures of Blu-ray Discs. This is no reason to take a file from them when they
+// know something about it that we do not: how to look around in it, for example.
 bool LosesSubtitles(std::span<AVStream* const> streams, Container container)
 {
-    const AVCodecID unknown = container == Container::Mp4        ? AV_CODEC_ID_MOV_TEXT
-                              : container == Container::Matroska ? AV_CODEC_ID_WEBVTT
-                                                                 : AV_CODEC_ID_NONE;
+    const AVCodecID unknown = container == Container::Mp4               ? AV_CODEC_ID_MOV_TEXT
+                              : container == Container::Matroska        ? AV_CODEC_ID_WEBVTT
+                              : container == Container::TransportStream ? AV_CODEC_ID_HDMV_PGS_SUBTITLE
+                                                                        : AV_CODEC_ID_NONE;
     bool hasVideo = false;
     bool hasSubtitles = false;
     for (const AVStream* stream : streams)
@@ -298,7 +401,7 @@ bool LosesSubtitles(std::span<AVStream* const> streams, Container container)
 bool NeedsRescue(InputStream& input, const wchar_t* url)
 {
     const FormatContextPtr context = OpenContainer(input, url);
-    const Container container = ContainerOf(*context);
+    const File file = Describe(*context);
     const auto streams = [&] { return std::span<AVStream*>(context->streams, context->nb_streams); };
     const bool isProtected = std::ranges::any_of(streams(), [](const AVStream* stream) {
         const uint32_t name = stream->codecpar->codec_tag;
@@ -309,24 +412,36 @@ bool NeedsRescue(InputStream& input, const wchar_t* url)
         return false;
     }
 
-    if (std::ranges::any_of(streams(),
-                            [&](const AVStream* stream) { return FailsInWindows(*stream->codecpar, container); }) ||
-        LosesSubtitles(streams(), container))
+    const auto hasFailing = [&] {
+        return std::ranges::any_of(streams(), [&](const AVStream* stream) { return FailsInWindows(*stream, file); });
+    };
+    // From DVDs, the source of Windows refuses most files that are too short, unless there is a lot of both pictures
+    // and sound in them.
+    const bool isProgramStream = file.container == Container::ProgramStream;
+    if (hasFailing() || LosesSubtitles(streams(), file.container) || (isProgramStream && file.isShort))
     {
         return true;
     }
 
+    // Broadcasts do not always say what their streams are. FFmpeg finds out by looking at them.
+    const bool isBroadcast = file.container == Container::TransportStream;
+    const auto isUnknown = [&](const AVStream* stream) {
+        const AVCodecID codec = stream->codecpar->codec_id;
+        return isBroadcast && (codec == AV_CODEC_ID_NONE || codec == AV_CODEC_ID_BIN_DATA);
+    };
     std::set<int> judged;
     const auto hasToBeRead = [&](const AVStream* stream) {
-        return !judged.contains(stream->index) && HasToBeRead(*stream->codecpar, container);
+        return !judged.contains(stream->index) && (isUnknown(stream) || HasToBeRead(*stream->codecpar, file));
     };
-    const auto isVideo = [](const AVStream* stream) { return stream->codecpar->codec_type == AVMEDIA_TYPE_VIDEO; };
+    const auto isPicture = [](const AVStream* stream) {
+        return Contains(kPicturesInProgramStreams, stream->codecpar->codec_id);
+    };
     const PacketPtr packet = AllocatePacket();
-    const int maxPackets = container == Container::Avi ? 100 : 300;
+    const int maxPackets = file.container == Container::Avi ? 100 : 300;
     for (int i = 0; i < maxPackets; ++i)
     {
         // The streams of a DVD only turn up while it is being read.
-        const bool isWaiting = container == Container::ProgramStream && std::ranges::none_of(streams(), isVideo);
+        const bool isWaiting = isProgramStream && std::ranges::none_of(streams(), isPicture);
         if ((!isWaiting && std::ranges::none_of(streams(), hasToBeRead)) ||
             av_read_frame(context.get(), packet.get()) < 0)
         {
@@ -334,12 +449,21 @@ bool NeedsRescue(InputStream& input, const wchar_t* url)
         }
         const auto unref = wil::scope_exit([&] { av_packet_unref(packet.get()); });
         const AVStream* stream = context->streams[packet->stream_index];
+        if ((isBroadcast || isProgramStream) && hasFailing()) // FFmpeg may know more now, not only about this one
+        {
+            return true;
+        }
+        if (isUnknown(stream))
+        {
+            judged.insert(stream->index); // it stays unknown
+            continue;
+        }
         if (!hasToBeRead(stream))
         {
             continue;
         }
-        const auto fails =
-            FailsInWindows(stream->codecpar->codec_id, {packet->data, static_cast<size_t>(packet->size)}, container);
+        const auto fails = FailsInWindows(stream->codecpar->codec_id, {packet->data, static_cast<size_t>(packet->size)},
+                                          file.container);
         if (fails.value_or(false))
         {
             return true;
