@@ -132,6 +132,7 @@ void VideoDecoder::Close() noexcept
 {
     m_context.reset();
     m_replay.clear();
+    m_times.Reset();
     m_frames.clear();
     m_draining = false;
 }
@@ -285,6 +286,7 @@ void VideoDecoder::Flush()
 {
     m_reader.Reset();
     m_replay.clear();
+    m_times.Reset();
     m_frames.clear();
     m_draining = false;
     if (RemembersAfterFlush(m_format.codec->avCodecId))
@@ -311,6 +313,7 @@ void VideoDecoder::Submit(const AVPacket* packet)
         }
         m_replay.push_back(ClonePacket(*packet));
     }
+    m_times.Add(*packet);
 
     int result = avcodec_send_packet(m_context.get(), packet);
     if (result == AVERROR(EAGAIN))
@@ -401,6 +404,7 @@ bool VideoDecoder::Receive()
                 m_gpuConfirmed = true;
                 m_replay.clear();
             }
+            frame->best_effort_timestamp = m_times.TimeOf(*frame, m_context->has_b_frames);
             Crop(*frame);
             m_frames.push_back(std::move(frame));
             return true;

@@ -3,6 +3,7 @@
 // Decodes compressed video with FFmpeg, on the GPU when possible and on the CPU otherwise.
 
 #include "codecs/packet_reader.h"
+#include "codecs/picture_times.h"
 
 namespace lc
 {
@@ -45,7 +46,8 @@ public:
     // Forgets everything decoded so far, before a seek.
     void Flush();
 
-    // The next frame in presentation order, or null. The frame stays queued until Pop().
+    // The next frame in presentation order, or null. The frame stays queued until Pop(). Its best_effort_timestamp
+    // is when it is to be shown.
     const AVFrame* Front();
     void Pop();
 
@@ -94,6 +96,7 @@ private:
     std::deque<PacketPtr> m_replay; // packets to decode again if the GPU turns out not to work
 
     std::deque<PacketPtr> m_packets; // scratch, empty between calls
+    PictureTimes m_times;
     std::deque<FramePtr> m_frames;
     bool m_draining = false;
 };

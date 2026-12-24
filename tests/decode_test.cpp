@@ -49,6 +49,7 @@ const VideoCase kVideoCases[] = {
     {"prores-422hq.mov", MFVideoFormat_Y210, false, false},
     {"prores-interlaced.mov", MFVideoFormat_Y210, false, false},
     {"dnxhr-hq.mxf", MFVideoFormat_YUY2, true, false},
+    {"xvid.avi", MFVideoFormat_NV12, false, false},
     {"huffyuv.avi", MFVideoFormat_YUY2, true, true},
     {"utvideo-rgb.avi", MFVideoFormat_RGB32, true, true},
     {"cinepak.avi", MFVideoFormat_RGB32, false, true},
@@ -114,6 +115,14 @@ TEST_P(VideoFile, MatchesIndependentDecoder)
         if (i > 0)
         {
             ASSERT_GT(video.pictures[i].time, video.pictures[i - 1].time) << "picture " << i << " is out of order";
+        }
+        if (path.extension() == ".avi")
+        {
+            // Here the pictures just follow each other, and the first one belongs to the beginning of the sound.
+            constexpr double kMillisecond = 10'000;
+            ASSERT_NEAR(static_cast<double>(video.pictures[i].time),
+                        static_cast<double>(video.pictures[i].duration) * static_cast<double>(i), kMillisecond)
+                << "picture " << i << " is not on time";
         }
     }
 }

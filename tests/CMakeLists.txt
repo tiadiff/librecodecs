@@ -5,6 +5,7 @@ add_executable(lc_tests
     audio_test.cpp
     decode_test.cpp
     image_test.cpp
+    picture_times_test.cpp
     player_test.cpp
     setup_test.cpp
     source_test.cpp

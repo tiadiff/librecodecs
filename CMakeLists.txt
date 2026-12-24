@@ -83,6 +83,8 @@ add_library(lc_core STATIC
     src/codecs/packet_reader.h
     src/codecs/palette.cpp
     src/codecs/palette.h
+    src/codecs/picture_times.cpp
+    src/codecs/picture_times.h
     src/codecs/stream_format.cpp
     src/codecs/stream_format.h
     src/codecs/video_decoder.cpp
