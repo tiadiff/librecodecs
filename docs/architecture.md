@@ -70,6 +70,14 @@ only exception are broadcasts, for which there is a list of what Windows sees. A
 with a number for the type and some descriptors, and Windows does not even look at most of the possible ones.
 [`program_map.cpp`](../src/source/program_map.cpp) reads these announcements, because FFmpeg does not pass them on.
 
+Real recordings are less tidy than those a program has made. Some receivers leave out the tables with the announcements,
+or the clock. Others write packets of 204 bytes, or something in front of the first one. Windows refuses all of these, or
+opens them and plays nothing.
+
+It also refuses films with the wrong name, such as an MP4 file that is called `.avi`. But most players allow Windows to
+ask everybody who might know a file, whatever its name is, and then the right source gets it. The handler sees that in
+the flags of `BeginCreateObject()`, and only takes such files where nobody else would be asked.
+
 Subtitles are only worth it when we know every stream of the file, and nothing about it is special. Panoramas,
 stereoscopic films and Dolby Vision stay where they are.
 
@@ -168,9 +176,12 @@ played, by Windows as well as by LibreCodecs.
 Whoever records a whole channel gets all of its programs in one file, each with a clock of its own. Like Windows,
 LibreCodecs only plays the first of them.
 
-All of this was tried with 309 broadcasts and DVDs from the archive of FFmpeg. In eleven of them the clock does not just
-go on. Windows has opened six of these so far, lost pictures, showed them in the wrong order, or did not know how long
-they are. LibreCodecs opens them now, and nothing has changed for the others.
+A time may also be damaged, even the first one of a stream. But streams that belong together are never far from each
+other in a file. So one that begins hours away from the others is moved to them.
+
+All of this was tried with 309 broadcasts and DVDs from the [archive of FFmpeg](https://samples.ffmpeg.org). In eleven of
+them the clock does not just go on. Windows has opened six of these so far, lost pictures, showed them in the wrong
+order, or did not know how long they are.
 
 ## What we had to find out about Windows
 
@@ -196,6 +207,10 @@ Sintel, which plays when ours is asked.
 pictures end, also when the stream announces it as the standard asks for. In a `.vob` file some are missing, and others
 come in the wrong order. Nobody has to do anything wrong for that: the clock goes back every 26.5 hours, so it does in
 one of 13 recordings that last two hours.
+
+**It only looks at the first 4 KiB of a file.** There have to be ten packets of a broadcast in a row, each with 188 or
+192 bytes, or a pack of a DVD. Video CDs begin with sectors of zeros, so Windows does not know them. Without the tables
+of a broadcast it fails with `E_UNEXPECTED`, and without a clock it says that the film is over at once.
 
 **Registration works for one user.** Media Foundation reads transforms and byte stream handlers from
 `HKEY_CURRENT_USER` too, although `MFTRegister` only writes for all users. Elevated processes and Store apps do not look

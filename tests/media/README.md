@@ -115,6 +115,7 @@ Gli estremi in pixel e le righe video provengono dai riferimenti salvati, non da
 11. **Suoni che Windows non trova.** `truehd.m2ts`, `aac.m2ts`, `opus.ts`, `alac.mp4` e `ac3.mov` durano due decimi di secondo: servono solo a decidere chi apre il file. In `aac.m2ts` nessuna tabella dice di che formato si tratta.
 12. **VC-1.** `vc1.m2ts` è fatto come su un Blu-ray, `vc1.mkv` come lo scrive FFmpeg, senza il byte che il decoder di Windows pretende davanti alle intestazioni.
 13. **Immagini e audio.** Le immagini includono orientamenti, riflessione, tessere, trasparenza e spazio colore. Hanno criteri distinti dal video. Le tracce audio usano toni sintetici, compresi segnali diversi per i canali 5.1: controllare ordine e missaggio oltre alla durata.
+14. **Programmi.** `two-programs.ts` contiene due programmi, come la registrazione di un canale intero. I test ne spostano gli orologi in memoria, quindi il file resta uno solo.
 
 <a id="sezione-04"></a>
 

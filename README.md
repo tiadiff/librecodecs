@@ -19,7 +19,7 @@ the media player of Windows 11, Photos, Explorer and other programs that rely on
 | **Pictures** | HEIC, HEIF, AVIF, with thumbnails in Explorer |
 | **Audio** | Dolby Digital, Dolby Digital Plus, TrueHD, DTS and DTS-HD, Opus and AAC with more channels than Windows supports, PCM in `.mkv` files, Vorbis, Monkey's Audio, WavPack, TTA, TAK, Musepack, DSD, … |
 | **Subtitles** | SRT, WebVTT, ASS, the text in `.mp4` files and the pictures of Blu-ray Discs and DVDs, in the files LibreCodecs opens |
-| **Files** | What Windows opens itself, like `.mp4`, `.mkv`, `.mpg` and `.m2ts`, and also `.flv` `.f4v` `.ogv` `.mxf` `.rm` `.rmvb` `.vob` `.m2v` `.hevc` `.ivf` `.ogg` `.opus` `.ape` `.wv` `.dts` `.thd` … |
+| **Files** | What Windows opens itself, like `.mp4`, `.mkv`, `.mpg` and `.m2ts`, and also `.flv` `.f4v` `.ogv` `.mxf` `.rm` `.rmvb` `.evo` `.trp` `.m2v` `.hevc` `.ivf` `.ogg` `.opus` `.ape` `.wv` `.dts` `.thd` … |
 
 - **Fast.** HEVC, AV1, VP9, MPEG-2, VC-1 and H.264 are decoded by the graphics card if it can, by the processor
   otherwise.

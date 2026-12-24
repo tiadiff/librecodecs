@@ -37,7 +37,7 @@ W -->|D3D11| G["Texture supportata"]
 | --- | --- | --- |
 | [InputStream](common/input_stream.cpp) · [gestore MF](source/byte_stream_handler.cpp) | Fornire i byte al lettore e distinguere la fine effettiva dei dati dalla capacità del buffer. | Letture parziali, fine del file e dipendenza dalla posizione iniziale. |
 | [Demuxer](source/demuxer.cpp) · [MediaSource](source/media_source.cpp) | Descrivere gli stream, selezionarli e associare ogni richiesta al campione prodotto. Le richieste passano dalla stessa coda delle altre chiamate: quella che arriva subito dopo un salto appartiene già alla nuova posizione. | Una traccia mancante non si corregge cambiando il formato di uscita del decoder. |
-| [Soccorso](source/rescue.cpp) | Leggere le intestazioni dei file MP4, QuickTime, Matroska e AVI locali, e l’inizio di quelli MPEG, AAC e FLAC, e accettare solo quelli con flussi che Windows non riproduce o con sottotitoli che non vede. | Il rifiuto è l’esito normale: il file prosegue con il lettore di Windows. |
+| [Soccorso](source/rescue.cpp) | Leggere le intestazioni dei file MP4, QuickTime, Matroska e AVI locali, e l’inizio di quelli MPEG, AAC e FLAC, e accettare solo quelli con flussi che Windows non riproduce, con sottotitoli che non vede o fatti in un modo che non riconosce. | Il rifiuto è l’esito normale: il file prosegue con il lettore di Windows. |
 | [Annunci delle trasmissioni](source/program_map.cpp) | Leggere dalla tabella del programma il tipo e i descrittori con cui un `.ts` o un `.m2ts` presenta ogni flusso: Windows guarda solo quelli di un tipo che conosce. | Il formato riconosciuto da FFmpeg non basta: lo stesso Dolby Digital si sente o non esiste a seconda di come è annunciato. |
 | [Orologio e linea del tempo](source/timeline.cpp) | Trovare in pochi punti di lettura dove l’orologio di una trasmissione o di un DVD torna indietro, e ricavarne durata e posizioni. | Una lettura isolata può essere danneggiata: contano solo quelle che si accordano con le vicine. |
 | [Conversione dei sottotitoli](source/subtitles.cpp) · [consegna al lettore](source/subtitle_feed.cpp) | Ricondurre ogni traccia a una delle quattro forme che Windows sa mostrare e farla offrire da un `MediaStreamSource` affiancato alla sorgente. | Una traccia assente dal menu non è una traccia che nessuno ha ancora scelto: le letture cominciano quando qualcuno la accende. |
@@ -105,13 +105,19 @@ Quando il buffer di destinazione richiede dimensioni pari, la conversione può r
 
 `Demuxer::Seek` non dà per buona la posizione trovata da FFmpeg: legge avanti finché incontra un fotogramma chiave precedente all’istante richiesto e, se non c’è, riprova più indietro. Nei formati senza indice, o quando si torna vicino all’inizio, riapre il contenitore e scarta ciò che precede. `MediaSource.JumpsToTheBeginningAndToTheEnd` confronta i primi campioni dopo un salto con quelli dell’apertura in ogni tipo di contenitore. Pochi decoder di FFmpeg conservano dati dopo `avcodec_flush_buffers`: `RemembersAfterFlush` li elenca, e vengono riaperti.
 
+### Registrazioni incomplete e nomi sbagliati
+
+Non tutti i ricevitori scrivono tutto. La sorgente di Windows cerca dieci pacchetti consecutivi da 188 o 192 byte, o un’intestazione di DVD, soltanto nei primi 4 KiB; rifiuta le trasmissioni senza le tabelle dei programmi e non riproduce nulla di quelle senza orologio. `IsRecognized`, `ReadAnnouncements` e `HasClock` riconoscono questi casi e il gestore di soccorso se ne fa carico.
+
+Windows rifiuta anche i file con l’estensione sbagliata, ma solo se il programma chiede unicamente a chi è responsabile di quel nome. Lo dice un indicatore di `BeginCreateObject`: quando è presente, come nel lettore di Windows 11, Windows trova da sé la sorgente giusta e il soccorso non interviene; altrimenti `FitsName` confronta nome e contenuto.
+
 ### Tempi che ricominciano
 
 Trasmissioni e DVD contengono un orologio a 33 bit, che riparte da zero ogni 26 ore e mezza e cambia ora dove nel file comincia un’altra registrazione: per una giunzione con `copy /b`, per più filmati nello stesso `.vob`, per un’emittente che cambia studio. Quando torna indietro, la sorgente di Windows perde le immagini successive; per questo il gestore di soccorso si fa carico di quei file.
 
 [timeline.cpp](source/timeline.cpp) legge l’orologio in una decina o ventina di punti, più fitti verso i due estremi, e approfondisce gli intervalli in cui il tempo diminuisce o è troppo poco per i dati che contengono. `ClockStartsOver` si ferma al primo indizio certo e serve al soccorso; `Timeline` individua tutti i punti e dà al demultiplexer la durata complessiva e la posizione nel file di ogni istante. I vuoti di più di cinque minuti vengono tolti.
 
-Durante la lettura `Demuxer::ContinueTimes` prosegue i tempi da dove era arrivata la parte precedente, con lo stesso spostamento per audio e immagini, altrimenti perderebbero il sincrono. Un solo tempo fuori posto è un pacchetto danneggiato e non sposta nulla. Le prove di [timeline_test](../tests/timeline_test.cpp) spostano l’orologio in decine di punti diversi e confrontano ogni salto con la lettura continua.
+Durante la lettura `Demuxer::ContinueTimes` prosegue i tempi da dove era arrivata la parte precedente, con lo stesso spostamento per audio e immagini, altrimenti perderebbero il sincrono. Un solo tempo fuori posto è un pacchetto danneggiato e non sposta nulla, nemmeno se è il primo: flussi che stanno insieme sono vicini anche nel file, quindi uno che dichiara ore di distanza viene riportato accanto agli altri. Le prove di [timeline_test](../tests/timeline_test.cpp) spostano l’orologio in decine di punti diversi e confrontano ogni salto con la lettura continua.
 
 Alcuni ricevitori iniziano la registrazione con pochi pacchetti rimasti in memoria da prima: Windows crede allora che duri un giorno intero. `FindBeginning` li riconosce e `InputStream::StartAt` li toglie, così FFmpeg non li vede nemmeno.
 

@@ -5,14 +5,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com), the versions
 
 ## [0.6.0] - 2026-12-24
 
+This version was tried with 322 recordings from receivers, camcorders and DVDs, most of them sent in by people who had
+trouble with them. The media session of Windows, with which many programs work, plays 148 of them alone, 253 with
+version 0.5.0, and 304 now.
+
 ### Added
 
 - Recordings whose clock starts over. The clock of a broadcast does that every 26.5 hours, so it happens in one of 13
   recordings that last two hours. It also does where somebody has put several recordings into one file, like the clips
   of a camcorder, and in `.vob` files with more than one film. From there on, Windows loses the pictures. LibreCodecs
   opens such files now, and plays them to the end.
+- Recordings that Windows refuses, or opens and plays nothing of: without the tables that say what is in them, without
+  a clock, with packets of 204 bytes, or with something in front of the first packet, as on Video CDs.
 - Recordings that begin with a few packets from before, which the receiver still had in its memory. Windows believes
   that they last for a day.
+- `.evo` (HD DVD), `.vro`, `.trp` and `.tp` files. `.mod` and `.tod` files of camcorders are looked at like the others
+  that Windows opens itself.
+- Files with the wrong name, such as an MP4 file that is called `.avi`, in programs that go by the name. The media
+  player of Windows 11 finds the right source for them itself.
+- MPEG in `.avi` files that have a number instead of the name of the format.
 
 ### Changed
 
@@ -23,6 +34,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com), the versions
 ### Fixed
 
 - In files with several recordings, the duration was wrong, and jumps only led to the first one or anywhere.
+- One damaged time at the beginning of a recording could move the sound or the pictures by hours.
+- After a jump in a broadcast, the decoder got some pictures that it could not decode.
 
 ## [0.5.0] - 2026-12-24
 
