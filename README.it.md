@@ -20,10 +20,10 @@ usata da molti lettori, da sola ne riproduce 269, con LibreCodecs 1464.
 2. Estrai l'archivio e avvia `install.cmd` nella nuova cartella.
 3. Riavvia i programmi che devono usare i nuovi formati.
 
-LibreCodecs non è firmato, perciò Windows chiede se vuoi davvero avviarlo: scegli *Esegui*, oppure *Ulteriori
-informazioni* e poi *Esegui comunque*. Non lo chiede se prima di estrarre l'archivio spunti *Annulla blocco* nelle sue
-proprietà. Il *Controllo intelligente delle app*, dove è attivo, blocca i programmi non firmati senza chiedere. Gli
-archivi li compila GitHub dal codice sorgente della loro versione: lo dimostra
+LibreCodecs [non è ancora firmato](docs/code-signing.md), perciò Windows chiede se vuoi davvero avviarlo: scegli
+*Esegui*, oppure *Ulteriori informazioni* e poi *Esegui comunque*. Non lo chiede se prima di estrarre l'archivio spunti
+*Annulla blocco* nelle sue proprietà. Il *Controllo intelligente delle app*, dove è attivo, blocca i programmi non
+firmati senza chiedere. Gli archivi li compila GitHub dal codice sorgente della loro versione: lo dimostra
 `gh attestation verify <archivio> --repo tiadiff/librecodecs`.
 
 Servono Windows 11 a 64 bit, oppure Windows 10 dalla versione 1809, e un processore Intel o AMD. I test girano su

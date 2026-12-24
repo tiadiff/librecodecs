@@ -35,6 +35,8 @@ if ((Get-Content "$root\CHANGELOG.md" -Raw) -notmatch $section) { throw "CHANGEL
 $changes = $Matches[1].Trim() -replace '(?<=[^\r\n])\r?\n(?> *)(?!- |#|\r?\n)', ' '
 $installation = "Download **LibreCodecs-$version.zip**, extract it and start ``install.cmd``. " +
     'The [README](https://github.com/tiadiff/librecodecs#installation) says what to expect. ' +
+    'The programs are not signed yet: [here](https://github.com/tiadiff/librecodecs/blob/main/docs/code-signing.md) ' +
+    'is how to check where they come from. ' +
     'The symbols are only useful for debuggers, and the licence of FFmpeg asks for its source code.'
 Set-Content "$release\notes.md" "$changes`n`n### Installation`n`n$installation"
 

@@ -7,7 +7,7 @@ Guida tecnica italiana al progetto C++20. LibreCodecs integra lettori e decodifi
 **In questa pagina**  
 [Progetti e varianti](#sezione-01) · [Dove inizia una riproduzione](#sezione-02) · [Organizzazione del codice](#sezione-03) · [Contratto di flusso e dispositivi grafici](#sezione-04) · [Un’unica mappa dei formati](#sezione-05) · [Build riproducibile dalla radice del progetto](#sezione-06) · [Diagnosi senza alterare la configurazione](#sezione-07) · [Limiti e pubblicazione](#sezione-08)
 
-[README del progetto](../README.md)  ·  [Introduzione italiana](../README.it.md)  ·  [Architettura originale](architecture.md)  ·  [Diagnosi](troubleshooting.md)  ·  [Sviluppo](../CONTRIBUTING.md)
+[README del progetto](../README.md)  ·  [Introduzione italiana](../README.it.md)  ·  [Architettura originale](architecture.md)  ·  [Diagnosi](troubleshooting.md)  ·  [Politica di firma](code-signing.md)  ·  [Sviluppo](../CONTRIBUTING.md)
 
 ```mermaid
 flowchart LR
@@ -113,7 +113,7 @@ L’installazione e la disinstallazione modificano la registrazione Windows. La 
 
 La documentazione di progetto segnala i video dal web, che restano a Windows anche quando non li riproduce, i sottotitoli che non vengono offerti (televideo e trasmissioni, DVD senza tavola dei colori, Windows 10 prima della versione 2004) e Dolby Vision, che viene reso come HDR10 o HLG senza l’adattamento dinamico allo schermo. I contenuti protetti non sono supportati. I moduli vengono caricati da altre applicazioni: non includere componenti superflui e valutare ogni nuovo formato con materiale di prova autorizzato.
 
-Le versioni pubblicate sono compilate da GitHub Actions a partire dal tag, senza riutilizzare dipendenze già compilate; accanto al pacchetto si trovano i sorgenti di FFmpeg impiegati. I file non sono firmati, quindi Windows avvisa prima di avviarli; `gh attestation verify` permette di controllarne la provenienza.
+Le versioni pubblicate sono compilate da GitHub Actions a partire dal tag, senza riutilizzare dipendenze già compilate; accanto al pacchetto si trovano i sorgenti di FFmpeg impiegati. I file non sono ancora firmati, quindi Windows avvisa prima di avviarli; `gh attestation verify` permette di controllarne la provenienza. La [politica di firma](code-signing.md) dice che cosa contiene una versione, dove viene compilata e chi la approva.
 
 Il manifesto indica MIT per il progetto. Le dipendenze hanno licenze e obblighi distinti; consultare le note di terze parti e verificare l’eventuale disciplina dei brevetti prima di distribuire binari. Per questioni di sicurezza seguire il canale del progetto, non allegare materiale privato a una segnalazione pubblica.
 

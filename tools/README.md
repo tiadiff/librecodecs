@@ -35,7 +35,7 @@ Il lettore di `probe` riporta la risorsa all’inizio fra stream successivi. Sen
 - L’installazione per l’utente corrente e quella per tutti gli utenti hanno cartelle e autorizzazioni distinte. Il percorso `--in-place` è previsto solo per l’utente corrente. L’opzione globale è incompatibile con l’uso diretto di una cartella di sviluppo modificabile.
 - In presenza di un’installazione di macchina, la richiesta locale completa le operazioni individuali sulla copia già registrata. Gli elenchi dei componenti approvati, di cui hanno bisogno le app dello Store e il soccorso dei file di Windows, restano associati all’utente. Non confondere la disponibilità nel desktop con quella in un’app isolata.
 - Il programma di controllo non sostituisce i gestori di sistema: per MP4, QuickTime, Matroska, MPEG, AAC e FLAC quello di LibreCodecs viene interpellato prima, ma accetta solo i file che Windows non riprodurrebbe. Le app dello Store caricano decodificatori e sorgente soltanto da un’installazione per tutti gli utenti. L’esito delle immagini HEIF dipende anche dal gestore già scelto da Windows.
-- L’avviatore del pacchetto verifica che la DLL sia stata estratta al suo fianco, richiede un’installazione per tutti gli utenti e attende un tasto. Il test di installazione è una prova invasiva da riservare a un ambiente predisposto, non al computer di uso quotidiano.
+- L’avviatore del pacchetto verifica che la DLL sia stata estratta al suo fianco, annuncia che cosa cambierà e come tornare indietro, richiede un’installazione per tutti gli utenti e attende un tasto. Il test di installazione è una prova invasiva da riservare a un ambiente predisposto, non al computer di uso quotidiano.
 
 <a id="sezione-03"></a>
 

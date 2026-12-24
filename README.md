@@ -40,10 +40,11 @@ the media player of Windows 11, Photos, Explorer and other programs that rely on
 2. Extract it, and start `install.cmd` in the new folder.
 3. Restart the programs that should use the new formats.
 
-LibreCodecs is not signed, so Windows asks whether you really want to start it: choose *Run*, or *More info* and then
-*Run anyway*. It does not ask if you tick *Unblock* in the properties of the archive before you extract it. *Smart App
-Control*, where it is on, blocks unsigned programs without asking. The archives are built by GitHub from the source code
-of their version. `gh attestation verify <archive> --repo tiadiff/librecodecs` proves it.
+LibreCodecs is [not signed yet](docs/code-signing.md), so Windows asks whether you really want to start it: choose
+*Run*, or *More info* and then *Run anyway*. It does not ask if you tick *Unblock* in the properties of the archive
+before you extract it. *Smart App Control*, where it is on, blocks unsigned programs without asking. The archives are
+built by GitHub from the source code of their version. `gh attestation verify <archive> --repo tiadiff/librecodecs`
+proves it.
 
 You need a 64-bit Windows 11, or Windows 10 from version 1809, on a processor from Intel or AMD. The tests run on
 Windows 11 and on Windows Server 2022 and 2025; reports from Windows 10 are welcome.
