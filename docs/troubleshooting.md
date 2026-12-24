@@ -32,6 +32,10 @@ computer has to run `lcctl install` once, in `C:\Program Files\LibreCodecs`.
 **A video plays, but the player offers no subtitles.** Look at the video with `lcctl probe`. If it is H.264 with 10 bits,
 for example, LibreCodecs has opened the file instead of Windows, which could not play it. It does not pass subtitles on.
 
+**An `.ogv` or `.ogg` file does not play, and `lcctl probe` ends with 0xC00DA7FC.** The *Web Media Extensions* of
+Microsoft open Ogg files before LibreCodecs is asked, and fail with a few of them. Uninstall them in *Settings > Apps*;
+then LibreCodecs opens these files.
+
 **HEIC pictures do not open.** `lcctl status` says that they are blocked by the HEIF Image Extensions of Microsoft. Run
 `lcctl install` as the user who has the problem. That also works if LibreCodecs is installed for all users.
 

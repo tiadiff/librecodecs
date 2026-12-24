@@ -21,7 +21,11 @@ public:
     // IMFMediaEngineNotify
     IFACEMETHODIMP EventNotify(DWORD event, DWORD_PTR, DWORD parameter) override
     {
-        if (event == MF_MEDIA_ENGINE_EVENT_ENDED || event == MF_MEDIA_ENGINE_EVENT_ERROR)
+        if (event == MF_MEDIA_ENGINE_EVENT_SEEKED)
+        {
+            ++m_jumps;
+        }
+        else if (event == MF_MEDIA_ENGINE_EVENT_ENDED || event == MF_MEDIA_ENGINE_EVENT_ERROR)
         {
             m_result = event == MF_MEDIA_ENGINE_EVENT_ENDED ? S_OK : static_cast<HRESULT>(parameter);
             m_done.SetEvent();
@@ -59,16 +63,18 @@ public:
 
     bool IsDone(DWORD milliseconds) const { return m_done.wait(milliseconds); }
     HRESULT Result() const noexcept { return m_result; }
+    int Jumps() const noexcept { return m_jumps; }
 
 private:
     std::filesystem::path m_path;
     wil::unique_event m_done{wil::EventOptions::ManualReset};
     HRESULT m_result = E_FAIL;
+    std::atomic<int> m_jumps = 0;
 };
 
 } // namespace
 
-Playback Play(const std::filesystem::path& path, bool ourSource)
+Playback Play(const std::filesystem::path& path, bool ourSource, int jumps)
 {
     const auto listener = Microsoft::WRL::Make<Listener>(path);
     wil::com_ptr<IMFAttributes> attributes;
@@ -95,6 +101,8 @@ Playback Play(const std::filesystem::path& path, bool ourSource)
     THROW_IF_FAILED(engine->SetSource(wil::make_bstr(path.c_str()).get()));
 
     Playback playback;
+    int jumpsMade = 0;
+    int picturesBefore = 0;
     const ULONGLONG start = GetTickCount64();
     while (!listener->IsDone(2))
     {
@@ -102,6 +110,14 @@ Playback Play(const std::filesystem::path& path, bool ourSource)
         // The engine waits until somebody takes its pictures.
         LONGLONG time = 0;
         playback.pictures += engine->OnVideoStreamTick(&time) == S_OK;
+        if (jumpsMade < jumps && listener->Jumps() == jumpsMade && playback.pictures > picturesBefore)
+        {
+            picturesBefore = playback.pictures;
+            ++jumpsMade;
+            // The last one leads close to the end, to save time.
+            const double target = jumpsMade == jumps ? 0.95 : jumpsMade % 8 / 10.0;
+            THROW_IF_FAILED(engine->SetCurrentTime(engine->GetDuration() * target));
+        }
     }
     playback.result = listener->Result();
     playback.hasAudio = engine->HasAudio();

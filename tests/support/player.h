@@ -17,7 +17,8 @@ struct Playback
     bool hasAudio = false; // that can be decoded; a film whose sound cannot be still plays
 };
 
-// Opens the file with the media source of LibreCodecs, or lets Windows choose.
-Playback Play(const std::filesystem::path& path, bool ourSource);
+// Opens the file with the media source of LibreCodecs, or lets Windows choose. Before it plays to the end, it jumps to
+// other places as often as asked.
+Playback Play(const std::filesystem::path& path, bool ourSource, int jumps = 0);
 
 } // namespace lctest

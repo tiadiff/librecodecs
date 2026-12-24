@@ -12,7 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com), the versions
   WavPack and others. All other files stay with Windows.
 - PCM with more than one channel in `.mkv` files.
 - Store apps, like the media player of Windows 11, also play the files Windows cannot open itself, such as `.flv`, `.mxf`,
-  `.ogv` and `.rm`.
+  `.rm` and `.ape`.
 - Uncompressed video with 10 bits (v210) in `.avi` files.
 
 ### Changed
@@ -24,9 +24,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com), the versions
 
 ### Fixed
 
-- Apple Lossless in `.m4a` files did not play any more in programs that use the media engine of Windows, like its media
-  player.
-- Sorenson Spark in `.flv` files did not play in such programs either.
+- Jumping to another place could end the playback with an error, in files LibreCodecs opens itself and programs that use
+  the media engine of Windows, like its media player.
+- Apple Lossless in `.m4a` files did not play any more in such programs.
+- Sorenson Spark in `.flv` files did not play there either.
 - `.avi` files with several palettes stopped with an error.
 - The sampling rate of surround sound in `.flv` files was wrong.
 

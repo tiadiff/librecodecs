@@ -42,6 +42,15 @@ TEST_P(PlayerFile, PlaysToTheEnd)
     EXPECT_EQ(playback.hasAudio, test.hasAudio);
 }
 
+// To jump, the engine stops the source while some of its threads still ask for the next samples.
+TEST(Player, JumpsToOtherPlaces)
+{
+    constexpr int kJumps = 25;
+    const Playback playback = Play(MediaPath("movie-long.flv"), true, kJumps);
+    EXPECT_HRESULT_SUCCEEDED(playback.result);
+    EXPECT_GT(playback.pictures, kJumps);
+}
+
 constexpr PlayerCase kPlayerCases[] = {
     {"hevc-main.mp4", true, false},
     {"hevc-main10-hdr.mp4", true, false},

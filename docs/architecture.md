@@ -75,6 +75,11 @@ remove it. So `lcctl` registers ours for these formats too. Theirs are asked fir
 are at the front of the list; ours take over where they are missing or refuse a stream. They are recognised by not
 having a class identifier (`MFT_TRANSFORM_CLSID_Attribute`).
 
+**So do media sources.** The Web Media Extensions, which come with Windows 11, bring one for Ogg. Programs that accept
+components from the Store get it before ours, whatever the registry says, and the media engine always does. It
+recognises these files by their content, not by their names. A few videos with Theora fail there, like the trailer of
+Sintel, which plays when ours is asked.
+
 **Registration works for one user.** Media Foundation reads transforms and byte stream handlers from
 `HKEY_CURRENT_USER` too, although `MFTRegister` only writes for all users. Elevated processes and Store apps do not look
 there for classes; they need the registration for all users.
@@ -131,6 +136,11 @@ that decoder, protected content above all. Files with such sound are rescued ins
 engine gives it to the decoder and goes on, without selecting an output type again. So a decoder must not forget its
 output type as long as it still fits. The AVI source does this whenever the palette of a video changes. It leaves out the
 new colours, though, so the pictures keep those from the beginning of the file.
+
+**Requests come late.** To jump to another place, the media engine stops the source and starts it again, and some of its
+threads still ask for samples in between. The documentation wants `MF_E_INVALIDREQUEST` for that, but this ends the
+playback. The sources of Windows answer that the stream has ended, which does no harm. Ours forgets such a request, like
+those that were waiting when it was stopped.
 
 **PCM in Matroska files is described wrongly.** The source of Windows counts only one channel in the bytes per second. The
 audio renderer refuses that, and nobody else has a decoder for PCM. Ours accepts it if this number is wrong, and

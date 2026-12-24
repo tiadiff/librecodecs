@@ -268,9 +268,16 @@ TEST(MediaSource, StartsAgainAfterStop)
     ASSERT_HRESULT_SUCCEEDED(session.source->Stop());
     EXPECT_EQ(TypeOf(NextEvent(session.source.get()).get()), MESourceStopped);
     EXPECT_EQ(TypeOf(NextEvent(session.stream.get()).get()), MEStreamStopped);
-    EXPECT_EQ(session.stream->RequestSample(nullptr), MF_E_INVALIDREQUEST);
+
+    // A request that comes too late is no error, and is not answered after the start either.
+    wil::com_ptr<IMFAttributes> token;
+    ASSERT_HRESULT_SUCCEEDED(MFCreateAttributes(&token, 0));
+    EXPECT_HRESULT_SUCCEEDED(session.stream->RequestSample(token.get()));
     session.StartAndWait(std::nullopt, MESourceStarted, MEStreamStarted);
-    EXPECT_EQ(TimeOf(session.NextSample().get()), 0);
+    const auto sample = session.NextSample();
+    EXPECT_EQ(TimeOf(sample.get()), 0);
+    wil::com_ptr<IUnknown> returned;
+    EXPECT_EQ(sample->GetUnknown(MFSampleExtension_Token, IID_PPV_ARGS(&returned)), MF_E_ATTRIBUTENOTFOUND);
 }
 
 TEST(MediaSource, SeekingGivesTheSamePictures)

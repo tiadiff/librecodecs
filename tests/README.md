@@ -42,7 +42,7 @@ I nomi seguenti sono ricavati dalle dichiarazioni `TEST`, `TEST_F` e `TEST_P`. U
 | [audio_test.cpp](audio_test.cpp) | 5 | `SoundFile.HasTheRightToneOnEveryChannel`, `AudioDecoder.MixesForTwoSpeakers`, `AudioDecoder.UnderstandsDvdsTheWayWindowsReadsThem`, `AudioDecoder.OnlyTakesPcmThatIsDescribedWrongly`, `AudioDecoder.DeliversPcm` |
 | [decode_test.cpp](decode_test.cpp) | 2 | `VideoFile.MatchesIndependentDecoder`, `VideoFile.GpuMatchesCpu` |
 | [image_test.cpp](image_test.cpp) | 11 | `PictureFile.LooksLikeTheOriginal`, `PictureFile.CanBeReadInPieces`, `PictureFile.HasProfileAndMetadata`, `PictureFile.SurvivesDamage`, `ImageDecoder.DeclaresWhatItCanDo`, `ImageDecoder.RefusesOtherFiles`, `ImageDecoder.WorksOnSeveralThreads`, `Thumbnail.ShowsThePicture`, `Thumbnail.KeepsTransparency`, `Thumbnail.WorksForVideo`, `Thumbnail.FailsForOtherFiles` |
-| [player_test.cpp](player_test.cpp) | 1 | `PlayerFile.PlaysToTheEnd` |
+| [player_test.cpp](player_test.cpp) | 2 | `PlayerFile.PlaysToTheEnd`, `Player.JumpsToOtherPlaces` |
 | [setup_test.cpp](setup_test.cpp) | 10 | `CodecTable.HasADecoderForEverything`, `CodecTable.IsUnambiguous`, `CodecTable.KnowsTheNamesOfWindows`, `Support.AsksForWhatNobodyElseDecodes`, `Containers.AreWellFormed`, `RegistrationTest.LeavesNothingBehind`, `RegistrationTest.RespectsOtherPrograms`, `RegistrationTest.SetsUpStoreAppsForTheUser`, `RegistrationTest.KeepsTheComponentsOfWindowsApproved`, `RegistrationTest.TakesOnlyWhatIsAskedFor` |
 | [source_test.cpp](source_test.cpp) | 16 | `ContainerFile.IsDescribed`, `MediaSource.DeliversEveryFrame`, `MediaSource.ReturnsTheTokenOfTheRequest`, `MediaSource.PausesAndContinues`, `MediaSource.TakesCallsWithoutWaitingForTheEvents`, `MediaSource.SeeksToTheKeyFrameBefore`, `MediaSource.StartsAgainAfterStop`, `MediaSource.SeekingGivesTheSamePictures`, `MediaSource.KnowsTheOrientationOfPhones`, `MediaSource.KeepsWhatOthersCannotDecode`, `RescueHandler.TakesWhatWindowsCannotPlay`, `MediaSource.GoesAwayAfterShutdown`, `MediaSource.RefusesOtherFiles`, `InputStream.EndsWhereTheDataEnds`, `SampleEntry.MayEndAnywhere`, `DamagedFile.DoesNoHarm` |
 | [store_app_test.cpp](store_app_test.cpp) | 1 | `StoreApp.DISABLED_PlaysWhatWindowsCannot` |
@@ -58,7 +58,7 @@ Per una regressione registrare versione della libreria, architettura, sistema, p
 
 ### Dalle dichiarazioni agli ingressi
 
-La matrice comprende **66 dichiarazioni di regressione**. Non include prove aggiunte solo in locale. La [matrice input–riferimento](media/README.md) separa i casi parametrizzati, le dimensioni attese e la scelta della sorgente. Per le regressioni su MXF e 4:2:2 controllare innanzitutto il sottotipo prodotto da `MediaSource.KeepsWhatOthersCannotDecode`, poi il formato di memoria richiesto al decoder. Un errore in uno stadio non si diagnostica aggiornando i riferimenti dell’altro.
+La matrice comprende **67 dichiarazioni di regressione**. Non include prove aggiunte solo in locale. La [matrice input–riferimento](media/README.md) separa i casi parametrizzati, le dimensioni attese e la scelta della sorgente. Per le regressioni su MXF e 4:2:2 controllare innanzitutto il sottotipo prodotto da `MediaSource.KeepsWhatOthersCannotDecode`, poi il formato di memoria richiesto al decoder. Un errore in uno stadio non si diagnostica aggiornando i riferimenti dell’altro.
 
 ### Cosa prova l’installazione completa
 

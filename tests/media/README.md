@@ -92,7 +92,8 @@ Gli estremi in pixel e le righe video provengono dai riferimenti salvati, non da
 2. **Transport stream.** Per i TS il numero di immagini fornite dal lettore di Windows è stimato dai campioni con tempo valido. Il controllo ammette una sola immagine in meno rispetto al riferimento e può riallineare la sequenza. Una perdita ulteriore non è coperta da questa eccezione.
 3. **Percorso GPU.** Il confronto fra processore e texture controlla provenienza, tempi e PSNR. I due limiti presenti nella suite sono 100 dB per i casi esatti e 40 dB per gli altri. Una scheda assente o un formato non disponibile possono causare uno skip: registrarlo separatamente dall’esito della CPU.
 4. **Tavolozze che cambiano.** `msrle-palettes.avi` non ha un riferimento: la sorgente AVI di Windows annuncia il cambio dei colori ma non quelli nuovi, perciò si verifica soltanto che la riproduzione arrivi alla fine.
-5. **Immagini e audio.** Le immagini includono orientamenti, riflessione, tessere, trasparenza e spazio colore. Hanno criteri distinti dal video. Le tracce audio usano toni sintetici, compresi segnali diversi per i canali 5.1: controllare ordine e missaggio oltre alla durata.
+5. **Salti.** Neppure `movie-long.flv` ha un riferimento: dura dieci secondi invece di uno perché la prova salta venticinque volte da un punto all’altro. In un filmato di un secondo la traccia audio finirebbe subito, e un salto in quel preciso istante può fermare il motore di Windows anche quando il file lo apre lui.
+6. **Immagini e audio.** Le immagini includono orientamenti, riflessione, tessere, trasparenza e spazio colore. Hanno criteri distinti dal video. Le tracce audio usano toni sintetici, compresi segnali diversi per i canali 5.1: controllare ordine e missaggio oltre alla durata.
 
 <a id="sezione-04"></a>
 

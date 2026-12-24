@@ -429,7 +429,9 @@ try
     MediaStream& stream = *m_streams.at(index).Get();
     if (m_state == State::Stopped || !stream.m_selected)
     {
-        return MF_E_INVALIDREQUEST;
+        // To jump to another place the pipeline stops the source, and some of its threads do not know that yet. A
+        // request that comes too late is forgotten, like the ones that were waiting. An error would end the playback.
+        return S_OK;
     }
     if (stream.m_ended)
     {

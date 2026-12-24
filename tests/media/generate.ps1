@@ -112,6 +112,13 @@ $movies = [ordered]@{
     'movie-flv.flv'       = @('-c:v', 'flv', '-q:v', '4', '-pix_fmt', 'yuv420p', '-c:a', 'libmp3lame', '-ar', '44100', '-ac', '2')
 }
 
+# Long enough that the end stays far away while a player jumps from one place to another.
+$longMovie = @(
+    '-f', 'lavfi', '-i', 'testsrc2=size=160x90:rate=10:duration=10'
+    '-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=44100:duration=10'
+    '-c:v', 'flv', '-g', '10', '-q:v', '20', '-pix_fmt', 'yuv420p', '-c:a', 'libmp3lame', '-b:a', '32k', '-ac', '1'
+)
+
 # Pictures that are not meant for an ordinary screen, made from picture.png (see generate_pictures.py).
 $toLinear = 'format=gbrpf32le,zscale=tin=iec61966-2-1:pin=bt709:min=gbr:rin=full:r=full'
 $pictures = [ordered]@{
@@ -137,7 +144,7 @@ function Invoke-FFmpeg([string]$file, [string[]]$arguments) {
 # ffmpeg.exe decodes. It is a different build than the one inside LibreCodecs.
 function Write-Checksums([string]$file, [string]$target) {
     # The AVI source of Windows says that the palette changes, but not the new colours. So they cannot be right.
-    if ($file -like 'picture*' -or $file -eq 'msrle-palettes.avi') { return }
+    if ($file -like 'picture*' -or $file -in 'msrle-palettes.avi', 'movie-long.flv') { return }
     $probe = Join-Path (Split-Path (Get-Command $FFmpeg).Source) 'ffprobe.exe'
     $format = & $probe -v error -select_streams v:0 -show_entries stream=pix_fmt -of csv=p=0 $target | Select-Object -First 1
     $delivered = @{
@@ -172,3 +179,4 @@ foreach ($file in $pictures.Keys) {
 foreach ($file in $movies.Keys) {
     Invoke-FFmpeg $file (@('-f', 'lavfi', '-i', $pattern, '-f', 'lavfi', '-i', $surround) + $movies[$file])
 }
+Invoke-FFmpeg 'movie-long.flv' $longMovie
