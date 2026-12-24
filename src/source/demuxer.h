@@ -49,23 +49,29 @@ private:
     {
         int index = 0; // in AVFormatContext::streams
         BitstreamFilterPtr filter;
+        std::optional<int64_t> firstTime; // of the first frame in the file, once it was read
     };
 
     void AddTrack(AVStream& stream);
-    std::optional<size_t> SelectedVideo() const;
-    void MoveTo(int64_t position);
-    bool FindKeyFrame(size_t video, int64_t position);
+    std::optional<size_t> Guide() const;
+    bool MoveTo(size_t guide, int64_t position);
+    bool FindStart(size_t guide, int64_t position);
+    void Forget();
+    void StartOver();
+    void SkipTo(size_t guide, int64_t position);
     std::optional<Unit> ReadUnit();
     void ConvertTimes(AVPacket& packet, const AVStream& stream) const noexcept;
     bool ReadFiltered(size_t trackIndex, AVPacket* packet);
 
     std::unique_ptr<InputStream> m_input;
+    const std::wstring m_url;
     FormatContextPtr m_context; // destroyed before m_input
     std::vector<Stream> m_streams;
     std::vector<Track> m_tracks;  // same order as m_streams
     std::deque<Unit> m_readAhead; // what Seek() has read while looking for a key frame
     int64_t m_duration = 0;
-    int64_t m_startTime = 0; // of the presentation, in units of 100 ns
+    int64_t m_startTime = 0;     // of the presentation, in units of 100 ns
+    bool m_isAtBeginning = true; // as long as nothing was skipped
     bool m_endReached = false;
 };
 

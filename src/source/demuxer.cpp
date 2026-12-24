@@ -31,10 +31,15 @@ std::wstring TagOf(const AVStream& stream, const char* key)
     return entry ? FromUtf8(entry->value) : std::wstring();
 }
 
+int64_t TimeOf(const AVPacket& packet) noexcept
+{
+    return packet.pts != AV_NOPTS_VALUE ? packet.pts : packet.dts;
+}
+
 } // namespace
 
 Demuxer::Demuxer(std::unique_ptr<InputStream> input, const wchar_t* url)
-    : m_input(std::move(input)), m_context(OpenContainer(*m_input, url))
+    : m_input(std::move(input)), m_url(url ? url : L""), m_context(OpenContainer(*m_input, m_url.c_str()))
 {
     AVFormatContext* context = m_context.get();
     THROW_HR_IF(MF_E_INVALID_FILE_FORMAT, avformat_find_stream_info(context, nullptr) < 0);
@@ -100,58 +105,86 @@ void Demuxer::Select(size_t stream, bool selected)
     m_context->streams[m_tracks.at(stream).index]->discard = selected ? AVDISCARD_DEFAULT : AVDISCARD_ALL;
 }
 
-std::optional<size_t> Demuxer::SelectedVideo() const
+// The stream that decides where to start. Only video has few key frames, so it is the one if there is some.
+std::optional<size_t> Demuxer::Guide() const
 {
+    std::optional<size_t> guide;
     for (size_t i = 0; i < m_tracks.size(); ++i)
     {
-        if (m_streams[i].kind == MediaKind::Video && m_context->streams[m_tracks[i].index]->discard != AVDISCARD_ALL)
+        if (m_context->streams[m_tracks[i].index]->discard == AVDISCARD_ALL)
+        {
+            continue;
+        }
+        if (m_streams[i].kind == MediaKind::Video)
         {
             return i;
         }
+        if (!guide)
+        {
+            guide = i;
+        }
     }
-    return std::nullopt;
+    return guide;
 }
 
 void Demuxer::Seek(int64_t position)
 {
+    const std::optional<size_t> guide = Guide();
+    if (!guide)
+    {
+        return;
+    }
+    position = std::clamp<int64_t>(position, 0, m_duration);
+    // Sound often starts before zero, with something that only prepares the decoder.
+    const int64_t beginning = std::min<int64_t>(m_tracks[*guide].firstTime.value_or(0), 0);
+
     // Broadcast formats have no index: in them FFmpeg finds the time, but not the key frame before it.
-    // Then it takes some attempts further back.
-    constexpr int64_t kMillisecondsBack[] = {0, 500, 1500, 4000, 10000};
-    const std::optional<size_t> video = SelectedVideo();
+    // Then it takes some attempts further back. They also help at the very end, where the index of some
+    // files knows nothing.
+    constexpr int64_t kMillisecondsBack[] = {0, 500, 1500, 4000, 10000, 25000};
+    bool moved = false;
     for (const int64_t milliseconds : kMillisecondsBack)
     {
-        const int64_t start = std::max<int64_t>(position - milliseconds * kTicksPerSecond / 1000, 0);
-        MoveTo(start);
-        if (start == 0 || !video || FindKeyFrame(*video, position))
+        const int64_t start = position - milliseconds * kTicksPerSecond / 1000;
+        const bool isBeginning = start <= 0;
+        moved = MoveTo(*guide, isBeginning ? beginning : start);
+        if (moved && FindStart(*guide, position))
         {
+            return;
+        }
+        if (isBeginning)
+        {
+            moved = false; // this close to the beginning it takes no time to read everything
             break;
         }
     }
+    if (!moved)
+    {
+        // FFmpeg cannot find a time in every format, above all not in old ones for sound and in bare streams.
+        SkipTo(*guide, position);
+    }
 }
 
-void Demuxer::MoveTo(int64_t position)
+bool Demuxer::MoveTo(size_t guide, int64_t position)
 {
-    // Only video has few key frames, so the search goes by it if there is some.
-    int streamIndex = -1;
-    int64_t target = av_rescale_q(position + m_startTime, kTimeBase, AV_TIME_BASE_Q);
-    if (const auto video = SelectedVideo())
-    {
-        const AVStream& stream = *m_context->streams[m_tracks[*video].index];
-        streamIndex = stream.index;
-        target = av_rescale_q(position + m_startTime, kTimeBase, stream.time_base);
-    }
-    int result = avformat_seek_file(m_context.get(), streamIndex, INT64_MIN, target, target, 0);
+    // The units of some formats are longer than a second, and what comes after the position would be too late. The
+    // times of the frames were rounded before, by less than one unit of ours.
+    const int index = m_tracks[guide].index;
+    const int64_t target =
+        av_rescale_q_rnd(position + m_startTime + 1, kTimeBase, m_context->streams[index]->time_base, AV_ROUND_DOWN);
+    int result = avformat_seek_file(m_context.get(), index, INT64_MIN, target, target, 0);
     if (result < 0)
     {
-        result = av_seek_frame(m_context.get(), streamIndex, target, AVSEEK_FLAG_BACKWARD);
+        result = av_seek_frame(m_context.get(), index, target, AVSEEK_FLAG_BACKWARD);
     }
-    if (result < 0 && position == 0)
-    {
-        // Formats that cannot seek can at least start over.
-        result = av_seek_frame(m_context.get(), -1, 0, AVSEEK_FLAG_BYTE);
-    }
-    ThrowIfAvFailed(result);
+    Forget();
+    m_isAtBeginning = false;
+    return result >= 0;
+}
 
+// What was read before a jump does not matter any more.
+void Demuxer::Forget()
+{
     m_endReached = false;
     m_readAhead.clear();
     for (const Track& track : m_tracks)
@@ -163,21 +196,68 @@ void Demuxer::MoveTo(int64_t position)
     }
 }
 
-// Reads ahead to see whether a key frame comes before the position.
-bool Demuxer::FindKeyFrame(size_t video, int64_t position)
+// Opens the container once more, as if nothing had been read. Unlike jumping, this works with every format.
+void Demuxer::StartOver()
 {
+    THROW_HR_IF(E_FAIL, avio_seek(m_input->Context(), 0, SEEK_SET) < 0);
+    FormatContextPtr context = OpenContainer(*m_input, m_url.c_str());
+    THROW_HR_IF(MF_E_INVALID_FILE_FORMAT, avformat_find_stream_info(context.get(), nullptr) < 0);
+    for (unsigned i = 0; i < context->nb_streams; ++i)
+    {
+        context->streams[i]->discard = AVDISCARD_ALL;
+    }
+    for (const Track& track : m_tracks)
+    {
+        const AVStream& before = *m_context->streams[track.index];
+        THROW_HR_IF(MF_E_INVALID_FILE_FORMAT, static_cast<unsigned>(track.index) >= context->nb_streams);
+        AVStream& stream = *context->streams[track.index];
+        THROW_HR_IF(MF_E_INVALID_FILE_FORMAT, stream.codecpar->codec_id != before.codecpar->codec_id);
+        stream.discard = before.discard;
+    }
+    m_context = std::move(context);
+    Forget();
+    m_isAtBeginning = true;
+}
+
+// Reads everything from the beginning, and keeps what follows the last key frame before the position.
+void Demuxer::SkipTo(size_t guide, int64_t position)
+{
+    StartOver();
     while (std::optional<Unit> unit = ReadUnit())
     {
-        const AVPacket& packet = *unit->packet;
-        const bool isVideo = unit->stream == video;
-        const bool isKeyFrame = (packet.flags & AV_PKT_FLAG_KEY) != 0;
-        const int64_t time = packet.pts != AV_NOPTS_VALUE ? packet.pts : packet.dts;
+        const int64_t time = TimeOf(*unit->packet);
+        const bool isBefore = time != AV_NOPTS_VALUE && time <= position;
+        const bool isKeyFrame = (unit->packet->flags & AV_PKT_FLAG_KEY) != 0;
+        if (isBefore && isKeyFrame && unit->stream == guide)
+        {
+            m_readAhead.clear();
+        }
         m_readAhead.push_back(std::move(*unit));
-        if (isVideo && time != AV_NOPTS_VALUE && time > position)
+        if (!isBefore)
+        {
+            break;
+        }
+    }
+}
+
+// Reads ahead to see whether everything needed for the position is there: a key frame of the pictures before it, or
+// sound that starts not much later.
+bool Demuxer::FindStart(size_t guide, int64_t position)
+{
+    const bool isVideo = m_streams[guide].kind == MediaKind::Video;
+    const int64_t latest =
+        std::max(isVideo ? position : position + kTicksPerSecond / 2, m_tracks[guide].firstTime.value_or(position));
+    while (std::optional<Unit> unit = ReadUnit())
+    {
+        const bool isGuide = unit->stream == guide;
+        const bool isKeyFrame = (unit->packet->flags & AV_PKT_FLAG_KEY) != 0;
+        const int64_t time = TimeOf(*unit->packet);
+        m_readAhead.push_back(std::move(*unit));
+        if (isGuide && time != AV_NOPTS_VALUE && time > latest)
         {
             return false;
         }
-        if (isVideo && isKeyFrame)
+        if (isGuide && isKeyFrame)
         {
             return true;
         }
@@ -250,6 +330,10 @@ std::optional<Demuxer::Unit> Demuxer::ReadUnit()
             }
         }
         ConvertTimes(*packet, stream);
+        if (m_isAtBeginning && !track->firstTime && TimeOf(*packet) != AV_NOPTS_VALUE)
+        {
+            track->firstTime = TimeOf(*packet);
+        }
         return Unit{trackIndex, std::move(packet)};
     }
     return std::nullopt;

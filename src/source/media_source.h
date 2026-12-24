@@ -69,16 +69,18 @@ private:
         ShutDown,
     };
 
-    void Post(void (MediaSource::*method)());
+    void Post(std::function<void(MediaSource&)> work);
     void DoStart(const std::vector<bool>& selection, std::optional<int64_t> position);
     void DoStop();
     void DoPause();
+    void DoRequest(size_t stream, IUnknown* token);
     void DoDeliver();
     void Fail(HRESULT error) noexcept;
 
     wil::critical_section m_lock;
     State m_state = State::Stopped;
     State m_requestedState = State::Stopped; // once the queue has caught up with the calls
+    int m_waitingStarts = 0;                 // how many calls of Start() it has not carried out yet
     wil::com_ptr<IMFMediaEventQueue> m_events;
     wil::com_ptr<IMFPresentationDescriptor> m_descriptor;
     wil::com_ptr<IMFAttributes> m_attributes;

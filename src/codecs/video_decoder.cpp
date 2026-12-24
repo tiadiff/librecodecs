@@ -287,7 +287,11 @@ void VideoDecoder::Flush()
     m_replay.clear();
     m_frames.clear();
     m_draining = false;
-    if (m_context)
+    if (RemembersAfterFlush(m_format.codec->avCodecId))
+    {
+        m_context.reset(); // the next packet opens it again
+    }
+    else if (m_context)
     {
         avcodec_flush_buffers(m_context.get());
     }

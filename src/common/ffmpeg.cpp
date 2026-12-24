@@ -67,6 +67,19 @@ PacketPtr ClonePacket(const AVPacket& packet)
     return clone;
 }
 
+bool RemembersAfterFlush(AVCodecID codec) noexcept
+{
+    switch (codec)
+    {
+    case AV_CODEC_ID_SVQ3:      // shows a picture from before the jump
+    case AV_CODEC_ID_SHORTEN:   // continues with the data it has gathered
+    case AV_CODEC_ID_MUSEPACK7: // is silent for almost a second, also at the beginning
+        return true;
+    default:
+        return false;
+    }
+}
+
 void RedirectFFmpegLog() noexcept
 {
     // The FFmpeg inside this module is statically linked, so this does not affect a host that uses

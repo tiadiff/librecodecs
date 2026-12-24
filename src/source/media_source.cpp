@@ -117,12 +117,12 @@ MediaSource::MediaSource(std::unique_ptr<Demuxer> demuxer) : m_demuxer(std::move
     }
 }
 
-void MediaSource::Post(void (MediaSource::*method)())
+void MediaSource::Post(std::function<void(MediaSource&)> work)
 {
-    m_queue.Post([self = Microsoft::WRL::ComPtr<MediaSource>(this), method] {
+    m_queue.Post([self = Microsoft::WRL::ComPtr<MediaSource>(this), work = std::move(work)] {
         try
         {
-            (self.Get()->*method)();
+            work(*self.Get());
         }
         catch (...)
         {
@@ -242,7 +242,10 @@ try
             Log(LogLevel::Error, "starting the media source failed: 0x%08lX", error);
             self->QueueEvent(MESourceStarted, GUID_NULL, error, nullptr);
         }
+        const auto lock = self->m_lock.lock();
+        --self->m_waitingStarts;
     });
+    ++m_waitingStarts;
     m_requestedState = State::Started;
     return S_OK;
 }
@@ -426,22 +429,39 @@ try
     {
         return MF_E_SHUTDOWN;
     }
-    MediaStream& stream = *m_streams.at(index).Get();
-    if (m_state == State::Stopped || !stream.m_selected)
-    {
-        // To jump to another place the pipeline stops the source, and some of its threads do not know that yet. A
-        // request that comes too late is forgotten, like the ones that were waiting. An error would end the playback.
-        return S_OK;
-    }
-    if (stream.m_ended)
+    const MediaStream& stream = *m_streams.at(index).Get();
+    const bool isPlaying = m_state != State::Stopped && stream.m_selected;
+    if (isPlaying && stream.m_ended && m_waitingStarts == 0)
     {
         return MF_E_END_OF_STREAM;
     }
-    stream.m_requests.emplace_back(token);
-    Post(&MediaSource::DoDeliver);
+    // Requests wait for their turn like all other calls. The pipeline does not wait for the end of a jump before it
+    // makes the first one for the new place, and that must not be forgotten together with the older ones.
+    Post([index, token = wil::com_ptr<IUnknown>(token)](MediaSource& self) { self.DoRequest(index, token.get()); });
     return S_OK;
 }
 CATCH_RETURN();
+
+void MediaSource::DoRequest(size_t index, IUnknown* token)
+{
+    {
+        const auto lock = m_lock.lock();
+        if (m_state == State::ShutDown)
+        {
+            return;
+        }
+        MediaStream& stream = *m_streams[index].Get();
+        if (m_state == State::Stopped || !stream.m_selected || stream.m_ended)
+        {
+            // To jump to another place the pipeline stops the source, and some of its threads do not know that yet. A
+            // request that comes too late is forgotten, like the ones that were waiting. An error would end the
+            // playback.
+            return;
+        }
+        stream.m_requests.emplace_back(token);
+    }
+    DoDeliver();
+}
 
 void MediaSource::DoDeliver()
 {

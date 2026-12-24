@@ -259,6 +259,33 @@ TEST(MediaSource, SeeksToTheKeyFrameBefore)
     EXPECT_EQ(TimeOf(session.NextSample().get()), 0);
 }
 
+TEST(MediaSource, AnswersRequestsMadeRightAfterTheStart)
+{
+    // The source has not even begun to jump when these come.
+    Session session("hevc-main.mkv");
+    session.StartAndWait(0, MESourceStarted, MEStreamStarted);
+    const auto jump = [&](LONGLONG target, double expected) {
+        ASSERT_HRESULT_SUCCEEDED(session.Start(target));
+        ASSERT_HRESULT_SUCCEEDED(session.stream->RequestSample(nullptr));
+        ASSERT_EQ(TypeOf(NextEvent(session.stream.get()).get()), MEStreamSeeked);
+        const auto event = NextEvent(session.stream.get());
+        ASSERT_EQ(TypeOf(event.get()), MEMediaSample);
+        EXPECT_NEAR(static_cast<double>(TimeOf(ObjectOf<IMFSample>(event.get()).get())), expected, 20'000);
+    };
+    jump(kSecond * 8 / 10, 0.5 * kSecond);
+    jump(kSecond * 2 / 10, 0);
+
+    // The same at the end, where requests are refused otherwise.
+    for (int i = 1; i < 30; ++i)
+    {
+        session.NextSample();
+    }
+    ASSERT_HRESULT_SUCCEEDED(session.stream->RequestSample(nullptr));
+    ASSERT_EQ(TypeOf(NextEvent(session.stream.get()).get()), MEEndOfStream);
+    EXPECT_EQ(session.stream->RequestSample(nullptr), MF_E_END_OF_STREAM);
+    jump(kSecond * 8 / 10, 0.5 * kSecond);
+}
+
 TEST(MediaSource, StartsAgainAfterStop)
 {
     Session session("hevc-main.mkv");
@@ -304,6 +331,71 @@ TEST(MediaSource, SeekingGivesTheSamePictures)
             ASSERT_EQ(part.pictures[i].data, whole.pictures[skipped + i].data) << name << " picture " << i;
         }
     }
+}
+
+// What comes first after a jump, or after opening the file.
+std::vector<std::string> NextSamples(IMFSourceReader* reader, int count)
+{
+    std::vector<std::string> samples;
+    for (int i = 0; i < count; ++i)
+    {
+        DWORD stream = 0;
+        DWORD flags = 0;
+        LONGLONG time = 0;
+        wil::com_ptr<IMFSample> sample;
+        THROW_IF_FAILED(
+            reader->ReadSample(static_cast<DWORD>(MF_SOURCE_READER_ANY_STREAM), 0, &stream, &flags, &time, &sample));
+        if (sample)
+        {
+            samples.push_back(std::to_string(stream) + " " + std::to_string(time) + " " + Md5(Contents(sample.get())));
+        }
+    }
+    return samples;
+}
+
+TEST(MediaSource, JumpsToTheBeginningAndToTheEnd)
+{
+    // Every kind of container finds its way in another way, and some have no index at all.
+    for (const char* name : {"movie-flv.flv",  "movie-hevc-eac3.mkv", "movie-av1-opus.webm", "movie-mpeg2-ac3.ts",
+                             "aac-51-side.ts", "mpeg2.mpg",           "mpeg2-422.mpg",       "mpeg2.ts",
+                             "h264-422-10.ts", "hevc-main.mp4",       "aac-51-side.mp4",     "png.mov",
+                             "dnxhr-hq.mxf",   "mpeg2-422.mxf",       "theora.ogv",          "vorbis.ogg",
+                             "rv20.rm",        "huffyuv.avi",         "av1-main.ivf",        "dts-51.dts",
+                             "wavpack.wv",     "flac-32.flac",        "aac-71.aac"})
+    {
+        SCOPED_TRACE(name);
+        const auto reader = OpenReader(MediaPath(name), {.ourSource = true});
+        wil::unique_prop_variant duration;
+        ASSERT_HRESULT_SUCCEEDED(reader->GetPresentationAttribute(static_cast<DWORD>(MF_SOURCE_READER_MEDIASOURCE),
+                                                                  MF_PD_DURATION, &duration));
+        const auto jump = [&](LONGLONG target) {
+            wil::unique_prop_variant position;
+            THROW_IF_FAILED(InitPropVariantFromInt64(target, &position));
+            return reader->SetCurrentPosition(GUID_NULL, position);
+        };
+        const std::vector<std::string> beginning = NextSamples(reader.get(), 2);
+        ASSERT_FALSE(beginning.empty());
+        const auto end = static_cast<LONGLONG>(duration.uhVal.QuadPart);
+        for (const LONGLONG target : {end, end / 2, LONGLONG{1}})
+        {
+            EXPECT_HRESULT_SUCCEEDED(jump(target)) << target;
+            NextSamples(reader.get(), 1);
+            ASSERT_HRESULT_SUCCEEDED(jump(0));
+            EXPECT_EQ(NextSamples(reader.get(), 2), beginning) << "after " << target;
+        }
+    }
+}
+
+TEST(MediaSource, PlaysBareStreamsAgain)
+{
+    // There are no times in these, so the only place to jump to is the beginning.
+    Session session("hevc-main.hevc");
+    session.StartAndWait(0, MESourceStarted, MEStreamStarted);
+    const auto first = Contents(session.NextSample().get());
+    const auto second = Contents(session.NextSample().get());
+    session.StartAndWait(0, MESourceSeeked, MEStreamSeeked);
+    EXPECT_EQ(Contents(session.NextSample().get()), first);
+    EXPECT_EQ(Contents(session.NextSample().get()), second);
 }
 
 TEST(MediaSource, KnowsTheOrientationOfPhones)

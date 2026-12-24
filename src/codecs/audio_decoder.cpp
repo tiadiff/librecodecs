@@ -159,7 +159,14 @@ void AudioDecoder::Flush()
     m_framesSince = 0;
     m_nextTime = AV_NOPTS_VALUE;
     m_draining = false;
-    avcodec_flush_buffers(m_context.get());
+    if (RemembersAfterFlush(m_format.codec->avCodecId))
+    {
+        Open();
+    }
+    else
+    {
+        avcodec_flush_buffers(m_context.get());
+    }
 }
 
 bool AudioDecoder::FormatChanged()
