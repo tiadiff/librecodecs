@@ -411,6 +411,20 @@ Sound DecodeAudio(IMFSourceReader* reader)
     }
 }
 
+bool DescribeTheSame(IMFMediaType* first, IMFMediaType* second)
+{
+    const auto essence = [](IMFMediaType* type) {
+        wil::com_ptr<IMFAttributes> attributes;
+        THROW_IF_FAILED(MFCreateAttributes(&attributes, 16));
+        THROW_IF_FAILED(type->CopyAllItems(attributes.get()));
+        THROW_IF_FAILED(attributes->DeleteItem(MF_MT_GEOMETRIC_APERTURE)); // only a sign that a picture has been seen
+        return attributes;
+    };
+    BOOL same = FALSE;
+    THROW_IF_FAILED(essence(first)->Compare(essence(second).get(), MF_ATTRIBUTES_MATCH_ALL_ITEMS, &same));
+    return same != FALSE;
+}
+
 TransformRunner::TransformRunner(wil::com_ptr<IMFTransform> transform, IMFMediaType* inputType,
                                  const GUID& outputSubtype, UINT32 channels)
     : m_transform(std::move(transform)), m_outputSubtype(outputSubtype), m_channels(channels)
@@ -433,6 +447,7 @@ void TransformRunner::SelectOutputType()
         if ((m_outputSubtype == GUID_NULL || subtype == m_outputSubtype) && (m_channels == 0 || channels == m_channels))
         {
             THROW_IF_FAILED(m_transform->SetOutputType(0, type.get(), 0));
+            m_outputType = std::move(type);
             return;
         }
     }
@@ -451,8 +466,10 @@ void TransformRunner::Collect()
         }
         if (result == MF_E_TRANSFORM_STREAM_CHANGE)
         {
-            ++formatChanges;
+            const wil::com_ptr<IMFMediaType> before = m_outputType;
             SelectOutputType();
+            ++announcements;
+            formatChanges += !DescribeTheSame(before.get(), m_outputType.get());
             continue;
         }
         THROW_IF_FAILED(result);

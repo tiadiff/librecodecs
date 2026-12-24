@@ -222,11 +222,15 @@ wil::com_ptr<IMFMediaType> VideoTransform::CreateOutputType(const OutputFormat& 
     THROW_IF_FAILED(MFGetStrideForBitmapInfoHeader(format.subtype.Data1, width, &stride));
     THROW_IF_FAILED(type->SetUINT32(MF_MT_DEFAULT_STRIDE, static_cast<UINT32>(std::abs(stride))));
 
+    const MFVideoArea area{{0, 0}, {0, 0}, {m_announced.width, m_announced.height}};
+    const auto* areaBytes = reinterpret_cast<const UINT8*>(&area);
     if (static_cast<int>(width) != m_announced.width || static_cast<int>(height) != m_announced.height)
     {
-        const MFVideoArea area{{0, 0}, {0, 0}, {m_announced.width, m_announced.height}};
-        THROW_IF_FAILED(
-            type->SetBlob(MF_MT_MINIMUM_DISPLAY_APERTURE, reinterpret_cast<const UINT8*>(&area), sizeof(area)));
+        THROW_IF_FAILED(type->SetBlob(MF_MT_MINIMUM_DISPLAY_APERTURE, areaBytes, sizeof(area)));
+    }
+    if (m_announced.isSeen)
+    {
+        THROW_IF_FAILED(type->SetBlob(MF_MT_GEOMETRIC_APERTURE, areaBytes, sizeof(area)));
     }
     if (m_stream.rotation != 0)
     {
@@ -256,9 +260,11 @@ std::vector<wil::com_ptr<IMFMediaType>> VideoTransform::OutputTypes()
     return types;
 }
 
-void VideoTransform::SelectOutputType(size_t index, IMFMediaType*)
+void VideoTransform::SelectOutputType(size_t index, IMFMediaType* type)
 {
     m_selected = AvailableFormats().at(index);
+    // When the input changes in the middle of a stream, the type can stay the one from before.
+    m_announced.isSeen = m_announced.isSeen || SUCCEEDED(type->GetItem(MF_MT_GEOMETRIC_APERTURE, nullptr));
     ConfigureWriter();
 }
 
@@ -310,6 +316,7 @@ VideoTransform::PictureFormat VideoTransform::Describe(const AVFrame& frame) con
     format.width = frame.width;
     format.height = frame.height;
     format.pixelFormat = LayoutOf(frame);
+    format.isSeen = true;
 
     // Square pixels are what containers claim when they do not know better.
     const bool containerKnowsAspect = m_stream.pixelAspect.num > 0 && av_cmp_q(m_stream.pixelAspect, {1, 1}) != 0;
@@ -329,6 +336,13 @@ VideoTransform::PictureFormat VideoTransform::Describe(const AVFrame& frame) con
 
 bool VideoTransform::NeedsNewType(const PictureFormat& actual) const
 {
+    // The decoders of Windows always announce the first picture, and MediaPlayer relies on it: while nobody has given
+    // it a place to show the film, for example because only the sound is of interest, it prepares its output then, and
+    // waits forever otherwise.
+    if (!m_announced.isSeen)
+    {
+        return true;
+    }
     if (actual.width != m_announced.width || actual.height != m_announced.height ||
         av_cmp_q(actual.pixelAspect, m_announced.pixelAspect) != 0)
     {

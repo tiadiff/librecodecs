@@ -60,6 +60,7 @@ private:
         AVRational frameRate{0, 1};
         ColorDescription color;
         HdrMetadata hdr;
+        bool isSeen = false; // in a picture, and not only read in the headers
     };
 
     PictureFormat Describe(const AVFrame& frame) const;

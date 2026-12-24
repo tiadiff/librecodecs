@@ -144,6 +144,34 @@ TEST(VideoTransform, ShowsWhatTheContainerWantsToBeSeen)
 
 // --- The flow of samples -------------------------------------------------------------------------------------------
 
+// The decoders of Windows do that, even when the type was right from the beginning, and some programs wait for it.
+TEST(VideoTransform, AnnouncesTheFirstPicture)
+{
+    const auto transform = CreateVideoDecoder();
+    ASSERT_HRESULT_SUCCEEDED(transform->SetInputType(0, HevcStream().type.get(), 0));
+    SelectFirstOutputType(transform.get());
+    wil::com_ptr<IMFMediaType> before;
+    ASSERT_HRESULT_SUCCEEDED(transform->GetOutputCurrentType(0, &before));
+
+    HRESULT result = MF_E_TRANSFORM_NEED_MORE_INPUT;
+    for (size_t i = 0; result == MF_E_TRANSFORM_NEED_MORE_INPUT; ++i)
+    {
+        ASSERT_LT(i, HevcStream().samples.size());
+        ASSERT_HRESULT_SUCCEEDED(transform->ProcessInput(0, HevcStream().samples[i].get(), 0));
+        result = GetOutput(transform.get());
+    }
+    EXPECT_EQ(result, MF_E_TRANSFORM_STREAM_CHANGE);
+    wil::com_ptr<IMFMediaType> after;
+    EXPECT_EQ(transform->GetOutputCurrentType(0, &after), MF_E_TRANSFORM_TYPE_NOT_SET);
+    ASSERT_HRESULT_SUCCEEDED(transform->GetOutputAvailableType(0, 0, &after));
+    BOOL same = TRUE;
+    ASSERT_HRESULT_SUCCEEDED(before->Compare(after.get(), MF_ATTRIBUTES_MATCH_ALL_ITEMS, &same));
+    EXPECT_FALSE(same) << "the pipeline would not tell the program about it";
+    EXPECT_TRUE(DescribeTheSame(before.get(), after.get()));
+    ASSERT_HRESULT_SUCCEEDED(transform->SetOutputType(0, after.get(), 0));
+    EXPECT_HRESULT_SUCCEEDED(GetOutput(transform.get()));
+}
+
 TEST(VideoTransform, TakesInputOrGivesOutputButNeverRefusesBoth)
 {
     const auto transform = CreateVideoDecoder();
@@ -166,11 +194,16 @@ TEST(VideoTransform, TakesInputOrGivesOutputButNeverRefusesBoth)
             EXPECT_EQ(transform->ProcessInput(0, sample.get(), 0), MF_E_NOTACCEPTING);
         }
         HRESULT result = S_OK;
-        while (SUCCEEDED(result = GetOutput(transform.get())))
+        while ((result = GetOutput(transform.get())) != MF_E_TRANSFORM_NEED_MORE_INPUT)
         {
+            if (result == MF_E_TRANSFORM_STREAM_CHANGE)
+            {
+                SelectFirstOutputType(transform.get());
+                continue;
+            }
+            ASSERT_HRESULT_SUCCEEDED(result);
             ++pictures;
         }
-        ASSERT_EQ(result, MF_E_TRANSFORM_NEED_MORE_INPUT);
     }
     ASSERT_HRESULT_SUCCEEDED(transform->ProcessMessage(MFT_MESSAGE_COMMAND_DRAIN, 0));
     while (SUCCEEDED(GetOutput(transform.get())))
@@ -282,6 +315,7 @@ TEST(VideoTransform, TakesNewInputTypesOnTheWay)
     sendStream();
     ASSERT_EQ(runner.samples.size(), 60u);
     EXPECT_EQ(runner.formatChanges, 0);
+    EXPECT_EQ(runner.announcements, 1);
     EXPECT_EQ(Contents(runner.samples[59].get()), Contents(runner.samples[29].get()));
 
     // Now they get smaller.
@@ -503,7 +537,7 @@ TEST(VideoTransform, OffersWhatTheDeviceCanHold)
     EXPECT_TRUE(buffer.try_query<IMFDXGIBuffer>()) << "the picture is not on the GPU";
 }
 
-// AV1 only tells with the first picture how many bits it has. A change of the format at that point costs time, and
+// AV1 only tells with the first picture how many bits it has. To choose another format at that point costs time, and
 // some programs lose a picture. Our own source knows more than the stream says.
 TEST(VideoTransform, KnowsTheDepthInAdvance)
 {
