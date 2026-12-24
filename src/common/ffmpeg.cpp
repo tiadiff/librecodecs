@@ -67,6 +67,48 @@ PacketPtr ClonePacket(const AVPacket& packet)
     return clone;
 }
 
+FramePtr WithGreyChroma(const AVFrame& frame)
+{
+    struct Pair
+    {
+        AVPixelFormat plain;
+        AVPixelFormat colored;
+        int depth;
+    };
+    constexpr Pair kFormats[] = {
+        {AV_PIX_FMT_GRAY8, AV_PIX_FMT_YUV420P, 8},         {AV_PIX_FMT_GRAY9LE, AV_PIX_FMT_YUV420P9LE, 9},
+        {AV_PIX_FMT_GRAY10LE, AV_PIX_FMT_YUV420P10LE, 10}, {AV_PIX_FMT_GRAY12LE, AV_PIX_FMT_YUV420P12LE, 12},
+        {AV_PIX_FMT_GRAY14LE, AV_PIX_FMT_YUV420P14LE, 14}, {AV_PIX_FMT_GRAY16LE, AV_PIX_FMT_YUV420P16LE, 16},
+    };
+    const auto* format = std::ranges::find(kFormats, static_cast<AVPixelFormat>(frame.format), &Pair::plain);
+    if (format == std::end(kFormats) || frame.color_range != AVCOL_RANGE_MPEG)
+    {
+        return nullptr;
+    }
+    FramePtr colored(av_frame_clone(&frame));
+    THROW_IF_NULL_ALLOC(colored.get());
+    colored->format = format->colored;
+
+    // One plane is enough for both, since they are the same.
+    const int stride = av_image_get_linesize(format->colored, FFALIGN(frame.width, 64), 1);
+    const size_t size = size_t{1} * stride * AV_CEIL_RSHIFT(frame.height, 1) + AV_INPUT_BUFFER_PADDING_SIZE;
+    BufferPtr chroma(av_buffer_alloc(size));
+    THROW_IF_NULL_ALLOC(chroma.get());
+    if (format->depth == 8)
+    {
+        memset(chroma->data, 128, size);
+    }
+    else
+    {
+        std::fill_n(reinterpret_cast<uint16_t*>(chroma->data), size / sizeof(uint16_t),
+                    static_cast<uint16_t>(1 << (format->depth - 1)));
+    }
+    colored->data[1] = colored->data[2] = chroma->data;
+    colored->linesize[1] = colored->linesize[2] = stride;
+    colored->buf[1] = chroma.release();
+    return colored;
+}
+
 bool RemembersAfterFlush(AVCodecID codec) noexcept
 {
     switch (codec)

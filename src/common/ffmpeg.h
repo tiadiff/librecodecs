@@ -73,6 +73,10 @@ PacketPtr AllocatePacket();
 // A new reference to the data of an existing packet.
 PacketPtr ClonePacket(const AVPacket& packet);
 
+// swscale takes pictures without colour for full range, whatever they say. This gives those with limited range the
+// colour grey, so that they are treated like all others. Returns null for a picture that does not need it.
+FramePtr WithGreyChroma(const AVFrame& frame);
+
 // Whether avcodec_flush_buffers() is not enough for a decoder to start anew. Then it has to be opened again.
 bool RemembersAfterFlush(AVCodecID codec) noexcept;
 

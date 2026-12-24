@@ -45,6 +45,11 @@ $video = [ordered]@{
     'hevc-main10-hdr.mp4'   = @('-c:v', 'libx265', '-preset', 'medium', '-pix_fmt', 'yuv420p10le', '-tag:v', 'hvc1', '-x265-params',
         'log-level=error:keyint=15:pools=1:frame-threads=1:colorprim=bt2020:transfer=smpte2084:colormatrix=bt2020nc:master-display=G(13250,34500)B(7500,3000)R(34000,16000)WP(15635,16450)L(10000000,50):max-cll=1000,400')
     'hevc-422-10.mp4'       = $x265 + @('-pix_fmt', 'yuv422p10le', '-tag:v', 'hvc1')
+    # Without colour, and with a matrix that hardly anybody uses.
+    'hevc-grey.mp4'         = @('-c:v', 'libx265', '-preset', 'medium', '-pix_fmt', 'gray10le', '-tag:v', 'hvc1', '-frames:v', '10', '-x265-params',
+        'log-level=error:keyint=15:bframes=3:pools=1:frame-threads=1:range=limited')
+    'hevc-ycgco.mp4'        = @('-c:v', 'libx265', '-preset', 'medium', '-pix_fmt', 'yuv444p', '-tag:v', 'hvc1', '-frames:v', '4', '-x265-params',
+        'log-level=error:keyint=15:bframes=3:pools=1:frame-threads=1:colormatrix=ycgco')
     'av1-main.mp4'          = $aom + @('-pix_fmt', 'yuv420p')
     'av1-main.mkv'          = $aom + @('-pix_fmt', 'yuv420p')
     'av1-main10.mp4'        = $aom + @('-pix_fmt', 'yuv420p10le')

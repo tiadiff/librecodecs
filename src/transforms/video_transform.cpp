@@ -191,9 +191,23 @@ void VideoTransform::EndStream()
     m_selected.reset();
 }
 
+std::vector<OutputFormat> VideoTransform::FormatsFor(AVPixelFormat decoded) const
+{
+    std::vector<OutputFormat> formats = OutputFormatsFor(decoded, m_textureFormats);
+    const AVPixFmtDescriptor* layout = av_pix_fmt_desc_get(decoded);
+    if (m_stream.IsStillImage() && layout && layout->nb_components == 1)
+    {
+        // The extension of Microsoft for HEIF takes the first one, but refuses photos without colour that have more
+        // than 8 bits.
+        std::ranges::stable_partition(formats,
+                                      [](const OutputFormat& format) { return format.subtype == MFVideoFormat_NV12; });
+    }
+    return formats;
+}
+
 std::vector<OutputFormat> VideoTransform::AvailableFormats() const
 {
-    return OutputFormatsFor(m_announced.pixelFormat, m_textureFormats);
+    return FormatsFor(m_announced.pixelFormat);
 }
 
 wil::com_ptr<IMFMediaType> VideoTransform::CreateOutputType(const OutputFormat& format) const
@@ -359,7 +373,7 @@ bool VideoTransform::NeedsNewType(const PictureFormat& actual) const
     {
         return true;
     }
-    if (!SameSubtypes(OutputFormatsFor(actual.pixelFormat, m_textureFormats), AvailableFormats()))
+    if (!SameSubtypes(FormatsFor(actual.pixelFormat), AvailableFormats()))
     {
         return true;
     }

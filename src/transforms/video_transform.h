@@ -67,6 +67,7 @@ private:
     PictureFormat Describe(const AVFrame& frame) const;
     bool NeedsNewType(const PictureFormat& actual) const;
     wil::com_ptr<IMFMediaType> CreateOutputType(const OutputFormat& format) const;
+    std::vector<OutputFormat> FormatsFor(AVPixelFormat decoded) const;
     std::vector<OutputFormat> AvailableFormats() const;
     void OpenDevice();
     void CloseDevice() noexcept;

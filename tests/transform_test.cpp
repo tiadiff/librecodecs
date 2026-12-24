@@ -4,6 +4,7 @@
 
 #include "codecs/codec_table.h"
 #include "codecs/color.h"
+#include "codecs/video_decoder.h"
 #include "common/guids.h"
 #include "support/media.h"
 #include "transforms/frame_writer.h"
@@ -551,6 +552,99 @@ TEST(VideoTransform, KnowsTheDepthInAdvance)
     runner.Drain();
     EXPECT_EQ(runner.samples.size(), 30u);
     EXPECT_EQ(runner.formatChanges, 0);
+}
+
+// The brightness of the pictures as the decoder delivers them, one after the other.
+std::vector<std::vector<uint16_t>> ReadBrightness(const CompressedStream& stream)
+{
+    std::vector<std::vector<uint16_t>> pictures;
+    lc::VideoDecoder decoder(lc::ReadStreamFormat(stream.type.get()));
+    const auto collect = [&] {
+        for (; const AVFrame* frame = decoder.Front(); decoder.Pop())
+        {
+            const bool isLong = av_pix_fmt_desc_get(static_cast<AVPixelFormat>(frame->format))->comp[0].depth > 8;
+            std::vector<uint16_t>& picture = pictures.emplace_back();
+            for (int y = 0; y < frame->height; ++y)
+            {
+                const uint8_t* row = frame->data[0] + ptrdiff_t{frame->linesize[0]} * y;
+                for (int x = 0; x < frame->width; ++x)
+                {
+                    picture.push_back(isLong ? reinterpret_cast<const uint16_t*>(row)[x] : row[x]);
+                }
+            }
+        }
+    };
+    for (const auto& sample : stream.samples)
+    {
+        decoder.Decode(sample.get());
+        collect();
+    }
+    decoder.Drain();
+    collect();
+    return pictures;
+}
+
+// swscale would take it for full range, and make black grey.
+TEST(VideoTransform, KeepsTheBrightnessOfFilmsWithoutColor)
+{
+    const auto path = MediaPath("hevc-grey.mp4");
+    const auto expected = ReadBrightness(ReadCompressed(OpenReader(path).get(), kFirstVideo));
+    const Video video = DecodeVideo(OpenReader(path).get(), MFVideoFormat_P010);
+    EXPECT_EQ(MFGetAttributeUINT32(video.type.get(), MF_MT_VIDEO_NOMINAL_RANGE, 0),
+              static_cast<UINT32>(MFNominalRange_16_235));
+    ASSERT_EQ(video.pictures.size(), expected.size());
+    for (size_t i = 0; i < expected.size(); ++i)
+    {
+        const std::span values(reinterpret_cast<const uint16_t*>(video.pictures[i].data.data()),
+                               video.pictures[i].data.size() / sizeof(uint16_t));
+        const size_t size = expected[i].size();
+        ASSERT_TRUE(std::ranges::equal(values.first(size), expected[i], {}, [](uint16_t value) { return value >> 6; }))
+            << "picture " << i;
+        ASSERT_TRUE(std::ranges::all_of(values.subspan(size), [](uint16_t value) { return value == 512 << 6; }))
+            << "picture " << i << " has a colour";
+    }
+}
+
+// Players do not know it either, but the film has to go on.
+TEST(VideoTransform, DecodesFilmsWithAnUnusualMatrix)
+{
+    const auto path = MediaPath("hevc-ycgco.mp4");
+    const auto expected = ReadBrightness(ReadCompressed(OpenReader(path).get(), kFirstVideo));
+    const Video video = DecodeVideo(OpenReader(path).get(), MFVideoFormat_NV12);
+    ASSERT_EQ(video.pictures.size(), expected.size());
+    for (size_t i = 0; i < expected.size(); ++i)
+    {
+        const auto brightness = std::span(video.pictures[i].data).first(expected[i].size());
+        ASSERT_TRUE(std::ranges::equal(brightness, expected[i])) << "picture " << i;
+    }
+}
+
+// The extension of Microsoft for HEIF takes the first format, and refuses photos without colour in P010.
+TEST(VideoTransform, OffersPhotosWithoutColorWithEightBits)
+{
+    const auto stream = ReadCompressed(OpenReader(MediaPath("hevc-grey.mp4")).get(), kFirstVideo);
+    // It does not know more than this about a photo.
+    const auto photo = MakeType(MFMediaType_Video, MFVideoFormat_HEVC);
+    for (const GUID& key : {MF_MT_FRAME_SIZE, MF_MT_MPEG_SEQUENCE_HEADER, MF_MT_MPEG4_SAMPLE_DESCRIPTION})
+    {
+        wil::unique_prop_variant value;
+        if (SUCCEEDED(stream.type->GetItem(key, &value)))
+        {
+            ASSERT_HRESULT_SUCCEEDED(photo->SetItem(key, value));
+        }
+    }
+    for (const bool isPhoto : {false, true})
+    {
+        TransformRunner runner(CreateVideoDecoder(), isPhoto ? photo.get() : stream.type.get());
+        runner.Send(stream.samples.front().get());
+        runner.Drain();
+        ASSERT_EQ(runner.samples.size(), 1u);
+        wil::com_ptr<IMFMediaType> type;
+        ASSERT_HRESULT_SUCCEEDED(runner.Transform()->GetOutputAvailableType(0, 0, &type));
+        GUID subtype{};
+        ASSERT_HRESULT_SUCCEEDED(type->GetGUID(MF_MT_SUBTYPE, &subtype));
+        EXPECT_EQ(subtype, isPhoto ? MFVideoFormat_NV12 : MFVideoFormat_P010);
+    }
 }
 
 // --- Colours --------------------------------------------------------------------------------------------------------

@@ -34,6 +34,9 @@ struct StreamFormat
     HdrMetadata hdr;
     Palette palette;
 
+    // All sources of films know a frame rate. Programs that open photos do not give one.
+    bool IsStillImage() const noexcept { return frameRate.num == 0 && pixelFormat == AV_PIX_FMT_NONE; }
+
     // Audio
     int sampleRate = 0;
     int channels = 0;

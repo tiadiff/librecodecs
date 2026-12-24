@@ -490,9 +490,11 @@ void FrameWriter::ConvertTexture(const AVFrame& frame, const TextureTarget& targ
 
 void FrameWriter::ConvertPicture(const AVFrame& original, uint8_t* const planes[4], const int strides[4])
 {
-    const bool isEven = original.width == m_width && original.height == m_height;
-    const FramePtr even = isEven ? nullptr : MakeEven(original, m_width, m_height);
-    const AVFrame& frame = isEven ? original : *even;
+    const FramePtr grey = WithGreyChroma(original);
+    const AVFrame& picture = grey ? *grey : original;
+    const bool isEven = picture.width == m_width && picture.height == m_height;
+    const FramePtr even = isEven ? nullptr : MakeEven(picture, m_width, m_height);
+    const AVFrame& frame = isEven ? picture : *even;
     const auto sourceFormat = static_cast<AVPixelFormat>(frame.format);
     const int chromaWidth = m_width / 2;
     const int chromaHeight = m_height / 2;
@@ -570,6 +572,11 @@ void FrameWriter::ConvertPicture(const AVFrame& original, uint8_t* const planes[
         const AVPixFmtDescriptor* descriptor = av_pix_fmt_desc_get(static_cast<AVPixelFormat>(format));
         return descriptor && (descriptor->flags & (AV_PIX_FMT_FLAG_RGB | AV_PIX_FMT_FLAG_PAL)) != 0;
     };
+    if (!isRgb(source->format))
+    {
+        // The target has the same matrix, so it does not matter which one it is. swscale does not know all of them.
+        source->colorspace = AVCOL_SPC_BT709;
+    }
     if (isRgb(source->format) && !isRgb(target->format))
     {
         target->colorspace = AVCOL_SPC_BT709;
