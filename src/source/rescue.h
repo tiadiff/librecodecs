@@ -9,7 +9,7 @@
 namespace lc
 {
 
-// Reads only the headers.
+// Reads the headers, and the beginning of a stream only when they are not enough.
 bool NeedsRescue(InputStream& input, const wchar_t* url);
 
 } // namespace lc

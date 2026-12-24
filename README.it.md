@@ -17,7 +17,9 @@ L'elenco dei formati, i dettagli e le prestazioni misurate sono nel [README in i
 
 LibreCodecs non è firmato, perciò Windows chiede se vuoi davvero avviarlo: scegli *Esegui*, oppure *Ulteriori
 informazioni* e poi *Esegui comunque*. Non lo chiede se prima di estrarre l'archivio spunti *Annulla blocco* nelle sue
-proprietà. Il *Controllo intelligente delle app*, dove è attivo, blocca i programmi non firmati senza chiedere.
+proprietà. Il *Controllo intelligente delle app*, dove è attivo, blocca i programmi non firmati senza chiedere. Gli
+archivi li compila GitHub dal codice sorgente della loro versione: lo dimostra
+`gh attestation verify <archivio> --repo tiadiff/librecodecs`.
 
 Servono Windows 11 a 64 bit, oppure Windows 10 dalla versione 1809, e un processore Intel o AMD. I test girano su
 Windows 11 e su Windows Server 2022 e 2025: chi lo prova su Windows 10 ci faccia sapere com'è andata.
@@ -36,31 +38,26 @@ cd librecodecs
 .\dist\lcctl.exe install --all-users
 ```
 
-Senza `--all-users` non serve un amministratore, ma nei programmi avviati come amministratore non funziona nulla.
+Senza `--all-users` non serve un amministratore, ma allora non funziona nulla nei programmi avviati come
+amministratore e nelle app dello Store, compreso il lettore multimediale di Windows 11, e LibreCodecs non si fa carico
+dei file che Windows apre senza riuscire a riprodurli.
 
 ## Buono a sapersi
-
-**Le app dello Store**, compreso il lettore multimediale di Windows 11, accettano solo decoder contenuti in un
-pacchetto. Quello di LibreCodecs non è firmato, perciò Windows lo installa solo con la *modalità sviluppatore*
-attiva. Senza, tutto il resto funziona comunque.
 
 **Le foto HEIC e AVIF** vengono aperte dalle *Estensioni per immagini HEIF* di Microsoft, se sono installate, con i
 decoder di LibreCodecs al posto di quelli a pagamento dello Store. Quelle estensioni ignorano la trasparenza: se ti
 serve, disinstallale da *Impostazioni > App* e le immagini le aprirà LibreCodecs da solo.
 
-**Gli altri utenti del computer** possono usare i decoder dopo un'installazione con `install.cmd` o `--all-users`. Per
-le app dello Store e le immagini ognuno deve eseguire una volta `lcctl install` nella cartella
-`C:\Program Files\LibreCodecs`: Windows le gestisce separatamente per ogni utente.
+**Gli altri utenti del computer** possono usare subito i decoder nei programmi desktop. Per tutto il resto, come le app
+dello Store e le immagini HEIC, ognuno deve eseguire una volta `lcctl install` nella cartella
+`C:\Program Files\LibreCodecs`: Windows lo gestisce separatamente per ogni utente.
 
 ## Cosa non funziona
 
-- Le app dello Store accettano decoder altrui, ma non chi apre i file al posto di Windows. Perciò `.flv`, `.mxf`,
-  `.ogv`, `.rm` e gli altri file che Windows non sa aprire funzionano solo nei programmi desktop, non nel lettore
-  multimediale di Windows 11.
-- Nei file che Windows apre da sé, l'H.264 resta al suo decoder, che non sa decodificare i 10 bit e il 4:2:2. Lo
-  stesso vale per l'MPEG-2 4:2:2 se è installata l'estensione MPEG-2 di Microsoft. Nei file aperti da LibreCodecs,
-  come `.mxf`, funzionano entrambi.
-- Windows apre da sé i file `.mkv` e nasconde i flussi di cui non conosce il nome, come FFV1 e WavPack.
+- Nei file che LibreCodecs deve aprire da sé i programmi non vedono i sottotitoli incorporati.
+- I video in arrivo dal web, gli `.avi` e i `.ts` restano a Windows, anche quando non riesce a riprodurli. Succede con
+  l'H.264 a 10 bit o 4:2:2, l'AAC con più di sei canali, l'MPEG-2 4:2:2 se è installata l'estensione MPEG-2 di Microsoft,
+  e il PCM dei Blu-ray.
 - I colori di Dolby Vision profilo 5 sono sbagliati, perché i suoi metadati non vengono usati.
 - I contenuti protetti, come i Blu-ray e lo streaming, non si possono decodificare.
 - LibreCodecs legge e basta: non salva e non converte.

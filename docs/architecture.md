@@ -10,10 +10,10 @@ that belong to others, next to other code, on files from anywhere.
 |---|---|
 | `src/codecs` | The table of formats, and decoding with FFmpeg: packets in, frames out |
 | `src/transforms` | The decoders as Media Foundation transforms (MFTs), and the delivery of frames in memory or as textures |
-| `src/source` | The media source, for files Windows cannot open |
+| `src/source` | The media source, for files Windows cannot open, or opens and cannot play |
 | `src/image` | HEIC and AVIF for the Windows Imaging Component (WIC), thumbnails for Explorer |
 | `src/setup` | Which formats are missing on this computer, and the registry |
-| `src/dll` | The entry points of the library, and the service for Store apps |
+| `src/dll` | The entry points of the library |
 | `src/common` | FFmpeg glue, reading from the streams of Windows, tracing |
 | `tools/lcctl` | The control tool with the installation |
 | `ports`, `triplets` | How vcpkg builds FFmpeg: only the decoders we need, statically linked |
@@ -21,10 +21,11 @@ that belong to others, next to other code, on files from anywhere.
 ### From a file to the screen
 
 1. A program opens a file. Media Foundation looks for a *byte stream handler* by the extension or the content
-   type. For `.mp4` and `.mkv` that is one of Windows; for `.flv` it is ours.
+   type. For `.flv` that is ours. For `.mp4` and `.mkv` it is one of Windows, but ours is asked before whether the file
+   needs to be [rescued](#files-that-need-to-be-rescued).
 2. The handler creates a *media source* that delivers compressed samples and describes them with a media type.
 3. For every stream the pipeline looks for a transform that takes this type. Ours is asked when Windows has no
-   decoder, or when its decoder refuses the stream.
+   decoder, or when its decoder refuses the stream. Only for Opus it is the first.
 4. `PacketReader` turns samples into packets with exactly one frame each. `VideoDecoder` feeds them to FFmpeg, on
    the graphics card if there is a Direct3D 11 device and the driver supports the stream. If the driver gives up,
    the packets since the last key frame are decoded again on the processor.
@@ -37,13 +38,27 @@ keeps the rules of MFTs simple: a caller is never told to wait and to go on at t
 ### The table of formats
 
 [`codec_table.cpp`](../src/codecs/codec_table.cpp) is the only place that knows which identifiers a format has. The
-decoders, the registration, the package for Store apps and `lcctl` are all driven by it.
+decoders, the registration and `lcctl` are all driven by it.
 
 Most formats have many identifiers, because every kind of file brings its own, and Windows may know only some of them.
 So `lcctl` looks at each one and registers our decoders for those that nobody else decodes.
 
 Every format also has a private identifier, which only our own media source uses. With it, a stream is certain to get
 our decoder. The source gives official names only to what others are known to decode well.
+
+### Files that need to be rescued
+
+Windows opens MP4, QuickTime and Matroska files itself, and that is best: it knows about subtitles, for example. But the
+media engine plays nothing at all of a file when one of its streams cannot be decoded. That happens to more files than one
+would think: H.264 with 10 bits from anime, or with 4:2:2 from cameras, AAC with eight channels, MP2 from television in MP4
+files, ProRes, FFV1 or WavPack in Matroska files.
+
+So a second handler is registered for these types, `RescueHandler`. [`rescue.cpp`](../src/source/rescue.cpp) reads the
+headers with FFmpeg and knows what Windows fails with. If there is nothing of that kind, the handler refuses the file, and
+Windows goes on with its own. That costs one or two milliseconds; the difference for a film of two hours with its long
+tables could not be measured. Streams from the network are refused without looking at them.
+
+The list in `rescue.cpp` is deliberately one of failures, not of successes: whatever is not on it stays with Windows.
 
 ## What we had to find out about Windows
 
@@ -61,24 +76,36 @@ are at the front of the list; ours take over where they are missing or refuse a 
 having a class identifier (`MFT_TRANSFORM_CLSID_Attribute`).
 
 **Registration works for one user.** Media Foundation reads transforms and byte stream handlers from
-`HKEY_CURRENT_USER` too, although `MFTRegister` only writes for all users. Elevated processes do not look there for
-classes; they need the registration for all users.
+`HKEY_CURRENT_USER` too, although `MFTRegister` only writes for all users. Elevated processes and Store apps do not look
+there for classes; they need the registration for all users.
 
 **Some keys are protected.** The machine-wide byte stream handlers for `.mkv`, `.mpg` and other types Windows opens
 itself belong to TrustedInstaller. LibreCodecs respects that and leaves them alone.
 
-**Store apps accept decoders of others, but out of process.** A package with the extension `windows.mediaCodec` and
-the attribute `AppServiceName` is enough. Windows starts the class behind the app service in a sandboxed
-`backgroundTaskHost.exe`, and the media pipeline of the app talks to it. No restricted capability is needed, 10-bit
-video in 4K still plays smoothly, and the graphics card is still used. Decoders *inside* the process of the app are
-reserved for packages with a capability that Microsoft grants. There is nothing like that for media sources: Store apps
-never load ours, however it is registered.
+**Store apps accept what the user has approved.** In their processes Media Foundation only loads components from
+packages, and those that are named in two lists below `HKEY_CLASSES_ROOT`: `MediaFoundation\Transforms\Preferred` for
+decoders and `MediaFoundation\MediaSources\Preferred` for media sources. The lists of the computer are protected, but
+`HKEY_CLASSES_ROOT` also shows what is in `HKEY_CURRENT_USER\Software\Classes`, and that belongs to the user. This is what
+`lcctl install` writes. It takes no package, no signature and no developer mode, only a folder that sandboxed processes
+may read. LibreCodecs then runs inside the app, in its sandbox and on its graphics device. Version 0.1.0 did not know
+that. It used a package with the extension `windows.mediaCodec`, which only Windows in developer mode installs without a
+signature, and which cannot contain a media source.
+
+**One can be asked before Windows.** The same lists decide who is the first when there are several handlers for a type of
+files. But a handler must also be registered as one, and for these types that is only possible in
+`HKEY_CURRENT_USER\Software\Microsoft\Windows Media Foundation\ByteStreamHandlers`. Three details matter. The content type
+counts before the extension, so `video/x-matroska` is needed as well as `.mkv`. Sandboxed processes may not read that key
+until somebody allows it. And when a handler refuses, or cannot even be created any more, the next one is asked, so
+nothing breaks after another user has removed LibreCodecs.
+
+**Every name counts once.** The list of the user replaces the one of the computer name by name. Where it names our
+decoder, the one of Windows loses its approval, unless it has another name. So LibreCodecs only takes the names of
+formats Windows cannot decode, and gives whatever was there a second name that nobody asks for. The lists do not tell
+video from sound either: RLE with 16 colours and Microsoft ADPCM share the identifier `{00000002-…}`.
 
 **The enumeration has degrees of trust.** `MFTEnumEx` sorts decoders from the Store first when it is asked to sort.
-With `MFT_ENUM_FLAG_SORTANDFILTER_APPROVED_ONLY` it hides those that are neither from Microsoft nor on the list
-`MediaFoundation\Transforms\Preferred` below `HKEY_CLASSES_ROOT`. The list of the computer is protected, but
-`HKEY_CLASSES_ROOT` also shows what is in `HKEY_CURRENT_USER\Software\Classes`, and that belongs to the user. The
-stricter `MFT_ENUM_FLAG_SORTANDFILTER_WEB_ONLY`, for the content of web pages, still leaves them out.
+With `MFT_ENUM_FLAG_SORTANDFILTER_APPROVED_ONLY` it applies the rules for Store apps in every process. The stricter
+`MFT_ENUM_FLAG_SORTANDFILTER_WEB_ONLY`, for the content of web pages, still leaves our decoders out.
 
 **WIC asks its own decoders first.** When the HEIF Image Extensions of Microsoft are installed, they open every HEIC and
 AVIF file, whatever `ArbitrationPriority` or the patterns of other decoders say, and only accept approved decoders for
@@ -94,9 +121,30 @@ looks exactly as if the registration had broken something.
 decoding fails later. The H.264 decoder of Windows accepts every H.264 stream and then fails with 10-bit ones, so
 nobody else gets a chance. The one for MPEG-2 from the Store does the same with 4:2:2.
 
+**The media engine asks once.** `IMFMediaEngine`, which the media player of Windows 11 and many newer programs use, does
+not even try the next decoder when the first one refuses. The one of Windows for Opus only knows mono and stereo, so
+films with surround sound in Opus did not play at all in such programs, while the source reader found ours. That is why
+ours comes first for Opus. For AAC it does not, although it is the same with more than six channels: too much depends on
+that decoder, protected content above all. Files with such sound are rescued instead.
+
+**The media engine changes types on the way.** When a source announces a new type in the middle of a stream, the media
+engine gives it to the decoder and goes on, without selecting an output type again. So a decoder must not forget its
+output type as long as it still fits. The AVI source does this whenever the palette of a video changes. It leaves out the
+new colours, though, so the pictures keep those from the beginning of the file.
+
+**PCM in Matroska files is described wrongly.** The source of Windows counts only one channel in the bytes per second. The
+audio renderer refuses that, and nobody else has a decoder for PCM. Ours accepts it if this number is wrong, and
+only then: it must not get in the way of all other sound that is not compressed.
+
+**Small numbers mean Direct3D.** If the first part of a video subtype is a small number, the media engine takes it for one
+of the `D3DFMT_…` constants, whatever the rest says. The private identifiers of version 0.1.0 were numbered like the
+decoders of FFmpeg. There Sorenson Spark is 21, like `D3DFMT_A8R8G8B8`, and it did not play.
+
 **Some decoders of Windows are wrong, not missing.** The one for Motion JPEG uses only every second block of the colours
 when a picture has 4:2:2 and the program wants NV12. The one for Apple Lossless leaves surround sound in the order of the
-file, so that the centre comes out of the left speaker. We cannot help with files that Windows opens itself.
+file, so that the centre comes out of the left speaker. In MP4 files ours takes its place: Apple Lossless has a second name
+there, which the source offers first and the decoder of Windows does not know. The source delivers the header without the
+box around it, which FFmpeg wants.
 
 **A surprise costs a picture.** Matroska files do not say in advance that VP9 or AV1 has 10 bits. The decoder finds out with
 the first picture and changes its type. If the program wants NV12, the source reader then puts a converter behind the
@@ -109,6 +157,8 @@ The library parses files from anywhere inside the processes of others. Therefore
 
 - FFmpeg is configured from a list of what we need. Encoders, muxers, filters, protocols and network code do not
   exist in the library.
+- Because of the rescue, the headers of MP4 and Matroska files are read in every program that opens them with Media
+  Foundation. FFmpeg's code for that is tested continuously by [OSS-Fuzz](https://google.github.io/oss-fuzz/).
 - Everything is compiled with Control Flow Guard and marked as compatible with shadow stacks. Imported libraries are
   only loaded from `System32`.
 - Exceptions never leave a COM method. Damaged data leads to missing frames or an error, not to the end of the

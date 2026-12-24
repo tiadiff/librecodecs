@@ -14,20 +14,22 @@ the media player of Windows 11, Photos, Explorer and other programs that rely on
 
 | | Formats |
 |---|---|
-| **Video** | HEVC (H.265), AV1, VVC (H.266), VP8, VP9, MPEG-1, MPEG-2, Theora, VP3 to VP7, Flash, RealVideo, Cinepak, Indeo, … |
-| **Video production** | ProRes, DNxHD and DNxHR, CineForm, DV and DVCPRO, FFV1, HuffYUV, Ut Video, MagicYUV, Lagarith, JPEG 2000, Hap, … In `.mxf` files also MPEG-2 and H.264 as cameras for television record them, with 4:2:2 and 10 bits |
+| **Video** | HEVC (H.265), AV1, VVC (H.266), H.264 with 10 bits, VP8, VP9, MPEG-1, MPEG-2, Theora, VP3 to VP7, Flash, RealVideo, Cinepak, Indeo, … |
+| **Video production** | H.264, HEVC and MPEG-2 with 4:2:2 as cameras record them, ProRes, DNxHD and DNxHR, CineForm, DV and DVCPRO, FFV1, HuffYUV, Ut Video, MagicYUV, Lagarith, JPEG 2000, Hap, … |
 | **Pictures** | HEIC, HEIF, AVIF, with thumbnails in Explorer |
-| **Audio** | Dolby Digital, Dolby Digital Plus, TrueHD, DTS and DTS-HD, Opus and AAC with more channels than Windows supports, Vorbis, Monkey's Audio, WavPack, TTA, TAK, Musepack, DSD, … |
-| **Files** | Everything Windows opens itself, like `.mp4`, `.mkv` and `.mpg`; for desktop programs also `.flv` `.f4v` `.ogv` `.mxf` `.rm` `.rmvb` `.vob` `.m2v` `.hevc` `.ivf` `.ogg` `.opus` `.ape` `.wv` `.dts` `.thd` … |
+| **Audio** | Dolby Digital, Dolby Digital Plus, TrueHD, DTS and DTS-HD, Opus and AAC with more channels than Windows supports, PCM in `.mkv` files, Vorbis, Monkey's Audio, WavPack, TTA, TAK, Musepack, DSD, … |
+| **Files** | What Windows opens itself, like `.mp4`, `.mkv` and `.mpg`, and also `.flv` `.f4v` `.ogv` `.mxf` `.rm` `.rmvb` `.vob` `.m2v` `.hevc` `.ivf` `.ogg` `.opus` `.ape` `.wv` `.dts` `.thd` … |
 
 - **Fast.** HEVC, AV1, VP9, MPEG-2 and H.264 are decoded by the graphics card if it can, by the processor otherwise.
-- **Considerate.** What Windows can decode stays with Windows. Where that is due to an extension from the Store,
-  LibreCodecs steps in when it is gone. Removing LibreCodecs leaves nothing behind.
+- **Considerate.** What Windows does well stays with Windows. LibreCodecs adds what is missing, and only takes a file
+  over if Windows would fail with it. Where a format depends on an extension from the Store, LibreCodecs steps in when
+  that is gone. Removing LibreCodecs leaves nothing behind.
 - **Self-contained.** One library with [FFmpeg](https://ffmpeg.org) and
   [dav1d](https://code.videolan.org/videolan/dav1d) inside, reduced to decoding. It only runs while a program uses it
   and has no code for the network.
-- **Tested.** The test suite plays files in the important formats. It compares the pictures bit by bit with an
-  independent decoder, the sound with the tones that went in, and also tries hundreds of damaged files.
+- **Tested.** The test suite plays files in the important formats, also with the media engine that the media player of
+  Windows 11 uses. It compares the pictures bit by bit with an independent decoder, the sound with the tones that went
+  in, and tries hundreds of damaged files.
 
 ## Installation
 
@@ -37,7 +39,8 @@ the media player of Windows 11, Photos, Explorer and other programs that rely on
 
 LibreCodecs is not signed, so Windows asks whether you really want to start it: choose *Run*, or *More info* and then
 *Run anyway*. It does not ask if you tick *Unblock* in the properties of the archive before you extract it. *Smart App
-Control*, where it is on, blocks unsigned programs without asking.
+Control*, where it is on, blocks unsigned programs without asking. The archives are built by GitHub from the source code
+of their version. `gh attestation verify <archive> --repo tiadiff/librecodecs` proves it.
 
 You need a 64-bit Windows 11, or Windows 10 from version 1809, on a processor from Intel or AMD. The tests run on
 Windows 11 and on Windows Server 2022 and 2025; reports from Windows 10 are welcome.
@@ -56,21 +59,18 @@ cd librecodecs
 .\dist\lcctl.exe install --all-users
 ```
 
-Without `--all-users` no administrator is needed, but then nothing works in programs that run as administrator.
+Without `--all-users` no administrator is needed. But then nothing works in programs that run as administrator, nor in
+Store apps such as the media player of Windows 11, and files that Windows opens and fails with are not taken over.
 
 ### Good to know
 
-**Store apps**, among them the media player of Windows 11, only accept decoders in app packages. Windows
-installs the package of LibreCodecs when its
-[developer mode](https://learn.microsoft.com/windows/apps/get-started/enable-your-device-for-development) is
-on, because the package is not signed. Without it everything else still works.
+**Other users of the computer** can use the decoders in desktop programs at once. For everything else, such as Store
+apps and HEIC pictures, everyone has to run `lcctl install` in `C:\Program Files\LibreCodecs` once: Windows keeps that
+separately for every user.
 
 **HEIC and AVIF pictures** are opened by the *HEIF Image Extensions* of Microsoft if those are installed, with the
 decoders of LibreCodecs instead of paid ones from the Store. They ignore transparency. If you need it, uninstall
 them in *Settings > Apps*: then LibreCodecs opens the pictures alone.
-
-**Other users of the computer** can use the decoders after an installation with `install.cmd` or `--all-users`. For
-Store apps and pictures, everyone has to run `lcctl install` once: Windows keeps that separately for every user.
 
 ## The control tool
 
@@ -96,12 +96,10 @@ Stream 0: video, HEVC (H.265), 3840x2160
 
 ## What does not work
 
-- Store apps take decoders from others, but nothing that opens files. So `.flv`, `.mxf`, `.ogv`, `.rm` and other files
-  Windows cannot open itself do not play in the media player of Windows 11, only in desktop programs.
-- In files that Windows opens itself, H.264 belongs to its own decoder. That fails with 10 bits and 4:2:2, and
-  LibreCodecs is not asked any more. The same goes for MPEG-2 with 4:2:2 if Microsoft's extension for MPEG-2 is
-  installed.
-- Windows opens `.mkv` files itself and hides streams it has no name for, such as FFV1 and WavPack.
+- Programs do not see the subtitles in files that LibreCodecs has to open itself.
+- Videos that come from the web, `.avi` and `.ts` files are left to Windows, even if it fails with them. That concerns
+  H.264 with 10 bits or 4:2:2, AAC with more than six channels, MPEG-2 with 4:2:2 if Microsoft's extension for MPEG-2 is
+  installed, and the PCM of Blu-ray Discs.
 - The colours of Dolby Vision profile 5 are wrong, because its metadata is not used. Other profiles are shown as HDR10
   or HLG.
 - Protected content, like films from a Blu-ray Disc or a streaming service, cannot be decoded.
@@ -114,10 +112,9 @@ If something else fails, see [Troubleshooting](docs/troubleshooting.md).
 ```mermaid
 flowchart LR
     subgraph Programs
-        A[Desktop programs]
-        B[Store apps]
-        C[Photos and other viewers]
-        D[Explorer]
+        A[Media players and other programs, also from the Store]
+        B[Photos and other viewers]
+        C[Explorer]
     end
     subgraph librecodecs.dll
         S[Media source]
@@ -126,9 +123,8 @@ flowchart LR
         N[Thumbnail provider]
     end
     A -- Media Foundation --> S & T
-    B -- app service --> T
-    C -- Windows Imaging Component --> I
-    D -- shell extension --> N
+    B -- Windows Imaging Component --> I
+    C -- shell extension --> N
     S & T & I & N --> F[FFmpeg, dav1d] --> G[GPU or CPU]
 ```
 

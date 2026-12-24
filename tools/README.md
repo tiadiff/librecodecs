@@ -26,15 +26,15 @@ Il programma di controllo condivide `lc_core` con la DLL. Il dispatcher analizza
 
 Il lettore di `probe` riporta la risorsa all’inizio fra stream successivi. Senza il riposizionamento, la lettura di una seconda traccia potrebbe iniziare a metà del contenuto o attendere il prossimo fotogramma chiave. Contare soltanto l’area visibile quando i buffer includono margini di allineamento.
 
-[Dispatcher](lcctl/main.cpp)  ·  [Stato](lcctl/status.cpp)  ·  [Prova di lettura](lcctl/probe.cpp)  ·  [Gestione utente e macchina](lcctl/install.cpp)  ·  [Pacchetto Store](lcctl/store_apps.cpp)
+[Dispatcher](lcctl/main.cpp)  ·  [Stato](lcctl/status.cpp)  ·  [Prova di lettura](lcctl/probe.cpp)  ·  [Gestione utente e macchina](lcctl/install.cpp)  ·  [App dello Store](lcctl/store_apps.cpp)
 
 <a id="sezione-02"></a>
 
 ## Ambiti della registrazione
 
 - L’installazione per l’utente corrente e quella per tutti gli utenti hanno cartelle e autorizzazioni distinte. Il percorso `--in-place` è previsto solo per l’utente corrente. L’opzione globale è incompatibile con l’uso diretto di una cartella di sviluppo modificabile.
-- In presenza di un’installazione di macchina, la richiesta locale completa le operazioni individuali sulla copia già registrata. Il pacchetto Store e l’elenco dei decoder approvati restano associati all’utente. Non confondere la disponibilità nel desktop con quella in un’app isolata.
-- Il programma di controllo non sostituisce tutti i gestori di sistema. Il servizio consente la decodifica nelle app compatibili, non aggiunge una sorgente arbitraria alle app Store. L’esito delle immagini HEIF dipende anche dal gestore già scelto da Windows.
+- In presenza di un’installazione di macchina, la richiesta locale completa le operazioni individuali sulla copia già registrata. Gli elenchi dei componenti approvati, di cui hanno bisogno le app dello Store e il soccorso dei file di Windows, restano associati all’utente. Non confondere la disponibilità nel desktop con quella in un’app isolata.
+- Il programma di controllo non sostituisce i gestori di sistema: per MP4, QuickTime e Matroska quello di LibreCodecs viene interpellato prima, ma accetta solo i file che Windows non riprodurrebbe. Le app dello Store caricano decodificatori e sorgente soltanto da un’installazione per tutti gli utenti. L’esito delle immagini HEIF dipende anche dal gestore già scelto da Windows.
 - L’avviatore del pacchetto verifica che la DLL sia stata estratta al suo fianco, richiede un’installazione per tutti gli utenti e attende un tasto. Il test di installazione è una prova invasiva da riservare a un ambiente predisposto, non al computer di uso quotidiano.
 
 <a id="sezione-03"></a>
@@ -67,7 +67,7 @@ La directory `dist` viene ricreata dalla build, non è una seconda sorgente. La 
 | [Integrazione continua](../.github/workflows/ci.yml) | Su main, richieste di integrazione o esecuzione manuale: matrice Windows 2022/2025, dipendenze in cache, build con test, prova di installazione da dist. La formattazione è un job Linux separato. |
 | [Workflow release](../.github/workflows/release.yml) | Build su Windows 2025 senza la cache condivisa della CI. Per un tag, verificare la corrispondenza con il manifesto e la sezione del registro modifiche. La condizione del job publish è sul tipo di riferimento: per un collaudo manuale senza pubblicare scegliere un branch, non un tag. |
 | [Preparazione degli artefatti](package.ps1) | Ricrea le directory di uscita e dei simboli, comprime il contenuto di dist, separa i PDB, cerca il sorgente FFmpeg scaricato dalla build ed estrae le note della versione. La confezione non ricompila e non completa una dist parziale. |
-| [Prova da archivio](../tests/installation.ps1) | Il workflow di release estrae il pacchetto applicativo, non i simboli. Il test controlla installazione, voce di rimozione, lettura di cinque campioni, disinstallazione e residui noti. |
+| [Prova da archivio](../tests/installation.ps1) | Il workflow di release estrae il pacchetto applicativo, non i simboli. Il test controlla installazione, voce di rimozione, lettura di sei campioni, riproduzione con le regole delle app Store, disinstallazione e residui noti. |
 | Pubblicazione | Il job separato riceve i file prodotti, crea attestazioni per gli ZIP e allega alla release anche il sorgente FFmpeg. Un’attestazione di provenienza non equivale a una firma Authenticode dei singoli eseguibili. |
 
 La versione di progetto è letta dal [manifesto](../vcpkg.json); il [registro delle versioni](../CHANGELOG.md) e le [note sulle dipendenze](../THIRD-PARTY-NOTICES.txt) fanno parte del controllo di distribuzione. La presenza del workflow non dimostra che una build sia stata eseguita o pubblicata.

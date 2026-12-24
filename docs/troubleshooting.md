@@ -25,9 +25,12 @@ works where it is off.
 **A program does not notice LibreCodecs.** Close it completely and start it again. Some programs, like web browsers
 and VLC, bring their own decoders and never ask Windows.
 
-**It works everywhere but in the media player of Windows 11 or other Store apps.** `lcctl status` says *Store apps:
-not supported*. Turn on the developer mode of Windows, in the settings under *System > Advanced* or *For developers*,
-and run `lcctl install` again. Files Windows cannot open itself, such as `.flv`, never work in Store apps.
+**It works everywhere but in the media player of Windows 11 or other Store apps.** `lcctl status` says what is missing.
+Store apps need an installation for all users, with `install.cmd` or `lcctl install --all-users`. And every user of the
+computer has to run `lcctl install` once, in `C:\Program Files\LibreCodecs`.
+
+**A video plays, but the player offers no subtitles.** Look at the video with `lcctl probe`. If it is H.264 with 10 bits,
+for example, LibreCodecs has opened the file instead of Windows, which could not play it. It does not pass subtitles on.
 
 **HEIC pictures do not open.** `lcctl status` says that they are blocked by the HEIF Image Extensions of Microsoft. Run
 `lcctl install` as the user who has the problem. That also works if LibreCodecs is installed for all users.
@@ -53,5 +56,5 @@ tracerpt trace.etl -o trace.xml -of XML
 ```
 
 `trace.xml` then contains messages such as which decoder was opened, whether the graphics card is used, and
-complaints of FFmpeg about the data. File names do not appear in it, except for their last part when a file has an
-unknown format.
+complaints of FFmpeg about the data. *opened a ... file* means that LibreCodecs has opened the file itself; otherwise
+Windows has. File names do not appear in it, except for their last part when a file has an unknown format.

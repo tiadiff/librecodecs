@@ -25,7 +25,8 @@ ctest --preset x64
 ```
 
 To try a build with other programs, register it where it is: `build\x64\bin\lcctl.exe install --in-place`. Programs
-that have loaded the library keep it locked; for Explorer that is a `dllhost.exe`.
+that have loaded the library keep it locked; for Explorer that is a `dllhost.exe`. Store apps, and files that need to be
+[rescued](docs/architecture.md#files-that-need-to-be-rescued), only work with an installation for all users.
 
 FFmpeg cannot be built in a folder with spaces in its path.
 
@@ -44,7 +45,8 @@ FFmpeg cannot be built in a folder with spaces in its path.
 
 1. Add the FFmpeg decoder, and demuxer or parser if needed, to `ports/ffmpeg-decoders/components.cmake`.
 2. Add a row to `src/codecs/codec_table.cpp` with the identifiers Windows and the common containers use.
-3. For a file type Windows cannot open, add it to `src/setup/containers.cpp`.
+3. For a file type Windows cannot open, add it to `src/setup/containers.cpp`. For a stream that Windows does not decode
+   in files of its own types, look at `src/source/rescue.cpp`.
 4. Add a sample to `tests/media/generate.ps1`, run the script for it, and use it in a test.
 
 Formats that nobody uses outside of a single game or program are left out on purpose: every decoder is code that reads
@@ -55,6 +57,12 @@ untrusted files in other programs.
 The tests use the library directly and register it only inside their own process, so nothing on the computer changes.
 Tests for the graphics card are skipped when there is none. All samples are synthetic; please do not add footage of
 others.
+
+One test is disabled because it needs an installation for all users. It plays files under the rules for Store apps:
+
+```powershell
+build\x64\bin\lc_tests.exe --gtest_also_run_disabled_tests --gtest_filter=StoreApp.*
+```
 
 By contributing you agree that your work is published under the [MIT License](LICENSE).
 

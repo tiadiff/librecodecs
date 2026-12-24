@@ -17,14 +17,14 @@ Matrice dei confronti video con ingresso, riferimento, risoluzione, numero di im
 
 Qui convivono media sintetici, programmi che li producono e riferimenti per il confronto dei fotogrammi decodificati. Non sono tre copie equivalenti del contenuto. Per riprodurre una regressione conservare sia i parametri di generazione sia il flusso originale e il riferimento effettivamente usato dal test. Il nome del codec non basta: contenitore, profilo e formato d’uscita cambiano il tratto di codice attraversato.
 
-Il vettore `kVideoCases` di [decode_test](../decode_test.cpp) contiene **36 ingressi**, di cui 14 richiedono la sorgente interna. Per 24 è indicato `isExact`. Sono presenti 41 riferimenti con il relativo input. La differenza riguarda campioni esterni a questo vettore: non indica file mancanti né casi falliti.
+Il vettore `kVideoCases` di [decode_test](../decode_test.cpp) contiene **37 ingressi**, di cui 15 richiedono la sorgente interna. Per 25 è indicato `isExact`. Sono presenti 43 riferimenti con il relativo input. La differenza riguarda campioni esterni a questo vettore: non indica file mancanti né casi falliti.
 
 | Uscita MF | Formato prodotto dal generatore | Significato | Casi |
 | --- | --- | --- | --- |
 | NV12 | nv12 | 4:2:0 a 8 bit, luminanza e UV intercalate | 21 |
 | P010 | p010le | 4:2:0 a 10 bit in parole a 16 bit | 3 |
 | YUY2 | yuyv422 | 4:2:2 a 8 bit impacchettato | 3 |
-| Y210 | y210le | 4:2:2 a 10 bit impacchettato | 4 |
+| Y210 | y210le | 4:2:2 a 10 bit impacchettato | 5 |
 | RGB32 | bgr0 | RGB a 8 bit per componente, un byte non usato | 5 |
 
 <a id="sezione-02"></a>
@@ -34,7 +34,7 @@ Il vettore `kVideoCases` di [decode_test](../decode_test.cpp) contiene **36 ingr
 Gli estremi in pixel e le righe video provengono dai riferimenti salvati, non da una nuova decodifica. **Interna** significa che il test richiede la sorgente di questo progetto. **Percorso ordinario** non impone un particolare decoder. La colonna `isExact` è la scelta del codice per il caso, non il risultato del confronto né una misura di fedeltà visiva.
 
 <details>
-<summary>Apri le 41 coppie input–riferimento</summary>
+<summary>Apri le 43 coppie input–riferimento</summary>
 
 | Ingresso | Dati attesi | Pixel | Frame di riferimento | Uscita | Sorgente nel test | isExact |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -46,6 +46,7 @@ Gli estremi in pixel e le righe video provengono dai riferimenti salvati, non da
 | [dnxhr-hq.mov](dnxhr-hq.mov) | [riferimento](dnxhr-hq.mov.framemd5) | 320 × 180 | 6 | — | Fuori da kVideoCases | — |
 | [dnxhr-hq.mxf](dnxhr-hq.mxf) | [riferimento](dnxhr-hq.mxf.framemd5) | 320 × 180 | 6 | YUY2 | Interna | No |
 | [ffv1.mkv](ffv1.mkv) | [riferimento](ffv1.mkv.framemd5) | 320 × 180 | 6 | NV12 | Interna | Sì |
+| [h264-422-10.mp4](h264-422-10.mp4) | [riferimento](h264-422-10.mp4.framemd5) | 320 × 180 | 6 | Y210 | Interna | Sì |
 | [h264-422-10.mxf](h264-422-10.mxf) | [riferimento](h264-422-10.mxf.framemd5) | 320 × 180 | 6 | Y210 | Interna | Sì |
 | [h264.flv](h264.flv) | [riferimento](h264.flv.framemd5) | 320 × 180 | 30 | — | Fuori da kVideoCases | — |
 | [hevc-422-10.mp4](hevc-422-10.mp4) | [riferimento](hevc-422-10.mp4.framemd5) | 320 × 180 | 30 | Y210 | Percorso ordinario | Sì |
@@ -62,6 +63,7 @@ Gli estremi in pixel e le righe video provengono dai riferimenti salvati, non da
 | [movie-hevc-eac3.mkv](movie-hevc-eac3.mkv) | [riferimento](movie-hevc-eac3.mkv.framemd5) | 320 × 180 | 30 | NV12 | Percorso ordinario | Sì |
 | [movie-mpeg2-ac3.ts](movie-mpeg2-ac3.ts) | [riferimento](movie-mpeg2-ac3.ts.framemd5) | 320 × 180 | 30 | NV12 | Percorso ordinario | No |
 | [mpeg1.mpg](mpeg1.mpg) | [riferimento](mpeg1.mpg.framemd5) | 320 × 180 | 30 | NV12 | Interna | No |
+| [mpeg2-422.mkv](mpeg2-422.mkv) | [riferimento](mpeg2-422.mkv.framemd5) | 320 × 180 | 6 | — | Fuori da kVideoCases | — |
 | [mpeg2-422.mxf](mpeg2-422.mxf) | [riferimento](mpeg2-422.mxf.framemd5) | 320 × 180 | 15 | YUY2 | Interna | No |
 | [mpeg2-interlaced.ts](mpeg2-interlaced.ts) | [riferimento](mpeg2-interlaced.ts.framemd5) | 320 × 180 | 15 | NV12 | Percorso ordinario | No |
 | [mpeg2.mpg](mpeg2.mpg) | [riferimento](mpeg2.mpg.framemd5) | 320 × 180 | 30 | NV12 | Interna | No |
@@ -89,7 +91,8 @@ Gli estremi in pixel e le righe video provengono dai riferimenti salvati, non da
 1. **Confronto indipendente.** Il generatore usa un’altra build di FFmpeg e converte al formato previsto. La prova confronta i fotogrammi e richiede tempi crescenti. Sulle build a 32 bit i casi non esatti possono essere saltati perché i riferimenti sono generati a 64 bit. È una decisione di copertura, non un esito positivo.
 2. **Transport stream.** Per i TS il numero di immagini fornite dal lettore di Windows è stimato dai campioni con tempo valido. Il controllo ammette una sola immagine in meno rispetto al riferimento e può riallineare la sequenza. Una perdita ulteriore non è coperta da questa eccezione.
 3. **Percorso GPU.** Il confronto fra processore e texture controlla provenienza, tempi e PSNR. I due limiti presenti nella suite sono 100 dB per i casi esatti e 40 dB per gli altri. Una scheda assente o un formato non disponibile possono causare uno skip: registrarlo separatamente dall’esito della CPU.
-4. **Immagini e audio.** Le immagini includono orientamenti, riflessione, tessere, trasparenza e spazio colore. Hanno criteri distinti dal video. Le tracce audio usano toni sintetici, compresi segnali diversi per i canali 5.1: controllare ordine e missaggio oltre alla durata.
+4. **Tavolozze che cambiano.** `msrle-palettes.avi` non ha un riferimento: la sorgente AVI di Windows annuncia il cambio dei colori ma non quelli nuovi, perciò si verifica soltanto che la riproduzione arrivi alla fine.
+5. **Immagini e audio.** Le immagini includono orientamenti, riflessione, tessere, trasparenza e spazio colore. Hanno criteri distinti dal video. Le tracce audio usano toni sintetici, compresi segnali diversi per i canali 5.1: controllare ordine e missaggio oltre alla durata.
 
 <a id="sezione-04"></a>
 

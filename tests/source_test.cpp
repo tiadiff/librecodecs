@@ -341,22 +341,12 @@ TEST(MediaSource, KeepsWhatOthersCannotDecode)
 TEST(RescueHandler, TakesWhatWindowsCannotPlay)
 {
     const std::pair<const char*, bool> files[] = {
-        {"h264-422-10.mp4", true},
-        {"hevc-422-10.mp4", true},
-        {"ffv1.mkv", true},
-        {"aac-71.mkv", true},
-        {"mp2.mp4", true},
-        {"mp3.mp4", false},
-        {"hevc-main10-hdr.mp4", false},
-        {"av1-main10.mp4", false},
-        {"eac3-51.mp4", false},
-        {"alac.m4a", false},
-        {"prores-422hq.mov", false},
-        {"dnxhr-hq.mov", false},
-        {"movie-hevc-eac3.mkv", false},
-        {"dts-51.mkv", false},
-        {"pcm.mkv", false},
-        {"movie-av1-opus.webm", false},
+        {"h264-422-10.mp4", true},   {"hevc-422-10.mp4", true}, {"ffv1.mkv", true},
+        {"aac-71.mkv", true},        {"mpeg2-422.mkv", true},   {"mpeg2.mpg", false},
+        {"mp2.mp4", true},           {"mp3.mp4", false},        {"hevc-main10-hdr.mp4", false},
+        {"av1-main10.mp4", false},   {"eac3-51.mp4", false},    {"alac.m4a", false},
+        {"prores-422hq.mov", false}, {"dnxhr-hq.mov", false},   {"movie-hevc-eac3.mkv", false},
+        {"dts-51.mkv", false},       {"pcm.mkv", false},        {"movie-av1-opus.webm", false},
         {"h264.flv", false},
     };
     for (const auto& [file, isExpected] : files)

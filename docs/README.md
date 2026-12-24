@@ -30,7 +30,7 @@ H["HEIC e AVIF"] --> W["WIC e miniature"] --> A
 
 ## Dove inizia una riproduzione
 
-L’applicazione chiama Media Foundation per una risorsa. Windows sceglie il gestore del flusso di byte, normalmente in funzione dell’estensione o del tipo di contenuto. Un contenitore già gestito dal sistema può usare un decodificatore aggiuntivo per le tracce che espone; un nuovo decoder, invece, non può recuperare una traccia che il lettore del contenitore non rende visibile. È la prima distinzione da fare nella diagnosi.
+L’applicazione chiama Media Foundation per una risorsa. Windows sceglie il gestore del flusso di byte, normalmente in funzione dell’estensione o del tipo di contenuto. Un contenitore già gestito dal sistema può usare un decodificatore aggiuntivo per le tracce che espone; un nuovo decoder, invece, non può recuperare una traccia che il lettore del contenitore non rende visibile. È la prima distinzione da fare nella diagnosi. Per i file MP4, QuickTime e Matroska presenti sul computer o in rete locale interviene prima il [gestore di soccorso](../src/source/rescue.cpp): legge le intestazioni e si fa carico soltanto dei file che Windows aprirebbe senza riuscire a riprodurli.
 
 La sorgente descrive i flussi e consegna campioni compressi. La trasformazione negozia il tipo, riceve il campione, prepara i pacchetti e restituisce i fotogrammi o i campioni audio nel formato richiesto. `PacketReader` adatta i confini dei campioni a quelli del decoder. L’uscita del decoder video passa a `FrameWriter`, che distingue memoria di sistema e texture. Una singola lettura del file non corrisponde necessariamente a un fotogramma visualizzabile.
 
@@ -41,13 +41,13 @@ La sorgente descrive i flussi e consegna campioni compressi. La trasformazione n
 | Componente | Responsabilità e invarianti |
 | --- | --- |
 | [common](../src/common) | Integrazione con FFmpeg, flussi Windows e diagnostica. Lo stato della risorsa deve sopravvivere alle chiamate che lo usano. |
-| [source](../src/source) | Gestore del byte stream, demultiplexing, descrizione dei flussi, coda di lavoro e sorgente Media Foundation. |
+| [source](../src/source) | Gestori del byte stream, demultiplexing, descrizione dei flussi, coda di lavoro e sorgente Media Foundation; scelta dei file di Windows da prendere in carico. |
 | [codecs](../src/codecs) | Tabella dei formati, lettura dei pacchetti, metadati e conversioni relative al colore. Uscita del decodificatore separata dal contratto MFT. |
 | [transforms](../src/transforms) | Adattatori MFT audio/video e consegna del risultato al chiamante; negoziazione e disponibilità di ingresso e uscita. |
 | [image](../src/image) | Immagini HEIC e AVIF tramite WIC e provider delle miniature per Explorer. Una miniatura non dimostra che sia disponibile la decodifica completa. |
-| [dll](../src/dll) | Punti di ingresso COM, esportazioni e servizio di decodifica per applicazioni Store. |
-| [setup](../src/setup) | Supporto rilevato sulla macchina, contenitori, registrazione dei componenti ed elenco dei decoder approvati dall’utente. |
-| [lcctl](../tools/lcctl) | Programma di controllo: installazione, pacchetto per le app Store, stato dei formati e prova di un file. |
+| [dll](../src/dll) | Punti di ingresso COM ed esportazioni. |
+| [setup](../src/setup) | Supporto rilevato sulla macchina, contenitori, registrazione dei componenti, permessi ed elenchi dei componenti approvati dall’utente. |
+| [lcctl](../tools/lcctl) | Programma di controllo: installazione, stato dei formati e prova di un file. |
 
 <a id="sezione-04"></a>
 
@@ -59,13 +59,13 @@ Quando l’applicazione offre un dispositivo Direct3D 11 e il driver accetta il 
 
 ### Profili video e disponibilità delle superfici
 
-Per un flusso H.264 a 10 bit distinguere il contenitore aperto da Windows dalla [sorgente interna e dalla relativa negoziazione](../src/README.md). La seconda può scegliere un identificatore privato per un profilo che il primo gestore non esporrebbe allo stesso modo. Su Direct3D il controllo non si limita alle capacità dichiarate: la libreria prova a creare texture nei formati candidati prima di proporli. Problemi di sottotipo all’ingresso e problemi di layout all’uscita richiedono quindi prove diverse.
+Per un flusso H.264 a 10 bit distinguere il contenitore aperto da Windows dalla [sorgente interna e dalla relativa negoziazione](../src/README.md). La seconda sceglie un identificatore privato per un profilo che il decoder di Windows accetterebbe per poi fallire: per questo il gestore di soccorso le affida i file MP4 e Matroska con H.264 a 10 bit, 4:2:2 o 4:4:4. Su Direct3D il controllo non si limita alle capacità dichiarate: la libreria prova a creare texture nei formati candidati prima di proporli. Problemi di sottotipo all’ingresso e problemi di layout all’uscita richiedono quindi prove diverse.
 
 <a id="sezione-05"></a>
 
 ## Un’unica mappa dei formati
 
-La tabella dei codec associa i formati ai loro identificatori. Registrazione, trasformazioni, pacchetto Store e diagnostica devono essere coerenti con quella mappa. Un identificatore privato usato dalla sorgente del progetto non è necessariamente prodotto da un demultiplexer di sistema. L’overlay vcpkg seleziona esplicitamente i componenti FFmpeg necessari: non è la configurazione completa della distribuzione FFmpeg.
+La tabella dei codec associa i formati ai loro identificatori. Registrazione, trasformazioni e diagnostica devono essere coerenti con quella mappa. Un identificatore privato usato dalla sorgente del progetto non è necessariamente prodotto da un demultiplexer di sistema. L’overlay vcpkg seleziona esplicitamente i componenti FFmpeg necessari: non è la configurazione completa della distribuzione FFmpeg.
 
 <details>
 <summary>Componenti selezionati dalla configurazione FFmpeg</summary>
@@ -105,13 +105,13 @@ I comandi manuali qui sopra presuppongono una toolchain già inizializzata. Lo [
 
 `lcctl version` distingue la versione della libreria da quella del backend. `lcctl status` indica il supporto rilevato; `lcctl probe` decodifica un file proprio e noto come farebbe un’applicazione e, ripetuto con `--cpu`, permette il confronto con la decodifica sul solo processore. Prima di intervenire sul sistema distinguere il risultato di questi controlli dall’effettiva scelta fatta da un’applicazione con codec interni.
 
-L’installazione e la disinstallazione modificano la registrazione Windows. La modalità `--all-users` richiede un amministratore e copre anche i programmi avviati come amministratore; il pacchetto per le app Store e l’elenco dei decoder approvati restano separati per ogni utente, che li attiva eseguendo una volta `lcctl install`. Le estensioni HEIF di Microsoft non vengono sostituite: continuano ad aprire le immagini, con i decoder di quell’elenco. I decoder delle estensioni dello Store mantengono la precedenza e LibreCodecs subentra quando mancano. Consultare il documento principale e la guida di diagnosi prima di scegliere. Nessuna di queste operazioni è necessaria per leggere o modificare le fonti. La presenza delle estensioni HEIF Microsoft, l’architettura del processo e il contesto delle app Store influenzano quale componente viene caricato.
+L’installazione e la disinstallazione modificano la registrazione Windows. La modalità `--all-users` richiede un amministratore e copre anche i programmi avviati come amministratore e le app Store; gli elenchi dei componenti approvati, da cui dipendono queste ultime e il soccorso dei file, restano separati per ogni utente, che li attiva eseguendo una volta `lcctl install`. Le estensioni HEIF di Microsoft non vengono sostituite: continuano ad aprire le immagini, con i decoder di quell’elenco. I decoder delle estensioni dello Store mantengono la precedenza e LibreCodecs subentra quando mancano. Consultare il documento principale e la guida di diagnosi prima di scegliere. Nessuna di queste operazioni è necessaria per leggere o modificare le fonti. La presenza delle estensioni HEIF Microsoft, l’architettura del processo e il contesto delle app Store influenzano quale componente viene caricato.
 
 <a id="sezione-08"></a>
 
 ## Limiti e pubblicazione
 
-La documentazione di progetto segnala i limiti del decoder Windows per alcuni flussi H.264, tracce non esposte dal lettore MKV di sistema e resa cromatica non corretta per Dolby Vision profilo 5. I contenuti protetti non sono supportati. I moduli vengono caricati da altre applicazioni: non includere componenti superflui e valutare ogni nuovo formato con materiale di prova autorizzato.
+La documentazione di progetto segnala i file che restano a Windows anche quando non li riproduce (video dal web, AVI e TS), l’assenza dei sottotitoli in quelli aperti da LibreCodecs e la resa cromatica non corretta per Dolby Vision profilo 5. I contenuti protetti non sono supportati. I moduli vengono caricati da altre applicazioni: non includere componenti superflui e valutare ogni nuovo formato con materiale di prova autorizzato.
 
 Le versioni pubblicate sono compilate da GitHub Actions a partire dal tag, senza riutilizzare dipendenze già compilate; accanto al pacchetto si trovano i sorgenti di FFmpeg impiegati. I file non sono firmati, quindi Windows avvisa prima di avviarli; `gh attestation verify` permette di controllarne la provenienza.
 

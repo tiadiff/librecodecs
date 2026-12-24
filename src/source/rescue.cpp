@@ -33,11 +33,12 @@ bool Contains(const AVCodecID (&codecs)[size], AVCodecID codec) noexcept
 }
 
 // Whether a stream has a well-known format, but of a kind that most decoders do not know. They refuse it or, what is
-// worse, accept it and fail. The headers are those of MP4 files, which begin with the version and the profile.
+// worse, accept it and fail. The headers of the newer ones have a form in which the version and the profile come first.
 bool IsUnusual(const AVCodecParameters& parameters) noexcept
 {
-    const bool hasProfile = parameters.extradata_size > 1 && (parameters.extradata[0] & 0x7f) == 1;
-    const uint8_t profile = hasProfile ? parameters.extradata[1] : 0;
+    const std::span<const uint8_t> headers(parameters.extradata,
+                                           static_cast<size_t>(std::max(0, parameters.extradata_size)));
+    const uint8_t profile = headers.size() > 1 && (headers[0] & 0x7f) == 1 ? headers[1] : 0;
     switch (parameters.codec_id)
     {
     case AV_CODEC_ID_H264:
@@ -75,22 +76,30 @@ bool FailsInWindows(const AVCodecParameters& parameters, bool isMatroska)
     return IsUnusual(parameters);
 }
 
-// MP4 files have one name for MP3 and its predecessor MP2, which comes from television. Windows only knows MP3 there,
-// and nothing but the sound itself tells which one it is.
-bool IsMp2InDisguise(AVFormatContext& context, const AVStream& stream)
+// The headers do not tell everything. MP4 files have one name for MP3 and its predecessor MP2, which comes from
+// television, but Windows only knows MP3 there. And only the pictures of MPEG-2 say how much chroma they have.
+bool HasToBeRead(const AVCodecParameters& parameters, bool isMatroska) noexcept
 {
-    if (stream.codecpar->codec_id != AV_CODEC_ID_MP3)
+    return parameters.codec_id == AV_CODEC_ID_MPEG2VIDEO || (parameters.codec_id == AV_CODEC_ID_MP3 && !isMatroska);
+}
+
+// The same for the beginning of such a stream.
+bool FailsInWindows(AVCodecID codec, std::span<const uint8_t> data) noexcept
+{
+    if (codec == AV_CODEC_ID_MP3)
     {
-        return false;
+        constexpr int kLayer3 = 1; // the layers of MPEG audio are counted backwards
+        return data.size() > 1 && (data[1] >> 1 & 3) != kLayer3;
     }
-    const PacketPtr packet = AllocatePacket();
-    for (int i = 0; i < 100 && av_read_frame(&context, packet.get()) >= 0; ++i)
+    // The sequence extension of MPEG-2: four bits say what it is, then there are eight for the profile, one for
+    // interlacing and two for the chroma.
+    for (size_t i = 0; i + 6 <= data.size(); ++i)
     {
-        const auto unref = wil::scope_exit([&] { av_packet_unref(packet.get()); });
-        if (packet->stream_index == stream.index && packet->size > 1)
+        const bool isExtension = data[i] == 0 && data[i + 1] == 0 && data[i + 2] == 1 && data[i + 3] == 0xb5;
+        if (isExtension && data[i + 4] >> 4 == 1)
         {
-            constexpr int kLayer3 = 1; // the layers of MPEG audio are counted backwards
-            return (packet->data[1] >> 1 & 3) != kLayer3;
+            constexpr int k420 = 1;
+            return (data[i + 5] >> 1 & 3) != k420;
         }
     }
     return false;
@@ -110,10 +119,35 @@ bool NeedsRescue(InputStream& input, const wchar_t* url)
     {
         return false;
     }
+
     const bool isMatroska = std::string_view(context->iformat->name).starts_with("matroska");
-    return std::ranges::any_of(streams, [&](const AVStream* stream) {
-        return FailsInWindows(*stream->codecpar, isMatroska) || (!isMatroska && IsMp2InDisguise(*context, *stream));
-    });
+    std::vector<const AVStream*> toRead;
+    for (const AVStream* stream : streams)
+    {
+        if (FailsInWindows(*stream->codecpar, isMatroska))
+        {
+            return true;
+        }
+        if (HasToBeRead(*stream->codecpar, isMatroska))
+        {
+            toRead.push_back(stream);
+        }
+    }
+    const PacketPtr packet = AllocatePacket();
+    for (int i = 0; i < 100 && !toRead.empty() && av_read_frame(context.get(), packet.get()) >= 0; ++i)
+    {
+        const auto unref = wil::scope_exit([&] { av_packet_unref(packet.get()); });
+        const auto found = std::ranges::find(toRead, packet->stream_index, &AVStream::index);
+        if (found != toRead.end())
+        {
+            if (FailsInWindows((*found)->codecpar->codec_id, {packet->data, static_cast<size_t>(packet->size)}))
+            {
+                return true;
+            }
+            toRead.erase(found);
+        }
+    }
+    return false;
 }
 
 } // namespace lc

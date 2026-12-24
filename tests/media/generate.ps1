@@ -52,6 +52,7 @@ $video = [ordered]@{
     'mpeg1.mpg'             = @('-c:v', 'mpeg1video', '-q:v', '4', '-pix_fmt', 'yuv420p')
     # As cameras for television record it.
     'mpeg2-422.mxf'         = @('-vf', 'tinterlace=interleave_top,setfield=tff,setpts=N/30/TB,fps=30', '-c:v', 'mpeg2video', '-profile:v', '0', '-level:v', '2', '-q:v', '4', '-flags:v', '+bitexact+ildct+ilme', '-pix_fmt', 'yuv422p')
+    'mpeg2-422.mkv'         = @('-c:v', 'mpeg2video', '-profile:v', '0', '-level:v', '2', '-q:v', '4', '-pix_fmt', 'yuv422p', '-frames:v', '6')
     'h264-422-10.mxf'       = @('-c:v', 'libx264', '-preset', 'veryfast', '-threads', '1', '-g', '1', '-pix_fmt', 'yuv422p10le', '-frames:v', '6')
     'h264-422-10.mp4'       = @('-c:v', 'libx264', '-preset', 'veryfast', '-threads', '1', '-g', '1', '-pix_fmt', 'yuv422p10le', '-frames:v', '6')
     'prores-422hq.mov'      = @('-c:v', 'prores_ks', '-profile:v', '3', '-pix_fmt', 'yuv422p10le', '-frames:v', '6')
