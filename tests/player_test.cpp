@@ -33,6 +33,10 @@ TEST_P(PlayerFile, PlaysToTheEnd)
 {
     const PlayerCase& test = GetParam();
     const Playback playback = Play(MediaPath(test.name), test.ourSource);
+    if (playback.result == MF_E_CANNOT_CREATE_SINK && !test.hasVideo)
+    {
+        GTEST_SKIP() << "this computer has nothing to play sound with";
+    }
     EXPECT_HRESULT_SUCCEEDED(playback.result);
     EXPECT_EQ(playback.pictures > 1, test.hasVideo) << playback.pictures;
     EXPECT_EQ(playback.hasAudio, test.hasAudio);
