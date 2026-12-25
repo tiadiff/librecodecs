@@ -203,10 +203,10 @@ int64_t InputStream::Seek(void* opaque, int64_t offset, int whence) noexcept
     return target;
 }
 
-PacketPtr ReadWhole(InputStream& stream)
+PacketPtr ReadBeginning(InputStream& stream, int64_t most)
 {
     AVIOContext* file = stream.Context();
-    const int64_t size = avio_size(file);
+    const int64_t size = std::min(avio_size(file), most);
     THROW_HR_IF(HRESULT_FROM_WIN32(ERROR_FILE_TOO_LARGE), size > INT_MAX - AV_INPUT_BUFFER_PADDING_SIZE);
     THROW_HR_IF(MF_E_INVALID_FILE_FORMAT, size <= 0 || avio_seek(file, 0, SEEK_SET) < 0);
     PacketPtr packet = AllocatePacket();
@@ -214,6 +214,11 @@ PacketPtr ReadWhole(InputStream& stream)
     const int read = ThrowIfAvFailed(avio_read(file, packet->data, packet->size));
     av_shrink_packet(packet.get(), read);
     return packet;
+}
+
+PacketPtr ReadWhole(InputStream& stream)
+{
+    return ReadBeginning(stream, INT64_MAX);
 }
 
 FormatContextPtr OpenContainer(InputStream& stream, const wchar_t* name)

@@ -66,14 +66,47 @@ bool IsOpacityUsed(const AVFrame& frame)
 } // namespace
 
 CodecPictureReader::CodecPictureReader(std::unique_ptr<InputStream> input, AVCodecID codec)
-    : m_codec(codec), m_file(ReadWhole(*input))
+    : m_codec(codec), m_input(std::move(input))
+{
+    // Explorer asks for the size of every picture in a folder. That is at the beginning of a file, and renderers write
+    // files with hundreds of megabytes.
+    constexpr int64_t kBeginning = 256 * 1024;
+    if (avio_size(m_input->Context()) > kBeginning)
+    {
+        try
+        {
+            m_file = ReadBeginning(*m_input, kBeginning);
+            Inspect();
+            if (!m_frame)
+            {
+                return; // the rest is read when it is needed
+            }
+        }
+        CATCH_LOG();
+    }
+    ReadRest();
+    Inspect();
+}
+
+void CodecPictureReader::ReadRest()
+{
+    if (m_input)
+    {
+        m_file = ReadWhole(*m_input);
+        m_input.reset();
+    }
+}
+
+// Finds out everything about the picture without decoding it, if the decoder can do that. Those for small pictures
+// cannot.
+void CodecPictureReader::Inspect()
 {
     const std::span<const uint8_t> file(m_file->data, static_cast<size_t>(m_file->size));
-    if (codec == AV_CODEC_ID_EXR)
+    if (m_codec == AV_CODEC_ID_EXR)
     {
         m_exr = FindExrPicture(file);
     }
-    if (codec == AV_CODEC_ID_DPX)
+    if (m_codec == AV_CODEC_ID_DPX)
     {
         constexpr size_t kTransfer = 801;
         constexpr uint8_t kPrintingDensity = 1;
@@ -82,7 +115,6 @@ CodecPictureReader::CodecPictureReader(std::unique_ptr<InputStream> input, AVCod
         m_isNegative = transfer == kPrintingDensity || transfer == kLogarithmic;
     }
 
-    // Most decoders find out about the picture without decoding it, if they are asked. The others are for small ones.
     const CodecContextPtr context = Open(0, AVDISCARD_ALL);
     m_frame = DecodeFrame(*context);
     const int format = m_frame ? m_frame->format : context->pix_fmt;
@@ -90,11 +122,11 @@ CodecPictureReader::CodecPictureReader(std::unique_ptr<InputStream> input, AVCod
     m_height = m_frame ? m_frame->height : context->height;
     THROW_HR_IF(WINCODEC_ERR_BADIMAGE, m_width <= 0 || m_height <= 0);
     m_hasAlpha = HasOpacity(Describe(format));
-    if (codec == AV_CODEC_ID_TARGA && m_frame)
+    if (m_codec == AV_CODEC_ID_TARGA && m_frame)
     {
         CheckOpacity();
     }
-    if (codec == AV_CODEC_ID_JPEG2000 && Describe(format).nb_components >= 3)
+    if (m_codec == AV_CODEC_ID_JPEG2000 && Describe(format).nb_components >= 3)
     {
         try
         {
@@ -227,6 +259,7 @@ FramePtr CodecPictureReader::DecodeFrame(int maxSize) const
 
 Picture CodecPictureReader::Decode(int maxSize)
 {
+    ReadRest();
     const FramePtr decoded = m_frame ? nullptr : DecodeFrame(maxSize);
     const AVFrame& frame = decoded ? *decoded : *m_frame;
     const bool isLight =

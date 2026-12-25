@@ -21,6 +21,8 @@ public:
     Picture Decode(int maxSize = 0) override;
 
 private:
+    void ReadRest();
+    void Inspect();
     CodecContextPtr Open(int reduction, AVDiscard skipped) const;
     FramePtr DecodeFrame(AVCodecContext& context) const;
     FramePtr DecodeFrame(int maxSize) const;
@@ -28,6 +30,7 @@ private:
     void CheckOpacity();
 
     const AVCodecID m_codec;
+    std::unique_ptr<InputStream> m_input; // null when all of it has been read
     PacketPtr m_file;
     FramePtr m_frame; // already decoded, if the size is not known without that
     int m_width = 0;

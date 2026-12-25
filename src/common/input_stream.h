@@ -51,7 +51,8 @@ private:
     bool m_beyondEnd = false;
 };
 
-// Everything from the beginning to the end, for files that are not longer than decoders allow.
+// The first bytes of a file, or everything if it is not longer than decoders allow.
+PacketPtr ReadBeginning(InputStream& stream, int64_t most);
 PacketPtr ReadWhole(InputStream& stream);
 
 // Opens a container. Throws MF_E_UNSUPPORTED_BYTESTREAM_TYPE when the format is not known.
