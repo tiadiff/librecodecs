@@ -87,8 +87,9 @@ std::unique_ptr<lc::Demuxer> OpenDemuxer(const std::string& name)
 TEST(Language, HasTwoLettersIfPossible)
 {
     const std::pair<const wchar_t*, const wchar_t*> codes[] = {
-        {L"ita", L"it"},  {L"ger", L"de"},  {L"deu", L"de"}, {L"zho", L"zh"}, {L"aar", L"aa"},      {L"zul", L"zu"},
-        {L"fil", L"fil"}, {L"mul", L"mul"}, {L"it", L"it"},  {L"und", L""},   {L"pt-BR", L"pt-BR"}, {L"", L""},
+        {L"ita", L"it"},      {L"ger", L"de"},  {L"deu", L"de"},  {L"zho", L"zh"},  {L"aar", L"aa"},
+        {L"zul", L"zu"},      {L"fil", L"fil"}, {L"mul", L"mul"}, {L"it", L"it"},   {L"und", L""},
+        {L"pt-BR", L"pt-BR"}, {L"", L""},       {L"ITA", L"it"},  {L"Oth", L"oth"},
     };
     for (const auto& [code, tag] : codes)
     {
@@ -125,21 +126,47 @@ TEST(Subtitles, AreOfferedWhenWindowsCanShowThem)
 
 // These are for other players, and Windows would show them like the rest of the text.
 // The names of the languages are those of the computer.
-TEST(Subtitles, CanBeToldApart)
+TEST(Language, NamesTracks)
 {
-    const auto labels = [](const std::vector<lc::SubtitleTrack>& tracks) { return lc::LabelsOf(tracks); };
-    const std::wstring italian = labels({{.language = L"it"}}).at(0);
-    const std::wstring english = labels({{.language = L"en"}}).at(0);
+    const auto names = [](const std::vector<lc::TrackInfo>& tracks) { return lc::NamesOf(tracks); };
+    using Names = std::vector<std::wstring>;
+    const std::wstring italian = names({{.language = L"it"}}).at(0);
+    const std::wstring english = names({{.language = L"en"}}).at(0);
     EXPECT_GT(italian.size(), 2u);
     EXPECT_NE(italian, english);
     EXPECT_EQ(
-        labels({{.language = L"it"}, {.language = L"en"}, {.language = L"it"}, {.language = L"it", .note = L"777"}}),
-        (std::vector{italian + L" 1", english, italian + L" 2", italian + L" (777)"}));
-    EXPECT_EQ(labels({{.language = L"it", .title = L"Commento", .note = L"CC"}, {.language = L"it"}}),
-              (std::vector<std::wstring>{L"Commento", italian}));
-    EXPECT_EQ(labels({{}, {.note = L"777"}, {}}), (std::vector<std::wstring>{L"1", L"777", L"2"}));
-    EXPECT_EQ(labels({{}}), std::vector<std::wstring>{L""});
-    EXPECT_EQ(labels({{.language = L"qaa"}}), std::vector<std::wstring>{L"qaa"}) << "Windows does not know this one";
+        names({{.language = L"it"}, {.language = L"en"}, {.language = L"it"}, {.language = L"it", .note = L"777"}}),
+        (Names{italian + L" 1", english, italian + L" 2", italian + L" (777)"}));
+    EXPECT_EQ(names({{.language = L"it", .title = L"Commento", .note = L"AD"}, {.language = L"it"}, {.note = L"AD"}}),
+              (Names{L"Commento", italian, L"AD"}));
+
+    // A title that says nothing about the language
+    EXPECT_EQ(names({{.language = L"it", .title = L"5.1"}, {.language = L"en", .title = L"5.1"}}),
+              (Names{L"5.1 (" + italian + L')', L"5.1 (" + english + L')'}));
+    EXPECT_EQ(names({{.language = L"it", .title = L"5.1"}, {.language = L"it", .title = L"5.1"}, {.title = L"5.1"}}),
+              (Names{L"5.1 (" + italian + L") 1", L"5.1 (" + italian + L") 2", L"5.1"}));
+
+    EXPECT_EQ(names({{}, {}}), (Names{L"", L""})) << "nothing is known";
+    EXPECT_EQ(names({{.language = L"qaa"}}), Names{L"qaa"}) << "Windows does not know this one";
+}
+
+TEST(Language, KnowsWhatTheUserUnderstands)
+{
+    const std::vector<std::wstring> languages = lc::PreferredLanguages();
+    ASSERT_FALSE(languages.empty());
+    for (const std::wstring& language : languages)
+    {
+        EXPECT_GE(language.size(), 2u);
+        EXPECT_EQ(language.find(L'-'), std::wstring::npos);
+    }
+}
+
+// Otherwise the media player of Windows 11 shows an empty line for them.
+TEST(Subtitles, AlwaysHaveANumber)
+{
+    const std::vector<lc::SubtitleTrack> tracks{{}, {.note = L"777"}, {}};
+    EXPECT_EQ(lc::LabelsOf(tracks), (std::vector<std::wstring>{L"1", L"777", L"2"}));
+    EXPECT_EQ(lc::LabelsOf(std::span(tracks).first(1)), std::vector<std::wstring>{L"1"});
 }
 
 TEST(Subtitles, HaveNoInstructionsInTheirText)
@@ -827,6 +854,41 @@ TEST(Demuxer, FindsSubtitlesThatComeLate)
         EXPECT_EQ(times[1], expected);
         EXPECT_EQ(times[2], expected);
     }
+}
+
+// The number of units in every track, after the first piece of the sound or of the subtitles has got another number. A
+// film may begin with any of its languages.
+std::vector<int> CountAfterChange(const std::string& name, uint8_t before, uint8_t after)
+{
+    constexpr std::array<uint8_t, 4> kPrivateData{0, 0, 1, 0xbd};
+    constexpr size_t kHeaderSize = 9; // and then its last byte says how much more there is
+    std::vector<uint8_t> file = ReadFile(MediaPath(name));
+    const auto packet = std::ranges::search(file, kPrivateData).begin();
+    const auto content = packet + static_cast<ptrdiff_t>(kHeaderSize + packet[kHeaderSize - 1]);
+    EXPECT_EQ(*content, before);
+    *content = after;
+
+    lc::Demuxer demuxer(lc::InputStream::Create(StreamFromMemory(file).get()), L"film.vob");
+    SelectEverything(demuxer);
+    std::vector<int> counts(demuxer.Streams().size() + demuxer.Subtitles().size());
+    while (const auto unit = demuxer.Read())
+    {
+        ++counts.at(unit->stream);
+    }
+    return counts;
+}
+
+TEST(Demuxer, KnowsTheOrderOnDvds)
+{
+    const std::vector<int> sounds = CountAfterChange("dvd-pcm.mpg", 0xa0, 0xa1);
+    ASSERT_EQ(sounds.size(), 2u);
+    EXPECT_GT(sounds[0], 5);
+    EXPECT_EQ(sounds[1], 1);
+    const std::vector<int> subtitles = CountAfterChange("subtitles.vob", 0x20, 0x22);
+    ASSERT_EQ(subtitles.size(), 4u); // the first ones are the pictures
+    EXPECT_EQ(subtitles[1], 1);
+    EXPECT_EQ(subtitles[2], 2);
+    EXPECT_EQ(subtitles[3], 1);
 }
 
 // --- Seeing them -----------------------------------------------------------------------------------------------------

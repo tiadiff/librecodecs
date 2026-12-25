@@ -47,6 +47,22 @@ bool IsDvd(const AVFormatContext& context) noexcept
     return std::string_view(context.iformat->name) == "mpeg";
 }
 
+// The sounds and the subtitles of a DVD have numbers, in the order in which its menu has them. FFmpeg has the one in
+// which it came across them. The kind of sound is in the other bits of the identifier.
+int NumberOnDvd(const AVStream* stream) noexcept
+{
+    constexpr int kMostSounds = 8;
+    switch (stream->codecpar->codec_type)
+    {
+    case AVMEDIA_TYPE_VIDEO:
+        return -1; // there is only one
+    case AVMEDIA_TYPE_AUDIO:
+        return stream->id % kMostSounds;
+    default:
+        return stream->id;
+    }
+}
+
 // FFmpeg makes a stream of a DVD when it comes across something that belongs to it. This leads it there.
 void FindSubtitlesOfDvd(AVFormatContext& context)
 {
@@ -131,15 +147,15 @@ Demuxer::Demuxer(std::unique_ptr<InputStream> input, const wchar_t* url)
         stream->discard = AVDISCARD_ALL;
     }
     std::vector<AVStream*> streams = PlayedStreams(*m_context);
+    if (IsDvd(*m_context))
+    {
+        std::ranges::stable_sort(streams, {}, NumberOnDvd);
+    }
     for (AVStream* stream : streams)
     {
         AddTrack(*stream);
     }
     THROW_HR_IF_MSG(MF_E_UNSUPPORTED_BYTESTREAM_TYPE, m_tracks.empty(), "no stream that can be played");
-    if (IsDvd(*m_context))
-    {
-        std::ranges::sort(streams, {}, &AVStream::id); // not in the order in which they were found
-    }
     for (AVStream* stream : streams)
     {
         AddSubtitles(*stream);
@@ -224,12 +240,17 @@ void Demuxer::AddTrack(AVStream& stream)
     {
         m_film = {stream.codecpar->width, stream.codecpar->height};
     }
+    // In the United Kingdom, "NAR" is not a language, but the voice of a narrator.
+    const std::wstring language = TagOf(stream, "language");
+    const bool isNarrator = language == L"NAR";
+    constexpr int kDescribed = AV_DISPOSITION_VISUAL_IMPAIRED | AV_DISPOSITION_DESCRIPTIONS;
     m_streams.push_back({
         .kind = kind == AVMEDIA_TYPE_VIDEO ? MediaKind::Video : MediaKind::Audio,
         .type = std::move(type),
-        .language = LanguageTag(TagOf(stream, "language")),
+        .language = isNarrator ? std::wstring() : LanguageTag(language),
         .title = TagOf(stream, "title"),
         .isDefault = (stream.disposition & AV_DISPOSITION_DEFAULT) != 0,
+        .describesPictures = isNarrator || (stream.disposition & kDescribed) != 0,
     });
     m_tracks.push_back(std::move(track));
 }

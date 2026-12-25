@@ -20,6 +20,7 @@ public:
         std::wstring language; // RFC 1766
         std::wstring title;
         bool isDefault = false;
+        bool describesPictures = false; // for those who do not see them
     };
 
     // A compressed frame, or what a subtitle shows. Its times are in units of 100 ns and start at zero with the

@@ -2,6 +2,7 @@
 
 #include "subtitles/subtitle_feed.h"
 #include "common/log.h"
+#include "source/language.h"
 
 #include <wil/cppwinrt.h>
 #include <winrt/Windows.Foundation.Metadata.h>
@@ -9,8 +10,6 @@
 #include <winrt/Windows.Media.Core.h>
 #include <winrt/Windows.Media.MediaProperties.h>
 #include <winrt/Windows.Storage.Streams.h>
-
-#include <map>
 
 namespace lc
 {
@@ -50,29 +49,6 @@ TimedMetadataEncodingProperties PropertiesOf(const SubtitleTrack& track)
     }
 }
 
-std::wstring NameOfLanguage(const std::wstring& language)
-{
-    std::array<wchar_t, 128> name{};
-    if (language.empty() || GetLocaleInfoEx(language.c_str(), LOCALE_SLOCALIZEDLANGUAGENAME, name.data(),
-                                            static_cast<int>(name.size())) == 0)
-    {
-        return language;
-    }
-    // Windows says "unknown language" and repeats what it was asked.
-    const bool isUnknown = std::wstring_view(name.data()).ends_with(L'(' + language + L')');
-    return isUnknown ? language : name.data();
-}
-
-std::wstring LabelOf(const SubtitleTrack& track)
-{
-    if (!track.title.empty())
-    {
-        return track.title;
-    }
-    const std::wstring language = NameOfLanguage(track.language);
-    return track.note.empty() ? language : language.empty() ? track.note : language + L" (" + track.note + L')';
-}
-
 TimedMetadataStreamDescriptor Describe(const SubtitleTrack& track, const std::wstring& label)
 {
     const TimedMetadataStreamDescriptor descriptor(PropertiesOf(track));
@@ -80,11 +56,8 @@ TimedMetadataStreamDescriptor Describe(const SubtitleTrack& track, const std::ws
     {
         descriptor.Language(track.language);
     }
-    if (!label.empty()) // without it, the media player of Windows 11 only shows the code of the language
-    {
-        descriptor.Name(label);
-        descriptor.Label(label);
-    }
+    descriptor.Name(label);
+    descriptor.Label(label); // without it, the media player of Windows 11 only shows the code of the language
     return descriptor;
 }
 
@@ -103,21 +76,15 @@ MediaStreamSample CreateSample(const AVPacket& subtitle)
 
 std::vector<std::wstring> LabelsOf(std::span<const SubtitleTrack> tracks)
 {
-    std::vector<std::wstring> labels;
-    std::map<std::wstring, int> counts;
-    for (const SubtitleTrack& track : tracks)
-    {
-        ++counts[labels.emplace_back(LabelOf(track))];
-    }
-    // Many files do not tell how those in the same language are different, and DVDs do not even tell the language.
-    std::map<std::wstring, int> numbers;
+    std::vector<TrackInfo> infos;
+    std::ranges::transform(tracks, std::back_inserter(infos), [](const SubtitleTrack& track) {
+        return TrackInfo{track.language, track.title, track.note};
+    });
+    std::vector<std::wstring> labels = NamesOf(infos);
+    int number = 0;
     for (std::wstring& label : labels)
     {
-        if (counts[label] > 1)
-        {
-            const int number = ++numbers[label];
-            label += (label.empty() ? L"" : L" ") + std::to_wstring(number);
-        }
+        label = label.empty() ? std::to_wstring(++number) : label; // players would show an empty line
     }
     return labels;
 }

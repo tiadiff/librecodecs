@@ -149,7 +149,10 @@ int FirstAlphabet(std::wstring_view language) noexcept
     };
     for (const Region& region : kRegions)
     {
-        if (std::ranges::any_of(region.languages, [&](const wchar_t* code) { return code && language == code; }))
+        const auto isIt = [&](const wchar_t* code) {
+            return code && language.size() == wcslen(code) && _wcsnicmp(language.data(), code, language.size()) == 0;
+        };
+        if (std::ranges::any_of(region.languages, isIt))
         {
             return region.number * kAlphabetsOfRegion;
         }

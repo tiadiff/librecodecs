@@ -2,6 +2,8 @@
 
 #include "source/language.h"
 
+#include <map>
+
 namespace lc
 {
 namespace
@@ -54,16 +56,102 @@ constexpr Language kLanguages[] = {
     // clang-format on
 };
 
+std::wstring NameOfLanguage(const std::wstring& language)
+{
+    std::array<wchar_t, 128> name{};
+    if (language.empty() || GetLocaleInfoEx(language.c_str(), LOCALE_SLOCALIZEDLANGUAGENAME, name.data(),
+                                            static_cast<int>(name.size())) == 0)
+    {
+        return language;
+    }
+    // Windows says "unknown language" and repeats what it was asked.
+    const bool isUnknown = std::wstring_view(name.data()).ends_with(L'(' + language + L')');
+    return isUnknown ? language : name.data();
+}
+
+std::wstring NameOf(const TrackInfo& track)
+{
+    if (!track.title.empty())
+    {
+        return track.title;
+    }
+    const std::wstring language = NameOfLanguage(track.language);
+    return track.note.empty() ? language : language.empty() ? track.note : language + L" (" + track.note + L')';
+}
+
+// Calls a function with the place of every name that is there several times.
+template <typename Function>
+void ForEachEqual(std::vector<std::wstring>& names, Function function)
+{
+    std::map<std::wstring, int> counts;
+    for (const std::wstring& name : names)
+    {
+        ++counts[name];
+    }
+    for (size_t i = 0; i < names.size(); ++i)
+    {
+        if (!names[i].empty() && counts[names[i]] > 1)
+        {
+            function(i);
+        }
+    }
+}
+
 } // namespace
 
 std::wstring LanguageTag(std::wstring_view code)
 {
-    if (code == L"und")
+    std::wstring result(code);
+    if (code.size() == 3)
+    {
+        std::ranges::transform(result, result.begin(), towlower); // some stations use capitals
+    }
+    if (result == L"und")
     {
         return {};
     }
-    const auto language = std::ranges::lower_bound(kLanguages, code, {}, &Language::code);
-    return language != std::end(kLanguages) && language->code == code ? language->tag : std::wstring(code);
+    const auto language = std::ranges::lower_bound(kLanguages, std::wstring_view(result), {}, &Language::code);
+    return language != std::end(kLanguages) && language->code == result ? language->tag : result;
+}
+
+std::vector<std::wstring> PreferredLanguages()
+{
+    std::vector<std::wstring> languages;
+    ULONG count = 0;
+    ULONG length = 0;
+    if (!GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &count, nullptr, &length))
+    {
+        return languages;
+    }
+    std::wstring names(length, L'\0'); // each of them ends with a zero, and the last one with two
+    if (!GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &count, names.data(), &length))
+    {
+        return languages;
+    }
+    for (const wchar_t* name = names.c_str(); *name != 0; name += wcslen(name) + 1)
+    {
+        languages.emplace_back(name, wcscspn(name, L"-")); // without the country
+    }
+    return languages;
+}
+
+std::vector<std::wstring> NamesOf(std::span<const TrackInfo> tracks)
+{
+    std::vector<std::wstring> names;
+    std::ranges::transform(tracks, std::back_inserter(names), NameOf);
+
+    // Many films have the same title for the sound in every language, such as "Surround".
+    ForEachEqual(names, [&](size_t i) {
+        const std::wstring language = tracks[i].title.empty() ? std::wstring() : NameOfLanguage(tracks[i].language);
+        names[i] += language.empty() ? L"" : L" (" + language + L')';
+    });
+    // And many do not tell at all how those in the same language are different.
+    std::map<std::wstring, int> numbers;
+    ForEachEqual(names, [&](size_t i) {
+        const int number = ++numbers[names[i]];
+        names[i] += L' ' + std::to_wstring(number);
+    });
+    return names;
 }
 
 } // namespace lc

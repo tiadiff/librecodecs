@@ -2,6 +2,7 @@
 
 #include "source/media_source.h"
 #include "common/log.h"
+#include "source/language.h"
 
 #include <propvarutil.h>
 
@@ -12,7 +13,21 @@ namespace
 
 constexpr float kFastestRate = 16.0f;
 
-wil::com_ptr<IMFStreamDescriptor> DescribeStream(DWORD id, const Demuxer::Stream& stream)
+// Those of which nothing is known get none. Then players make one up, like "audio 2".
+std::vector<std::wstring> NamesOfStreams(std::span<const Demuxer::Stream> streams, MediaKind kind)
+{
+    std::vector<TrackInfo> infos(streams.size());
+    for (size_t i = 0; i < streams.size(); ++i)
+    {
+        if (streams[i].kind == kind)
+        {
+            infos[i] = {streams[i].language, streams[i].title, streams[i].describesPictures ? L"AD" : L""};
+        }
+    }
+    return NamesOf(infos);
+}
+
+wil::com_ptr<IMFStreamDescriptor> DescribeStream(DWORD id, const Demuxer::Stream& stream, const std::wstring& name)
 {
     IMFMediaType* type = stream.type.get();
     wil::com_ptr<IMFStreamDescriptor> descriptor;
@@ -24,33 +39,11 @@ wil::com_ptr<IMFStreamDescriptor> DescribeStream(DWORD id, const Demuxer::Stream
     {
         THROW_IF_FAILED(descriptor->SetString(MF_SD_LANGUAGE, stream.language.c_str()));
     }
-    if (!stream.title.empty())
+    if (!name.empty())
     {
-        THROW_IF_FAILED(descriptor->SetString(MF_SD_STREAM_NAME, stream.title.c_str()));
+        THROW_IF_FAILED(descriptor->SetString(MF_SD_STREAM_NAME, name.c_str()));
     }
     return descriptor;
-}
-
-// Selected by default are one video and one audio stream: the ones marked by the file, or the first ones.
-std::optional<size_t> DefaultStream(const std::vector<Demuxer::Stream>& streams, MediaKind kind)
-{
-    std::optional<size_t> first;
-    for (size_t i = 0; i < streams.size(); ++i)
-    {
-        if (streams[i].kind != kind)
-        {
-            continue;
-        }
-        if (streams[i].isDefault)
-        {
-            return i;
-        }
-        if (!first)
-        {
-            first = i;
-        }
-    }
-    return first;
 }
 
 wil::com_ptr<IMFSample> CreateSample(const AVPacket& packet)
@@ -84,6 +77,25 @@ wil::com_ptr<IMFSample> CreateSample(const AVPacket& packet)
 
 } // namespace
 
+std::optional<size_t> DefaultStream(std::span<const Demuxer::Stream> streams, MediaKind kind,
+                                    std::span<const std::wstring> languages)
+{
+    const auto disadvantages = [&](const Demuxer::Stream& stream) {
+        const std::wstring withoutCountry = stream.language.substr(0, stream.language.find(L'-'));
+        const auto language = std::ranges::find(languages, withoutCountry);
+        return std::tuple(stream.describesPictures, !stream.isDefault, language - languages.begin());
+    };
+    std::optional<size_t> best;
+    for (size_t i = 0; i < streams.size(); ++i)
+    {
+        if (streams[i].kind == kind && (!best || disadvantages(streams[i]) < disadvantages(streams[*best])))
+        {
+            best = i;
+        }
+    }
+    return best;
+}
+
 // --- MediaSource ---------------------------------------------------------------------------------------------
 
 MediaSource::MediaSource(std::unique_ptr<Demuxer> demuxer) : m_demuxer(std::move(demuxer))
@@ -92,11 +104,15 @@ MediaSource::MediaSource(std::unique_ptr<Demuxer> demuxer) : m_demuxer(std::move
     THROW_IF_FAILED(MFCreateAttributes(&m_attributes, 0));
 
     const auto& streams = m_demuxer->Streams();
+    const std::vector<std::wstring> namesOfVideos = NamesOfStreams(streams, MediaKind::Video);
+    const std::vector<std::wstring> namesOfSounds = NamesOfStreams(streams, MediaKind::Audio);
     std::vector<wil::com_ptr<IMFStreamDescriptor>> descriptors;
     std::vector<IMFStreamDescriptor*> pointers;
     for (size_t i = 0; i < streams.size(); ++i)
     {
-        descriptors.push_back(DescribeStream(static_cast<DWORD>(i), streams[i]));
+        const bool isVideo = streams[i].kind == MediaKind::Video;
+        descriptors.push_back(
+            DescribeStream(static_cast<DWORD>(i), streams[i], isVideo ? namesOfVideos[i] : namesOfSounds[i]));
         pointers.push_back(descriptors.back().get());
         auto stream = Microsoft::WRL::Make<MediaStream>(this, i, descriptors.back().get());
         THROW_IF_NULL_ALLOC(stream);
@@ -104,9 +120,10 @@ MediaSource::MediaSource(std::unique_ptr<Demuxer> demuxer) : m_demuxer(std::move
     }
     THROW_IF_FAILED(
         MFCreatePresentationDescriptor(static_cast<DWORD>(pointers.size()), pointers.data(), &m_descriptor));
+    const std::vector<std::wstring> languages = PreferredLanguages();
     for (const MediaKind kind : {MediaKind::Video, MediaKind::Audio})
     {
-        if (const auto index = DefaultStream(streams, kind))
+        if (const auto index = DefaultStream(streams, kind, languages))
         {
             THROW_IF_FAILED(m_descriptor->SelectStream(static_cast<DWORD>(*index)));
         }

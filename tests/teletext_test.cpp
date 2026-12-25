@@ -132,6 +132,7 @@ TEST(Teletext, KnowsTheAlphabets)
              "\x0b\x0b"
              "abc");
     EXPECT_TRUE(LinesOf(arabic, lc::FirstAlphabet(L"ara")).empty());
+    EXPECT_EQ(lc::FirstAlphabet(L"POL"), lc::FirstAlphabet(L"pol"));
 }
 
 // A packet tells the region, for a page or for a hundred of them, and that counts more than the language.

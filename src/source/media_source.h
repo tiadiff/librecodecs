@@ -14,6 +14,11 @@
 namespace lc
 {
 
+// The stream that is played until somebody chooses another one. If the file recommends several or none, as broadcasts
+// do, it is one in a language that somebody understands, the best one first.
+std::optional<size_t> DefaultStream(std::span<const Demuxer::Stream> streams, MediaKind kind,
+                                    std::span<const std::wstring> languages);
+
 class MediaStream;
 
 class MediaSource final : public Microsoft::WRL::RuntimeClass<

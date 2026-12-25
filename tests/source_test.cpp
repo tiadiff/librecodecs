@@ -7,6 +7,7 @@
 #include "common/input_stream.h"
 #include "setup/containers.h"
 #include "source/demuxer.h"
+#include "source/media_source.h"
 #include "source/stream_type.h"
 #include "subtitles/subtitle_feed.h"
 #include "support/media.h"
@@ -660,6 +661,67 @@ std::vector<uint8_t> Announce(
         }
     }
     return result;
+}
+
+// Those who do not see the pictures get a sound of their own, on which somebody describes them.
+TEST(MediaSource, NamesTheSoundsOfBroadcasts)
+{
+    const std::vector<uint8_t> broadcast = ReadFile(MediaPath("movie-mpeg2-ac3.ts"));
+    const auto describe = [&](const std::vector<uint8_t>& descriptors) {
+        const std::vector<uint8_t> file = Announce(broadcast, 0x81, descriptors);
+        wil::com_ptr<IMFMediaSource> source;
+        THROW_IF_FAILED(OpenWithOurSource(StreamFromMemory(file).get(), L"film.ts", &source));
+        const auto shutDown = wil::scope_exit([&] { source->Shutdown(); });
+        wil::com_ptr<IMFPresentationDescriptor> presentation;
+        THROW_IF_FAILED(source->CreatePresentationDescriptor(&presentation));
+        BOOL isSelected = FALSE;
+        wil::com_ptr<IMFStreamDescriptor> sound;
+        THROW_IF_FAILED(presentation->GetStreamDescriptorByIndex(1, &isSelected, &sound));
+        EXPECT_TRUE(isSelected);
+        const auto text = [&](const GUID& key) {
+            wil::unique_cotaskmem_string value;
+            UINT32 length = 0;
+            return SUCCEEDED(sound->GetAllocatedString(key, &value, &length)) ? value.get() : std::wstring();
+        };
+        return std::pair(text(MF_SD_LANGUAGE), text(MF_SD_STREAM_NAME));
+    };
+    constexpr uint8_t kLanguage = 0x0a;
+    const auto [language, name] = describe({kLanguage, 4, 'i', 't', 'a', 0});
+    EXPECT_EQ(language, L"it");
+    EXPECT_GT(name.size(), 2u);
+    EXPECT_EQ(describe({kLanguage, 4, 'i', 't', 'a', 3}), std::pair(language, name + L" (AD)"));
+    EXPECT_EQ(describe({kLanguage, 4, 'N', 'A', 'R', 0}), std::pair(std::wstring(), std::wstring(L"AD")));
+    EXPECT_EQ(describe({}), std::pair(std::wstring(), std::wstring()));
+}
+
+// On Italian television, the one in English often comes first.
+TEST(MediaSource, StartsWithTheRightSound)
+{
+    using Stream = lc::Demuxer::Stream;
+    const auto sound = [](const wchar_t* language, bool isDefault = false, bool describesPictures = false) {
+        return Stream{
+            .kind = lc::MediaKind::Audio,
+            .language = language,
+            .isDefault = isDefault,
+            .describesPictures = describesPictures,
+        };
+    };
+    const auto choose = [](const std::vector<Stream>& streams, const std::vector<std::wstring>& languages) {
+        return lc::DefaultStream(streams, lc::MediaKind::Audio, languages);
+    };
+    const Stream video{.kind = lc::MediaKind::Video};
+    const std::vector<std::wstring> italian{L"it", L"en"};
+    EXPECT_EQ(choose({video, sound(L"en"), sound(L"it")}, italian), 2u);
+    EXPECT_EQ(choose({video, sound(L"en"), sound(L"it")}, {L"en"}), 1u);
+    EXPECT_EQ(choose({video, sound(L"en"), sound(L"it-IT")}, italian), 2u);
+    EXPECT_EQ(choose({video, sound(L"fr"), sound(L"en")}, italian), 2u) << "better than nothing";
+    EXPECT_EQ(choose({video, sound(L"en"), sound(L"it")}, {L"de"}), 1u);
+    EXPECT_EQ(choose({video, sound(L""), sound(L"")}, italian), 1u);
+    EXPECT_EQ(choose({video, sound(L"en", true), sound(L"it")}, italian), 1u) << "the file knows it better";
+    EXPECT_EQ(choose({video, sound(L"en", true), sound(L"it", true)}, italian), 2u) << "but not here";
+    EXPECT_EQ(choose({video, sound(L"it", false, true), sound(L"it")}, italian), 2u);
+    EXPECT_EQ(choose({video, sound(L"it", false, true)}, italian), 1u);
+    EXPECT_EQ(choose({video}, italian), std::nullopt);
 }
 
 // The source of Windows only looks at streams that are announced as something it knows. In a short file it does not
