@@ -139,6 +139,18 @@ After a jump, the subtitle that should be on the screen began before the new pla
 where it is, so `Demuxer::Seek()` fetches it. In MP4 files every track has an index of its own, and FFmpeg goes to the
 right place in each. Teletext is there again as soon as the station repeats the page.
 
+### Languages
+
+Files name a language with three letters, and programs expect two. [`language.cpp`](../src/source/language.cpp) knows
+both, and what a track is called where somebody can choose it: by its title, or by the name of the language in the one
+of the computer. If that is not enough to tell two of them apart, it adds the other one, or a number.
+
+`DefaultStream()` decides with which sound a film starts. If the file recommends one, it is that one. But broadcasts do
+not, and many other files recommend all of them. Then it is the one in the language of the user, while the source of
+Windows takes whichever it sees first. That can be anything: the stations of Mediaset, for one, announce English before
+Italian. A sound on which somebody describes the pictures is the last choice. On a DVD the languages are not known, but
+they have numbers, and the first one is what most discs start with.
+
 ### Dolby Vision
 
 Most profiles of Dolby Vision are HDR10 or HLG with instructions on top that make it better, and can be shown without

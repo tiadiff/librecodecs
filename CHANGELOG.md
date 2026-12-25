@@ -3,6 +3,22 @@
 The format follows [Keep a Changelog](https://keepachangelog.com), the versions
 [Semantic Versioning](https://semver.org).
 
+## [0.8.1] - 2026-12-25
+
+### Changed
+
+- Files with several languages start with the sound in the language of the user, unless they recommend another one. With
+  version 0.8.0, recordings of some Italian stations started in English, because that comes first there. Windows itself
+  takes any of them.
+- Players show the names of these languages, as they do with subtitles, and mark a sound on which somebody describes the
+  pictures with *AD*. Tracks with the same title also have their language.
+- The languages of a DVD are in the order of the disc, and not in the one in which they come first.
+
+### Fixed
+
+- Subtitles of which the file does not even tell the language were an empty line in the media player of Windows 11. Now
+  they have a number.
+
 ## [0.8.0] - 2026-12-25
 
 This version is about subtitles. Players now offer those of television and DVDs, of which Windows shows none. It was
@@ -221,6 +237,7 @@ The first version.
 - A package that offers the decoders to Store apps.
 - `lcctl` to install and remove all of this, and to find out who decodes what.
 
+[0.8.1]: https://github.com/tiadiff/librecodecs/releases/tag/v0.8.1
 [0.8.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.8.0
 [0.7.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.7.0
 [0.6.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.6.0
