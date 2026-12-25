@@ -13,6 +13,7 @@
 #include <winrt/Windows.Media.Playback.h>
 #include <winrt/Windows.Storage.h>
 #include <winrt/Windows.Storage.Streams.h>
+#include <winrt/Windows.UI.h>
 
 #include <map>
 
@@ -31,6 +32,7 @@ using winrt::Windows::Media::Core::IMediaCue;
 using winrt::Windows::Media::Core::MediaSource;
 using winrt::Windows::Media::Core::TimedMetadataTrack;
 using winrt::Windows::Media::Core::TimedTextCue;
+using winrt::Windows::Media::Core::TimedTextStyle;
 using winrt::Windows::Media::Playback::MediaPlaybackItem;
 using winrt::Windows::Media::Playback::MediaPlayer;
 using winrt::Windows::Media::Playback::MediaPlayerFailedEventArgs;
@@ -54,6 +56,27 @@ std::wstring TextOf(const IMediaCue& cue)
         }
     }
     return text;
+}
+
+// Of the last letter
+TimedTextStyle StyleOf(const TimedTextCue& cue)
+{
+    TimedTextStyle style = cue.CueStyle();
+    for (const auto& line : cue.Lines())
+    {
+        style = cue.CueStyle();
+        for (const auto& part : line.Subformats())
+        {
+            const bool isAtTheEnd = part.StartIndex() + part.Length() >= static_cast<int32_t>(line.Text().size());
+            style = isAtTheEnd ? part.SubformatStyle() : style;
+        }
+    }
+    return style;
+}
+
+uint32_t ToNumber(const winrt::Windows::UI::Color& color)
+{
+    return static_cast<uint32_t>(color.A) << 24 | color.R << 16 | color.G << 8 | color.B;
 }
 
 // The colour in the middle of what can be seen of a picture.
@@ -192,10 +215,19 @@ AppPlayback PlayInApp(const std::filesystem::path& path, const AppPlaybackOption
         const TimedMetadataTrack track = tracks.GetAt(index);
         track.CueEntered([state, session, index](const auto&, const auto& event) {
             const IMediaCue cue = event.Cue();
-            const uint32_t color = ColorOf(cue);
+            const auto text = cue.try_as<TimedTextCue>();
+            const TimedTextStyle style = text ? StyleOf(text) : nullptr;
+            const SeenSubtitle subtitle{
+                .track = index,
+                .text = TextOf(cue),
+                .color = style ? ToNumber(style.Foreground()) : ColorOf(cue),
+                .background = style ? ToNumber(style.Background()) : 0,
+                .start = Seconds(cue.StartTime()),
+                .duration = Seconds(cue.Duration()),
+                .seenAt = Seconds(session.Position()),
+            };
             const auto guard = state->lock.lock();
-            state->playback.subtitles.push_back({index, TextOf(cue), color, Seconds(cue.StartTime()),
-                                                 Seconds(cue.Duration()), Seconds(session.Position())});
+            state->playback.subtitles.push_back(subtitle);
         });
         tracks.SetPresentationMode(index, TimedMetadataTrackPresentationMode::ApplicationPresented);
 

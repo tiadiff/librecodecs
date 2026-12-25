@@ -14,9 +14,10 @@ namespace lctest
 struct SeenSubtitle
 {
     size_t track = 0;
-    std::wstring text;  // empty for a picture
-    uint32_t color = 0; // in the middle of a picture: opacity, red, green and blue, from the highest bits on
-    double start = 0;   // in seconds
+    std::wstring text;       // empty for a picture
+    uint32_t color = 0;      // in the middle of a picture, or of the last letter: opacity, red, green and blue
+    uint32_t background = 0; // behind the letters
+    double start = 0;        // in seconds
     double duration = 0;
     double seenAt = 0;
 };

@@ -923,13 +923,18 @@ TEST_F(AppPlayer, ShowsSubtitlesOfBroadcasts)
     {
         GTEST_SKIP() << "this version of Windows cannot do that";
     }
+    struct Expected
+    {
+        std::wstring text;
+        uint32_t color = kWhite; // of the last letter
+    };
+    const std::map<std::wstring, std::vector<Expected>> expected = {
+        {L"it", {{L"Perché no?\nCosì è bello", kYellow}, {L"Una"}, {L"Una parola"}, {L"Una parola dopo"}}},
+        {L"en", {{L"Why not?"}, {L"Word by word"}}},
+        {L"fr", {{}, {L"", kYellow}}},
+    };
     const AppPlayback playback = PlayWithSubtitles("broadcast.ts", {.ourSource = true, .tracks = 3}, 8);
     EXPECT_HRESULT_SUCCEEDED(playback.result);
-    const std::map<std::wstring, std::vector<std::wstring>> expected = {
-        {L"it", {L"Perché no?\nCosì è bello", L"Una", L"Una parola", L"Una parola dopo"}},
-        {L"en", {L"Why not?", L"Word by word"}},
-        {L"fr", {L"", L""}},
-    };
     ASSERT_EQ(playback.languages.size(), expected.size());
     for (size_t track = 0; track < playback.languages.size(); ++track)
     {
@@ -940,18 +945,20 @@ TEST_F(AppPlayer, ShowsSubtitlesOfBroadcasts)
         EXPECT_GT(name.size(), 3u); // in the language of the computer
         EXPECT_EQ(name.find(L"(777)") != std::wstring::npos, language == L"it");
         EXPECT_EQ(name.find(L"(778 CC)") != std::wstring::npos, language == L"en");
-        std::vector<std::wstring> texts;
-        for (const SeenSubtitle& subtitle : playback.subtitles)
+        std::vector<SeenSubtitle> subtitles;
+        std::ranges::copy_if(playback.subtitles, std::back_inserter(subtitles),
+                             [&](const SeenSubtitle& subtitle) { return subtitle.track == track; });
+        ASSERT_EQ(subtitles.size(), expected.at(language).size());
+        for (size_t i = 0; i < subtitles.size(); ++i)
         {
-            if (subtitle.track == track)
-            {
-                const uint32_t color = texts.empty() ? kWhite : kYellow;
-                EXPECT_TRUE(!subtitle.text.empty() || Difference(subtitle.color, color) < 6) << subtitle.color;
-                EXPECT_NEAR(subtitle.seenAt, subtitle.start, 0.25);
-                texts.push_back(subtitle.text);
-            }
+            const SeenSubtitle& subtitle = subtitles[i];
+            const auto& [text, color] = expected.at(language)[i];
+            EXPECT_EQ(subtitle.text, text);
+            EXPECT_LT(Difference(subtitle.color, color), 6) << std::hex << subtitle.color;
+            EXPECT_NEAR(subtitle.seenAt, subtitle.start, 0.25);
+            // Windows ignores outlines, and nobody could read white letters in front of snow.
+            EXPECT_EQ(subtitle.background, text.empty() ? 0 : 0xbf000000) << std::hex << subtitle.background;
         }
-        EXPECT_EQ(texts, expected.at(language));
     }
 }
 

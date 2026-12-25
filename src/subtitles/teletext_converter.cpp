@@ -8,8 +8,9 @@ namespace lc
 namespace
 {
 
-// The letters have the size and the margins that Windows gives to text without styles. Most people see the colours of
-// their own settings, but those who want the ones of the film get them.
+// The letters have the size and the margins that Windows gives to text without styles. Whoever has chosen a style for
+// captions in the settings sees that one. For all others there has to be something dark behind the letters, as on
+// television, and Windows only knows the box of style 3: it ignores outlines and shadows.
 constexpr std::string_view kStyles =
     "[Script Info]\n"
     "ScriptType: v4.00+\n"
@@ -19,7 +20,7 @@ constexpr std::string_view kStyles =
     "[V4+ Styles]\n"
     "Format: Name, Fontname, Fontsize, PrimaryColour, OutlineColour, Bold, Italic, "
     "BorderStyle, Outline, Alignment, MarginL, MarginR, MarginV\n"
-    "Style: Default,Arial,54,&H00FFFFFF,&H00000000,0,0,1,2,2,96,96,64\n"
+    "Style: Default,Arial,54,&H00FFFFFF,&H40000000,0,0,3,2,2,96,96,64\n"
     "\n"
     "[Events]\n"
     "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n";
