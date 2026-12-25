@@ -313,6 +313,23 @@ TEST_F(RegistrationTest, FindsAProgramForRarePictures)
     ASSERT_HRESULT_SUCCEEDED(
         wil::ExpandEnvironmentStringsW(L"%ProgramFiles%\\Windows Photo Viewer\\PhotoViewer.dll", viewer));
     const bool hasViewer = GetFileAttributesW(viewer.get()) != INVALID_FILE_ATTRIBUTES;
+    // HEIC pictures belong to the Photos app, for example, but a server does not have it.
+    const auto hasApp = [](const std::wstring& extension) {
+        wil::unique_hkey programs;
+        if (RegOpenKeyExW(HKEY_CLASSES_ROOT, (extension + L"\\OpenWithProgids").c_str(), 0, KEY_READ, &programs) != 0)
+        {
+            return false;
+        }
+        for (const auto& program :
+             wil::make_range(wil::reg::value_iterator(programs.get()), wil::reg::value_iterator()))
+        {
+            if (program.name.starts_with(L"AppX"))
+            {
+                return true;
+            }
+        }
+        return false;
+    };
 
     lc::Register(lc::Scope::CurrentUser, Everything());
     int ours = 0;
@@ -326,7 +343,7 @@ TEST_F(RegistrationTest, FindsAProgramForRarePictures)
                 const bool isKnown = !readClass(HKEY_CLASSES_ROOT, extension, L"PerceivedType").empty();
                 EXPECT_EQ(readClass(HKEY_CURRENT_USER, extension, L"PerceivedType"), isKnown ? L"" : L"image") << name;
                 const std::wstring program = readClass(HKEY_CURRENT_USER, extension);
-                EXPECT_TRUE(program.empty() || program == L"LibreCodecs.Picture") << name;
+                EXPECT_TRUE(program.empty() || (program == L"LibreCodecs.Picture" && !hasApp(extension))) << name;
                 ours += program.empty() ? 0 : 1;
             }
         }
@@ -334,8 +351,7 @@ TEST_F(RegistrationTest, FindsAProgramForRarePictures)
     const auto command = wil::reg::try_get_value_expanded_string(
         HKEY_CURRENT_USER, L"Software\\Classes\\LibreCodecs.Picture\\shell\\open\\command", nullptr);
     EXPECT_EQ(command && command->find(viewer.get()) != command->npos, hasViewer);
-    // HEIC pictures belong to the Photos app, and with an installation for all users nothing is left to do for one.
-    EXPECT_TRUE(readClass(HKEY_CURRENT_USER, L".heic").empty());
+    // With an installation for all users nothing is left to do for one.
     const bool isInstalled = readClass(HKEY_CLASSES_ROOT, L".qoi") == L"LibreCodecs.Picture";
     EXPECT_EQ(ours > 0, hasViewer && !isInstalled);
     // Explorer does not look for this where a user can change it.
