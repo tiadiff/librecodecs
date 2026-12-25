@@ -79,6 +79,7 @@ private:
         bool isSelected = false;
         BitstreamFilterPtr filter;
         std::optional<int64_t> firstTime; // of the first frame in the file, once it was read
+        std::optional<int64_t> keyTime;   // of the first key frame since the last jump. See ForgetTime().
         Continuation continuation;
         std::unique_ptr<SubtitleConverter> subtitles;
         PacketPtr seen; // a subtitle that nobody is watching, until it is known how long it is there
@@ -125,6 +126,7 @@ private:
     std::optional<int64_t> Now() const noexcept;
     std::optional<int64_t> FindShift(const Continuation& continuation, int64_t time) const noexcept;
     void ContinueTimes(Track& track, AVPacket& packet) noexcept;
+    void ForgetTime(Track& track, AVPacket& packet) const noexcept;
     bool ReadFiltered(size_t trackIndex, AVPacket* packet);
 
     std::unique_ptr<InputStream> m_input;

@@ -229,7 +229,9 @@ Whoever records a whole channel gets all of its programs in one file, each with 
 LibreCodecs only plays the first of them.
 
 A time may also be damaged, even the first one of a stream. But streams that belong together are never far from each
-other in a file. So one that begins hours away from the others is moved to them.
+other in a file. So one that begins hours away from the others is moved to them. Many pictures have two times, for being
+decoded and for being shown. When these are far apart, only the one that fits to the others is kept: players would stop
+and wait until the picture is due.
 
 All of this was tried with 309 broadcasts and DVDs from the [archive of FFmpeg](https://samples.ffmpeg.org). In eleven of
 them the clock does not just go on. Windows has opened six of these so far, lost pictures, showed them in the wrong
@@ -454,6 +456,10 @@ what the source of Windows takes for their time, although B-frames are shown bef
 The decoder of Windows for MPEG-4 puts that right. The one for H.264 does not, and the pictures jump back and forth.
 FFmpeg notices the problem, but then takes the moment at which a picture leaves the decoder, which is one or two pictures
 too late. `PictureTimes` hands the times out in the order in which the pictures are shown.
+
+**A time can be passed on.** After a jump, some pictures cannot be decoded, because they need one that was skipped. The
+MPEG-2 decoder of Windows leaves them out, but gives their time to the next picture without one. On DVDs that are most
+of them, and the picture came too late to be seen. So `Demuxer` removes the times of what cannot be decoded.
 
 **Sources only look at the beginning.** The one for broadcasts wants to see 256 KiB to find out what is in a stream. In
 a shorter file it believes what is announced, and does not see DTS at all. In others it recognises MP3, Dolby Digital and

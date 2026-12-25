@@ -786,6 +786,47 @@ TEST(Demuxer, DoesNotBelieveAWrongTimeAtTheBeginning)
     }
 }
 
+// When the reception is bad, only one of the two times of a picture may be damaged. Players would wait for hours until
+// they show it, and everything after it.
+TEST(Demuxer, DoesNotBelieveATimeFarFromTheOther)
+{
+    const std::vector<uint8_t> recording = ReadFile(MediaPath("movie-mpeg2-ac3.ts"));
+    const std::vector<Unit> expected = ReadUnits(*Open(recording, L"film.ts"));
+    constexpr size_t kShown = 9; // where the times are in a packet
+    constexpr size_t kDecoded = 14;
+    for (const size_t field : {kShown, kDecoded})
+    {
+        std::vector<uint8_t> file = recording;
+        constexpr std::array<uint8_t, 4> kPicture{0, 0, 1, 0xe0};
+        int damaged = 0;
+        int pictures = 0;
+        for (auto place = std::search(file.begin(), file.end(), kPicture.begin(), kPicture.end()); place != file.end();
+             place = std::search(place + 1, file.end(), kPicture.begin(), kPicture.end()))
+        {
+            const bool hasBoth = (place[7] & 0xc0) == 0xc0;
+            if (hasBoth && ++pictures % 3 == 0)
+            {
+                place[static_cast<ptrdiff_t>(field)] ^= 0x02; // more than three hours
+                ++damaged;
+            }
+        }
+        ASSERT_GE(damaged, 3);
+        const std::vector<Unit> units = ReadUnits(*Open(file, L"film.ts"));
+        ASSERT_EQ(units.size(), expected.size());
+        int withoutTime = 0;
+        for (size_t i = 0; i < units.size(); ++i)
+        {
+            SCOPED_TRACE(::testing::Message() << "unit " << i << ", damage at " << field);
+            withoutTime += units[i].time == AV_NOPTS_VALUE && expected[i].time != AV_NOPTS_VALUE ? 1 : 0;
+            if (units[i].time != AV_NOPTS_VALUE)
+            {
+                EXPECT_EQ(units[i].time, expected[i].time);
+            }
+        }
+        EXPECT_EQ(withoutTime, field == kShown ? damaged : 0);
+    }
+}
+
 // The source of Windows loses the pictures there, so it does not get such files.
 TEST(RescueHandler, TakesRecordingsWhoseClockStartsOver)
 {

@@ -496,6 +496,50 @@ TEST(MediaSource, KeepsLosslessVideo)
     EXPECT_EQ(subtype, lc::SubtypesOf(*lc::FindCodec("h264")).back().guid);
 }
 
+// After a jump, some pictures cannot be decoded, because they need one that was skipped. They have no time, or the
+// decoder of Windows would give it to another one.
+TEST(MediaSource, ForgetsTheTimesOfPicturesThatNeedOthers)
+{
+    std::vector<uint8_t> file = ReadFile(MediaPath("mpeg2.mpg"));
+    // Whether the first samples from a place on are shown before (<) or after (>) the first one, or have no time (-).
+    const auto readFrom = [&](LONGLONG target) {
+        wil::com_ptr<IMFMediaSource> source;
+        THROW_IF_FAILED(OpenWithOurSource(StreamFromMemory(file).get(), L"film.mpg", &source));
+        wil::com_ptr<IMFSourceReader> reader;
+        THROW_IF_FAILED(MFCreateSourceReaderFromMediaSource(source.get(), nullptr, &reader));
+        wil::unique_prop_variant position;
+        THROW_IF_FAILED(InitPropVariantFromInt64(target, &position));
+        THROW_IF_FAILED(reader->SetCurrentPosition(GUID_NULL, position));
+        std::string times;
+        std::optional<LONGLONG> first;
+        while (times.size() < 6)
+        {
+            DWORD flags = 0;
+            wil::com_ptr<IMFSample> sample;
+            THROW_IF_FAILED(reader->ReadSample(kFirstVideo, 0, nullptr, &flags, nullptr, &sample));
+            THROW_HR_IF_NULL(E_UNEXPECTED, sample);
+            LONGLONG time = 0;
+            const bool isKnown = SUCCEEDED(sample->GetSampleTime(&time));
+            first = first.value_or(time);
+            times += !isKnown ? '-' : time < *first ? '<' : '>';
+        }
+        source->Shutdown();
+        return times;
+    };
+    EXPECT_EQ(readFrom(0), ">>>>>>") << "nothing was skipped";
+    EXPECT_EQ(readFrom(kSecond * 6 / 10), ">-->>>");
+
+    // If the file says that every group of pictures stands alone, all of them can be decoded.
+    constexpr std::array<uint8_t, 4> kGroup = {0, 0, 1, 0xb8};
+    auto group = std::search(file.begin(), file.end(), kGroup.begin(), kGroup.end());
+    while (group != file.end())
+    {
+        group[7] |= 0x40;
+        group = std::search(group + 1, file.end(), kGroup.begin(), kGroup.end());
+    }
+    EXPECT_EQ(readFrom(kSecond * 6 / 10), "><<>>>");
+}
+
 // Without a container nobody says when the pictures are to be seen. They just follow each other, in a stream that does
 // not tell its rate 25 times in a second.
 TEST(MediaSource, KnowsTheTimesInBareStreams)

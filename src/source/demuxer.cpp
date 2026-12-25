@@ -126,6 +126,16 @@ void Shift(AVPacket& packet, int64_t time) noexcept
     packet.dts += packet.dts != AV_NOPTS_VALUE ? time : 0;
 }
 
+// Whether the pictures that come after a key frame of MPEG-1 or MPEG-2, and are shown before it, need no others.
+bool IsClosedGroup(std::span<const uint8_t> keyFrame) noexcept
+{
+    constexpr std::array<uint8_t, 4> kGroup = {0, 0, 1, 0xb8};
+    constexpr ptrdiff_t kFlags = 7; // after 25 bits with a time
+    constexpr uint8_t kIsClosed = 0x40;
+    const auto group = std::ranges::search(keyFrame, kGroup).begin();
+    return keyFrame.end() - group > kFlags && (group[kFlags] & kIsClosed) != 0;
+}
+
 constexpr int64_t kLongestStep = 5 * kTicksPerSecond; // how far to read ahead for the end of a subtitle
 constexpr int64_t kShortestStep = kTicksPerSecond / 2;
 constexpr int64_t kShortestSubtitle = kTicksPerSecond / 10;
@@ -488,6 +498,7 @@ void Demuxer::Forget()
     m_jumpTime.reset();
     for (Track& track : m_tracks)
     {
+        track.keyTime.reset();
         track.continuation = {};
         if (track.filter)
         {
@@ -635,6 +646,14 @@ std::optional<int64_t> Demuxer::FindShift(const Continuation& continuation, int6
 void Demuxer::ContinueTimes(Track& track, AVPacket& packet) noexcept
 {
     Continuation& continuation = track.continuation;
+    // No picture waits long after it was decoded. If one seems to, the reception was bad, and one of its times is
+    // wrong.
+    constexpr int64_t kLongestWait = 5 * kTicksPerSecond;
+    if (packet.pts != AV_NOPTS_VALUE && packet.dts != AV_NOPTS_VALUE &&
+        std::abs(packet.pts - packet.dts) > kLongestWait)
+    {
+        (FindShift(continuation, packet.dts) ? packet.pts : packet.dts) = AV_NOPTS_VALUE;
+    }
     const int64_t time = packet.dts != AV_NOPTS_VALUE ? packet.dts : packet.pts;
     if (time == AV_NOPTS_VALUE)
     {
@@ -670,6 +689,26 @@ void Demuxer::ContinueTimes(Track& track, AVPacket& packet) noexcept
     }
     continuation = {.shift = *shift, .lastTime = time + *shift};
     Shift(packet, *shift);
+}
+
+// After a jump, some pictures cannot be decoded, because they need one from before. The decoder of Windows for MPEG-2
+// leaves them out, but gives their time to the next picture that has none. Few files have a time for each.
+void Demuxer::ForgetTime(Track& track, AVPacket& packet) const noexcept
+{
+    const AVCodecID codec = m_context->streams[track.index]->codecpar->codec_id;
+    if (codec != AV_CODEC_ID_MPEG1VIDEO && codec != AV_CODEC_ID_MPEG2VIDEO)
+    {
+        return;
+    }
+    if (!track.keyTime && (packet.flags & AV_PKT_FLAG_KEY) != 0)
+    {
+        const std::span data(packet.data, static_cast<size_t>(packet.size));
+        track.keyTime = IsClosedGroup(data) ? AV_NOPTS_VALUE : packet.pts;
+    }
+    else if (track.keyTime && packet.pts < *track.keyTime)
+    {
+        packet.pts = AV_NOPTS_VALUE;
+    }
 }
 
 bool Demuxer::ReadFiltered(size_t trackIndex, AVPacket* packet)
@@ -726,6 +765,7 @@ std::optional<Demuxer::Unit> Demuxer::Read()
         if (!track.subtitles)
         {
             m_delivered.Add(*unit);
+            ForgetTime(track, *unit->packet);
         }
         if (!track.subtitles || track.subtitles->End() == SubtitleEnd::Known)
         {

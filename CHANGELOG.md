@@ -29,6 +29,8 @@ collections with which FFmpeg, `libjxl`, OpenEXR, OpenJPEG and a library for Pho
 ### Fixed
 
 - After an update, Explorer went on making thumbnails with the old version as long as any folder was open.
+- In recordings with bad reception the picture could stop for good, while the sound went on.
+- In the films of DVDs, one picture was missing after every jump.
 
 ## [0.8.1] - 2026-12-25
 
