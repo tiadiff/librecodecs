@@ -533,8 +533,9 @@ The library parses files from anywhere inside the processes of others. Therefore
 - FFmpeg is newer than its last release: `ports/ffmpeg-decoders` adds what its developers have corrected since then for
   damaged files.
 - Everything was tried with AddressSanitizer before version 0.9.0, also in FFmpeg, dav1d, `libjxl` and Little CMS: with
-  the tests, with the 1682 films and sounds from the collection FFmpeg is tested with, and with 6148 damaged copies of
-  them, while jumping around in them. It found one mistake in FFmpeg, which our port corrects.
+  the tests, with the 1682 films and sounds from the collection FFmpeg is tested with, with 321 recordings of broadcasts,
+  camcorders and DVDs, and with 16 314 damaged copies of them, while jumping around. It found one mistake in FFmpeg,
+  which our port corrects.
 - The decoders for still pictures are more exposed than others: Explorer opens such files as soon as somebody looks into
   a folder. They were tried with almost 90 000 damaged files in the same way.
 - Everything is compiled with Control Flow Guard and marked as compatible with shadow stacks. Imported libraries are
