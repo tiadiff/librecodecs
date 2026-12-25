@@ -1,0 +1,46 @@
+Metadata of AV1 films, such as Dolby Vision, come from dav1d without the padding that the bitstream reader of FFmpeg needs.
+It reads whole words, and so up to three bytes behind their end.
+
+diff --git a/libavcodec/libdav1d.c b/libavcodec/libdav1d.c
+index 0f713efa..0663a591 100644
+--- a/libavcodec/libdav1d.c
++++ b/libavcodec/libdav1d.c
+@@ -27,6 +27,7 @@
+ #include "libavutil/hdr_dynamic_metadata.h"
+ #include "libavutil/mastering_display_metadata.h"
+ #include "libavutil/imgutils.h"
++#include "libavutil/mem.h"
+ #include "libavutil/opt.h"
+ 
+ #include "atsc_a53.h"
+@@ -357,18 +358,22 @@ static int parse_itut_t35_metadata(Libdav1dContext *dav1d, Dav1dPicture *p,
+                                    AVFrame *frame) {
+     FFITUTT35 itut35 = { .country_code = itut_t35->country_code };
+     FFITUTT35Aux aux = { .dovi = &dav1d->dovi };
++    uint8_t *payload;
+     int res;
+ 
+-    res = ff_itut_t35_parse_buffer(&itut35, itut_t35->payload, itut_t35->payload_size,
+-                                   FF_ITUT_T35_FLAG_COUNTRY_CODE);
+-    if (res <= 0)
+-        return res;
++    /* dav1d does not add the padding that the bitstream reader needs. */
++    payload = av_mallocz(itut_t35->payload_size + AV_INPUT_BUFFER_PADDING_SIZE);
++    if (!payload)
++        return AVERROR(ENOMEM);
++    memcpy(payload, itut_t35->payload, itut_t35->payload_size);
+ 
+-    res = ff_itut_t35_parse_payload_to_frame(&itut35, &aux, c, frame);
+-    if (res < 0)
+-        return res;
++    res = ff_itut_t35_parse_buffer(&itut35, payload, itut_t35->payload_size,
++                                   FF_ITUT_T35_FLAG_COUNTRY_CODE);
++    if (res > 0)
++        res = ff_itut_t35_parse_payload_to_frame(&itut35, &aux, c, frame);
+ 
+-    return 0;
++    av_free(payload);
++    return FFMIN(res, 0);
+ }
+ 
+ static int libdav1d_receive_frame(AVCodecContext *c, AVFrame *frame)

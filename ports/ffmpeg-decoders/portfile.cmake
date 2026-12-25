@@ -12,6 +12,8 @@ vcpkg_from_github(
         later-corrections.patch
         # Our own: all parts of OpenEXR files, and all that can be stored with PIZ.
         exr.patch
+        # Our own: no reading behind the end of Dolby Vision metadata.
+        av1-metadata.patch
 )
 
 if(SOURCE_PATH MATCHES " ")
