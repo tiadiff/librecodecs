@@ -1,14 +1,15 @@
+# The branch for 9.1 on 25 December 2026, with 60 corrections since the release.
 vcpkg_from_github(
     OUT_SOURCE_PATH SOURCE_PATH
     REPO FFmpeg/FFmpeg
-    REF "n${VERSION}"
-    SHA512 07f011a15b40b3620dddd438be595952858c10868c799a50fda2adc14dbf605a47fe2819db387d9bf6fbf960b7182b6f1648bd933b5bf62f6f6db7153a0fe822
-    HEAD_REF master
+    REF 6e8d12083321657c87c12cb0312bc865005d3683
+    SHA512 a922595f2eca101a41956e477a657f3a2d13e5512fc1ff231f4da86718d5c9b4ce7e3b4a8a9201b7c579b4595948c686d2397185e5afc82aa69dbdf2e6757e03
+    HEAD_REF release/9.1
     PATCHES
         # From the ffmpeg port of vcpkg (MIT): recognise cl.exe when it does not speak English.
         localized-msvc.patch
-        # From FFmpeg itself (ce821f1886), later than 9.1: read the files Apple writes with IMA4 and iLBC.
-        caf-packet-table.patch
+        # From FFmpeg itself: later corrections that are not in the branch yet. To be removed with the next version.
+        later-corrections.patch
 )
 
 if(SOURCE_PATH MATCHES " ")
