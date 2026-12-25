@@ -195,12 +195,17 @@ std::vector<OutputFormat> VideoTransform::FormatsFor(AVPixelFormat decoded) cons
 {
     std::vector<OutputFormat> formats = OutputFormatsFor(decoded, m_textureFormats);
     const AVPixFmtDescriptor* layout = av_pix_fmt_desc_get(decoded);
-    if (m_stream.IsStillImage() && layout && layout->nb_components == 1)
+    if (m_stream.IsStillImage() && layout)
     {
-        // The extension of Microsoft for HEIF takes the first one, but refuses photos without colour that have more
-        // than 8 bits.
-        std::ranges::stable_partition(formats,
-                                      [](const OutputFormat& format) { return format.subtype == MFVideoFormat_NV12; });
+        // The extension of Microsoft for HEIF takes the first one. But in P010 it refuses photos without colour. And in
+        // NV12 it uses the matrix of BT.709 when the primaries are those of BT.709 or sRGB, whatever the file says.
+        const ColorDescription& color = m_stream.color;
+        const bool isMixed = color.primaries == AVCOL_PRI_BT709 && color.transfer != AVCOL_TRC_UNSPECIFIED &&
+                             color.matrix != AVCOL_SPC_BT709 && color.matrix != AVCOL_SPC_UNSPECIFIED;
+        const GUID best = layout->nb_components == 1 ? MFVideoFormat_NV12
+                          : isMixed                  ? MFVideoFormat_P010
+                                                     : formats.front().subtype;
+        std::ranges::stable_partition(formats, [&](const OutputFormat& format) { return format.subtype == best; });
     }
     return formats;
 }

@@ -619,31 +619,73 @@ TEST(VideoTransform, DecodesFilmsWithAnUnusualMatrix)
     }
 }
 
-// The extension of Microsoft for HEIF takes the first format, and refuses photos without colour in P010.
-TEST(VideoTransform, OffersPhotosWithoutColorWithEightBits)
+// The extension of Microsoft for HEIF takes the first format it is offered, but does not treat all of them well.
+TEST(VideoTransform, OffersPhotosAsMicrosoftNeedsThem)
 {
-    const auto stream = ReadCompressed(OpenReader(MediaPath("hevc-grey.mp4")).get(), kFirstVideo);
-    // It does not know more than this about a photo.
-    const auto photo = MakeType(MFMediaType_Video, MFVideoFormat_HEVC);
-    for (const GUID& key : {MF_MT_FRAME_SIZE, MF_MT_MPEG_SEQUENCE_HEADER, MF_MT_MPEG4_SAMPLE_DESCRIPTION})
+    struct Case
     {
-        wil::unique_prop_variant value;
-        if (SUCCEEDED(stream.type->GetItem(key, &value)))
+        const char* file;
+        bool isPhoto;
+        MFVideoPrimaries primaries;
+        MFVideoTransferFunction transfer;
+        MFVideoTransferMatrix matrix;
+        GUID expected;
+    };
+    const Case cases[] = {
+        // Without colour
+        {"hevc-grey.mp4", false, MFVideoPrimaries_Unknown, MFVideoTransFunc_Unknown, MFVideoTransferMatrix_Unknown,
+         MFVideoFormat_P010},
+        {"hevc-grey.mp4", true, MFVideoPrimaries_Unknown, MFVideoTransFunc_Unknown, MFVideoTransferMatrix_Unknown,
+         MFVideoFormat_NV12},
+        // In sRGB with the matrix of BT.601, like most photos
+        {"hevc-main.mp4", false, MFVideoPrimaries_BT709, MFVideoTransFunc_sRGB, MFVideoTransferMatrix_BT601,
+         MFVideoFormat_NV12},
+        {"hevc-main.mp4", true, MFVideoPrimaries_BT709, MFVideoTransFunc_sRGB, MFVideoTransferMatrix_BT601,
+         MFVideoFormat_P010},
+        {"hevc-main.mp4", true, MFVideoPrimaries_BT709, MFVideoTransFunc_709, MFVideoTransferMatrix_BT601,
+         MFVideoFormat_P010},
+        // With another matrix, other primaries, or when something is not known
+        {"hevc-main.mp4", true, MFVideoPrimaries_BT709, MFVideoTransFunc_sRGB, MFVideoTransferMatrix_BT709,
+         MFVideoFormat_NV12},
+        {"hevc-main.mp4", true, MFVideoPrimaries_DCI_P3, MFVideoTransFunc_sRGB, MFVideoTransferMatrix_BT601,
+         MFVideoFormat_NV12},
+        {"hevc-main.mp4", true, MFVideoPrimaries_BT709, MFVideoTransFunc_Unknown, MFVideoTransferMatrix_BT601,
+         MFVideoFormat_NV12},
+        {"hevc-main.mp4", true, MFVideoPrimaries_BT709, MFVideoTransFunc_sRGB, MFVideoTransferMatrix_Unknown,
+         MFVideoFormat_NV12},
+    };
+    for (const Case& test : cases)
+    {
+        SCOPED_TRACE(::testing::Message() << test.file << (test.isPhoto ? " as a photo, " : " as a film, ")
+                                          << test.primaries << ", " << test.transfer << ", " << test.matrix);
+        const auto stream = ReadCompressed(OpenReader(MediaPath(test.file)).get(), kFirstVideo);
+        const auto type = MakeType(MFMediaType_Video, MFVideoFormat_HEVC);
+        // The extension does not know more than this about a photo. All sources of films know their speed.
+        for (const GUID& key : {MF_MT_FRAME_SIZE, MF_MT_MPEG_SEQUENCE_HEADER, MF_MT_MPEG4_SAMPLE_DESCRIPTION})
         {
-            ASSERT_HRESULT_SUCCEEDED(photo->SetItem(key, value));
+            wil::unique_prop_variant value;
+            if (SUCCEEDED(stream.type->GetItem(key, &value)))
+            {
+                ASSERT_HRESULT_SUCCEEDED(type->SetItem(key, value));
+            }
         }
-    }
-    for (const bool isPhoto : {false, true})
-    {
-        TransformRunner runner(CreateVideoDecoder(), isPhoto ? photo.get() : stream.type.get());
+        if (!test.isPhoto)
+        {
+            ASSERT_HRESULT_SUCCEEDED(MFSetAttributeRatio(type.get(), MF_MT_FRAME_RATE, 30, 1));
+        }
+        ASSERT_HRESULT_SUCCEEDED(type->SetUINT32(MF_MT_VIDEO_PRIMARIES, test.primaries));
+        ASSERT_HRESULT_SUCCEEDED(type->SetUINT32(MF_MT_TRANSFER_FUNCTION, test.transfer));
+        ASSERT_HRESULT_SUCCEEDED(type->SetUINT32(MF_MT_YUV_MATRIX, test.matrix));
+
+        TransformRunner runner(CreateVideoDecoder(), type.get());
         runner.Send(stream.samples.front().get());
         runner.Drain();
         ASSERT_EQ(runner.samples.size(), 1u);
-        wil::com_ptr<IMFMediaType> type;
-        ASSERT_HRESULT_SUCCEEDED(runner.Transform()->GetOutputAvailableType(0, 0, &type));
+        wil::com_ptr<IMFMediaType> offered;
+        ASSERT_HRESULT_SUCCEEDED(runner.Transform()->GetOutputAvailableType(0, 0, &offered));
         GUID subtype{};
-        ASSERT_HRESULT_SUCCEEDED(type->GetGUID(MF_MT_SUBTYPE, &subtype));
-        EXPECT_EQ(subtype, isPhoto ? MFVideoFormat_NV12 : MFVideoFormat_P010);
+        ASSERT_HRESULT_SUCCEEDED(offered->GetGUID(MF_MT_SUBTYPE, &subtype));
+        EXPECT_EQ(subtype, test.expected);
     }
 }
 

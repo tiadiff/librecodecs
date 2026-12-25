@@ -271,12 +271,15 @@ With `MFT_ENUM_FLAG_SORTANDFILTER_APPROVED_ONLY` it applies the rules for Store 
 
 **WIC asks its own decoders first.** When the HEIF Image Extensions of Microsoft are installed, they open every HEIC and
 AVIF file, whatever `ArbitrationPriority` or the patterns of other decoders say, and only accept approved decoders for
-what is inside. That is why `lcctl install` puts ours on the list of the user. The extensions decide about colours and
-transparency themselves: they ignore the latter, and take the BT.601 matrix for BT.709 if the file names it together
-with the primaries of BT.709. Without them WIC uses our image decoder, which has neither problem. Removing them for good
-is not possible: Paint, for one, installs them again as soon as it opens such a picture. They also refuse photos without
-colour that have more than 8 bits, unless the decoder offers them as NV12. Ours does that when nobody has given it a
-frame rate. All sources of films do, and the extensions do not.
+what is inside. That is why `lcctl install` puts ours on the list of the user. Without the extensions WIC uses our image
+decoder. Removing them for good is not possible: Paint, for one, installs them again as soon as it opens such a picture.
+
+**The HEIF extensions want every photo in the right format.** They take the first one that a decoder offers, and decide
+about colours and transparency themselves. The latter they ignore. In NV12 they use the matrix of BT.709 whenever the
+primaries are those of BT.709 or sRGB, although most photos have the one of BT.601: a green of (30, 200, 31) becomes
+(18, 174, 26). It does not matter what the decoder says about the colours. In P010 they get them right, but assume
+something when the file does not say everything, and refuse photos without colour. So the first format depends on what
+they tell about the photo. They are recognised by not giving a frame rate, which all sources of films do.
 
 **WinUI does not draw while the screen is off.** Windows opened by a test are empty then, apart from their frame. It
 looks exactly as if the registration had broken something.

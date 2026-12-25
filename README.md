@@ -76,9 +76,8 @@ apps and HEIC pictures, everyone has to run `lcctl install` in `C:\Program Files
 separately for every user.
 
 **HEIC and AVIF pictures** are opened by the *HEIF Image Extensions* of Microsoft if those are installed, with the
-decoders of LibreCodecs instead of paid ones from the Store. They ignore transparency, and show the colours of some
-photos a little wrong, though not those of iPhones. If you mind, uninstall them in *Settings > Apps*: then LibreCodecs
-opens the pictures alone.
+decoders of LibreCodecs instead of paid ones from the Store. They ignore transparency. If you need it, uninstall
+them in *Settings > Apps*: then LibreCodecs opens the pictures alone.
 
 ## The control tool
 

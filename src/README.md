@@ -154,7 +154,7 @@ La [struttura del file HEIF](image/heif_file.cpp) è letta separatamente da ciò
 | Una striscia estranea lungo il bordo | Il ritaglio `clap`, applicato da `View::Cut`: conta la posizione fra le altre istruzioni. |
 | Contrasto ridotto in bianco e nero, anche nei film | `WithGreyChroma` in [ffmpeg.cpp](common/ffmpeg.cpp): swscale tratta sempre i grigi come intervallo completo. |
 | Colori diversi fra la miniatura e la foto | La conversione del profilo in sRGB nel [provider delle miniature](image/thumbnail_provider.cpp), oppure l’anteprima incorporata scelta da `FindPreview`. |
-| Colori diversi fra Foto e la miniatura | L’estensione HEIF di Microsoft, che usa la matrice BT.709 dove il file dice BT.601: vedi [architettura](../docs/architecture.md#photos). |
+| Colori diversi fra Foto e la miniatura | L’estensione HEIF di Microsoft, che in NV12 usa la matrice BT.709 dove il file dice BT.601. `VideoTransform::FormatsFor` le offre per questo P010, ma solo se la foto dichiara tutti i suoi colori. |
 
 In caso di trasparenza persa distinguere [decoder WIC](image/image_decoder.cpp), [provider delle miniature](image/thumbnail_provider.cpp) e gestore effettivamente scelto dal sistema. I test su letture a blocchi, metadati, orientamento e miniature verificano contratti differenti: un’anteprima corretta non esclude un problema in lettura completa. I [casi costruiti a mano](../tests/heif_test.cpp) coprono ciò che i telefoni non scrivono.
 

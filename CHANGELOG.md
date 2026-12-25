@@ -19,6 +19,9 @@ that are broken on purpose.
 
 ### Changed
 
+- HEIC and AVIF pictures in sRGB, such as those from the web or from programs that convert photos, have the right
+  colours in programs that use the HEIF Image Extensions of Microsoft, like Photos and Paint. Greens were too dark and
+  reds too bright there: the extensions use the wrong matrix, unless they get such a picture with 10 bits.
 - Thumbnails of many photos appear much faster, because the small version inside is used if it is good enough. For a
   photo with 200 megapixels it takes 14 ms instead of 580.
 - Thumbnails of photos with more colours than usual, like those of iPhones, have the right ones.

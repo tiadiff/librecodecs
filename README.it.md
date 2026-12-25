@@ -52,9 +52,8 @@ dei file che Windows apre senza riuscire a riprodurli.
 ## Buono a sapersi
 
 **Le foto HEIC e AVIF** vengono aperte dalle *Estensioni per immagini HEIF* di Microsoft, se sono installate, con i
-decoder di LibreCodecs al posto di quelli a pagamento dello Store. Quelle estensioni ignorano la trasparenza e mostrano
-i colori di alcune foto, non quelle degli iPhone, un po' diversi dal vero. Se ti dà fastidio, disinstallale da
-*Impostazioni > App* e le immagini le aprirà LibreCodecs da solo.
+decoder di LibreCodecs al posto di quelli a pagamento dello Store. Quelle estensioni ignorano la trasparenza: se ti
+serve, disinstallale da *Impostazioni > App* e le immagini le aprirà LibreCodecs da solo.
 
 **Gli altri utenti del computer** possono usare subito i decoder nei programmi desktop. Per tutto il resto, come le app
 dello Store e le immagini HEIC, ognuno deve eseguire una volta `lcctl install` nella cartella
