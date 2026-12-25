@@ -511,6 +511,103 @@ TEST(Timeline, KeepsTheSubtitlesOfEveryRecording)
     }
 }
 
+// Where one ends, the next one goes on at once.
+TEST(Timeline, HasNoPauseBetweenRecordings)
+{
+    for (const char* name : {"movie-mpeg2-ac3.ts", "broadcast.ts"})
+    {
+        const std::vector<uint8_t> recording = ReadFile(MediaPath(name));
+        const auto demuxer = Open(Join({MoveClock(recording, 3000 * kClockSecond), recording}), L"film.ts");
+        const std::vector<Unit> units = ReadUnits(*demuxer);
+        for (size_t stream = 0; stream < demuxer->Streams().size(); ++stream)
+        {
+            SCOPED_TRACE(::testing::Message() << name << ", stream " << stream);
+            std::vector<double> times;
+            for (const Unit& unit : units)
+            {
+                if (unit.stream == stream)
+                {
+                    times.push_back(static_cast<double>(unit.decodingTime) / kSecond);
+                }
+            }
+            ASSERT_GT(times.size(), 50u);
+            for (size_t i = 1; i < times.size(); ++i)
+            {
+                EXPECT_NEAR(times[i] - times[i - 1], times[1] - times[0], 0.03) << "after " << times[i - 1];
+            }
+        }
+    }
+}
+
+// The packets of a stream become empty ones, which belong to nobody.
+void Hide(std::span<uint8_t> file, int stream)
+{
+    for (; file.size() >= kPacketSize; file = file.subspan(kPacketSize))
+    {
+        if (((file[1] & 0x1f) << 8 | file[2]) == stream)
+        {
+            file[1] |= 0x1f;
+            file[2] = 0xff;
+        }
+    }
+}
+
+// Whatever comes first after the place where somebody has put two recordings together. In the second one, the sound
+// begins before the last of the first one.
+TEST(Timeline, KeepsTheStreamsTogether)
+{
+    constexpr int kSound = 0x101;
+    const std::vector<uint8_t> first = MoveClock(ReadFile(MediaPath("broadcast.ts")), 100 * kClockSecond);
+    const std::vector<uint8_t> second = MoveClock(first, -kClockSecond * 3 / 2, {kSound});
+    const auto original = Open(second, L"film.ts");
+    const std::vector<Unit> expected = ReadUnits(*original);
+    const auto isFrame = [&](const Unit& unit) { return unit.stream < original->Streams().size(); };
+
+    const auto check = [&](const Unit& cut, bool isSoundLate) {
+        SCOPED_TRACE(::testing::Message()
+                     << "cut at " << cut.place << ", stream " << cut.stream << (isSoundLate ? ", late sound" : ""));
+        std::vector<uint8_t> rest(second.begin() + static_cast<ptrdiff_t>(cut.place), second.end());
+        if (isSoundLate)
+        {
+            Hide(std::span(rest).first(100 * kPacketSize), kSound);
+        }
+        const auto demuxer = Open(Join({first, MoveClock(rest, 80'000 * kClockSecond)}), L"film.ts");
+        std::vector<double> frames; // by how many seconds they are moved
+        std::vector<double> subtitles;
+        for (const Unit& unit : ReadUnits(*demuxer))
+        {
+            const int64_t place = unit.place - static_cast<int64_t>(first.size()) + cut.place;
+            const auto same = std::ranges::find_if(
+                expected, [&](const Unit& each) { return each.stream == unit.stream && each.place == place; });
+            const bool isFirstPicture = unit.stream == 0 && place == cut.place; // which does not know it yet
+            if (place >= cut.place && same != expected.end() && !isFirstPicture)
+            {
+                (isFrame(unit) ? frames : subtitles).push_back(static_cast<double>(unit.time - same->time) / kSecond);
+            }
+        }
+        const auto count = std::ranges::count_if(
+            expected, [&](const Unit& each) { return !isFrame(each) && each.place >= cut.place; });
+        EXPECT_GE(subtitles.size() + 1, static_cast<size_t>(count)); // the beginning of one may be cut off
+        ASSERT_FALSE(frames.empty());
+        std::ranges::sort(frames);
+        const double usual = frames[frames.size() / 2];
+        EXPECT_NEAR(frames.front(), usual, 0.2);
+        EXPECT_NEAR(frames.back(), usual, 0.2);
+        for (const double subtitle : subtitles)
+        {
+            EXPECT_NEAR(subtitle, usual, 2); // one that comes before them only knows what the clock says
+        }
+    };
+    for (const Unit& cut : expected)
+    {
+        if (cut.place < static_cast<int64_t>(second.size()) * 2 / 3) // otherwise too little would be left
+        {
+            check(cut, false);
+            check(cut, true);
+        }
+    }
+}
+
 // What comes through the network can only be read once. Nobody knows then that the clock will start over, and a
 // subtitle that comes before everything else has no time.
 TEST(Timeline, GoesOnWithoutLookingAhead)

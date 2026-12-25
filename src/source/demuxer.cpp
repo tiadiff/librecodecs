@@ -584,9 +584,12 @@ std::optional<int64_t> Demuxer::FindShift(const Continuation& continuation, int6
     }
     // Streams that belong together are never far from each other in a file, and one that has paused comes back where
     // the others are.
-    const int64_t earliest = isFirst ? *now - 5 * kTicksPerSecond : *continuation.lastTime - kTicksPerSecond / 2;
-    const int64_t latest = *now + 10 * kTicksPerSecond;
-    const auto fits = [&](int64_t candidate) { return time + candidate > earliest && time + candidate < latest; };
+    const auto fits = [&](int64_t candidate) {
+        const bool goesOn = !isFirst && candidate == shift;
+        const int64_t earliest = goesOn ? *continuation.lastTime - kTicksPerSecond / 2 : *now - 5 * kTicksPerSecond;
+        const int64_t latest = *now + 10 * kTicksPerSecond;
+        return time + candidate > earliest && time + candidate < latest;
+    };
 
     // Another stream may have been the first to start over, or the clock has used all of its bits.
     for (const int64_t candidate : {shift, m_latestShift, shift + Timeline::kTurn})
@@ -635,7 +638,8 @@ void Demuxer::ContinueTimes(Track& track, AVPacket& packet) noexcept
         const int64_t now = Now().value_or(0);
         const int64_t step = time + continuation.shift - now;
         const bool isPause = continuation.lastTime && step >= 0 && step < Timeline::kLongestPause;
-        continuation.doubt = {time, isPause ? continuation.shift : now + packet.duration - time};
+        const int64_t next = continuation.lastTime.value_or(now) + packet.duration;
+        continuation.doubt = {time, isPause ? continuation.shift : next - time};
         Shift(packet, continuation.doubt->shift);
         return;
     }
