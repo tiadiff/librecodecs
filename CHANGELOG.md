@@ -3,11 +3,29 @@
 The format follows [Keep a Changelog](https://keepachangelog.com), the versions
 [Semantic Versioning](https://semver.org).
 
-## Unreleased
+## [0.8.0] - 2026-12-25
+
+This version is about subtitles. Players now offer those of television and DVDs, of which Windows shows none. It was
+tried with recordings of stations from eight countries, whose teletext was compared with what CCExtractor makes of it.
 
 ### Added
 
+- The subtitles of recordings from television, like `.ts` and `.m2ts` files. Teletext, such as page 777 of Italian
+  stations, has its colours and its place on the screen, and the letters of its country: Latin, Cyrillic or Greek. The
+  pictures of DVB also work in `.mkv` files.
+- Pages of teletext with subtitles that the station does not announce, as many of them do. LibreCodecs finds them.
+- The subtitles of DVDs, like `.vob` files, wherever the first one comes. Which colours they have is not in the file, but
+  the outline of the letters can be recognised, and is dark.
+- Players show the name of the language of subtitles instead of its code, the page of teletext, and which ones are for
+  the deaf. If the file does not tell how several of them are different, they have numbers.
 - Thumbnails of `.ivf` files. Windows knows that they are films, but does not show anything of them.
+
+### Fixed
+
+- The subtitles of Blu-ray Discs had wrong colours, such as light blue instead of yellow, because Windows mixes them up.
+  Some also stayed on the screen when others followed them quickly.
+- Where a recording ends and another one begins in the same file, the film stopped for up to a second, and in a few cases
+  the sound did not fit to the pictures any more.
 
 ## [0.7.0] - 2026-12-25
 
@@ -203,6 +221,8 @@ The first version.
 - A package that offers the decoders to Store apps.
 - `lcctl` to install and remove all of this, and to find out who decodes what.
 
+[0.8.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.8.0
+[0.7.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.7.0
 [0.6.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.6.0
 [0.5.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.5.0
 [0.4.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.4.0

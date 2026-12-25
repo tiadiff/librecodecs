@@ -7,8 +7,9 @@ LibreCodecs insegna a Windows 10 e 11 ad aprire HEVC e HEIC, AV1, MPEG-2, ProRes
 è un lettore: aggiunge i decoder nei punti in cui i programmi per Windows li cercano. Così il lettore
 multimediale di Windows 11, Foto, Esplora file e gli altri programmi che si affidano a Windows funzionano e basta.
 
-Nei file che apre LibreCodecs il lettore offre anche i sottotitoli incorporati: SRT, WebVTT, ASS, il testo degli `.mp4`
-e le immagini di Blu-ray e DVD.
+Il lettore offre anche i sottotitoli che Windows non vede: quelli delle registrazioni TV (televideo, come la pagina 777
+di Rai e Mediaset, e immagini DVB), di Blu-ray e DVD, il testo degli `.mp4` e il WebVTT; nei file che apre LibreCodecs
+anche SRT e ASS.
 
 L'elenco dei formati, i dettagli e le prestazioni misurate sono nel [README in inglese](README.md). LibreCodecs è
 stato provato anche con 1682 filmati e suoni della raccolta con cui si collauda FFmpeg: la *media session* di Windows,
@@ -51,6 +52,10 @@ dei file che Windows apre senza riuscire a riprodurli.
 
 ## Buono a sapersi
 
+**I sottotitoli** restano spenti finché qualcuno non li sceglie. Nel lettore multimediale di Windows 11 il pulsante
+*Lingue e sottotitoli* è sotto il filmato. Quelli del televideo hanno il nome della lingua e la pagina, per esempio
+*Italiano (777)*; *CC* indica quelli per non udenti.
+
 **Le foto HEIC e AVIF** vengono aperte dalle *Estensioni per immagini HEIF* di Microsoft, se sono installate, con i
 decoder di LibreCodecs al posto di quelli a pagamento dello Store. Quelle estensioni ignorano la trasparenza: se ti
 serve, disinstallale da *Impostazioni > App* e le immagini le aprirà LibreCodecs da solo.
@@ -63,8 +68,9 @@ dello Store e le immagini HEIC, ognuno deve eseguire una volta `lcctl install` n
 
 - I video in arrivo dal web restano a Windows, anche quando non riesce a riprodurli. Succede con l'H.264 a 10 bit o
   4:2:2, l'AAC con più di sei canali e l'MPEG-2 4:2:2 se è installata l'estensione MPEG-2 di Microsoft.
-- Il televideo e i sottotitoli delle trasmissioni non vengono mostrati, quelli dei DVD solo se il file ne indica i
-  colori. Prima della versione 2004 di Windows 10 i file aperti da LibreCodecs non hanno sottotitoli.
+- Il televideo in arabo e in ebraico non viene mostrato. I sottotitoli dei DVD hanno un numero al posto del nome e
+  colori ricostruiti, perché entrambi stanno in un altro file. Prima della versione 2004 di Windows 10 i file aperti da
+  LibreCodecs non hanno sottotitoli.
 - Dolby Vision viene mostrato come HDR10 o HLG: le indicazioni per adattare ogni scena a uno schermo meno luminoso non
   vengono usate. Se è installata l'estensione HEVC dello Store, viene interpellata per prima, e senza quella per Dolby
   Vision i filmati in profilo 5 appaiono viola e verdi.

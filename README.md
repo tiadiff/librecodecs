@@ -18,7 +18,7 @@ the media player of Windows 11, Photos, Explorer and other programs that rely on
 | **Video production** | H.264, HEVC and MPEG-2 with 4:2:2 as cameras record them, ProRes, DNxHD and DNxHR, CineForm, DV and DVCPRO, FFV1, HuffYUV, Ut Video, MagicYUV, Lagarith, JPEG 2000, Hap, … |
 | **Pictures** | HEIC, HEIF, AVIF, with thumbnails in Explorer |
 | **Audio** | Dolby Digital, Dolby Digital Plus, TrueHD, DTS and DTS-HD, Opus and AAC with more channels than Windows supports, PCM in `.mkv` files, Vorbis, Monkey's Audio, WavPack, TTA, TAK, Musepack, DSD, … |
-| **Subtitles** | SRT, WebVTT, ASS, the text in `.mp4` files and the pictures of Blu-ray Discs and DVDs, in the files LibreCodecs opens |
+| **Subtitles** | In recordings from television: teletext and the pictures of DVB. Those of Blu-ray Discs and DVDs, the text in `.mp4` files and WebVTT. SRT and ASS in the files LibreCodecs opens |
 | **Files** | What Windows opens itself, like `.mp4`, `.mkv`, `.mpg` and `.m2ts`, and also `.flv` `.f4v` `.ogv` `.mxf` `.rm` `.rmvb` `.evo` `.trp` `.m2v` `.hevc` `.ivf` `.ogg` `.opus` `.ape` `.wv` `.dts` `.thd` … |
 
 - **Fast.** HEVC, AV1, VP9, MPEG-2, VC-1 and H.264 are decoded by the graphics card if it can, by the processor
@@ -71,6 +71,10 @@ Store apps such as the media player of Windows 11, and files that Windows opens 
 
 ### Good to know
 
+**Subtitles** are off until somebody chooses them. The media player of Windows 11 has a button for languages and
+subtitles below the film. Those of teletext are called by their language and their page, like *Italian (777)*, and *CC*
+stands for those that are made for the deaf.
+
 **Other users of the computer** can use the decoders in desktop programs at once. For everything else, such as Store
 apps and HEIC pictures, everyone has to run `lcctl install` in `C:\Program Files\LibreCodecs` once: Windows keeps that
 separately for every user.
@@ -105,8 +109,9 @@ Stream 0: video, HEVC (H.265), 3840x2160
 
 - Videos that come from the web are left to Windows, even if it fails with them. That concerns H.264 with 10 bits or
   4:2:2, AAC with more than six channels, and MPEG-2 with 4:2:2 if Microsoft's extension for MPEG-2 is installed.
-- Teletext and the subtitles of broadcasts are not shown, and those of DVDs only if the file says which colours they have.
-  In files LibreCodecs opens, there are none at all before version 2004 of Windows 10.
+- Teletext in Arabic and Hebrew is not shown. The subtitles of DVDs have numbers instead of names, and their colours are
+  a guess, because both are in another file. In files LibreCodecs opens, there are no subtitles at all before version
+  2004 of Windows 10.
 - Dolby Vision is shown as HDR10 or HLG. What it says about adapting every scene to a darker screen is not used. If the
   HEVC extension from the Store is installed, that one is asked first, and films in profile 5 look purple and green
   without the one for Dolby Vision.

@@ -11,6 +11,7 @@ that belong to others, next to other code, on files from anywhere.
 | `src/codecs` | The table of formats, and decoding with FFmpeg: packets in, frames out |
 | `src/transforms` | The decoders as Media Foundation transforms (MFTs), and the delivery of frames in memory or as textures |
 | `src/source` | The media source, for files Windows cannot open, or opens and cannot play |
+| `src/subtitles` | [Subtitles](#subtitles) in the forms that Windows can show, and their way to the player |
 | `src/image` | [Photos](#photos) in HEIC and AVIF for the Windows Imaging Component (WIC), thumbnails for Explorer |
 | `src/setup` | Which formats are missing on this computer, and the registry |
 | `src/dll` | The entry points of the library |
@@ -55,15 +56,17 @@ Windows opens MP4, QuickTime, Matroska and AVI files, broadcasts and DVDs, AAC a
 knows better what its players expect. But the media engine plays nothing at all of a file when one of its streams cannot
 be decoded. That happens to more files than one would think: H.264 with 10 bits from anime, or with 4:2:2 from cameras,
 AAC with eight channels, MP2 from television in MP4 files, ProRes, FFV1 or WavPack in Matroska files, FLAC in AVI files,
-the PCM, the TrueHD and the VC-1 of Blu-ray Discs. It plays others without telling anybody that they have subtitles, and
-loses the pictures of recordings whose [clock starts over](#times-that-start-over).
+the PCM, the TrueHD and the VC-1 of Blu-ray Discs. It plays others, above all recordings from television and DVDs,
+without telling anybody that they have [subtitles](#subtitles), and loses the pictures of recordings whose
+[clock starts over](#times-that-start-over).
 
 So a second handler is registered for these types, `RescueHandler`. [`rescue.cpp`](../src/source/rescue.cpp) reads the
 headers with FFmpeg and knows what Windows fails with. Broadcasts have no headers in front, so there it reads until
 every stream has shown one. If there is nothing Windows fails with, the handler refuses the file, and Windows goes on
 with its own. That takes less than a millisecond for sound and Matroska, and three for a broadcast with 14 Mbit/s. An
-MP4 film of two hours has long tables, for which it takes 70, about as long as Windows itself. Streams from the network
-are refused without looking at them.
+MP4 film of two hours has long tables, for which it takes 70, about as long as Windows itself. Looking for subtitles
+that nobody has announced takes 30 for a broadcast and 60 for a DVD. Streams from the network are refused without
+looking at them.
 
 The list in `rescue.cpp` is deliberately one of failures, not of successes: whatever is not on it stays with Windows. The
 only exception are broadcasts, for which there is a list of what Windows sees. A broadcast announces each of its streams
@@ -83,22 +86,58 @@ stereoscopic films and Dolby Vision stay where they are.
 
 ### Subtitles
 
-`Demuxer` reads subtitles together with the sound and the pictures. `SubtitleConverter` brings them to one of the four
-forms Windows has a decoder for: SRT, ASS, the pictures of Blu-ray Discs and those of DVDs. Text from MP4 files and web
-pages becomes SRT, with its bold and italic parts. `SubtitleFeed` hands them to the player.
+`Demuxer` reads subtitles together with the sound and the pictures, and a `SubtitleConverter` brings them to one of the
+four forms Windows has a decoder for: SRT, ASS, the pictures of Blu-ray Discs (PGS) and those of DVDs (VobSub).
 
-How it does that is not documented. Players ask the media source of a file for a service with the identifier
-`{9BAB4243-E655-4C99-8B02-5CF3656126C0}`, and only the sources of Windows have it. But there is one that everybody can
-use: `Windows.Media.Core.MediaStreamSource`, the class for apps that read files themselves. It accepts subtitles since
-version 2004 of Windows 10, and with the documented `MF_MEDIASOURCE_SERVICE` it reveals the media source inside, which
-has that service. So our source keeps such an object at its side and lets it answer the players. It has all the
-subtitles of the file, and a sound for which there never is any data: without another stream, players could not switch
-subtitles on and off. The player starts reading a track when somebody chooses it. Until then, what comes by is kept for a
-minute, because somebody may want to know what was just said.
+| In the file | For Windows | |
+|---|---|---|
+| SRT, WebVTT, text in MP4 files | SRT | with the bold and italic parts |
+| ASS | ASS | as it is |
+| Teletext | ASS | with its colours and its place on the screen |
+| Pictures of Blu-ray Discs | PGS | with [other colours](#what-we-had-to-find-out-about-windows) |
+| Pictures of DVB | PGS | because they have more than four colours |
+| Pictures of DVDs | VobSub, or PGS | the latter if the file does not tell the colours |
+
+**Teletext** has pages of 25 rows with 40 characters. One of them is for subtitles, and in front of the film only what is
+in boxes is seen. [`TeletextPage`](../src/subtitles/teletext.cpp) reads a page as the standards describe it (EN 300 706
+and EN 300 472). A character has seven bits, so the same one is an `à` in Italy, a `ż` in Poland and a `ш` in Russia. A
+packet of the page says which alphabet it is, or one for a hundred pages, and otherwise the language of the stream. While
+somebody writes subtitles for a live programme, a page is sent again with every word. `TeletextConverter` puts the lines
+to the left, to the right or into the middle, depending on what they have in common.
+
+A station should announce its pages with subtitles. Many only announce the first page of all, among them Rai 3 and those
+of the Netherlands, Poland and Norway that we have tried. So
+[`SearchTeletext()`](../src/subtitles/subtitle_search.cpp) looks at twelve pieces of the file for pages that say that
+they have subtitles, whose text changes, and has no more than four lines. Others just say that there are none.
+
+**Pictures** of broadcasts and DVDs are decoded by FFmpeg. Everything that is seen at the same time becomes one picture.
+On a DVD, the colours and the languages are in an `.ifo` file, which a program from the Store could not even read. But
+the pictures tell which colour is which: the outline of the letters touches what is transparent, and their inside does
+not. So the former becomes black and the latter white. The places of these pictures refer to a screen of 720x576 or
+720x480 points, also when the film has a quarter of them.
+
+FFmpeg only knows the streams of a DVD that it has come across, and in some films nobody speaks for minutes. So
+`SearchDvdSubtitles()` looks for them in 32 pieces of the file, and FFmpeg reads a little at each place where one begins,
+before it starts with the film.
+
+**The end** of a subtitle has to be known before it is seen, [says Windows](#what-we-had-to-find-out-about-windows). But
+teletext, DVB and Blu-ray Discs only say what is seen from now on, until something else comes. So `Demuxer::Read()` keeps
+the subtitles that somebody is watching until it has found their end, and those that are there for a long time come in
+parts of five seconds. The player should not notice that, also when the file is on a slow disk. So the source reads ahead
+whenever it has nothing else to do.
+
+`SubtitleFeed` hands all of this to the player. How it does that is not documented. Players ask the media source of a
+file for a service with the identifier `{9BAB4243-E655-4C99-8B02-5CF3656126C0}`, and only the sources of Windows have
+it. But there is one that everybody can use: `Windows.Media.Core.MediaStreamSource`, the class for apps that read files
+themselves. It accepts subtitles since version 2004 of Windows 10, and with the documented `MF_MEDIASOURCE_SERVICE` it
+reveals the media source inside, which has that service. So our source keeps such an object at its side and lets it
+answer the players. It has all the subtitles of the file, and a sound for which there never is any data: without another
+stream, players could not switch subtitles on and off. The player starts reading a track when somebody chooses it. Until
+then, what comes by is kept for a minute, because somebody may want to know what was just said.
 
 After a jump, the subtitle that should be on the screen began before the new place. The index of a Matroska file knows
 where it is, so `Demuxer::Seek()` fetches it. In MP4 files every track has an index of its own, and FFmpeg goes to the
-right place in each.
+right place in each. Teletext is there again as soon as the station repeats the page.
 
 ### Dolby Vision
 
@@ -162,8 +201,9 @@ which FFmpeg calculates from the first and the last time in the file. A jump lea
 place in it. FFmpeg would search for a number that is there several times, or not at all. Holes of more than five minutes
 are left out: two recordings from one week should not look like one that lasts for days.
 
-While the file is read, `Demuxer::ContinueTimes()` goes on where the part before has ended. All streams have to be moved
-by the same amount, or the sound would not fit any more, although they do not start over at the same place in the file.
+While the file is read, `Demuxer::ContinueTimes()` goes on where the part before has ended. The first stream that starts
+over continues without a pause, and all others have to be moved by the same amount, or the sound would not fit any more,
+although they do not start over at the same place in the file. Subtitles come so rarely that they only follow the others.
 And a single time that does not fit is just damaged: only the second one in a row counts.
 
 Some receivers begin a recording with a few packets that they still had from something else. With these, Windows
@@ -315,6 +355,22 @@ picture, even if the one before was right. `MediaPlayer`, the class for apps, re
 to show the film yet, because only the sound is of interest or the window comes later, it prepares its output at that
 moment, and waits forever if it does not come. So ours do the same. They add `MF_MT_GEOMETRIC_APERTURE` to the type,
 because the pipeline only passes it on when it is a different one.
+
+**Subtitles need an end.** Pictures of Blu-ray Discs may have a duration of zero, and then stay until the next one comes.
+But that only works if it comes at the last moment. When a source delivers several of them in advance, as sources do, the
+older ones are never removed. Text with a duration of zero is never seen at all.
+
+**Windows mixes up the colours of these pictures.** A colour is its luma, the difference to red and the one to blue.
+Windows takes the last two for each other, and yellow becomes light blue. It also uses the matrix of SD television for
+all of them, although Blu-ray Discs have the one for HD. That is the same in Matroska files, which Windows opens itself.
+Ours get colours that are right after these mistakes.
+
+**One picture can end all subtitles.** If it is as large as the screen it belongs to, Windows refuses it, and shows nothing
+that comes after it. So `PictureConverter` leaves out the last row then.
+
+**Windows knows half of ASS.** It understands `\an`, `\pos`, `\c`, `\N` and the margins, but shows `\{` and `\h` as they
+are. It ignores outlines and shadows, and only draws the box of `BorderStyle=3`. And as soon as somebody has chosen a
+style for captions in the settings, that one replaces all colours.
 
 **The source reader waits for itself.** When a source has just ended and the program jumps back, `IMFSourceReader` now
 and then waits for an event that has already been. This also happens with an MP4 file and nothing but components of

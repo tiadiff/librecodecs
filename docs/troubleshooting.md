@@ -31,9 +31,16 @@ computer has to run `lcctl install` once, in `C:\Program Files\LibreCodecs`.
 
 **`.flac` files end too soon, or have gaps.** That was a defect of version 0.1.0. Install the current one.
 
-**The player shows no subtitles.** They are off until somebody chooses them in the player. If it offers none, the file
-may have a kind that is not supported, such as teletext, or none at all: in many films they are part of the pictures or
-in a separate file. Not every program can show the ones inside of a file. The media player of Windows 11 can.
+**The player shows no subtitles.** They are off until somebody chooses them in the player. If it offers none, there may
+be none in the file: in many films they are part of the pictures or in a separate file. In recordings from television
+they are only there if the receiver has kept them, and many leave teletext out unless they are told otherwise. Not every
+program can show the ones inside of a file. The media player of Windows 11 can.
+
+**Teletext does not have its colours.** Whoever has chosen a style in *Settings > Accessibility > Captions* sees all text
+in that one, also if it is the one called *Default*. Colours, which tell who is speaking, are only shown as long as
+nobody has done that. To go back, delete the key
+`HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\ClosedCaptioning` with the registry editor, and restart the
+player. Subtitles that are pictures always look as they were made.
 
 **A film looks purple and green.** It is probably one in Dolby Vision profile 5. LibreCodecs shows these in the right
 colours since version 0.4.0. If the *HEVC Video Extensions* from the Store are installed, those decode the film. Then it
