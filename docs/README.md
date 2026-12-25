@@ -13,7 +13,7 @@ Guida tecnica italiana al progetto C++20. LibreCodecs integra lettori e decodifi
 flowchart LR
 I["Flusso di byte"] --> S["Sorgente MF"] --> P["PacketReader"] --> D["Decoder FFmpeg"]
 D --> F["FrameWriter"] --> A["Applicazione"]
-H["HEIC e AVIF"] --> W["WIC e miniature"] --> A
+H["Immagini fisse"] --> W["WIC e miniature"] --> A
 ```
 
 <a id="sezione-01"></a>
@@ -45,7 +45,7 @@ La sorgente descrive i flussi e consegna campioni compressi. La trasformazione n
 | [subtitles](../src/subtitles) | Sottotitoli: lettura del televideo, conversione di testi e immagini nelle forme che Windows sa mostrare, ricerca di quelli che il file non annuncia e consegna al lettore. |
 | [codecs](../src/codecs) | Tabella dei formati, lettura dei pacchetti, istante in cui mostrare ogni immagine, metadati e conversioni relative al colore. Uscita del decodificatore separata dal contratto MFT. |
 | [transforms](../src/transforms) | Adattatori MFT audio/video e consegna del risultato al chiamante; negoziazione e disponibilità di ingresso e uscita. |
-| [image](../src/image) | Struttura dei file HEIC e AVIF, immagini tramite WIC e provider delle miniature per Explorer. Una miniatura può venire dall’anteprima contenuta nella foto: non dimostra che sia disponibile la decodifica completa. |
+| [image](../src/image) | Tabella dei formati di immagine e un lettore per ciascuna famiglia: HEIC e AVIF, JPEG XL, Photoshop, e quelli che decodifica FFmpeg, dall’OpenEXR al Targa. Immagini tramite WIC e provider delle miniature per Explorer. Una miniatura può venire dall’anteprima contenuta nella foto: non dimostra che sia disponibile la decodifica completa. |
 | [dll](../src/dll) | Punti di ingresso COM ed esportazioni. |
 | [setup](../src/setup) | Supporto rilevato sulla macchina, contenitori, registrazione dei componenti, permessi ed elenchi dei componenti approvati dall’utente. |
 | [lcctl](../tools/lcctl) | Programma di controllo: installazione, stato dei formati e prova di un file. |
@@ -66,7 +66,7 @@ Per un flusso H.264 a 10 bit distinguere il contenitore aperto da Windows dalla 
 
 ## Un’unica mappa dei formati
 
-La tabella dei codec associa i formati ai loro identificatori. Registrazione, trasformazioni e diagnostica devono essere coerenti con quella mappa. Un identificatore privato usato dalla sorgente del progetto non è necessariamente prodotto da un demultiplexer di sistema. L’overlay vcpkg seleziona esplicitamente i componenti FFmpeg necessari: non è la configurazione completa della distribuzione FFmpeg.
+La tabella dei codec associa i formati ai loro identificatori. Registrazione, trasformazioni e diagnostica devono essere coerenti con quella mappa. Un identificatore privato usato dalla sorgente del progetto non è necessariamente prodotto da un demultiplexer di sistema. L’overlay vcpkg seleziona esplicitamente i componenti FFmpeg necessari: non è la configurazione completa della distribuzione FFmpeg. La [ricetta](../ports/ffmpeg-decoders/portfile.cmake) prende il ramo 9.1 in un punto preciso e vi applica le [correzioni successive](../ports/ffmpeg-decoders/later-corrections.patch) degli sviluppatori, quasi tutte per file danneggiati, più una [modifica propria](../ports/ffmpeg-decoders/exr.patch) per l’OpenEXR. Le immagini ferme hanno una [tabella separata](../src/image/picture_formats.cpp), da cui derivano riconoscimento, registrazione WIC e voci di Explorer.
 
 <details>
 <summary>Componenti selezionati dalla configurazione FFmpeg</summary>
@@ -76,6 +76,7 @@ La tabella dei codec associa i formati ai loro identificatori. Registrazione, tr
 | `LC_VIDEO_DECODERS` | 78 | `hevc`, `av1`, `libdav1d`, `vvc`, `vp9`, `vp8`, `vp7`, `mpeg1video`, `mpeg2video`, `mpeg4`, `msmpeg4v1`, `msmpeg4v2`, `msmpeg4v3`, `h261`, `h263`, `h263i`, `h263p`, `h264`, `flv`, `mjpeg`, `mjpegb`, `amv`, `sp5x`, `cavs`, `vc1`, `prores`, `dnxhd`, `cfhd`, `ffv1`, `huffyuv`, `ffvhuff`, `utvideo`, `magicyuv`, `lagarith`, `hq_hqa`, `hqx`, `v210`, `r210`, `r10k`, `jpeg2000`, `png`, `dvvideo`, `hap`, `aic`, `speedhq`, `apv`, `rawvideo`, `theora`, `vp3`, `vp4`, `vp5`, `vp6`, `vp6a`, `vp6f`, `flashsv`, `flashsv2`, `svq1`, `svq3`, `qtrle`, `rpza`, `smc`, `cinepak`, `indeo2`, `indeo3`, `indeo4`, `indeo5`, `msrle`, `msvideo1`, `tscc`, `tscc2`, `zmbv`, `cscd`, `fraps`, `rv10`, `rv20`, `rv30`, `rv40`, `rv60` |
 | `LC_AUDIO_DECODERS` | 78 | `ac3`, `eac3`, `dca`, `truehd`, `mlp`, `aac`, `aac_latm`, `mp1float`, `mp2float`, `mp3float`, `opus`, `vorbis`, `flac`, `alac`, `ape`, `wavpack`, `tta`, `tak`, `mpc7`, `mpc8`, `shorten`, `als`, `dsd_lsbf`, `dsd_msbf`, `dsd_lsbf_planar`, `dsd_msbf_planar`, `dst`, `cook`, `sipr`, `ra_144`, `ra_288`, `ralf`, `qdm2`, `qdmc`, `atrac1`, `atrac3`, `atrac3al`, `atrac3p`, `atrac3pal`, `amrnb`, `amrwb`, `speex`, `nellymoser`, `gsm`, `gsm_ms`, `g723_1`, `g729`, `ilbc`, `qcelp`, `truespeech`, `pcm_alaw`, `pcm_mulaw`, `pcm_bluray`, `pcm_dvd`, `pcm_u8`, `pcm_s8`, `pcm_s16le`, `pcm_s16be`, `pcm_s16le_planar`, `pcm_s16be_planar`, `pcm_s24le`, `pcm_s24be`, `pcm_s24le_planar`, `pcm_s32le`, `pcm_s32be`, `pcm_s32le_planar`, `pcm_f32le`, `pcm_f32be`, `pcm_f64le`, `pcm_f64be`, `adpcm_ima_wav`, `adpcm_ima_qt`, `adpcm_ima_amv`, `adpcm_ms`, `adpcm_swf`, `adpcm_yamaha`, `adpcm_g722`, `adpcm_g726` |
 | `LC_SUBTITLE_DECODERS` | 2 | `dvbsub`, `dvdsub` |
+| `LC_PICTURE_DECODERS` | 9 | `targa`, `qoi`, `pcx`, `ppm`, `sgi`, `sunrast`, `dpx`, `exr`, `hdr` |
 | `LC_HWACCELS` | 12 | `hevc_d3d11va2`, `av1_d3d11va2`, `vp9_d3d11va2`, `mpeg2_d3d11va2`, `h264_d3d11va2`, `vc1_d3d11va2`, `hevc_d3d11va`, `av1_d3d11va`, `vp9_d3d11va`, `mpeg2_d3d11va`, `h264_d3d11va`, `vc1_d3d11va` |
 | `LC_DEMUXERS` | 56 | `matroska`, `mov`, `avi`, `flv`, `ogg`, `mpegts`, `mpegps`, `mxf`, `gxf`, `rm`, `nut`, `nsv`, `wtv`, `dv`, `ivf`, `obu`, `av1`, `hevc`, `h264`, `vvc`, `h261`, `h263`, `m4v`, `mpegvideo`, `mjpeg`, `cavsvideo`, `yuv4mpegpipe`, `aac`, `loas`, `ac3`, `eac3`, `dts`, `dtshd`, `truehd`, `mlp`, `mp3`, `flac`, `ape`, `wv`, `tta`, `tak`, `mpc`, `mpc8`, `shorten`, `aiff`, `au`, `caf`, `wav`, `w64`, `voc`, `amr`, `dsf`, `iff`, `oma`, `qcp`, `gsm` |
 | `LC_PARSERS` | 38 | `aac`, `aac_latm`, `ac3`, `amr`, `av1`, `cavsvideo`, `cook`, `dca`, `dnxhd`, `dvaudio`, `dvbsub`, `dvdsub`, `ffv1`, `flac`, `g723_1`, `g729`, `gsm`, `h261`, `h263`, `h264`, `hevc`, `jpeg2000`, `mjpeg`, `mlp`, `mpeg4video`, `mpegaudio`, `mpegvideo`, `opus`, `prores`, `rv34`, `sipr`, `tak`, `vc1`, `vorbis`, `vp3`, `vp8`, `vp9`, `vvc` |
@@ -113,7 +114,7 @@ L’installazione e la disinstallazione modificano la registrazione Windows. La 
 
 ## Limiti e pubblicazione
 
-La documentazione di progetto segnala i video dal web, che restano a Windows anche quando non li riproduce, i sottotitoli che non vengono offerti (televideo e trasmissioni, DVD senza tavola dei colori, Windows 10 prima della versione 2004) e Dolby Vision, che viene reso come HDR10 o HLG senza l’adattamento dinamico allo schermo. I contenuti protetti non sono supportati. I moduli vengono caricati da altre applicazioni: non includere componenti superflui e valutare ogni nuovo formato con materiale di prova autorizzato.
+La documentazione di progetto segnala i video dal web, che restano a Windows anche quando non li riproduce, i sottotitoli che non vengono offerti (televideo e trasmissioni, DVD senza tavola dei colori, Windows 10 prima della versione 2004) e Dolby Vision, che viene reso come HDR10 o HLG senza l’adattamento dinamico allo schermo. Le immagini, comprese quelle ad alta gamma dinamica e quelle che memorizzano la luce, escono con 8 bit per colore. I contenuti protetti non sono supportati. I moduli vengono caricati da altre applicazioni: non includere componenti superflui e valutare ogni nuovo formato con materiale di prova autorizzato.
 
 Le versioni pubblicate sono compilate da GitHub Actions a partire dal tag, senza riutilizzare dipendenze già compilate; accanto al pacchetto si trovano i sorgenti di FFmpeg impiegati. I file non sono ancora firmati, quindi Windows avvisa prima di avviarli; `gh attestation verify` permette di controllarne la provenienza. La [politica di firma](code-signing.md) dice che cosa contiene una versione, dove viene compilata e chi la approva.
 

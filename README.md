@@ -16,7 +16,7 @@ the media player of Windows 11, Photos, Explorer and other programs that rely on
 |---|---|
 | **Video** | HEVC (H.265) and AV1, also with HDR10, HLG and Dolby Vision, VVC (H.266), H.264 with 10 bits, VP8, VP9, MPEG-1, MPEG-2, VC-1, Theora, VP3 to VP7, Flash, RealVideo, Cinepak, Indeo, … |
 | **Video production** | H.264, HEVC and MPEG-2 with 4:2:2 as cameras record them, ProRes, DNxHD and DNxHR, CineForm, DV and DVCPRO, FFV1, HuffYUV, Ut Video, MagicYUV, Lagarith, JPEG 2000, Hap, … |
-| **Pictures** | HEIC, HEIF, AVIF, with thumbnails in Explorer |
+| **Pictures** | HEIC, HEIF, AVIF, JPEG XL, JPEG 2000, Photoshop (`.psd`, `.psb`), OpenEXR, Radiance HDR, Targa, QOI, PCX, Netpbm, DPX, SGI and Sun raster, with thumbnails in Explorer |
 | **Audio** | Dolby Digital, Dolby Digital Plus, TrueHD, DTS and DTS-HD, Opus and AAC with more channels than Windows supports, PCM in `.mkv` files, Vorbis, Monkey's Audio, WavPack, TTA, TAK, Musepack, DSD, … |
 | **Subtitles** | In recordings from television: teletext and the pictures of DVB. Those of Blu-ray Discs and DVDs, the text in `.mp4` files and WebVTT. SRT and ASS in the files LibreCodecs opens |
 | **Files** | What Windows opens itself, like `.mp4`, `.mkv`, `.mpg` and `.m2ts`, and also `.flv` `.f4v` `.ogv` `.mxf` `.rm` `.rmvb` `.evo` `.trp` `.m2v` `.hevc` `.ivf` `.ogg` `.opus` `.ape` `.wv` `.dts` `.thd` … |
@@ -26,16 +26,16 @@ the media player of Windows 11, Photos, Explorer and other programs that rely on
 - **Considerate.** What Windows does well stays with Windows. LibreCodecs adds what is missing, and only takes a file
   over if Windows would fail with it or not see its subtitles. Where a format depends on an extension from the Store,
   LibreCodecs steps in when that is gone. Removing LibreCodecs leaves nothing behind.
-- **Self-contained.** One library with [FFmpeg](https://ffmpeg.org) and
-  [dav1d](https://code.videolan.org/videolan/dav1d) inside, reduced to decoding. It only runs while a program uses it
-  and has no code for the network.
+- **Self-contained.** One library with [FFmpeg](https://ffmpeg.org),
+  [dav1d](https://code.videolan.org/videolan/dav1d) and [libjxl](https://github.com/libjxl/libjxl) inside, reduced to
+  decoding. It only runs while a program uses it and has no code for the network.
 - **Tested.** The test suite plays files in the important formats, also with the media engine that the media player of
   Windows 11 uses. It compares the pictures bit by bit with an independent decoder, the sound with the tones that went
   in, and tries hundreds of damaged files. LibreCodecs has also been tried with 1682 films and sounds from the
   collection FFmpeg is tested with: the media session of Windows plays 269 of them alone, and 1475 with LibreCodecs. Of
   322 recordings of broadcasts, camcorders and DVDs that people have sent to FFmpeg, it plays 148 alone and 304 with
   LibreCodecs. Of 466 HEIC and AVIF pictures from phones, cameras and the collections for testing such programs, only
-  the seven that are broken on purpose stay closed.
+  the seven that are broken on purpose stay closed. Of 703 pictures in the other formats from such collections, 678 open.
 
 ## Installation
 
@@ -83,6 +83,10 @@ separately for every user.
 decoders of LibreCodecs instead of paid ones from the Store. They ignore transparency. If you need it, uninstall
 them in *Settings > Apps*: then LibreCodecs opens the pictures alone.
 
+**JPEG XL pictures** open in Photos. The app does not take the other new kinds, like `.psd`, `.exr` or `.tga`. If no
+program is responsible for one of them, a double click opens it in *Windows Photo Viewer*, which has been in Windows all
+the time. Other programs that use the imaging component of Windows can open them, too.
+
 ## The control tool
 
 `lcctl.exe` comes with the download, and is in `C:\Program Files\LibreCodecs` after the installation:
@@ -115,6 +119,9 @@ Stream 0: video, HEVC (H.265), 3840x2160
 - Dolby Vision is shown as HDR10 or HLG. What it says about adapting every scene to a darker screen is not used. If the
   HEVC extension from the Store is installed, that one is asked first, and films in profile 5 look purple and green
   without the one for Dolby Vision.
+- Pictures have 8 bits per colour in the end. OpenEXR, Radiance HDR and pictures with high dynamic range are adapted to
+  an ordinary screen. OpenEXR files with several values per pixel and depth, or with colours in a lower resolution, do
+  not open. Neither do Photoshop files in the mode *Multichannel*.
 - Protected content, like films from a Blu-ray Disc or a streaming service, cannot be decoded.
 - LibreCodecs reads. It cannot save or convert to any of these formats.
 
@@ -138,7 +145,7 @@ flowchart LR
     A -- Media Foundation --> S & T
     B -- Windows Imaging Component --> I
     C -- shell extension --> N
-    S & T & I & N --> F[FFmpeg, dav1d] --> G[GPU or CPU]
+    S & T & I & N --> F[FFmpeg, dav1d, libjxl] --> G[GPU or CPU]
 ```
 
 [Architecture](docs/architecture.md) explains the parts, and what we had to find out about Windows.

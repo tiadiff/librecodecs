@@ -12,7 +12,7 @@ that belong to others, next to other code, on files from anywhere.
 | `src/transforms` | The decoders as Media Foundation transforms (MFTs), and the delivery of frames in memory or as textures |
 | `src/source` | The media source, for files Windows cannot open, or opens and cannot play |
 | `src/subtitles` | [Subtitles](#subtitles) in the forms that Windows can show, and their way to the player |
-| `src/image` | [Photos](#photos) in HEIC and AVIF for the Windows Imaging Component (WIC), thumbnails for Explorer |
+| `src/image` | [Photos](#photos) and [other pictures](#other-pictures) for the Windows Imaging Component (WIC), thumbnails for Explorer |
 | `src/setup` | Which formats are missing on this computer, and the registry |
 | `src/dll` | The entry points of the library |
 | `src/common` | FFmpeg glue, reading from the streams of Windows, tracing |
@@ -260,6 +260,44 @@ takes the colours of a thumbnail for sRGB, so they are converted if the photo ha
 Pictures without colour need care, also in films. `swscale` takes them for full range whatever they say, and black would
 become grey. `WithGreyChroma()` gives them the colour grey, and then they are treated like all others.
 
+### Other pictures
+
+[A table](../src/image/picture_formats.cpp) says how the files of every format are called, how they begin, and which
+`PictureReader` opens them. The entries for WIC and for Explorer are made from it, and thumbnails use it to tell pictures
+from films. Targa files do not begin with anything special, so they are recognised by numbers that make sense.
+
+[`CodecPictureReader`](../src/image/codec_picture_reader.cpp) is for formats whose file is what a decoder of FFmpeg takes.
+Explorer often only wants to know how large a picture is. Most decoders can tell without decoding it, from the first 256
+KiB of the file. That matters for renderings with hundreds of megabytes. JPEG 2000 holds a picture in several sizes, and
+for a thumbnail a small one is enough.
+
+**OpenEXR and Radiance HDR** store light instead of colours, and a lamp can be a hundred times as bright as paper. A
+screen cannot show that, but should show that it is there. [`RenderLight()`](../src/image/light.cpp) leaves everything
+alone that is less than half as bright as paper, and compresses the rest as far as the brightest parts need it. A
+picture without anything brighter than paper stays as it is, bit by bit. The exposure is only corrected if nothing could
+be seen otherwise, as in measurements of the sky. Whether that is so is decided with the same few pixels for a thumbnail
+and for the picture, so that they look the same. Film scans in DPX files take the same way if they contain the density of
+the negative.
+
+Renderers also store what a picture is made of: every kind of light, distances, masks.
+[`FindExrPicture()`](../src/image/exr_header.cpp) looks for the finished one, which Blender calls *Combined* and others do
+not name at all. FFmpeg only decoded the first part of such a file. It also gave up on skies with 32 bits per colour. Our
+port contains a patch for both.
+
+**Photoshop** writes the finished picture behind the layers. [`PsdReader`](../src/image/psd_reader.cpp) skips the layers,
+which are nearly the whole file, and for a thumbnail also most rows of the picture. If it is not opaque, Photoshop has
+laid it on white paper, which has to be taken away again. Inks and Lab are converted with Little CMS. The finished
+picture can also be missing. Then there is only a note about that, and a small preview for thumbnails.
+
+**JPEG XL** is read with `libjxl`. Pictures that have lost something can be delivered in the colours of any screen. We ask
+for the one the profile describes, because the decoder fails with the profile itself if its curve has no name. All others
+keep their numbers and their profile.
+
+Photos opens JPEG XL as soon as there is a decoder, because Windows knows the format. For most of the others Windows has
+no program. But the photo viewer of Windows 7 is still there, only registered for TIFF, and shows whatever WIC can
+decode. So Explorer opens them with it, unless another program is responsible. Their size is read by the property handler
+that Windows has for photos.
+
 ## What we had to find out about Windows
 
 Some of this is not documented, and some of it contradicts what can be read elsewhere. It was observed on
@@ -449,6 +487,10 @@ sample at a time. The source of Windows takes that literally and delivers IMA AD
 audio renderer refuses that, and nobody else has a decoder for PCM. Ours accepts it if this number is wrong, and
 only then: it must not get in the way of all other sound that is not compressed.
 
+**Thumbnails are made by a process that stays.** Explorer starts a `dllhost.exe` for that, and keeps it as long as any
+folder is open, which can be for days. After an update it would go on with the old library, so `lcctl` ends it. Explorer
+starts it again when it needs it.
+
 **Small numbers mean Direct3D.** If the first part of a video subtype is a small number, the media engine takes it for one
 of the `D3DFMT_…` constants, whatever the rest says. The private identifiers of version 0.1.0 were numbered like the
 decoders of FFmpeg. There Sorenson Spark is 21, like `D3DFMT_A8R8G8B8`, and it did not play.
@@ -482,6 +524,11 @@ The library parses files from anywhere inside the processes of others. Therefore
 - Because of the rescue, the headers of MP4, Matroska and AVI files and the beginning of broadcasts, AAC and FLAC are read
   in every program that opens them with Media Foundation. FFmpeg's code for that is tested continuously by
   [OSS-Fuzz](https://google.github.io/oss-fuzz/).
+- The decoders for still pictures are more exposed than others: Explorer opens such files as soon as somebody looks into
+  a folder. Before version 0.9.0 they were tried with almost 90 000 damaged files, with AddressSanitizer also in
+  FFmpeg, `libjxl` and Little CMS.
+- FFmpeg is newer than its last release: `ports/ffmpeg-decoders` adds what its developers have corrected since then for
+  damaged files.
 - Everything is compiled with Control Flow Guard and marked as compatible with shadow stacks. Imported libraries are
   only loaded from `System32`.
 - Exceptions never leave a COM method. Damaged data leads to missing frames or an error, not to the end of the
@@ -493,6 +540,6 @@ The library parses files from anywhere inside the processes of others. Therefore
 
 ## Dependencies
 
-FFmpeg and dav1d are linked statically, with the static C runtime. A program that brings its own FFmpeg does not
-notice, and there is nothing to go missing. The versions are pinned by the baseline in `vcpkg-configuration.json` and
-by `ports/ffmpeg-decoders/vcpkg.json`.
+FFmpeg, dav1d, libjxl and Little CMS are linked statically, with the static C runtime. A program that brings its own
+FFmpeg does not notice, and there is nothing to go missing. The versions are pinned by the baseline in
+`vcpkg-configuration.json` and by `ports/ffmpeg-decoders/portfile.cmake`.

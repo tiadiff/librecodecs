@@ -167,6 +167,20 @@ La [struttura del file HEIF](image/heif_file.cpp) è letta separatamente da ciò
 | Colori diversi fra la miniatura e la foto | La conversione del profilo in sRGB nel [provider delle miniature](image/thumbnail_provider.cpp), oppure l’anteprima incorporata scelta da `FindPreview`. |
 | Colori diversi fra Foto e la miniatura | L’estensione HEIF di Microsoft, che in NV12 usa la matrice BT.709 dove il file dice BT.601. `VideoTransform::FormatsFor` le offre per questo P010, ma solo se la foto dichiara tutti i suoi colori. |
 
+### Gli altri formati di immagine
+
+La [tabella dei formati](image/picture_formats.cpp) dice per ognuno estensioni, primi byte e lettore: da lì vengono riconoscimento, registrazione e voci di Explorer, quindi un formato si aggiunge in un punto solo. Il Targa non ha una firma e si riconosce da valori plausibili dell’intestazione. Tutti i lettori realizzano [PictureReader](image/picture_reader.h).
+
+| Lettore | Che cosa decide |
+| --- | --- |
+| [CodecPictureReader](image/codec_picture_reader.cpp) | JPEG 2000, OpenEXR, Radiance HDR, Targa, QOI, PCX, Netpbm, DPX, SGI, Sun raster: il file intero è un pacchetto per FFmpeg. Per le sole dimensioni bastano di solito i primi 256 KiB. Nei Targa l’ultimo canale conta soltanto se è dichiarato e usato. |
+| [RenderLight](image/light.cpp) | Porta la luce lineare su uno schermo. Fino a metà del bianco non cambia nulla; il resto si comprime quanto serve alle parti più luminose. L’esposizione si corregge solo se altrimenti non si vedrebbe niente, guardando sempre gli stessi punti perché miniatura e immagine coincidano. |
+| [FindExrPicture](image/exr_header.cpp) | Fra parti e livelli di un OpenEXR sceglie l’immagine finita (`Combined` in Blender) e legge i colori primari. |
+| [PsdReader](image/psd_reader.cpp) | Legge solo l’immagine composta, e per una miniatura una parte delle righe. Toglie la carta bianca su cui Photoshop posa ciò che è trasparente; inchiostri, Lab e grigi con profilo passano da Little CMS. Se l’immagine composta manca, la miniatura viene dall’anteprima. |
+| [JxlReader](image/jxl_reader.cpp) | JPEG XL con libjxl. Se i valori sono quelli originali restano com’erano, con il loro profilo; altrimenti si chiedono i colori di uno schermo con gli stessi primari. |
+
+[registration.cpp](setup/registration.cpp) dà un programma ai tipi che non ne hanno: il Visualizzatore foto di Windows, che mostra tutto ciò che WIC decodifica. Un’associazione esistente non viene toccata e la rimozione ripristina ciò che c’era.
+
 In caso di trasparenza persa distinguere [decoder WIC](image/image_decoder.cpp), [provider delle miniature](image/thumbnail_provider.cpp) e gestore effettivamente scelto dal sistema. I test su letture a blocchi, metadati, orientamento e miniature verificano contratti differenti: un’anteprima corretta non esclude un problema in lettura completa. I [casi costruiti a mano](../tests/heif_test.cpp) coprono ciò che i telefoni non scrivono.
 
 <a id="sezione-06"></a>

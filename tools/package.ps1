@@ -25,9 +25,11 @@ Copy-Item "$root\build\x64\bin\librecodecs.pdb", "$root\build\x64\bin\lcctl.pdb"
 Copy-Item "$root\build\x86\bin\librecodecs.pdb" "$symbols\x86"
 Compress-Archive "$symbols\*" "$release\LibreCodecs-$version-symbols.zip"
 
-# The LGPL wants the source code of FFmpeg in the same place as the programs. This is what vcpkg has compiled.
-Copy-Item "$root\build\downloads\FFmpeg-FFmpeg-n*.tar.gz" $release
-if (-not (Test-Path "$release\*.tar.gz")) { throw 'The source code of FFmpeg is not in build\downloads.' }
+# The LGPL wants the source code of FFmpeg in the same place as the programs. This is what vcpkg has compiled, before
+# it has applied the patches in our port.
+$port = Get-Content "$root\ports\ffmpeg-decoders\portfile.cmake" -Raw
+if ($port -notmatch '(?m)^\s+REF (\w+)') { throw 'The port of FFmpeg does not say which version it is.' }
+Copy-Item "$root\build\downloads\FFmpeg-FFmpeg-$($Matches[1]).tar.gz" $release
 
 $section = "(?ms)^## \[$([regex]::Escape($version))\][^\n]*\n(.*?)(?=^## |^\[|\z)"
 if ((Get-Content "$root\CHANGELOG.md" -Raw) -notmatch $section) { throw "CHANGELOG.md does not know $version." }

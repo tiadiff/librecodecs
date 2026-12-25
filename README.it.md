@@ -11,11 +11,15 @@ Il lettore offre anche i sottotitoli che Windows non vede: quelli delle registra
 di Rai e Mediaset, e immagini DVB), di Blu-ray e DVD, il testo degli `.mp4` e il WebVTT; nei file che apre LibreCodecs
 anche SRT e ASS.
 
+Oltre a HEIC e AVIF si aprono, con le miniature in Esplora file, le immagini JPEG XL, JPEG 2000, Photoshop
+(`.psd`, `.psb`), OpenEXR, Radiance HDR, Targa, QOI, PCX, Netpbm, DPX, SGI e Sun raster.
+
 L'elenco dei formati, i dettagli e le prestazioni misurate sono nel [README in inglese](README.md). LibreCodecs è
 stato provato anche con 1682 filmati e suoni della raccolta con cui si collauda FFmpeg: la *media session* di Windows,
 usata da molti programmi, da sola ne riproduce 269, con LibreCodecs 1475. Di 322 registrazioni vere da ricevitori TV,
 videocamere e DVD, mandate a FFmpeg da chi aveva problemi, ne riproduce 148 da sola e 304 con LibreCodecs. Di 466 foto
-HEIC e AVIF da telefoni, fotocamere e raccolte di collaudo restano chiuse solo le sette rovinate apposta.
+HEIC e AVIF da telefoni, fotocamere e raccolte di collaudo restano chiuse solo le sette rovinate apposta. Di 703
+immagini negli altri formati, prese da raccolte simili, se ne aprono 678.
 
 ## Installazione
 
@@ -60,6 +64,10 @@ dei file che Windows apre senza riuscire a riprodurli.
 decoder di LibreCodecs al posto di quelli a pagamento dello Store. Quelle estensioni ignorano la trasparenza: se ti
 serve, disinstallale da *Impostazioni > App* e le immagini le aprirà LibreCodecs da solo.
 
+**Le immagini JPEG XL** si aprono in Foto. Gli altri nuovi tipi, come `.psd`, `.exr` e `.tga`, l'app non li accetta:
+se nessun programma se ne occupa, il doppio clic li apre nel *Visualizzatore foto di Windows*, che in Windows c'è sempre
+stato. Possono aprirli anche gli altri programmi che usano il componente di Windows per le immagini.
+
 **Gli altri utenti del computer** possono usare subito i decoder nei programmi desktop. Per tutto il resto, come le app
 dello Store e le immagini HEIC, ognuno deve eseguire una volta `lcctl install` nella cartella
 `C:\Program Files\LibreCodecs`: Windows lo gestisce separatamente per ogni utente.
@@ -74,6 +82,9 @@ dello Store e le immagini HEIC, ognuno deve eseguire una volta `lcctl install` n
 - Dolby Vision viene mostrato come HDR10 o HLG: le indicazioni per adattare ogni scena a uno schermo meno luminoso non
   vengono usate. Se è installata l'estensione HEVC dello Store, viene interpellata per prima, e senza quella per Dolby
   Vision i filmati in profilo 5 appaiono viola e verdi.
+- Le immagini alla fine hanno 8 bit per colore: OpenEXR, Radiance HDR e quelle ad alta gamma dinamica vengono adattate a
+  uno schermo normale. Non si aprono gli OpenEXR con più valori di profondità per pixel o con i colori a risoluzione
+  ridotta, né i file di Photoshop in modalità *Multicanale*.
 - I contenuti protetti, come i Blu-ray e lo streaming, non si possono decodificare.
 - LibreCodecs legge e basta: non salva e non converte.
 

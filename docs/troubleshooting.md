@@ -54,6 +54,12 @@ then LibreCodecs opens these files.
 **HEIC pictures do not open.** `lcctl status` says that they are blocked by the HEIF Image Extensions of Microsoft. Run
 `lcctl install` as the user who has the problem. That also works if LibreCodecs is installed for all users.
 
+**A Photoshop file is white, with a note.** Whoever saved it has switched *Maximize Compatibility* off. Then only
+Photoshop can put the layers together. The thumbnail in Explorer comes from a small preview in the file.
+
+**A picture opens in a program that cannot show it.** Windows remembers what somebody has chosen for a file type. With a
+right click, *Open with > Choose another app* offers *Windows Photo Viewer* for the types that had no program before.
+
 **Explorer shows no thumbnail for a file it tried before.** It remembers failures. Clear the thumbnails with *Disk
 Cleanup*, or rename the file.
 
