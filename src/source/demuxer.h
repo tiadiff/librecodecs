@@ -4,8 +4,8 @@
 
 #include "codecs/codec_table.h"
 #include "common/input_stream.h"
-#include "source/subtitle_feed.h"
 #include "source/timeline.h"
+#include "subtitles/subtitle_feed.h"
 
 namespace lc
 {
@@ -43,12 +43,19 @@ public:
     // Frames of streams that are not selected are skipped.
     void Select(size_t stream, bool selected);
 
+    // Subtitles that somebody is watching come before they are seen, others when it is convenient.
+    void Watch(std::vector<size_t> subtitles) { m_watched = std::move(subtitles); }
+
     // Continues with the last key frame at or before the position. A subtitle that is seen there may have been on the
     // screen before: when somebody is watching them, that one comes first, if the file says where it is.
-    void Seek(int64_t position, std::span<const size_t> watchedSubtitles = {});
+    void Seek(int64_t position);
 
     // The next frame in the order of the file, or nothing at the end.
     std::optional<Unit> Read();
+
+    // Reads a little more while nobody is waiting, so that the ends of subtitles are known in time. Returns false when
+    // there is enough, or nobody is watching any.
+    bool ReadAhead();
 
 private:
     // How the times of a stream go on after they have started over. See ContinueTimes().
@@ -68,10 +75,12 @@ private:
     struct Track
     {
         int index = 0; // in AVFormatContext::streams
+        bool isSelected = false;
         BitstreamFilterPtr filter;
-        std::optional<SubtitleConverter> subtitles;
         std::optional<int64_t> firstTime; // of the first frame in the file, once it was read
         Continuation continuation;
+        std::unique_ptr<SubtitleConverter> subtitles;
+        PacketPtr seen; // a subtitle that nobody is watching, until it is known how long it is there
     };
 
     struct Place
@@ -80,19 +89,37 @@ private:
         int64_t timestamp = 0; // as the file counts
     };
 
+    // How far a file has been read. Its streams are not at the same moment: pictures come some seconds before the sound
+    // that belongs to them, and subtitles together with the sound. So the slowest one counts, unless it has paused.
+    class Progress
+    {
+    public:
+        void Add(const Unit& frame);
+        std::optional<int64_t> Time() const noexcept;
+        void Clear() noexcept { m_latest.clear(); }
+
+    private:
+        std::vector<int64_t> m_latest; // of every stream
+    };
+
     void AddTrack(AVStream& stream);
     void AddSubtitles(AVStream& stream);
     void MeasureTime();
     std::optional<size_t> Guide() const;
     void SeekWith(size_t guide, int64_t position);
-    std::vector<Place> FindEarlierSubtitles(std::span<const size_t> streams, int64_t position) const;
+    std::vector<Place> FindEarlierSubtitles(int64_t position) const;
     std::optional<Unit> ReadSubtitle(const Place& place, int64_t end);
     bool MoveTo(size_t guide, int64_t position);
     bool FindStart(size_t guide, int64_t position);
     void Forget();
     void StartOver();
     void SkipTo(size_t guide, int64_t position);
+    bool IsWatched(size_t stream) const noexcept;
+    std::optional<Unit> Next();
+    void FindEnd(Unit& subtitle);
+    static bool EndWith(const SubtitleConverter& converter, AVPacket& subtitle, AVPacket& next) noexcept;
     std::optional<Unit> ReadUnit();
+    void ConvertSubtitles(const AVPacket& packet);
     void ConvertTimes(AVPacket& packet, const AVStream& stream) const noexcept;
     std::optional<int64_t> Now() const noexcept;
     std::optional<int64_t> FindShift(const Continuation& continuation, int64_t time) const noexcept;
@@ -104,8 +131,13 @@ private:
     FormatContextPtr m_context; // destroyed before m_input
     std::vector<Stream> m_streams;
     std::vector<SubtitleTrack> m_subtitles;
-    std::vector<Track> m_tracks;  // of the streams, and then of the subtitles
-    std::deque<Unit> m_readAhead; // what Seek() has read while looking for a key frame
+    std::vector<Track> m_tracks;   // of the streams, and then of the subtitles
+    std::vector<size_t> m_watched; // subtitles
+    std::deque<Unit> m_readAhead;  // while looking for a key frame, or for the end of a subtitle
+    std::deque<Unit> m_converted;  // more subtitles from the last packet
+    Progress m_read;
+    Progress m_delivered;
+    SIZE m_film{}; // the size of its pictures
     int64_t m_duration = 0;
     int64_t m_startTime = 0;               // of the presentation, in units of 100 ns
     std::optional<Timeline> m_timeline;    // if the times start over somewhere

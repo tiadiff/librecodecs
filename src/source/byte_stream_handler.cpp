@@ -70,18 +70,14 @@ private:
 
     bool CanBeRescued()
     {
-        // Looking at what is still on its way through the network could take long, or use up what cannot be read twice.
-        DWORD capabilities = 0;
-        THROW_IF_FAILED(m_byteStream->GetCapabilities(&capabilities));
-        constexpr DWORD kSlow =
-            MFBYTESTREAM_IS_REMOTE | MFBYTESTREAM_IS_PARTIALLY_DOWNLOADED | MFBYTESTREAM_HAS_SLOW_SEEK;
-        if ((capabilities & MFBYTESTREAM_IS_SEEKABLE) == 0 || (capabilities & kSlow) != 0)
+        const std::unique_ptr<InputStream> input = InputStream::Create(m_byteStream.get());
+        if (input->IsSlow() || !input->IsSeekable()) // then nothing can be read twice
         {
             return false;
         }
         // Most players allow Windows to ask everybody, also when the name of a file is wrong.
         const bool onlyName = (m_flags & MF_RESOLUTION_CONTENT_DOES_NOT_HAVE_TO_MATCH_EXTENSION_OR_MIME_TYPE) == 0;
-        return NeedsRescue(*InputStream::Create(m_byteStream.get()), m_url.c_str(), onlyName);
+        return NeedsRescue(*input, m_url.c_str(), onlyName);
     }
 
     wil::com_ptr<IMFByteStream> m_byteStream;

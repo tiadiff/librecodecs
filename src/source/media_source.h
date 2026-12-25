@@ -75,8 +75,10 @@ private:
     void DoPause();
     void DoRequest(size_t stream, IUnknown* token);
     void DoDeliver();
+    void DoReadAhead();
     void Fail(HRESULT error) noexcept;
     std::shared_ptr<SubtitleFeed> Subtitles();
+    void WatchSubtitles(const SubtitleFeed& subtitles);
 
     wil::critical_section m_lock;
     State m_state = State::Stopped;
@@ -93,6 +95,7 @@ private:
     std::unique_ptr<Demuxer> m_demuxer;
     bool m_everStarted = false;
     bool m_fileEnded = false;
+    bool m_isReadingAhead = false;
 };
 
 class MediaStream final

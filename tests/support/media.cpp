@@ -86,6 +86,61 @@ private:
     wil::com_ptr<IMFAsyncResult> m_result;
 };
 
+class ChangedStream final
+    : public Microsoft::WRL::RuntimeClass<Microsoft::WRL::RuntimeClassFlags<Microsoft::WRL::ClassicCom>, IMFByteStream>
+{
+public:
+    ChangedStream(IMFByteStream* stream, DWORD added, DWORD removed)
+        : m_stream(stream), m_added(added), m_removed(removed)
+    {
+    }
+
+    IFACEMETHODIMP GetCapabilities(DWORD* capabilities) override
+    {
+        RETURN_IF_FAILED(m_stream->GetCapabilities(capabilities));
+        *capabilities = (*capabilities | m_added) & ~m_removed;
+        return S_OK;
+    }
+    IFACEMETHODIMP GetLength(QWORD* length) override { return m_stream->GetLength(length); }
+    IFACEMETHODIMP SetLength(QWORD) override { return E_NOTIMPL; }
+    IFACEMETHODIMP GetCurrentPosition(QWORD* position) override { return m_stream->GetCurrentPosition(position); }
+    IFACEMETHODIMP SetCurrentPosition(QWORD position) override
+    {
+        RETURN_HR_IF(E_FAIL, (m_removed & MFBYTESTREAM_IS_SEEKABLE) != 0);
+        return m_stream->SetCurrentPosition(position);
+    }
+    IFACEMETHODIMP IsEndOfStream(BOOL* isEnd) override { return m_stream->IsEndOfStream(isEnd); }
+    IFACEMETHODIMP Read(BYTE* data, ULONG size, ULONG* read) override { return m_stream->Read(data, size, read); }
+    IFACEMETHODIMP BeginRead(BYTE*, ULONG, IMFAsyncCallback*, IUnknown*) override { return E_NOTIMPL; }
+    IFACEMETHODIMP EndRead(IMFAsyncResult*, ULONG*) override { return E_NOTIMPL; }
+    IFACEMETHODIMP Write(const BYTE*, ULONG, ULONG*) override { return E_NOTIMPL; }
+    IFACEMETHODIMP BeginWrite(const BYTE*, ULONG, IMFAsyncCallback*, IUnknown*) override { return E_NOTIMPL; }
+    IFACEMETHODIMP EndWrite(IMFAsyncResult*, ULONG*) override { return E_NOTIMPL; }
+    IFACEMETHODIMP Seek(MFBYTESTREAM_SEEK_ORIGIN, LONGLONG, DWORD, QWORD*) override { return E_NOTIMPL; }
+    IFACEMETHODIMP Flush() override { return S_OK; }
+    IFACEMETHODIMP Close() override { return S_OK; }
+
+private:
+    const wil::com_ptr<IMFByteStream> m_stream;
+    const DWORD m_added;
+    const DWORD m_removed;
+};
+
+constexpr ptrdiff_t kPacketSizeOfDvds = 2048;
+
+// Something that fills a DVD, and is at least that long.
+std::vector<uint8_t> MakeEmptyPackets(size_t size)
+{
+    constexpr std::array<uint8_t, 6> kHeader{0, 0, 1, 0xbe, 0x07, 0xfa};
+    std::vector<uint8_t> packets;
+    while (packets.size() < size)
+    {
+        packets.insert(packets.end(), kHeader.begin(), kHeader.end());
+        packets.resize(packets.size() + kPacketSizeOfDvds - kHeader.size(), 0xff);
+    }
+    return packets;
+}
+
 std::vector<uint8_t> CopyFromGpu(IMFMediaBuffer* buffer, IMFDXGIBuffer* dxgiBuffer, UINT32 width, UINT32 height,
                                  const GUID& subtype)
 {
@@ -228,15 +283,19 @@ bool IsTaken(std::span<const uint8_t> file, const wchar_t* url, bool isNameFree)
 
 std::vector<uint8_t> ReadLongDvd(const std::string& name)
 {
-    constexpr std::array<uint8_t, 6> kPaddingHeader{0, 0, 1, 0xbe, 0x07, 0xfa};
-    constexpr size_t kPacketSize = 2048;
     std::vector<uint8_t> file = ReadFile(MediaPath(name));
-    while (file.size() < 3 * 1024 * 1024)
-    {
-        const size_t start = file.size();
-        file.resize(start + kPacketSize, 0xff);
-        std::ranges::copy(kPaddingHeader, file.begin() + static_cast<ptrdiff_t>(start));
-    }
+    const std::vector<uint8_t> nothing = MakeEmptyPackets(3 * 1024 * 1024 - file.size());
+    file.insert(file.end(), nothing.begin(), nothing.end());
+    return file;
+}
+
+std::vector<uint8_t> ReadSilentDvd(const std::string& name)
+{
+    constexpr std::array<uint8_t, 4> kSubtitle{0, 0, 1, 0xbd};
+    std::vector<uint8_t> file = ReadFile(MediaPath(name));
+    const ptrdiff_t first = std::ranges::search(file, kSubtitle).begin() - file.begin();
+    const std::vector<uint8_t> nothing = MakeEmptyPackets(4 * 1024 * 1024);
+    file.insert(file.begin() + first - first % kPacketSizeOfDvds, nothing.begin(), nothing.end());
     return file;
 }
 
@@ -267,6 +326,11 @@ wil::com_ptr<IMFByteStream> StreamFromMemory(std::span<const uint8_t> data)
     wil::com_ptr<IMFByteStream> stream;
     THROW_IF_FAILED(MFCreateMFByteStreamOnStream(memory.get(), &stream));
     return stream;
+}
+
+wil::com_ptr<IMFByteStream> ChangeCapabilities(IMFByteStream* stream, DWORD added, DWORD removed)
+{
+    return Microsoft::WRL::Make<ChangedStream>(stream, added, removed).Get();
 }
 
 wil::com_ptr<IMFDXGIDeviceManager> CreateDeviceManager(D3D_FEATURE_LEVEL level)

@@ -13,6 +13,7 @@ add_executable(lc_tests
     source_test.cpp
     store_app_test.cpp
     subtitle_test.cpp
+    teletext_test.cpp
     timeline_test.cpp
     transform_test.cpp
     support/app_player.cpp
@@ -21,6 +22,8 @@ add_executable(lc_tests
     support/media.h
     support/player.cpp
     support/player.h
+    support/teletext_writer.cpp
+    support/teletext_writer.h
 )
 target_include_directories(lc_tests PRIVATE . "${PROJECT_SOURCE_DIR}/src")
 target_precompile_headers(lc_tests PRIVATE "${PROJECT_SOURCE_DIR}/src/pch.h")

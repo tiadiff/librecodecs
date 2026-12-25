@@ -150,14 +150,26 @@ add_library(lc_core STATIC
     src/source/rescue.h
     src/source/stream_type.cpp
     src/source/stream_type.h
-    src/source/subtitle_feed.cpp
-    src/source/subtitle_feed.h
-    src/source/subtitles.cpp
-    src/source/subtitles.h
     src/source/timeline.cpp
     src/source/timeline.h
     src/source/work_queue.cpp
     src/source/work_queue.h
+    src/subtitles/disc_pictures.cpp
+    src/subtitles/disc_pictures.h
+    src/subtitles/picture_converter.cpp
+    src/subtitles/picture_converter.h
+    src/subtitles/subtitle_converter.cpp
+    src/subtitles/subtitle_converter.h
+    src/subtitles/subtitle_feed.cpp
+    src/subtitles/subtitle_feed.h
+    src/subtitles/subtitle_search.cpp
+    src/subtitles/subtitle_search.h
+    src/subtitles/teletext.cpp
+    src/subtitles/teletext.h
+    src/subtitles/teletext_characters.cpp
+    src/subtitles/teletext_characters.h
+    src/subtitles/teletext_converter.cpp
+    src/subtitles/teletext_converter.h
     src/transforms/audio_transform.cpp
     src/transforms/audio_transform.h
     src/transforms/decoder_transform.cpp

@@ -14,8 +14,10 @@ namespace lctest
 struct SeenSubtitle
 {
     size_t track = 0;
-    std::wstring text; // empty for a picture
-    double start = 0;  // in seconds
+    std::wstring text;  // empty for a picture
+    uint32_t color = 0; // in the middle of a picture: opacity, red, green and blue, from the highest bits on
+    double start = 0;   // in seconds
+    double duration = 0;
     double seenAt = 0;
 };
 
@@ -23,6 +25,7 @@ struct AppPlayback
 {
     HRESULT result = E_FAIL;             // S_OK when the file has been played to its end
     std::vector<std::wstring> languages; // of the subtitles
+    std::vector<std::wstring> names;     // under which people can choose them
     std::vector<SeenSubtitle> subtitles; // in the order in which they appeared
 };
 

@@ -6,6 +6,9 @@
 #include "source/language.h"
 #include "source/program_map.h"
 #include "source/stream_type.h"
+#include "subtitles/subtitle_search.h"
+
+#include <chrono>
 
 namespace lc
 {
@@ -39,6 +42,37 @@ int64_t TimeOf(const AVPacket& packet) noexcept
     return packet.pts != AV_NOPTS_VALUE ? packet.pts : packet.dts;
 }
 
+bool IsDvd(const AVFormatContext& context) noexcept
+{
+    return std::string_view(context.iformat->name) == "mpeg";
+}
+
+// FFmpeg makes a stream of a DVD when it comes across something that belongs to it. This leads it there.
+void FindSubtitlesOfDvd(AVFormatContext& context)
+{
+    constexpr int kMostPackets = 50; // until it sees what is at the place where it was sent
+    const std::map<int, int64_t> places = SearchDvdSubtitles(context);
+    const PacketPtr packet = AllocatePacket();
+    bool hasMoved = false;
+    for (const auto& [number, place] : places)
+    {
+        const auto isKnown = [&] {
+            const std::span streams(context.streams, context.nb_streams);
+            return std::ranges::any_of(streams, [&](const AVStream* stream) { return stream->id == number; });
+        };
+        if (isKnown() || av_seek_frame(&context, -1, place, AVSEEK_FLAG_BYTE) < 0)
+        {
+            continue;
+        }
+        hasMoved = true;
+        for (int i = 0; i < kMostPackets && !isKnown() && av_read_frame(&context, packet.get()) >= 0; ++i)
+        {
+            av_packet_unref(packet.get());
+        }
+    }
+    THROW_HR_IF(E_FAIL, hasMoved && av_seek_frame(&context, -1, 0, AVSEEK_FLAG_BYTE) < 0);
+}
+
 // Opens a container and finds out what is in it.
 FormatContextPtr Open(InputStream& input, const wchar_t* url)
 {
@@ -57,7 +91,17 @@ FormatContextPtr Open(InputStream& input, const wchar_t* url)
             }
         }
     }
+    if (IsDvd(*context) && input.IsSeekable() && !input.IsSlow())
+    {
+        FindSubtitlesOfDvd(*context);
+    }
     return context;
+}
+
+// Some subtitles end after a while, even if nothing else comes.
+int64_t LongestDuration(const AVPacket& subtitle) noexcept
+{
+    return subtitle.duration > 0 ? subtitle.duration : INT64_MAX;
 }
 
 void Shift(AVPacket& packet, int64_t time) noexcept
@@ -65,6 +109,11 @@ void Shift(AVPacket& packet, int64_t time) noexcept
     packet.pts += packet.pts != AV_NOPTS_VALUE ? time : 0;
     packet.dts += packet.dts != AV_NOPTS_VALUE ? time : 0;
 }
+
+constexpr int64_t kLongestStep = 5 * kTicksPerSecond; // how far to read ahead for the end of a subtitle
+constexpr int64_t kShortestStep = kTicksPerSecond / 2;
+constexpr int64_t kShortestSubtitle = kTicksPerSecond / 10;
+constexpr auto kPatience = std::chrono::milliseconds(50); // the player is waiting for the next picture
 
 } // namespace
 
@@ -81,12 +130,16 @@ Demuxer::Demuxer(std::unique_ptr<InputStream> input, const wchar_t* url)
     {
         stream->discard = AVDISCARD_ALL;
     }
-    const std::vector<AVStream*> streams = PlayedStreams(*m_context);
+    std::vector<AVStream*> streams = PlayedStreams(*m_context);
     for (AVStream* stream : streams)
     {
         AddTrack(*stream);
     }
     THROW_HR_IF_MSG(MF_E_UNSUPPORTED_BYTESTREAM_TYPE, m_tracks.empty(), "no stream that can be played");
+    if (IsDvd(*m_context))
+    {
+        std::ranges::sort(streams, {}, &AVStream::id); // not in the order in which they were found
+    }
     for (AVStream* stream : streams)
     {
         AddSubtitles(*stream);
@@ -167,6 +220,10 @@ void Demuxer::AddTrack(AVStream& stream)
         Log(LogLevel::Info, "skipping a stream with the codec %s", avcodec_get_name(stream.codecpar->codec_id));
         return;
     }
+    if (kind == AVMEDIA_TYPE_VIDEO && m_film.cx == 0)
+    {
+        m_film = {stream.codecpar->width, stream.codecpar->height};
+    }
     m_streams.push_back({
         .kind = kind == AVMEDIA_TYPE_VIDEO ? MediaKind::Video : MediaKind::Audio,
         .type = std::move(type),
@@ -184,21 +241,30 @@ void Demuxer::AddSubtitles(AVStream& stream)
     {
         return;
     }
-    Track track;
-    track.index = stream.index;
-    track.subtitles = SubtitleConverter::Create(*stream.codecpar);
-    if (!track.subtitles)
+    std::vector<SubtitleLanguage> languages = ReadLanguages(stream, m_film);
+    const bool canSearch = m_input->IsSeekable() && !m_input->IsSlow();
+    if (languages.empty() && stream.codecpar->codec_id == AV_CODEC_ID_DVB_TELETEXT && canSearch)
+    {
+        languages = SearchTeletext(*m_context, stream);
+    }
+    if (languages.empty())
     {
         Log(LogLevel::Info, "skipping subtitles with the codec %s", avcodec_get_name(stream.codecpar->codec_id));
-        return;
     }
-    m_subtitles.push_back({
-        .format = track.subtitles->Format(),
-        .header = track.subtitles->Header(),
-        .language = LanguageTag(TagOf(stream, "language")),
-        .title = TagOf(stream, "title"),
-    });
-    m_tracks.push_back(std::move(track));
+    for (SubtitleLanguage& language : languages)
+    {
+        m_subtitles.push_back({
+            .format = language.converter->Format(),
+            .header = language.converter->Header(),
+            .language = LanguageTag(FromUtf8(language.code.c_str())),
+            .title = TagOf(stream, "title"),
+            .note = std::move(language.note),
+        });
+        Track track;
+        track.index = stream.index;
+        track.subtitles = std::move(language.converter);
+        m_tracks.push_back(std::move(track));
+    }
 }
 
 const char* Demuxer::FormatName() const noexcept
@@ -213,7 +279,12 @@ bool Demuxer::CanSeek() const noexcept
 
 void Demuxer::Select(size_t stream, bool selected)
 {
-    m_context->streams[m_tracks.at(stream).index]->discard = selected ? AVDISCARD_DEFAULT : AVDISCARD_ALL;
+    m_tracks.at(stream).isSelected = selected;
+    // Subtitles in several languages may be in the same one.
+    const int index = m_tracks[stream].index;
+    const bool isNeeded =
+        std::ranges::any_of(m_tracks, [&](const Track& track) { return track.index == index && track.isSelected; });
+    m_context->streams[index]->discard = isNeeded ? AVDISCARD_DEFAULT : AVDISCARD_ALL;
 }
 
 // The stream that decides where to start. Only video has few key frames, so it is the one if there is some.
@@ -238,7 +309,7 @@ std::optional<size_t> Demuxer::Guide() const
     return guide;
 }
 
-void Demuxer::Seek(int64_t position, std::span<const size_t> watchedSubtitles)
+void Demuxer::Seek(int64_t position)
 {
     const std::optional<size_t> guide = Guide();
     if (!guide)
@@ -248,7 +319,7 @@ void Demuxer::Seek(int64_t position, std::span<const size_t> watchedSubtitles)
     position = std::clamp<int64_t>(position, 0, m_duration);
     SeekWith(*guide, position);
 
-    const std::vector<Place> places = FindEarlierSubtitles(watchedSubtitles, position);
+    const std::vector<Place> places = FindEarlierSubtitles(position);
     if (places.empty())
     {
         return;
@@ -272,7 +343,7 @@ void Demuxer::Seek(int64_t position, std::span<const size_t> watchedSubtitles)
 // Where the last subtitles before the position are, unless they were found together with the frames. The index of a
 // Matroska file knows that. In MP4 files every stream has an index of its own, so FFmpeg goes to the right place in
 // each.
-std::vector<Demuxer::Place> Demuxer::FindEarlierSubtitles(std::span<const size_t> streams, int64_t position) const
+std::vector<Demuxer::Place> Demuxer::FindEarlierSubtitles(int64_t position) const
 {
     constexpr int64_t kLongest = 60 * kTicksPerSecond; // that somebody needs to read one
     std::vector<Place> places;
@@ -280,7 +351,7 @@ std::vector<Demuxer::Place> Demuxer::FindEarlierSubtitles(std::span<const size_t
     {
         return places;
     }
-    for (const size_t index : streams)
+    for (const size_t index : m_watched)
     {
         AVStream& stream = *m_context->streams[m_tracks.at(index).index];
         const int64_t target = av_rescale_q(position + m_startTime, kTimeBase, stream.time_base);
@@ -389,6 +460,9 @@ void Demuxer::Forget()
 {
     m_endReached = false;
     m_readAhead.clear();
+    m_converted.clear();
+    m_read.Clear();
+    m_delivered.Clear();
     m_latestShift = 0;
     m_jumpTime.reset();
     for (Track& track : m_tracks)
@@ -402,6 +476,7 @@ void Demuxer::Forget()
         {
             track.subtitles->Flush();
         }
+        track.seen.reset();
     }
 }
 
@@ -537,12 +612,19 @@ void Demuxer::ContinueTimes(Track& track, AVPacket& packet) noexcept
 {
     Continuation& continuation = track.continuation;
     const int64_t time = packet.dts != AV_NOPTS_VALUE ? packet.dts : packet.pts;
-    if (time == AV_NOPTS_VALUE || track.subtitles) // there are too few subtitles to know
+    if (time == AV_NOPTS_VALUE)
     {
-        Shift(packet, continuation.lastTime ? continuation.shift : m_latestShift);
         return;
     }
     std::optional<int64_t> shift = FindShift(continuation, time);
+    if (track.subtitles)
+    {
+        // There are too few of them to know more than the other streams do. One that does not fit has no time that
+        // means anything, and the ones after it would wait for it.
+        Shift(packet, shift.value_or(0));
+        packet.pts = shift ? packet.pts : AV_NOPTS_VALUE;
+        return;
+    }
     if (!shift && continuation.doubt && std::abs(time - continuation.doubt->time) < kTicksPerSecond)
     {
         shift = continuation.doubt->shift;
@@ -575,19 +657,194 @@ bool Demuxer::ReadFiltered(size_t trackIndex, AVPacket* packet)
     return result >= 0;
 }
 
+void Demuxer::Progress::Add(const Unit& frame)
+{
+    m_latest.resize(std::max(m_latest.size(), frame.stream + 1), INT64_MIN);
+    m_latest[frame.stream] = std::max(m_latest[frame.stream], TimeOf(*frame.packet));
+}
+
+std::optional<int64_t> Demuxer::Progress::Time() const noexcept
+{
+    const auto isKnown = [](int64_t time) { return time != INT64_MIN; };
+    if (std::ranges::none_of(m_latest, isKnown))
+    {
+        return std::nullopt;
+    }
+    int64_t slowest = INT64_MAX;
+    for (const int64_t time : m_latest)
+    {
+        slowest = isKnown(time) ? std::min(slowest, time) : slowest;
+    }
+    return std::max(slowest, std::ranges::max(m_latest) - kLongestStep);
+}
+
+bool Demuxer::IsWatched(size_t stream) const noexcept
+{
+    return std::ranges::find(m_watched, stream) != m_watched.end();
+}
+
+// Windows has to know how long a subtitle is seen, but many are just there until something else comes. So those that
+// somebody is watching wait until that has been read, together with everything after them. The others are delivered
+// afterwards.
 std::optional<Demuxer::Unit> Demuxer::Read()
 {
-    if (!m_readAhead.empty())
+    for (size_t i = m_streams.size(); i < m_tracks.size(); ++i)
     {
-        Unit unit = std::move(m_readAhead.front());
-        m_readAhead.pop_front();
-        return unit;
+        if (m_tracks[i].seen && IsWatched(i)) // somebody has just begun to watch them
+        {
+            m_readAhead.push_front({i, std::move(m_tracks[i].seen)});
+        }
     }
-    return ReadUnit();
+    while (std::optional<Unit> unit = Next())
+    {
+        Track& track = m_tracks[unit->stream];
+        if (!track.subtitles)
+        {
+            m_delivered.Add(*unit);
+        }
+        if (!track.subtitles || track.subtitles->End() == SubtitleEnd::Known)
+        {
+            return unit;
+        }
+        if (track.seen && EndWith(*track.subtitles, *track.seen, *unit->packet))
+        {
+            Unit before{unit->stream, std::move(track.seen)};
+            m_readAhead.push_front(std::move(*unit));
+            return before;
+        }
+        track.seen.reset();
+        if (IsWatched(unit->stream))
+        {
+            FindEnd(*unit);
+        }
+        if (unit->packet->size == 0)
+        {
+            continue; // it was only the end of the one before
+        }
+        if (IsWatched(unit->stream))
+        {
+            return unit;
+        }
+        track.seen = std::move(unit->packet);
+    }
+    for (size_t i = m_streams.size(); i < m_tracks.size(); ++i)
+    {
+        if (PacketPtr last = std::move(m_tracks[i].seen))
+        {
+            last->duration = std::min(LongestDuration(*last), std::max(m_duration - last->pts, kTicksPerSecond));
+            return Unit{i, std::move(last)};
+        }
+    }
+    return std::nullopt;
+}
+
+// The next one in the order of the file.
+std::optional<Demuxer::Unit> Demuxer::Next()
+{
+    if (m_readAhead.empty())
+    {
+        return ReadUnit();
+    }
+    Unit unit = std::move(m_readAhead.front());
+    m_readAhead.pop_front();
+    return unit;
+}
+
+bool Demuxer::ReadAhead()
+{
+    const std::optional<int64_t> read = m_read.Time();
+    const std::optional<int64_t> delivered = m_delivered.Time();
+    if (m_watched.empty() || !read || !delivered || *read - *delivered >= kLongestStep)
+    {
+        return false;
+    }
+    std::optional<Unit> unit = ReadUnit();
+    if (!unit)
+    {
+        return false;
+    }
+    m_readAhead.push_back(std::move(*unit));
+    return true;
+}
+
+// Looks for the end of a subtitle in what comes next. If it takes long to find out, the rest of the subtitle becomes
+// another one, which comes later. The subtitle is empty afterwards if it is not worth showing.
+void Demuxer::FindEnd(Unit& subtitle)
+{
+    const SubtitleConverter& converter = *m_tracks[subtitle.stream].subtitles;
+    const auto begin = std::chrono::steady_clock::now();
+    for (size_t i = 0; subtitle.packet->size > 0; ++i)
+    {
+        AVPacket& packet = *subtitle.packet;
+        if (i == m_readAhead.size())
+        {
+            const int64_t longest = LongestDuration(packet);
+            const int64_t passed = m_read.Time().value_or(packet.pts) - packet.pts;
+            if (passed >= longest)
+            {
+                return;
+            }
+            if (passed < -2 * kLongestStep)
+            {
+                // Something is wrong with its time or its place. The film in between can be longer than the memory.
+                packet.duration = std::min(longest, kLongestStep);
+                return;
+            }
+            const bool isLate = std::chrono::steady_clock::now() - begin > kPatience;
+            if (passed >= (isLate ? kShortestStep : kLongestStep))
+            {
+                PacketPtr rest = ClonePacket(packet);
+                rest->pts += passed;
+                rest->duration = longest != INT64_MAX ? longest - passed : 0;
+                packet.duration = passed;
+                m_readAhead.push_back({subtitle.stream, std::move(rest)});
+                return;
+            }
+            std::optional<Unit> next = ReadUnit();
+            if (!next)
+            {
+                packet.duration = std::min(longest, std::max(m_duration - packet.pts, kTicksPerSecond));
+                return;
+            }
+            m_readAhead.push_back(std::move(*next));
+        }
+        Unit& later = m_readAhead[i];
+        if (later.stream != subtitle.stream)
+        {
+            continue;
+        }
+        if (EndWith(converter, packet, *later.packet))
+        {
+            return;
+        }
+        subtitle.packet = std::move(later.packet);
+        m_readAhead.erase(m_readAhead.begin() + static_cast<ptrdiff_t>(i));
+        --i;
+    }
+}
+
+// Ends a subtitle where the next one begins. Returns false if that one takes its place at once: a page of teletext is
+// not complete at first, and people cannot read that fast.
+bool Demuxer::EndWith(const SubtitleConverter& converter, AVPacket& subtitle, AVPacket& next) noexcept
+{
+    const int64_t duration = next.pts - subtitle.pts;
+    if (converter.End() == SubtitleEnd::Replaced && duration < kShortestSubtitle)
+    {
+        next.pts = next.size > 0 ? subtitle.pts : next.pts;
+        return false;
+    }
+    subtitle.duration = std::clamp<int64_t>(duration, 1, LongestDuration(subtitle));
+    return true;
 }
 
 std::optional<Demuxer::Unit> Demuxer::ReadUnit()
 {
+    if (!m_converted.empty())
+    {
+        Unit unit = std::move(m_converted.front());
+        m_converted.pop_front();
+        return unit;
+    }
     PacketPtr packet = AllocatePacket();
     while (!m_endReached)
     {
@@ -626,20 +883,43 @@ std::optional<Demuxer::Unit> Demuxer::ReadUnit()
         }
         if (track->subtitles)
         {
-            packet = track->subtitles->Convert(std::move(packet));
-            if (!packet)
+            ConvertSubtitles(*packet);
+            av_packet_unref(packet.get());
+            if (!m_converted.empty())
             {
-                packet = AllocatePacket();
-                continue;
+                return ReadUnit();
             }
+            continue;
         }
         if (m_isAtBeginning && !track->firstTime && TimeOf(*packet) != AV_NOPTS_VALUE)
         {
             track->firstTime = TimeOf(*packet);
         }
-        return Unit{trackIndex, std::move(packet)};
+        Unit unit{trackIndex, std::move(packet)};
+        m_read.Add(unit);
+        return unit;
     }
     return std::nullopt;
+}
+
+// There may be several languages in a stream, and each has a track of its own.
+void Demuxer::ConvertSubtitles(const AVPacket& packet)
+{
+    for (size_t i = m_streams.size(); i < m_tracks.size(); ++i)
+    {
+        Track& track = m_tracks[i];
+        if (track.index != packet.stream_index || !track.isSelected)
+        {
+            continue;
+        }
+        for (PacketPtr& subtitle : track.subtitles->Convert(packet))
+        {
+            if (subtitle->pts != AV_NOPTS_VALUE)
+            {
+                m_converted.push_back({i, std::move(subtitle)});
+            }
+        }
+    }
 }
 
 } // namespace lc

@@ -68,7 +68,7 @@ function(lc_enable kind)
     set(OPTIONS "${OPTIONS}" PARENT_SCOPE)
 endfunction()
 
-lc_enable(decoder ${LC_VIDEO_DECODERS} ${LC_AUDIO_DECODERS})
+lc_enable(decoder ${LC_VIDEO_DECODERS} ${LC_AUDIO_DECODERS} ${LC_SUBTITLE_DECODERS})
 lc_enable(hwaccel ${LC_HWACCELS})
 lc_enable(demuxer ${LC_DEMUXERS})
 lc_enable(parser ${LC_PARSERS})

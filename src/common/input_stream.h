@@ -21,12 +21,15 @@ public:
     AVIOContext* Context() const noexcept { return m_context; }
     bool IsSeekable() const noexcept { return m_seekable; }
 
+    // Looking around in something that is still on its way through the network takes long.
+    bool IsSlow() const noexcept { return m_isSlow; }
+
     // Leaves out what is before a place, as if the file only began there. This gives a new context, so nobody may use
     // the old one any more.
     void StartAt(int64_t place);
 
 protected:
-    InputStream() = default;
+    explicit InputStream(bool isSlow) noexcept : m_isSlow(isSlow) {}
 
     // To be called by the constructor of the derived class. A length of -1 means unknown.
     void Open(int64_t length, bool seekable);
@@ -39,6 +42,7 @@ private:
     static int64_t Seek(void* opaque, int64_t offset, int whence) noexcept;
     void Close() noexcept;
 
+    const bool m_isSlow;
     AVIOContext* m_context = nullptr;
     int64_t m_beginning = 0; // from where all positions are counted
     int64_t m_position = 0;

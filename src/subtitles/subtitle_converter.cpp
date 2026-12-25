@@ -1,6 +1,9 @@
 #include "pch.h"
 
-#include "source/subtitles.h"
+#include "subtitles/subtitle_converter.h"
+#include "subtitles/disc_pictures.h"
+#include "subtitles/picture_converter.h"
+#include "subtitles/teletext_converter.h"
 
 extern "C"
 {
@@ -15,16 +18,6 @@ namespace
 std::string_view TextOf(const AVPacket& packet) noexcept
 {
     return {reinterpret_cast<const char*>(packet.data), static_cast<size_t>(packet.size)};
-}
-
-// The same packet with another content.
-PacketPtr WithText(const AVPacket& packet, std::string_view text)
-{
-    PacketPtr result = AllocatePacket();
-    ThrowIfAvFailed(av_new_packet(result.get(), static_cast<int>(text.size())));
-    memcpy(result->data, text.data(), text.size());
-    ThrowIfAvFailed(av_packet_copy_props(result.get(), &packet));
-    return result;
 }
 
 bool IsBlank(std::string_view text) noexcept
@@ -162,105 +155,131 @@ std::string FromQuickTime(std::span<const uint8_t> sample)
     return result;
 }
 
-// --- Pictures --------------------------------------------------------------------------------------------------
+// --- The converters -------------------------------------------------------------------------------------------------
 
-// A picture for a Blu-ray Disc consists of parts, each with its kind, its size and its content. The last one is empty.
-bool IsCompletePicture(std::span<const uint8_t> data) noexcept
+std::vector<PacketPtr> Only(PacketPtr packet)
 {
-    constexpr size_t kHeaderSize = 3;
-    constexpr uint8_t kEnd = 0x80;
-    while (data.size() >= kHeaderSize)
-    {
-        if (data[0] == kEnd)
-        {
-            return true;
-        }
-        data = data.subspan(std::min(data.size(), kHeaderSize + AV_RB16(data.data() + 1)));
-    }
-    return false;
+    std::vector<PacketPtr> packets;
+    packets.push_back(std::move(packet));
+    return packets;
 }
 
-std::optional<SubtitleFormat> FormatOf(const AVCodecParameters& parameters) noexcept
+std::vector<uint8_t> HeaderOf(const AVCodecParameters& parameters)
 {
-    const std::string_view header(reinterpret_cast<const char*>(parameters.extradata),
-                                  static_cast<size_t>(std::max(0, parameters.extradata_size)));
-    switch (parameters.codec_id)
+    return {parameters.extradata, parameters.extradata + std::max(0, parameters.extradata_size)};
+}
+
+// Windows knows these as they are.
+class KnownSubtitles final : public SubtitleConverter
+{
+public:
+    KnownSubtitles(const AVCodecParameters& parameters, SubtitleFormat format)
+        : SubtitleConverter(format, SubtitleEnd::Known, HeaderOf(parameters))
     {
-    case AV_CODEC_ID_SUBRIP:
-    case AV_CODEC_ID_TEXT:
-    case AV_CODEC_ID_WEBVTT: // it has more tags, but Windows leaves out what it does not know
-    case AV_CODEC_ID_MOV_TEXT:
-        return SubtitleFormat::Srt;
-    case AV_CODEC_ID_ASS:
-        return SubtitleFormat::Ssa;
-    case AV_CODEC_ID_HDMV_PGS_SUBTITLE:
-        return SubtitleFormat::Pgs;
-    case AV_CODEC_ID_DVD_SUBTITLE:
-        // On a DVD the colours are in another file, and without them nobody can read the letters.
-        return header.find("palette:") != std::string_view::npos ? std::optional(SubtitleFormat::VobSub) : std::nullopt;
-    default:
-        return std::nullopt;
     }
+    std::vector<PacketPtr> Convert(const AVPacket& packet) override { return Only(ClonePacket(packet)); }
+};
+
+class PlainText final : public SubtitleConverter
+{
+public:
+    explicit PlainText(AVCodecID codec) : SubtitleConverter(SubtitleFormat::Srt, SubtitleEnd::Known), m_codec(codec) {}
+
+    std::vector<PacketPtr> Convert(const AVPacket& packet) override
+    {
+        const std::string text = Convert(TextOf(packet));
+        // In MP4 files, every pause is a text of its own.
+        return IsBlank(text) ? std::vector<PacketPtr>() : Only(WithContent(packet, text));
+    }
+
+private:
+    std::string Convert(std::string_view text) const
+    {
+        switch (m_codec)
+        {
+        case AV_CODEC_ID_MOV_TEXT:
+            return FromQuickTime({reinterpret_cast<const uint8_t*>(text.data()), text.size()});
+        case AV_CODEC_ID_WEBVTT: // it has more tags, but Windows leaves out what it does not know
+            return std::string(text);
+        default:
+            return WithoutInstructions(text);
+        }
+    }
+
+    const AVCodecID m_codec;
+};
+
+// The places of its subtitles refer to a whole screen, also when the pictures have only a quarter of the resolution.
+SIZE ScreenOfDvd(SIZE film) noexcept
+{
+    constexpr SIZE kPal{720, 576};
+    constexpr SIZE kNtsc{720, 480};
+    if (film.cx > kPal.cx || film.cy > kPal.cy)
+    {
+        return film; // an HD DVD
+    }
+    return film.cy == kNtsc.cy || film.cy == kNtsc.cy / 2 ? kNtsc : kPal;
 }
 
 } // namespace
 
-SubtitleConverter::SubtitleConverter(const AVCodecParameters& parameters, SubtitleFormat format)
-    : m_codec(parameters.codec_id), m_format(format)
+PacketPtr WithContent(const AVPacket& packet, std::span<const uint8_t> content)
 {
-    if (format == SubtitleFormat::Ssa || format == SubtitleFormat::VobSub)
-    {
-        m_header.assign(parameters.extradata, parameters.extradata + parameters.extradata_size);
-    }
+    PacketPtr result = AllocatePacket();
+    ThrowIfAvFailed(av_new_packet(result.get(), static_cast<int>(content.size())));
+    std::ranges::copy(content, result->data);
+    ThrowIfAvFailed(av_packet_copy_props(result.get(), &packet));
+    return result;
 }
 
-std::optional<SubtitleConverter> SubtitleConverter::Create(const AVCodecParameters& parameters)
+PacketPtr WithContent(const AVPacket& packet, std::string_view text)
 {
-    const std::optional<SubtitleFormat> format = FormatOf(parameters);
-    return format ? std::optional(SubtitleConverter(parameters, *format)) : std::nullopt;
+    return WithContent(packet, std::span(reinterpret_cast<const uint8_t*>(text.data()), text.size()));
 }
 
-PacketPtr SubtitleConverter::Convert(PacketPtr packet)
+std::vector<SubtitleLanguage> ReadLanguages(const AVStream& stream, SIZE film)
 {
-    switch (m_codec)
+    const AVCodecParameters& parameters = *stream.codecpar;
+    const AVDictionaryEntry* entry = av_dict_get(stream.metadata, "language", nullptr, 0);
+    const std::string language = entry ? entry->value : "";
+    std::unique_ptr<SubtitleConverter> converter;
+    switch (parameters.codec_id)
     {
-    case AV_CODEC_ID_HDMV_PGS_SUBTITLE:
-        return CompletePicture(std::move(packet));
     case AV_CODEC_ID_SUBRIP:
     case AV_CODEC_ID_TEXT:
-        packet = WithText(*packet, WithoutInstructions(TextOf(*packet)));
-        break;
+    case AV_CODEC_ID_WEBVTT:
     case AV_CODEC_ID_MOV_TEXT:
-        packet = WithText(*packet, FromQuickTime({packet->data, static_cast<size_t>(packet->size)}));
+        converter = std::make_unique<PlainText>(parameters.codec_id);
         break;
+    case AV_CODEC_ID_ASS:
+        converter = std::make_unique<KnownSubtitles>(parameters, SubtitleFormat::Ssa);
+        break;
+    case AV_CODEC_ID_HDMV_PGS_SUBTITLE:
+        converter = std::make_unique<DiscPictures>();
+        break;
+    case AV_CODEC_ID_DVD_SUBTITLE:
+    {
+        // On a DVD the colours are in another file. Then somebody has to guess them.
+        const std::vector<uint8_t> header = HeaderOf(parameters);
+        constexpr std::string_view kColors = "palette:";
+        const bool hasColors = !std::ranges::search(header, kColors).empty();
+        converter = hasColors ? std::make_unique<KnownSubtitles>(parameters, SubtitleFormat::VobSub)
+                              : PictureConverter::Create(parameters, ScreenOfDvd(film));
+        break;
+    }
+    case AV_CODEC_ID_DVB_SUBTITLE:
+        return ReadPictureLanguages(parameters, language);
+    case AV_CODEC_ID_DVB_TELETEXT:
+        return ReadTeletextLanguages(parameters, language);
     default:
         break;
     }
-    // In MP4 files, every pause is a text of its own.
-    return m_format == SubtitleFormat::Srt && IsBlank(TextOf(*packet)) ? nullptr : std::move(packet);
-}
-
-// On the discs themselves, every part of a picture comes in a packet of its own.
-PacketPtr SubtitleConverter::CompletePicture(PacketPtr packet)
-{
-    if (m_unfinished)
+    std::vector<SubtitleLanguage> languages;
+    if (converter)
     {
-        const int size = m_unfinished->size;
-        ThrowIfAvFailed(av_grow_packet(m_unfinished.get(), packet->size));
-        memcpy(m_unfinished->data + size, packet->data, packet->size);
+        languages.push_back({std::move(converter), language, L""});
     }
-    else
-    {
-        m_unfinished = std::move(packet);
-    }
-    constexpr int kLimit = 16 << 20; // far more than a picture needs
-    if (m_unfinished->size > kLimit)
-    {
-        m_unfinished.reset();
-    }
-    const bool isComplete =
-        m_unfinished && IsCompletePicture({m_unfinished->data, static_cast<size_t>(m_unfinished->size)});
-    return isComplete ? std::exchange(m_unfinished, nullptr) : nullptr;
+    return languages;
 }
 
 } // namespace lc

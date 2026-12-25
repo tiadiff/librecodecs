@@ -1,6 +1,6 @@
 #include "pch.h"
 
-#include "source/subtitle_feed.h"
+#include "subtitles/subtitle_feed.h"
 #include "common/log.h"
 
 #include <wil/cppwinrt.h>
@@ -9,6 +9,8 @@
 #include <winrt/Windows.Media.Core.h>
 #include <winrt/Windows.Media.MediaProperties.h>
 #include <winrt/Windows.Storage.Streams.h>
+
+#include <map>
 
 namespace lc
 {
@@ -48,17 +50,40 @@ TimedMetadataEncodingProperties PropertiesOf(const SubtitleTrack& track)
     }
 }
 
-TimedMetadataStreamDescriptor Describe(const SubtitleTrack& track)
+std::wstring NameOfLanguage(const std::wstring& language)
+{
+    std::array<wchar_t, 128> name{};
+    if (language.empty() || GetLocaleInfoEx(language.c_str(), LOCALE_SLOCALIZEDLANGUAGENAME, name.data(),
+                                            static_cast<int>(name.size())) == 0)
+    {
+        return language;
+    }
+    // Windows says "unknown language" and repeats what it was asked.
+    const bool isUnknown = std::wstring_view(name.data()).ends_with(L'(' + language + L')');
+    return isUnknown ? language : name.data();
+}
+
+std::wstring LabelOf(const SubtitleTrack& track)
+{
+    if (!track.title.empty())
+    {
+        return track.title;
+    }
+    const std::wstring language = NameOfLanguage(track.language);
+    return track.note.empty() ? language : language.empty() ? track.note : language + L" (" + track.note + L')';
+}
+
+TimedMetadataStreamDescriptor Describe(const SubtitleTrack& track, const std::wstring& label)
 {
     const TimedMetadataStreamDescriptor descriptor(PropertiesOf(track));
     if (!track.language.empty())
     {
         descriptor.Language(track.language);
     }
-    if (!track.title.empty())
+    if (!label.empty()) // without it, the media player of Windows 11 only shows the code of the language
     {
-        descriptor.Name(track.title);
-        descriptor.Label(track.title);
+        descriptor.Name(label);
+        descriptor.Label(label);
     }
     return descriptor;
 }
@@ -70,13 +95,32 @@ MediaStreamSample CreateSample(const AVPacket& subtitle)
     memcpy(buffer.data(), subtitle.data, size);
     buffer.Length(size);
     const MediaStreamSample sample = MediaStreamSample::CreateFromBuffer(buffer, TimeSpan(subtitle.pts));
-    // Pictures for Blu-ray Discs have no duration: they stay until the next one, which may be empty. Windows only
-    // understands that when it is told so.
     sample.Duration(TimeSpan(subtitle.duration));
     return sample;
 }
 
 } // namespace
+
+std::vector<std::wstring> LabelsOf(std::span<const SubtitleTrack> tracks)
+{
+    std::vector<std::wstring> labels;
+    std::map<std::wstring, int> counts;
+    for (const SubtitleTrack& track : tracks)
+    {
+        ++counts[labels.emplace_back(LabelOf(track))];
+    }
+    // Many files do not tell how those in the same language are different, and DVDs do not even tell the language.
+    std::map<std::wstring, int> numbers;
+    for (std::wstring& label : labels)
+    {
+        if (counts[label] > 1)
+        {
+            const int number = ++numbers[label];
+            label += (label.empty() ? L"" : L" ") + std::to_wstring(number);
+        }
+    }
+    return labels;
+}
 
 struct SubtitleFeed::State
 {
@@ -172,20 +216,20 @@ SubtitleFeed::SubtitleFeed(std::span<const SubtitleTrack> tracks) : m_state(std:
     // Players switch subtitles on and off as they like, but only while the source has something else that is played. So
     // it gets a sound, for which there never is any data.
     MediaStreamSource source(AudioStreamDescriptor(AudioEncodingProperties::CreatePcm(8000, 1, 16)));
-    for (const SubtitleTrack& track : tracks)
+    const std::vector<std::wstring> labels = LabelsOf(tracks);
+    for (size_t i = 0; i < tracks.size(); ++i)
     {
         State::Track& ours = m_state->tracks.emplace_back();
         try
         {
-            const TimedMetadataStreamDescriptor descriptor = Describe(track);
+            const TimedMetadataStreamDescriptor descriptor = Describe(tracks[i], labels[i]);
             source.AddStreamDescriptor(descriptor);
             ours.descriptor = descriptor;
         }
         catch (const winrt::hresult_error& error)
         {
             // The others may be fine.
-            Log(LogLevel::Warning, "no subtitles from track %zu: 0x%08lX", m_state->tracks.size() - 1,
-                static_cast<unsigned long>(error.code()));
+            Log(LogLevel::Warning, "no subtitles from track %zu: 0x%08lX", i, static_cast<unsigned long>(error.code()));
         }
     }
     source.CanSeek(true);

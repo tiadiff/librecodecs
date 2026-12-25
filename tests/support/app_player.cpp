@@ -8,9 +8,11 @@
 #include <wil/registry.h>
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Foundation.h>
+#include <winrt/Windows.Graphics.Imaging.h>
 #include <winrt/Windows.Media.Core.h>
 #include <winrt/Windows.Media.Playback.h>
 #include <winrt/Windows.Storage.h>
+#include <winrt/Windows.Storage.Streams.h>
 
 #include <map>
 
@@ -22,6 +24,9 @@ namespace
 using winrt::Windows::Foundation::TimeSpan;
 using winrt::Windows::Foundation::Collections::CollectionChange;
 using winrt::Windows::Foundation::Collections::IVectorChangedEventArgs;
+using winrt::Windows::Graphics::Imaging::BitmapPixelFormat;
+using winrt::Windows::Graphics::Imaging::SoftwareBitmap;
+using winrt::Windows::Media::Core::ImageCue;
 using winrt::Windows::Media::Core::IMediaCue;
 using winrt::Windows::Media::Core::MediaSource;
 using winrt::Windows::Media::Core::TimedMetadataTrack;
@@ -49,6 +54,40 @@ std::wstring TextOf(const IMediaCue& cue)
         }
     }
     return text;
+}
+
+// The colour in the middle of what can be seen of a picture.
+uint32_t ColorOf(const IMediaCue& cue)
+{
+    const auto picture = cue.try_as<ImageCue>();
+    if (!picture || !picture.SoftwareBitmap())
+    {
+        return 0;
+    }
+    const SoftwareBitmap bitmap = SoftwareBitmap::Convert(picture.SoftwareBitmap(), BitmapPixelFormat::Bgra8);
+    const int width = bitmap.PixelWidth();
+    const int height = bitmap.PixelHeight();
+    winrt::Windows::Storage::Streams::Buffer buffer(static_cast<uint32_t>(width * height * 4));
+    bitmap.CopyToBuffer(buffer);
+    const std::span pixels(reinterpret_cast<const uint32_t*>(buffer.data()), size_t{1} * width * height);
+    int left = width;
+    int top = height;
+    int right = 0;
+    int bottom = 0;
+    for (int y = 0; y < height; ++y)
+    {
+        for (int x = 0; x < width; ++x)
+        {
+            if (pixels[size_t{1} * y * width + x] >> 24 != 0)
+            {
+                left = std::min(left, x);
+                top = std::min(top, y);
+                right = std::max(right, x + 1);
+                bottom = std::max(bottom, y + 1);
+            }
+        }
+    }
+    return left < right ? pixels[size_t{1} * ((top + bottom) / 2) * width + (left + right) / 2] : 0;
 }
 
 // Makes the source for a type of file ours, in this process only: whoever asks for the one of Windows gets ours.
@@ -153,15 +192,18 @@ AppPlayback PlayInApp(const std::filesystem::path& path, const AppPlaybackOption
         const TimedMetadataTrack track = tracks.GetAt(index);
         track.CueEntered([state, session, index](const auto&, const auto& event) {
             const IMediaCue cue = event.Cue();
+            const uint32_t color = ColorOf(cue);
             const auto guard = state->lock.lock();
-            state->playback.subtitles.push_back(
-                {index, TextOf(cue), Seconds(cue.StartTime()), Seconds(session.Position())});
+            state->playback.subtitles.push_back({index, TextOf(cue), color, Seconds(cue.StartTime()),
+                                                 Seconds(cue.Duration()), Seconds(session.Position())});
         });
         tracks.SetPresentationMode(index, TimedMetadataTrackPresentationMode::ApplicationPresented);
 
         const auto guard = state->lock.lock();
-        auto& languages = state->playback.languages;
-        languages.insert(languages.begin() + std::min<size_t>(index, languages.size()), std::wstring(track.Language()));
+        auto& [result, languages, names, subtitles] = state->playback;
+        const auto place = static_cast<ptrdiff_t>(std::min<size_t>(index, languages.size()));
+        languages.insert(languages.begin() + place, std::wstring(track.Language()));
+        names.insert(names.begin() + place, std::wstring(track.Label()));
         if (languages.size() >= wanted)
         {
             state->tracksFound.SetEvent();

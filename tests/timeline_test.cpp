@@ -425,6 +425,135 @@ TEST(Timeline, LeadsThroughRecordingsPutTogether)
     }
 }
 
+struct Subtitle
+{
+    size_t track = 0;
+    double start = 0;
+    double end = 0;
+};
+
+// All subtitles of a film with several recordings. In each, the last picture is 2.9 seconds after the beginning, and
+// the times of the subtitles are counted from there.
+std::vector<std::vector<Subtitle>> ReadSubtitles(std::span<const uint8_t> film, bool areWatched)
+{
+    constexpr size_t kPicturesInRecording = 30;
+    constexpr double kLastPicture = 2.9;
+    const auto demuxer = Open(film, L"film.ts");
+    const size_t frames = demuxer->Streams().size();
+    std::vector<size_t> tracks(demuxer->Subtitles().size());
+    std::iota(tracks.begin(), tracks.end(), frames);
+    demuxer->Watch(areWatched ? tracks : std::vector<size_t>());
+
+    std::vector<double> pictures;
+    std::vector<Subtitle> subtitles;
+    while (const auto unit = demuxer->Read())
+    {
+        const double start = static_cast<double>(unit->packet->pts) / kSecond;
+        if (unit->stream == 0)
+        {
+            pictures.push_back(start);
+        }
+        else if (unit->stream >= frames)
+        {
+            const double duration = static_cast<double>(unit->packet->duration) / kSecond;
+            subtitles.push_back({unit->stream - frames, start, start + duration});
+        }
+    }
+    std::ranges::sort(pictures);
+    std::ranges::stable_sort(subtitles, {}, &Subtitle::track);
+    std::vector<std::vector<Subtitle>> recordings(pictures.size() / kPicturesInRecording);
+    for (size_t i = 0; i < recordings.size(); ++i)
+    {
+        const double last = pictures[(i + 1) * kPicturesInRecording - 1];
+        const double begin = last - kLastPicture;
+        for (const Subtitle& each : subtitles)
+        {
+            if (each.start >= begin && each.start < last)
+            {
+                recordings[i].push_back({each.track, each.start - begin, each.end - begin});
+            }
+        }
+    }
+    return recordings;
+}
+
+// Subtitles come from time to time, so their streams cannot know that another recording has begun.
+TEST(Timeline, KeepsTheSubtitlesOfEveryRecording)
+{
+    const std::vector<uint8_t> recording = ReadFile(MediaPath("broadcast.ts"));
+    const std::vector<uint8_t> films[] = {
+        Join({recording, recording, recording}),
+        Join({MoveClock(recording, 3000 * kClockSecond), recording, MoveClock(recording, 5000 * kClockSecond),
+              MoveClock(recording, kClockSecond)}),
+        Join({recording, MoveClock(recording, 80'000 * kClockSecond), recording}),
+    };
+    const std::vector<Subtitle> expected = ReadSubtitles(recording, false).at(0);
+    ASSERT_EQ(expected.size(), 8u);
+    for (const std::vector<uint8_t>& film : films)
+    {
+        for (const bool areWatched : {false, true})
+        {
+            const std::vector<std::vector<Subtitle>> recordings = ReadSubtitles(film, areWatched);
+            EXPECT_EQ(recordings.size(), film.size() / recording.size());
+            for (const std::vector<Subtitle>& subtitles : recordings)
+            {
+                SCOPED_TRACE(::testing::Message() << "film " << &film - std::begin(films) << ", recording "
+                                                  << &subtitles - recordings.data() << (areWatched ? ", watched" : ""));
+                ASSERT_EQ(subtitles.size(), expected.size());
+                for (size_t i = 0; i < expected.size(); ++i)
+                {
+                    EXPECT_EQ(subtitles[i].track, expected[i].track);
+                    EXPECT_NEAR(subtitles[i].start, expected[i].start, 0.02) << "subtitle " << i;
+                    EXPECT_NEAR(subtitles[i].end, expected[i].end, 0.02) << "subtitle " << i;
+                }
+            }
+        }
+    }
+}
+
+// What comes through the network can only be read once. Nobody knows then that the clock will start over, and a
+// subtitle that comes before everything else has no time.
+TEST(Timeline, GoesOnWithoutLookingAhead)
+{
+    const std::vector<uint8_t> first = MoveClock(ReadFile(MediaPath("broadcast.ts")), 100 * kClockSecond);
+    const std::vector<Unit> all = ReadUnits(*Open(first, L"film.ts"));
+    const auto frames = Open(first, L"film.ts")->Streams().size();
+    for (const Unit& cut : all)
+    {
+        if (cut.place > static_cast<int64_t>(first.size()) / 3)
+        {
+            break;
+        }
+        SCOPED_TRACE(::testing::Message() << "cut at " << cut.place << ", stream " << cut.stream);
+        const std::vector<uint8_t> rest(first.begin() + static_cast<ptrdiff_t>(cut.place), first.end());
+        const std::vector<uint8_t> film = Join({first, MoveClock(rest, 80'000 * kClockSecond)});
+        const auto stream = ChangeCapabilities(StreamFromMemory(film).get(), 0, MFBYTESTREAM_IS_SEEKABLE);
+        lc::Demuxer demuxer(lc::InputStream::Create(stream.get()), L"film.ts");
+        ASSERT_EQ(demuxer.Streams().size(), frames);
+        std::vector<size_t> tracks;
+        for (size_t i = 0; i < frames + demuxer.Subtitles().size(); ++i)
+        {
+            demuxer.Select(i, true);
+            if (i >= frames)
+            {
+                tracks.push_back(i);
+            }
+        }
+        demuxer.Watch(tracks);
+        size_t pictures = 0;
+        size_t subtitles = 0;
+        for (const Unit& unit : ReadUnits(demuxer))
+        {
+            pictures += unit.stream == 0;
+            subtitles += unit.stream >= frames;
+            EXPECT_GT(unit.time, -kSecond / 1000);
+            EXPECT_LT(unit.time, 7 * kSecond);
+        }
+        EXPECT_GE(pictures, 45u);
+        EXPECT_GE(subtitles, 8u);
+    }
+}
+
 // The first thing that is read of a stream may already belong to the next recording.
 TEST(Timeline, KnowsWhatComesRightBeforeAnotherRecording)
 {

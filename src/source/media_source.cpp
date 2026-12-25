@@ -274,19 +274,17 @@ void MediaSource::DoStart(const std::vector<bool>& selection, std::optional<int6
         m_demuxer->Select(i, selection[i]);
     }
     const std::shared_ptr<SubtitleFeed> subtitles = Subtitles();
-    std::vector<size_t> watched;
     if (subtitles)
     {
         for (size_t i = 0; i < m_demuxer->Subtitles().size(); ++i)
         {
             m_demuxer->Select(selection.size() + i, true);
         }
-        watched = subtitles->Watched();
-        std::ranges::for_each(watched, [&](size_t& stream) { stream += selection.size(); });
+        WatchSubtitles(*subtitles);
     }
     if (seek || start != 0)
     {
-        m_demuxer->Seek(start, watched);
+        m_demuxer->Seek(start);
         m_fileEnded = false;
     }
     if (subtitles && (seek || !m_everStarted))
@@ -481,6 +479,28 @@ void MediaSource::DoRequest(size_t index, IUnknown* token)
         stream.m_requests.emplace_back(token);
     }
     DoDeliver();
+    if (!m_isReadingAhead)
+    {
+        DoReadAhead();
+    }
+}
+
+// Goes on in small steps, so that requests do not have to wait.
+void MediaSource::DoReadAhead()
+{
+    {
+        const auto lock = m_lock.lock();
+        if (m_state != State::Started)
+        {
+            m_isReadingAhead = false;
+            return;
+        }
+    }
+    m_isReadingAhead = m_demuxer->ReadAhead();
+    if (m_isReadingAhead)
+    {
+        Post(&MediaSource::DoReadAhead);
+    }
 }
 
 void MediaSource::DoDeliver()
@@ -501,10 +521,15 @@ void MediaSource::DoDeliver()
                 break;
             }
         }
+        const std::shared_ptr<SubtitleFeed> subtitles = Subtitles();
+        if (subtitles)
+        {
+            WatchSubtitles(*subtitles);
+        }
         std::optional<Demuxer::Unit> unit = m_demuxer->Read();
         if (const size_t frames = m_demuxer->Streams().size(); unit && unit->stream >= frames)
         {
-            if (const std::shared_ptr<SubtitleFeed> subtitles = Subtitles())
+            if (subtitles)
             {
                 subtitles->Add(unit->stream - frames, std::move(unit->packet));
             }
@@ -619,6 +644,14 @@ std::shared_ptr<SubtitleFeed> MediaSource::Subtitles()
 {
     const auto lock = m_lock.lock();
     return m_subtitles;
+}
+
+// The ones that somebody is watching have to come in time.
+void MediaSource::WatchSubtitles(const SubtitleFeed& subtitles)
+{
+    std::vector<size_t> watched = subtitles.Watched();
+    std::ranges::for_each(watched, [&](size_t& track) { track += m_demuxer->Streams().size(); });
+    m_demuxer->Watch(std::move(watched));
 }
 
 IFACEMETHODIMP MediaSource::GetSlowestRate(MFRATE_DIRECTION direction, BOOL thin, float* rate)

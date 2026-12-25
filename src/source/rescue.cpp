@@ -5,8 +5,9 @@
 #include "codecs/dolby_vision.h"
 #include "source/program_map.h"
 #include "source/stream_type.h"
-#include "source/subtitle_feed.h"
 #include "source/timeline.h"
+#include "subtitles/subtitle_feed.h"
+#include "subtitles/subtitle_search.h"
 
 #include <shlwapi.h>
 
@@ -449,20 +450,44 @@ bool DoesWindowsKnowMore(std::span<AVStream* const> streams) noexcept
 }
 
 // The sources of Windows leave out the text in MP4 files, which most programs for downloading and converting films put
-// there, that of web pages, and the pictures of Blu-ray Discs.
-bool LosesSubtitles(std::span<AVStream* const> streams, Container container)
+// there, that of web pages, and all subtitles of broadcasts and discs.
+bool IsLeftOut(AVCodecID codec, Container container) noexcept
 {
-    const AVCodecID unknown = container == Container::Mp4               ? AV_CODEC_ID_MOV_TEXT
-                              : container == Container::Matroska        ? AV_CODEC_ID_WEBVTT
-                              : container == Container::TransportStream ? AV_CODEC_ID_HDMV_PGS_SUBTITLE
-                                                                        : AV_CODEC_ID_NONE;
+    switch (codec)
+    {
+    case AV_CODEC_ID_MOV_TEXT:
+        return container == Container::Mp4;
+    case AV_CODEC_ID_WEBVTT:
+        return container == Container::Matroska;
+    case AV_CODEC_ID_HDMV_PGS_SUBTITLE:
+    case AV_CODEC_ID_DVB_TELETEXT:
+        return container == Container::TransportStream;
+    case AV_CODEC_ID_DVB_SUBTITLE:
+        return container == Container::TransportStream || container == Container::Matroska;
+    default:
+        return false;
+    }
+}
+
+bool LosesSubtitles(const AVFormatContext& context, std::span<AVStream* const> streams, Container container)
+{
     const bool hasVideo = std::ranges::any_of(streams, [](const AVStream* stream) {
         return IsPlayed(*stream) && stream->codecpar->codec_type == AVMEDIA_TYPE_VIDEO;
     });
-    const bool hasSubtitles = std::ranges::any_of(streams, [&](const AVStream* stream) {
-        return unknown != AV_CODEC_ID_NONE && stream->codecpar->codec_id == unknown;
+    if (!hasVideo || DoesWindowsKnowMore(streams) || !SubtitleFeed::IsSupported())
+    {
+        return false;
+    }
+    if (container == Container::ProgramStream)
+    {
+        return !SearchDvdSubtitles(context).empty();
+    }
+    return std::ranges::any_of(streams, [&](const AVStream* stream) {
+        const AVCodecID codec = stream->codecpar->codec_id;
+        return IsLeftOut(codec, container) &&
+               (!ReadLanguages(*stream, SIZE{}).empty() ||
+                (codec == AV_CODEC_ID_DVB_TELETEXT && !SearchTeletext(context, *stream).empty()));
     });
-    return hasVideo && hasSubtitles && !DoesWindowsKnowMore(streams) && SubtitleFeed::IsSupported();
 }
 
 } // namespace
@@ -491,7 +516,8 @@ bool NeedsRescue(InputStream& input, const wchar_t* url, bool onlyName)
     // From DVDs, the source of Windows refuses most files that are too short, unless there is a lot of both pictures
     // and sound in them.
     const bool isProgramStream = file.container == Container::ProgramStream;
-    if (hasFailing() || LosesSubtitles(streams(), file.container) || (isProgramStream && file.isShort))
+    const auto losesSubtitles = [&] { return LosesSubtitles(*context, streams(), file.container); };
+    if (hasFailing() || (isProgramStream && file.isShort) || (!isProgramStream && losesSubtitles()))
     {
         return true;
     }
@@ -546,7 +572,7 @@ bool NeedsRescue(InputStream& input, const wchar_t* url, bool onlyName)
             judged.insert(stream->index);
         }
     }
-    return !DoesWindowsKnowMore(streams()) && ClockStartsOver(*context);
+    return (isProgramStream && losesSubtitles()) || (!DoesWindowsKnowMore(streams()) && ClockStartsOver(*context));
 }
 
 } // namespace lc

@@ -43,6 +43,9 @@ set(LC_AUDIO_DECODERS
     adpcm_ima_wav adpcm_ima_qt adpcm_ima_amv adpcm_ms adpcm_swf adpcm_yamaha adpcm_g722 adpcm_g726
 )
 
+# Subtitles that are pictures and that Windows does not know, from broadcasts and DVDs.
+set(LC_SUBTITLE_DECODERS dvbsub dvdsub)
+
 # LibreCodecs uses the "d3d11va2" variants. The makefile of FFmpeg only compiles the shared code when the
 # older "d3d11va" interface is enabled as well.
 set(LC_HWACCELS
@@ -61,7 +64,7 @@ set(LC_DEMUXERS
 )
 
 set(LC_PARSERS
-    aac aac_latm ac3 amr av1 cavsvideo cook dca dnxhd dvaudio ffv1 flac g723_1 g729 gsm
+    aac aac_latm ac3 amr av1 cavsvideo cook dca dnxhd dvaudio dvbsub dvdsub ffv1 flac g723_1 g729 gsm
     h261 h263 h264 hevc jpeg2000 mjpeg mlp mpeg4video mpegaudio mpegvideo opus prores
     rv34 sipr tak vc1 vorbis vp3 vp8 vp9 vvc
 )

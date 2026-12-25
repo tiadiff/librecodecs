@@ -12,13 +12,20 @@ constexpr int kBufferSize = 64 * 1024;
 // Enough to recognise the streams of broadcasts, which start in the middle of everything.
 constexpr int64_t kAnalyzeMicroseconds = 5'000'000;
 
+DWORD CapabilitiesOf(IMFByteStream* stream)
+{
+    DWORD capabilities = 0;
+    THROW_IF_FAILED(stream->GetCapabilities(&capabilities));
+    return capabilities;
+}
+
 class MediaFoundationInput final : public InputStream
 {
 public:
-    explicit MediaFoundationInput(IMFByteStream* stream) : m_stream(stream)
+    explicit MediaFoundationInput(IMFByteStream* stream)
+        : InputStream((CapabilitiesOf(stream) & kSlow) != 0), m_stream(stream)
     {
-        DWORD capabilities = 0;
-        THROW_IF_FAILED(stream->GetCapabilities(&capabilities));
+        const DWORD capabilities = CapabilitiesOf(stream);
         THROW_HR_IF(MF_E_UNSUPPORTED_BYTESTREAM_TYPE, (capabilities & MFBYTESTREAM_IS_READABLE) == 0);
         const bool seekable = (capabilities & MFBYTESTREAM_IS_SEEKABLE) != 0;
         if (seekable)
@@ -32,6 +39,9 @@ public:
     }
 
 private:
+    static constexpr DWORD kSlow =
+        MFBYTESTREAM_IS_REMOTE | MFBYTESTREAM_IS_PARTIALLY_DOWNLOADED | MFBYTESTREAM_HAS_SLOW_SEEK;
+
     HRESULT ReadBytes(uint8_t* buffer, ULONG size, ULONG* read) noexcept override
     {
         return m_stream->Read(buffer, size, read);
@@ -47,7 +57,7 @@ private:
 class ComInput final : public InputStream
 {
 public:
-    explicit ComInput(IStream* stream) : m_stream(stream)
+    explicit ComInput(IStream* stream) : InputStream(false), m_stream(stream)
     {
         STATSTG status{};
         THROW_IF_FAILED(stream->Stat(&status, STATFLAG_NONAME));

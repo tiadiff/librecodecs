@@ -7,7 +7,7 @@
 // subtitles, and it has this service. So our source keeps such an object at its side, which offers nothing else, and
 // lets it answer the players.
 
-#include "source/subtitles.h"
+#include "subtitles/subtitle_converter.h"
 
 namespace lc
 {
@@ -16,9 +16,13 @@ struct SubtitleTrack
 {
     SubtitleFormat format = SubtitleFormat::Srt;
     std::vector<uint8_t> header;
-    std::wstring language;
+    std::wstring language; // RFC 1766
     std::wstring title;
+    std::wstring note; // what distinguishes it from others in the same language, if it has no title
 };
+
+// How they are called where somebody can choose them, in the language of the computer.
+std::vector<std::wstring> LabelsOf(std::span<const SubtitleTrack> tracks);
 
 class SubtitleFeed
 {

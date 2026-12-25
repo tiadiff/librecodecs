@@ -8,7 +8,7 @@
 #include "setup/containers.h"
 #include "source/demuxer.h"
 #include "source/stream_type.h"
-#include "source/subtitle_feed.h"
+#include "subtitles/subtitle_feed.h"
 #include "support/media.h"
 
 #include <gtest/gtest.h>
@@ -571,6 +571,8 @@ TEST(RescueHandler, TakesWhatWindowsCannotPlay)
         {"subtitles.mp4", lc::SubtitleFeed::IsSupported()},
         {"subtitles.webm", lc::SubtitleFeed::IsSupported()},
         {"subtitles.m2ts", lc::SubtitleFeed::IsSupported()},
+        {"broadcast.ts", lc::SubtitleFeed::IsSupported()},
+        {"teletext.ts", lc::SubtitleFeed::IsSupported()},
         // The headers of broadcasts and DVDs are in the stream.
         {"h264-422-10.ts", true},
         {"aac-51-side.ts", true},
@@ -802,6 +804,30 @@ TEST(RescueHandler, LeavesLongFilesFromDvds)
     EXPECT_TRUE(IsTaken(ReadLongDvd("mpeg2-422.mpg"), L"film.mpg"));
 }
 
+// It would not show the subtitles, and the first one may come late. Broadcasts have others at the same place.
+TEST(RescueHandler, TakesDvdsWithSubtitles)
+{
+    constexpr std::array<uint8_t, 4> kSubtitles{0, 0, 1, 0xbd};
+    constexpr size_t kHeaderSize = 9; // and then its last byte says how much more there is
+    std::vector<uint8_t> film = ReadSilentDvd("subtitles.vob");
+    EXPECT_EQ(IsTaken(film, L"film.vob"), lc::SubtitleFeed::IsSupported());
+    int changes = 0;
+    for (std::span<uint8_t> rest = film; !rest.empty(); rest = rest.subspan(1))
+    {
+        const auto found = std::ranges::search(rest, kSubtitles);
+        if (found.empty())
+        {
+            break;
+        }
+        rest = {found.begin(), rest.end()};
+        const auto content = rest.subspan(kHeaderSize + rest[kHeaderSize - 1]);
+        std::ranges::copy(std::array<uint8_t, 4>{0x20, 0x00, 0x0f, 0x10}, content.begin());
+        ++changes;
+    }
+    EXPECT_GE(changes, 4);
+    EXPECT_FALSE(IsTaken(film, L"film.vob"));
+}
+
 // Not every receiver writes down everything. Windows refuses recordings without the tables that say what is in them,
 // and plays nothing of those without a clock.
 TEST(RescueHandler, TakesBroadcastsThatSayTooLittle)
@@ -874,6 +900,31 @@ TEST(RescueHandler, TakesFilesWithTheWrongName)
     EXPECT_FALSE(IsTaken(matroska, L"FILM.MKV"));
     EXPECT_FALSE(IsTaken(mp4, L"file:///C:/film.mp4"));
     EXPECT_FALSE(IsTaken(mp4, nullptr));
+}
+
+// Most broadcasts have teletext, but not everything has subtitles.
+TEST(RescueHandler, LeavesBroadcastsWithoutSubtitles)
+{
+    constexpr size_t kPacketSize = 188;
+    constexpr uint8_t kNumberOfSubtitles = 6; // in teletext: a page that has none does not say it
+    std::vector<uint8_t> file = ReadFile(MediaPath("teletext.ts"));
+    int changes = 0;
+    for (size_t start = 0; start + kPacketSize <= file.size(); start += kPacketSize)
+    {
+        const auto packet = std::span(file).subspan(start, kPacketSize);
+        for (size_t i = 4; i + 46 <= packet.size(); ++i)
+        {
+            const bool isLine = packet[i] == 2 && packet[i + 1] == 0x2c && packet[i + 3] == 0xe4;
+            const bool isHeader = isLine && packet[i + 4] == 0xf4 && packet[i + 5] == 0xa8; // of a page from 700 on
+            if (isHeader)
+            {
+                packet[i + 6 + kNumberOfSubtitles - 1] = 0xa8; // a zero
+                ++changes;
+            }
+        }
+    }
+    ASSERT_GT(changes, 5);
+    EXPECT_FALSE(IsTaken(file, L"recording.ts"));
 }
 
 // Subtitles are not worth losing something else for.

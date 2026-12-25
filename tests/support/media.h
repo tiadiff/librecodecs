@@ -37,11 +37,17 @@ HRESULT OpenWithOurSource(IMFByteStream* stream, const wchar_t* url, IMFMediaSou
 wil::com_ptr<IMFByteStream> OpenFile(const std::filesystem::path& path);
 wil::com_ptr<IMFByteStream> StreamFromMemory(std::span<const uint8_t> data);
 
+// The same data from something that says more or less about what it can do, like the network.
+wil::com_ptr<IMFByteStream> ChangeCapabilities(IMFByteStream* stream, DWORD added, DWORD removed = 0);
+
 // Whether LibreCodecs takes a file from Windows.
 bool IsTaken(std::span<const uint8_t> file, const wchar_t* url, bool isNameFree = false);
 
 // A film from a DVD with nothing at its end, so that it is long enough for Windows.
 std::vector<uint8_t> ReadLongDvd(const std::string& name);
+
+// The same with nothing before its first subtitle.
+std::vector<uint8_t> ReadSilentDvd(const std::string& name);
 
 // Waits for the next event of a media source or one of its streams. Throws after 30 seconds.
 wil::com_ptr<IMFMediaEvent> NextEvent(IMFMediaEventGenerator* generator);
