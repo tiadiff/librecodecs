@@ -341,6 +341,25 @@ void UnregisterThumbnails(const View& view)
     }
 }
 
+// Whether Windows or another program makes the thumbnails of a file type.
+bool HasOtherThumbnails(const wchar_t* extension)
+{
+    for (const wchar_t* place : {L"", L"SystemFileAssociations\\"})
+    {
+        wil::unique_hkey key;
+        const std::wstring path = place + Join({extension, L"ShellEx", kThumbnailInterface});
+        if (RegOpenKeyExW(HKEY_CLASSES_ROOT, path.c_str(), 0, KEY_READ, &key) == ERROR_SUCCESS)
+        {
+            const std::wstring provider = wil::reg::try_get_value_string(key.get(), nullptr).value_or(L"");
+            if (!provider.empty() && provider != ToText(kThumbnailProvider.clsid, true))
+            {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 // Lets Explorer treat a file type Windows does not know as video or audio.
 void RegisterFileType(const View& view, const Container& container)
 {
@@ -348,6 +367,11 @@ void RegisterFileType(const View& view, const Container& container)
     if (RegOpenKeyExW(HKEY_CLASSES_ROOT, container.extension, 0, KEY_READ, &known) == ERROR_SUCCESS &&
         wil::reg::try_get_value_string(known.get(), L"PerceivedType"))
     {
+        // Windows knows what .ivf files are, for example, but not what they look like.
+        if (container.isVideo && !HasOtherThumbnails(container.extension))
+        {
+            RegisterThumbnails(view, container.extension);
+        }
         return;
     }
     const std::wstring key = Join({kClassesKey, container.extension});

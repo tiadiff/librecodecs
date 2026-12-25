@@ -3,6 +3,12 @@
 The format follows [Keep a Changelog](https://keepachangelog.com), the versions
 [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Added
+
+- Thumbnails of `.ivf` files. Windows knows that they are films, but does not show anything of them.
+
 ## [0.7.0] - 2026-12-25
 
 This version is about photos. LibreCodecs now reads HEIC and AVIF files itself instead of asking FFmpeg, and was tried

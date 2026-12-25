@@ -273,6 +273,32 @@ TEST_F(RegistrationTest, RespectsOtherPrograms)
     }
 }
 
+// Windows does it itself for .mpg files, but not for .ivf, although it knows that they are films.
+TEST_F(RegistrationTest, MakesThumbnailsOfFilmsWhenNobodyElseDoes)
+{
+    constexpr wchar_t kInterface[] = L"\\ShellEx\\{E357FCCD-A995-4576-B01F-234630154E96}";
+    wchar_t ours[39] = {};
+    ASSERT_NE(StringFromGUID2(lc::CLSID_ThumbnailProvider, ours, ARRAYSIZE(ours)), 0);
+    lc::Register(lc::Scope::CurrentUser, Everything());
+    for (const lc::Container& container : lc::Containers())
+    {
+        const auto providerIn = [&](HKEY computerOrUser, const std::wstring& classes) {
+            const std::wstring key = classes + container.extension + kInterface;
+            return wil::reg::try_get_value_string(computerOrUser, key.c_str(), nullptr).value_or(L"");
+        };
+        std::wstring other = providerIn(HKEY_LOCAL_MACHINE, L"Software\\Classes\\");
+        if (other.empty())
+        {
+            other = providerIn(HKEY_LOCAL_MACHINE, L"Software\\Classes\\SystemFileAssociations\\");
+        }
+        const bool hasOther = !other.empty() && other != ours; // LibreCodecs may be installed on this computer
+        const std::wstring expected = container.isVideo && !hasOther ? ours : L"";
+        EXPECT_EQ(providerIn(HKEY_CURRENT_USER, L"Software\\Classes\\"), expected)
+            << std::filesystem::path(container.extension).string();
+    }
+    lc::Unregister(lc::Scope::CurrentUser);
+}
+
 TEST_F(RegistrationTest, SetsUpStoreAppsForTheUser)
 {
     constexpr wchar_t kDecoders[] = L"Software\\Classes\\MediaFoundation\\Transforms\\Preferred";
