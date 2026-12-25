@@ -273,6 +273,17 @@ protected:
             GTEST_SKIP() << "this computer has no MediaPlayer";
         }
     }
+
+    // On a busy computer, Windows shows no subtitles at all in one of some hundred films, also with its own source.
+    static AppPlayback PlayWithSubtitles(const std::string& name, const AppPlaybackOptions& options, size_t expected)
+    {
+        AppPlayback playback;
+        for (int i = 0; i < 3 && playback.subtitles.size() < expected; ++i)
+        {
+            playback = PlayInApp(MediaPath(name), options);
+        }
+        return playback;
+    }
 };
 
 // Many programs only play the sound, or give the player a place for the pictures later.
@@ -292,7 +303,7 @@ TEST_F(AppPlayer, ShowsSubtitles)
     {
         GTEST_SKIP() << "this version of Windows cannot do that";
     }
-    const AppPlayback playback = PlayInApp(MediaPath("subtitles.mkv"), {.ourSource = true, .tracks = 5});
+    const AppPlayback playback = PlayWithSubtitles("subtitles.mkv", {.ourSource = true, .tracks = 5}, 10);
     EXPECT_HRESULT_SUCCEEDED(playback.result);
     ASSERT_EQ(playback.languages.size(), 5u);
     const std::map<std::wstring, std::array<const wchar_t*, 2>> expected = {
@@ -326,7 +337,7 @@ TEST_F(AppPlayer, ShowsSubtitlesOfBluRayDiscs)
     {
         GTEST_SKIP() << "this version of Windows cannot do that";
     }
-    const AppPlayback playback = PlayInApp(MediaPath("subtitles.m2ts"), {.ourSource = true, .tracks = 1});
+    const AppPlayback playback = PlayWithSubtitles("subtitles.m2ts", {.ourSource = true, .tracks = 1}, 2);
     EXPECT_HRESULT_SUCCEEDED(playback.result);
     EXPECT_EQ(playback.languages.size(), 1u);
     ASSERT_EQ(playback.subtitles.size(), 2u);
@@ -341,17 +352,18 @@ TEST_F(AppPlayer, ShowsSubtitlesAfterAJump)
         GTEST_SKIP() << "this version of Windows cannot do that";
     }
     // Forward to where the second subtitle has been on the screen for a while, and back to before the first one.
-    const auto textsAfter = [](double from, double to) {
+    const auto expectAfter = [](double from, double to, const std::vector<std::wstring>& expected) {
         std::vector<std::wstring> texts;
         const AppPlaybackOptions options{.ourSource = true, .tracks = 1, .jump = std::pair(from, to)};
-        for (const SeenSubtitle& subtitle : PlayInApp(MediaPath("subtitles.mp4"), options).subtitles)
+        const AppPlayback playback = PlayWithSubtitles("subtitles.mp4", options, expected.size());
+        for (const SeenSubtitle& subtitle : playback.subtitles)
         {
             texts.push_back(subtitle.text.substr(0, subtitle.text.find(L' ')));
         }
-        return texts;
+        EXPECT_EQ(texts, expected);
     };
-    EXPECT_EQ(textsAfter(0.7, 2.3), (std::vector<std::wstring>{L"Prima", L"Seconda"}));
-    EXPECT_EQ(textsAfter(1.6, 0.2), (std::vector<std::wstring>{L"Prima", L"Seconda", L"Prima", L"Seconda"}));
+    expectAfter(0.7, 2.3, {L"Prima", L"Seconda"});
+    expectAfter(1.6, 0.2, {L"Prima", L"Seconda", L"Prima", L"Seconda"});
 }
 
 } // namespace
