@@ -3,6 +3,33 @@
 The format follows [Keep a Changelog](https://keepachangelog.com), the versions
 [Semantic Versioning](https://semver.org).
 
+## [0.9.0] - 2026-12-25
+
+This version is about the pictures that Windows does not know at all. It was tried with 703 of them, from the
+collections with which FFmpeg, `libjxl`, OpenEXR, OpenJPEG and a library for Photoshop files are tested. 678 open.
+
+### Added
+
+- Pictures in JPEG XL, JPEG 2000, Photoshop (`.psd` and `.psb`), OpenEXR, Radiance HDR, Targa, QOI, PCX, Netpbm, DPX,
+  SGI and Sun raster, for all programs that use the Windows Imaging Component. Explorer shows thumbnails of them, and how
+  large they are.
+- A double click opens JPEG XL pictures in Photos. The others open in Windows Photo Viewer, if no other program is
+  responsible for them.
+- OpenEXR and Radiance HDR files contain light instead of colours. It is adapted to the screen so that what is brighter
+  than paper can still be told apart. If there are several pictures in an OpenEXR file, the finished one is shown.
+- Photoshop files with every kind of colour except *Multichannel*, also with transparency and in CMYK, Lab or with more
+  than 8 bits. What is shown is the picture that Photoshop stores for other programs. If it was told not to do that,
+  there is only a thumbnail.
+- `lcctl probe` also describes pictures.
+
+### Changed
+
+- FFmpeg contains 146 corrections that its developers have made since version 9.1, most of them for damaged files.
+
+### Fixed
+
+- After an update, Explorer went on making thumbnails with the old version as long as any folder was open.
+
 ## [0.8.1] - 2026-12-25
 
 ### Changed
@@ -237,6 +264,7 @@ The first version.
 - A package that offers the decoders to Store apps.
 - `lcctl` to install and remove all of this, and to find out who decodes what.
 
+[0.9.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.9.0
 [0.8.1]: https://github.com/tiadiff/librecodecs/releases/tag/v0.8.1
 [0.8.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.8.0
 [0.7.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.7.0
