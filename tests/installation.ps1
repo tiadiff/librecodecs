@@ -48,6 +48,11 @@ foreach ($file in 'flac.flac', 'aac-51-side.mp4', 'aac-51-side.ts') {
     Assert-Success "Decoding $file"
     if ("$result" -notmatch '(0\.9|1\.0)\d s of sound') { throw "Something is missing from $file." }
 }
+foreach ($file in 'picture.heic', 'picture.jxl', 'picture.psd', 'picture.exr', 'picture-half.tga') {
+    & $tool probe (Join-Path $PSScriptRoot "media\$file") | Tee-Object -Variable result
+    Assert-Success "Decoding $file"
+    if ("$result" -notmatch 'LibreCodecs') { throw "$file was opened by somebody else." }
+}
 & $TestProgram '--gtest_also_run_disabled_tests' '--gtest_filter=StoreApp.*' '--gtest_brief=1'
 Assert-Success 'Playing files in a Store app'
 
@@ -59,6 +64,8 @@ $left = @(
     Get-Item 'HKCU:\Software\Microsoft\Windows Media Foundation' -ErrorAction Ignore
     Get-ChildItem 'HKLM:\SOFTWARE\Classes\CLSID', 'HKLM:\SOFTWARE\Classes\WOW6432Node\CLSID' -ErrorAction Ignore |
         Where-Object { $_.GetValue('') -like 'LibreCodecs*' }
+    Get-ChildItem 'HKLM:\SOFTWARE\Classes' | Where-Object { $_.GetValue('') -like 'LibreCodecs*' }
+    Get-Item 'HKLM:\SOFTWARE\Classes\.qoi', 'HKLM:\SOFTWARE\Classes\LibreCodecs.Picture' -ErrorAction Ignore
 )
 if ($left) { throw "Still there: $($left -join ', ')" }
 Write-Host 'Nothing is left.'

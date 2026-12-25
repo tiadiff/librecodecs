@@ -46,6 +46,9 @@ set(LC_AUDIO_DECODERS
 # Subtitles that are pictures and that Windows does not know, from broadcasts and DVDs.
 set(LC_SUBTITLE_DECODERS dvbsub dvdsub)
 
+# Still pictures. The decoder for JPEG 2000 is among those for video, and the one for PPM reads the whole family.
+set(LC_PICTURE_DECODERS targa qoi pcx ppm sgi sunrast dpx exr hdr)
+
 # LibreCodecs uses the "d3d11va2" variants. The makefile of FFmpeg only compiles the shared code when the
 # older "d3d11va" interface is enabled as well.
 set(LC_HWACCELS

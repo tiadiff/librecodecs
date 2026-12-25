@@ -10,6 +10,8 @@ vcpkg_from_github(
         localized-msvc.patch
         # From FFmpeg itself: later corrections that are not in the branch yet. To be removed with the next version.
         later-corrections.patch
+        # Our own: all parts of OpenEXR files, and all that can be stored with PIZ.
+        exr.patch
 )
 
 if(SOURCE_PATH MATCHES " ")
@@ -69,7 +71,7 @@ function(lc_enable kind)
     set(OPTIONS "${OPTIONS}" PARENT_SCOPE)
 endfunction()
 
-lc_enable(decoder ${LC_VIDEO_DECODERS} ${LC_AUDIO_DECODERS} ${LC_SUBTITLE_DECODERS})
+lc_enable(decoder ${LC_VIDEO_DECODERS} ${LC_AUDIO_DECODERS} ${LC_SUBTITLE_DECODERS} ${LC_PICTURE_DECODERS})
 lc_enable(hwaccel ${LC_HWACCELS})
 lc_enable(demuxer ${LC_DEMUXERS})
 lc_enable(parser ${LC_PARSERS})

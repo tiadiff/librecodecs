@@ -4,6 +4,8 @@
 
 #include "common/ffmpeg.h"
 
+#include <functional>
+
 namespace lc
 {
 
@@ -49,5 +51,9 @@ struct RenderOptions
 };
 
 Picture RenderPicture(const AVFrame& frame, const RenderOptions& options);
+
+// Shares the rows of a picture among several threads. Each is given the first one of a part, and the one after the
+// last. The work must not throw.
+void WorkOnRows(int rows, const std::function<void(int first, int last)>& work);
 
 } // namespace lc

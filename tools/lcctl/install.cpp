@@ -6,8 +6,10 @@
 #include "setup/support.h"
 #include "store_apps.h"
 
+#include <psapi.h>
 #include <shellapi.h>
 #include <shlobj.h>
+#include <tlhelp32.h>
 #include <wil/registry.h>
 #include <wil/token_helpers.h>
 
@@ -136,6 +138,43 @@ void CopyProgram(const fs::path& source, const fs::path& target)
     }
 }
 
+bool HasLoaded(HANDLE process, const fs::path& library)
+{
+    HMODULE modules[1024];
+    DWORD size = 0;
+    if (!EnumProcessModulesEx(process, modules, sizeof(modules), &size, LIST_MODULES_ALL))
+    {
+        return false;
+    }
+    const auto found = std::span(modules).first(std::min<size_t>(size / sizeof(HMODULE), ARRAYSIZE(modules)));
+    return std::ranges::any_of(found, [&](HMODULE module) {
+        wchar_t path[MAX_PATH] = {};
+        GetModuleFileNameExW(process, module, path, ARRAYSIZE(path));
+        return CompareStringOrdinal(path, -1, library.c_str(), -1, TRUE) == CSTR_EQUAL;
+    });
+}
+
+// Explorer leaves it to a process of its own to make thumbnails. That goes on with the library it has loaded while any
+// folder is open, which can be for days. When it has ended, Explorer starts it again.
+void EndThumbnailHost(const fs::path& library)
+{
+    const wil::unique_tool_help_snapshot snapshot(CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0));
+    PROCESSENTRY32W entry{sizeof(entry)};
+    for (BOOL more = Process32FirstW(snapshot.get(), &entry); more; more = Process32NextW(snapshot.get(), &entry))
+    {
+        if (_wcsicmp(entry.szExeFile, L"dllhost.exe") != 0)
+        {
+            continue;
+        }
+        constexpr DWORD kRights = PROCESS_QUERY_INFORMATION | PROCESS_VM_READ | PROCESS_TERMINATE;
+        const wil::unique_process_handle process(OpenProcess(kRights, FALSE, entry.th32ProcessID));
+        if (process && HasLoaded(process.get(), library))
+        {
+            TerminateProcess(process.get(), 0);
+        }
+    }
+}
+
 void ListAsInstalledApp(Scope scope, const fs::path& folder)
 {
     wil::unique_hkey key;
@@ -207,6 +246,7 @@ void InstallProgram(Scope scope, const fs::path& source, const fs::path& folder)
     }
     lc::Register(scope, registration);
     ListAsInstalledApp(scope, folder);
+    EndThumbnailHost(registration.library);
 }
 
 void UninstallProgram(Scope scope)
@@ -214,6 +254,10 @@ void UninstallProgram(Scope scope)
     const auto library = lc::RegisteredLibrary(scope);
     lc::Unregister(scope);
     RegDeleteKeyExW(RootOf(scope), kUninstallKey, KEY_WOW64_64KEY, 0);
+    if (library)
+    {
+        EndThumbnailHost(*library);
+    }
     // Only the folder we have created ourselves; a build folder stays.
     if (library && library->parent_path() == ProgramFolder(scope))
     {

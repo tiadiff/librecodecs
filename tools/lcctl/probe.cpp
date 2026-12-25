@@ -5,6 +5,7 @@
 #include "setup/registration.h"
 
 #include <mfreadwrite.h>
+#include <wincodec.h>
 
 #include <chrono>
 #include <cstdio>
@@ -183,6 +184,47 @@ bool ProbeStream(IMFSourceReader* reader, DWORD stream, IMFMediaType* type)
     return true;
 }
 
+// Pictures are opened by another part of Windows. Returns nothing when the file is none.
+std::optional<bool> ProbePicture(const std::wstring& file)
+{
+    const auto factory = wil::CoCreateInstance<IWICImagingFactory>(CLSID_WICImagingFactory);
+    wil::com_ptr<IWICBitmapDecoder> decoder;
+    if (FAILED(factory->CreateDecoderFromFilename(file.c_str(), nullptr, GENERIC_READ, WICDecodeMetadataCacheOnDemand,
+                                                  &decoder)))
+    {
+        return std::nullopt;
+    }
+    const auto start = std::chrono::steady_clock::now();
+    wil::com_ptr<IWICBitmapFrameDecode> frame;
+    THROW_IF_FAILED(decoder->GetFrame(0, &frame));
+    UINT width = 0;
+    UINT height = 0;
+    THROW_IF_FAILED(frame->GetSize(&width, &height));
+    wil::com_ptr<IWICBitmapDecoderInfo> info;
+    wchar_t name[128] = {};
+    UINT length = 0;
+    if (SUCCEEDED(decoder->GetDecoderInfo(&info)))
+    {
+        info->GetFriendlyName(ARRAYSIZE(name), name, &length);
+    }
+    wprintf(L"Picture, %ux%u, %ls\n", width, height, name);
+
+    wil::com_ptr<IWICBitmapSource> pixels;
+    THROW_IF_FAILED(WICConvertBitmapSource(GUID_WICPixelFormat32bppBGRA, frame.get(), &pixels));
+    const uint64_t size = uint64_t{4} * width * height;
+    THROW_HR_IF(WINCODEC_ERR_IMAGESIZEOUTOFRANGE, size > UINT_MAX);
+    std::vector<BYTE> buffer(static_cast<size_t>(size));
+    if (const HRESULT result = pixels->CopyPixels(nullptr, 4 * width, static_cast<UINT>(size), buffer.data());
+        FAILED(result))
+    {
+        wprintf(L"  decoding failed: 0x%08lX\n", result);
+        return false;
+    }
+    const std::chrono::duration<double> elapsed = std::chrono::steady_clock::now() - start;
+    wprintf(L"  decoded in %.2f s\n", elapsed.count());
+    return true;
+}
+
 } // namespace
 
 int Probe(Arguments arguments)
@@ -190,6 +232,11 @@ int Probe(Arguments arguments)
     const bool cpuOnly = TakeFlag(arguments, L"--cpu");
     const std::wstring file(TakeValue(arguments, L"file"));
     ExpectNoMore(arguments);
+
+    if (const auto picture = ProbePicture(file))
+    {
+        return *picture ? 0 : 1;
+    }
 
     wil::com_ptr<IMFAttributes> attributes;
     THROW_IF_FAILED(MFCreateAttributes(&attributes, 1));

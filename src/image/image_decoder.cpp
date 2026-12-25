@@ -1,8 +1,6 @@
 #include "pch.h"
 
 #include "image/image_decoder.h"
-#include "common/guids.h"
-#include "image/heif_reader.h"
 
 #include <shlwapi.h>
 
@@ -84,7 +82,8 @@ class ImageFrame final
                                           IWICMetadataBlockReader, Microsoft::WRL::FtmBase>
 {
 public:
-    explicit ImageFrame(std::unique_ptr<HeifReader> reader) : m_reader(std::move(reader))
+    ImageFrame(std::unique_ptr<PictureReader> reader, const GUID& container)
+        : m_reader(std::move(reader)), m_container(container)
     {
         THROW_IF_FAILED(
             CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&m_factory)));
@@ -181,7 +180,7 @@ public:
     IFACEMETHODIMP GetContainerFormat(GUID* format) override
     {
         RETURN_HR_IF_NULL(E_POINTER, format);
-        *format = GUID_ContainerFormatHeif;
+        *format = m_container;
         return S_OK;
     }
 
@@ -237,11 +236,20 @@ private:
     }
 
     wil::critical_section m_lock;
-    const std::unique_ptr<HeifReader> m_reader;
+    const std::unique_ptr<PictureReader> m_reader;
+    const GUID m_container;
     wil::com_ptr<IWICComponentFactory> m_factory;
     wil::com_ptr<IWICMetadataReader> m_metadata;
     Picture m_picture; // decoded when the first pixels are asked for
 };
+
+std::unique_ptr<PictureReader> OpenPicture(const ImagingClass& type, IStream* stream)
+{
+    auto input = InputStream::Create(stream);
+    const PictureFormat* format = FindPictureFormat(type.formats, *input);
+    THROW_HR_IF_NULL(WINCODEC_ERR_UNKNOWNIMAGEFORMAT, format);
+    return format->open(std::move(input));
+}
 
 } // namespace
 
@@ -258,9 +266,9 @@ try
         target.QuadPart = static_cast<LONGLONG>(position.QuadPart);
         stream->Seek(target, STREAM_SEEK_SET, nullptr);
     });
-    const HeifReader reader(InputStream::Create(stream));
+    const auto reader = OpenPicture(m_type, stream);
     *capability = WICBitmapDecoderCapabilityCanDecodeAllImages | WICBitmapDecoderCapabilityCanDecodeSomeImages |
-                  (reader.Exif().empty() ? 0 : WICBitmapDecoderCapabilityCanEnumerateMetadata);
+                  (reader->Exif().empty() ? 0 : WICBitmapDecoderCapabilityCanEnumerateMetadata);
     return S_OK;
 }
 CATCH_RETURN_IMAGING_ERROR();
@@ -274,7 +282,7 @@ try
     {
         return WINCODEC_ERR_WRONGSTATE;
     }
-    const auto frame = Microsoft::WRL::Make<ImageFrame>(std::make_unique<HeifReader>(InputStream::Create(stream)));
+    const auto frame = Microsoft::WRL::Make<ImageFrame>(OpenPicture(m_type, stream), m_type.container);
     RETURN_IF_NULL_ALLOC(frame);
     m_frame = frame;
     return S_OK;
@@ -284,7 +292,7 @@ CATCH_RETURN_IMAGING_ERROR();
 IFACEMETHODIMP ImageDecoder::GetContainerFormat(GUID* format)
 {
     RETURN_HR_IF_NULL(E_POINTER, format);
-    *format = GUID_ContainerFormatHeif;
+    *format = m_type.container;
     return S_OK;
 }
 
@@ -295,7 +303,7 @@ IFACEMETHODIMP ImageDecoder::GetDecoderInfo(IWICBitmapDecoderInfo** info)
     wil::com_ptr<IWICImagingFactory> factory;
     RETURN_IF_FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory)));
     wil::com_ptr<IWICComponentInfo> component;
-    RETURN_IF_FAILED(factory->CreateComponentInfo(CLSID_ImageDecoder, &component));
+    RETURN_IF_FAILED(factory->CreateComponentInfo(m_type.clsid, &component));
     return component->QueryInterface(IID_PPV_ARGS(info));
 }
 

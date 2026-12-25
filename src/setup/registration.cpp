@@ -2,12 +2,13 @@
 
 #include "setup/registration.h"
 #include "common/guids.h"
-#include "image/heif_reader.h"
+#include "image/picture_formats.h"
 #include "setup/containers.h"
 #include "setup/permissions.h"
 
 #include <shlobj.h>
 #include <wil/registry.h>
+#include <wil/win32_helpers.h>
 #include <wincodec.h>
 
 namespace lc
@@ -31,8 +32,20 @@ constexpr wchar_t kProductKey[] = L"Software\\LibreCodecs";
 // IThumbnailProvider, the kind of shell extension that makes thumbnails.
 constexpr wchar_t kThumbnailInterface[] = L"{E357FCCD-A995-4576-B01F-234630154E96}";
 
-// The pictures we open: HEIC and AVIF.
-constexpr const wchar_t* kImageExtensions[] = {L".heic", L".heif", L".hif", L".avif"};
+// The one of Windows for photos. It takes all colours for sRGB, and always decodes the whole picture.
+constexpr wchar_t kPhotoThumbnails[] = L"{C7657C4A-9F68-40FA-A4DF-96BC08EB3551}";
+
+// What tells Explorer how large a photo is, and when it was taken. It comes with Windows and asks our decoders.
+constexpr wchar_t kPhotoProperties[] = L"{A38B883C-1682-497E-97B0-0A3A9E801682}";
+constexpr wchar_t kPropertyHandlersKey[] =
+    L"Software\\Microsoft\\Windows\\CurrentVersion\\PropertySystem\\PropertyHandlers";
+
+// The programs that offer to open a file type.
+constexpr wchar_t kProgramsKey[] = L"OpenWithProgids";
+
+// The kind of file that is opened with the photo viewer every Windows has.
+constexpr wchar_t kPictureClass[] = L"LibreCodecs.Picture";
+constexpr wchar_t kViewer[] = L"%ProgramFiles%\\Windows Photo Viewer\\PhotoViewer.dll";
 
 struct ComponentClass
 {
@@ -44,10 +57,18 @@ const ComponentClass kVideoDecoder{CLSID_VideoDecoder, L"LibreCodecs Video Decod
 const ComponentClass kAudioDecoder{CLSID_AudioDecoder, L"LibreCodecs Audio Decoder"};
 const ComponentClass kByteStreamHandler{CLSID_ByteStreamHandler, L"LibreCodecs Media Source"};
 const ComponentClass kRescueHandler{CLSID_RescueHandler, L"LibreCodecs Media Source for files Windows cannot play"};
-const ComponentClass kImageDecoder{CLSID_ImageDecoder, L"LibreCodecs HEIC and AVIF Decoder"};
 const ComponentClass kThumbnailProvider{CLSID_ThumbnailProvider, L"LibreCodecs Thumbnail Provider"};
-const ComponentClass* const kClasses[] = {&kVideoDecoder,  &kAudioDecoder, &kByteStreamHandler,
-                                          &kRescueHandler, &kImageDecoder, &kThumbnailProvider};
+
+std::vector<ComponentClass> Classes()
+{
+    std::vector<ComponentClass> classes = {kVideoDecoder, kAudioDecoder, kByteStreamHandler, kRescueHandler,
+                                           kThumbnailProvider};
+    for (const ImagingClass& type : ImagingClasses())
+    {
+        classes.push_back({type.clsid, type.name});
+    }
+    return classes;
+}
 
 const GUID& CategoryOf(MediaKind kind) noexcept
 {
@@ -80,14 +101,23 @@ std::wstring Join(std::initializer_list<std::wstring_view> parts)
     return path;
 }
 
-std::wstring ImageExtensions()
+// The extensions or content types of all pictures of a decoder.
+std::wstring List(const ImagingClass& type, std::vector<const wchar_t*> PictureFormat::* names)
 {
     std::wstring list;
-    for (const wchar_t* extension : kImageExtensions)
+    for (const PictureFormat& format : type.formats)
     {
-        list += (list.empty() ? L"" : L",") + std::wstring(extension);
+        for (const wchar_t* name : format.*names)
+        {
+            list += (list.empty() ? L"" : L",") + std::wstring(name);
+        }
     }
     return list;
+}
+
+bool IsSame(const std::wstring& first, const std::wstring& second) noexcept
+{
+    return CompareStringOrdinal(first.c_str(), -1, second.c_str(), -1, TRUE) == CSTR_EQUAL;
 }
 
 // One of the two registry views of 64-bit Windows, below the root of a scope.
@@ -240,20 +270,20 @@ void DeleteHandler(const View& view, const wchar_t* type, const GUID& handler)
 }
 
 // The Windows Imaging Component finds its decoders by a description in the registry.
-void RegisterImageDecoder(const View& view)
+void RegisterImageDecoder(const View& view, const ImagingClass& type)
 {
-    const std::wstring id = ToText(kImageDecoder.clsid, true);
+    const std::wstring id = ToText(type.clsid, true);
     const std::wstring path = Join({kClassesKey, L"CLSID", id});
     const wil::unique_hkey key = view.Create(path);
     const std::pair<const wchar_t*, std::wstring> texts[] = {
-        {L"FriendlyName", kImageDecoder.name},
+        {L"FriendlyName", type.name},
         {L"Author", L"The LibreCodecs contributors"},
         {L"Vendor", ToText(VENDOR_LibreCodecs, true)},
         {L"Version", _CRT_WIDE(LIBRECODECS_VERSION) L".0"},
         {L"SpecVersion", L"1.0.0.0"},
-        {L"ContainerFormat", ToText(GUID_ContainerFormatHeif, true)},
-        {L"FileExtensions", ImageExtensions()},
-        {L"MimeTypes", L"image/heic,image/heif,image/avif"},
+        {L"ContainerFormat", ToText(type.container, true)},
+        {L"FileExtensions", List(type, &PictureFormat::extensions)},
+        {L"MimeTypes", List(type, &PictureFormat::mimeTypes)},
     };
     for (const auto& [name, value] : texts)
     {
@@ -275,83 +305,150 @@ void RegisterImageDecoder(const View& view)
     }
 
     DWORD index = 0;
-    for (const std::string_view brand : kHeifBrands)
+    for (const PictureFormat& format : type.formats)
     {
-        const std::string pattern = "ftyp" + std::string(brand);
-        const std::string mask(pattern.size(), '\xff');
-        const wil::unique_hkey patternKey = view.Create(Join({path, L"Patterns", std::to_wstring(index++)}));
-        wil::reg::set_value_dword(patternKey.get(), L"Position", 4);
-        wil::reg::set_value_dword(patternKey.get(), L"Length", static_cast<DWORD>(pattern.size()));
-        wil::reg::set_value_dword(patternKey.get(), L"EndOfStream", 0);
-        for (const auto& [name, bytes] : {std::pair{L"Pattern", &pattern}, std::pair{L"Mask", &mask}})
+        for (const FilePattern& pattern : format.patterns)
         {
-            THROW_IF_WIN32_ERROR(RegSetValueExW(patternKey.get(), name, 0, REG_BINARY,
-                                                reinterpret_cast<const BYTE*>(bytes->data()),
-                                                static_cast<DWORD>(bytes->size())));
+            const wil::unique_hkey patternKey = view.Create(Join({path, L"Patterns", std::to_wstring(index++)}));
+            wil::reg::set_value_dword(patternKey.get(), L"Position", pattern.position);
+            wil::reg::set_value_dword(patternKey.get(), L"Length", static_cast<DWORD>(pattern.bytes.size()));
+            wil::reg::set_value_dword(patternKey.get(), L"EndOfStream", 0);
+            for (const auto& [name, bytes] : {std::pair{L"Pattern", &pattern.bytes}, std::pair{L"Mask", &pattern.mask}})
+            {
+                THROW_IF_WIN32_ERROR(RegSetValueExW(patternKey.get(), name, 0, REG_BINARY,
+                                                    reinterpret_cast<const BYTE*>(bytes->data()),
+                                                    static_cast<DWORD>(bytes->size())));
+            }
         }
     }
 
     const std::wstring instance = Join({kClassesKey, L"CLSID", ToText(CATID_WICBitmapDecoders, true), L"Instance", id});
     view.SetText(instance, L"CLSID", id);
-    view.SetText(instance, L"FriendlyName", kImageDecoder.name);
+    view.SetText(instance, L"FriendlyName", type.name);
 }
 
-void UnregisterImageDecoder(const View& view)
+void UnregisterImageDecoders(const View& view)
 {
     const std::wstring category = Join({kClassesKey, L"CLSID", ToText(CATID_WICBitmapDecoders, true)});
-    view.DeleteTree(Join({category, L"Instance", ToText(kImageDecoder.clsid, true)}));
+    for (const ImagingClass& type : ImagingClasses())
+    {
+        view.DeleteTree(Join({category, L"Instance", ToText(type.clsid, true)}));
+    }
     view.DeleteIfEmpty(Join({category, L"Instance"}));
     view.DeleteIfEmpty(category);
 }
 
-// Makes thumbnails of a file type our job. What was there before is kept for the removal.
-void RegisterThumbnails(const View& view, const wchar_t* extension)
+// What Explorer asks us for because of an extension: thumbnails, for example. It is the text of a key, and the one that
+// was there before is kept in a list for the removal.
+struct Role
 {
-    const std::wstring provider = Join({kClassesKey, extension, L"ShellEx", kThumbnailInterface});
+    const wchar_t* list;
+    std::wstring (*place)(const std::wstring& extension);
+    std::wstring ours;
+};
+
+const Role& Thumbnails()
+{
+    static const Role role{
+        L"Thumbnails",
+        [](const std::wstring& extension) { return Join({kClassesKey, extension, L"ShellEx", kThumbnailInterface}); },
+        ToText(kThumbnailProvider.clsid, true),
+    };
+    return role;
+}
+
+const Role& Program()
+{
+    static const Role role{
+        L"Programs",
+        [](const std::wstring& extension) { return Join({kClassesKey, extension}); },
+        kPictureClass,
+    };
+    return role;
+}
+
+const Role& Properties()
+{
+    static const Role role{
+        L"Properties",
+        [](const std::wstring& extension) { return Join({kPropertyHandlersKey, extension}); },
+        kPhotoProperties,
+    };
+    return role;
+}
+
+void Take(const View& view, const Role& role, const wchar_t* extension)
+{
+    const std::wstring place = role.place(extension);
     std::wstring previous;
-    if (const wil::unique_hkey key = view.Open(provider))
+    if (const wil::unique_hkey key = view.Open(place))
     {
         previous = wil::reg::try_get_value_string(key.get(), nullptr).value_or(L"");
     }
-    view.SetText(Join({kProductKey, L"Thumbnails"}), extension, previous);
-    view.SetText(provider, nullptr, ToText(kThumbnailProvider.clsid, true));
+    view.SetText(Join({kProductKey, role.list}), extension, previous);
+    view.SetText(place, nullptr, role.ours);
 }
 
-void UnregisterThumbnails(const View& view)
+void GiveBack(const View& view, const Role& role)
 {
-    for (const auto& [extension, previous] : ValuesOf(view, Join({kProductKey, L"Thumbnails"})))
+    for (const auto& [extension, previous] : ValuesOf(view, Join({kProductKey, role.list})))
     {
-        const std::wstring shellKey = Join({kClassesKey, extension, L"ShellEx"});
-        const std::wstring provider = Join({shellKey, kThumbnailInterface});
-        const wil::unique_hkey key = view.Open(provider);
-        if (!key || wil::reg::try_get_value_string(key.get(), nullptr) != ToText(kThumbnailProvider.clsid, true))
+        const std::wstring place = role.place(extension);
+        if (const wil::unique_hkey key = view.Open(place, KEY_READ | KEY_WRITE);
+            key && wil::reg::try_get_value_string(key.get(), nullptr) == role.ours) // or another program has taken over
         {
-            continue; // another program has taken over
+            if (previous.empty())
+            {
+                RegDeleteValueW(key.get(), nullptr);
+            }
+            else
+            {
+                wil::reg::set_value_string(key.get(), nullptr, previous.c_str());
+            }
         }
-        if (previous.empty())
-        {
-            view.DeleteTree(provider);
-            view.DeleteIfEmpty(shellKey);
-            view.DeleteIfEmpty(Join({kClassesKey, extension}));
-        }
-        else
-        {
-            view.SetText(provider, nullptr, previous);
-        }
+        view.DeleteIfEmpty(place);
+        view.DeleteIfEmpty(Join({kClassesKey, extension, L"ShellEx"}));
+        view.DeleteIfEmpty(Join({kClassesKey, extension}));
     }
 }
 
-// Whether Windows or another program makes the thumbnails of a file type.
+// What Windows and all programs have registered together.
+wil::unique_hkey OpenClass(const std::wstring& path)
+{
+    wil::unique_hkey key;
+    RegOpenKeyExW(HKEY_CLASSES_ROOT, path.c_str(), 0, KEY_READ, &key);
+    return key;
+}
+
+std::wstring TextOfClass(const std::wstring& path, const wchar_t* name = nullptr)
+{
+    const wil::unique_hkey key = OpenClass(path);
+    return key ? wil::reg::try_get_value_string(key.get(), name).value_or(L"") : L"";
+}
+
+// Whether Windows or another program makes the thumbnails of a file type, and does it better than we could.
 bool HasOtherThumbnails(const wchar_t* extension)
 {
-    for (const wchar_t* place : {L"", L"SystemFileAssociations\\"})
+    return std::ranges::any_of(std::array{L"", L"SystemFileAssociations\\"}, [&](const wchar_t* place) {
+        const std::wstring provider = TextOfClass(place + Join({extension, L"ShellEx", kThumbnailInterface}));
+        return !provider.empty() && !IsSame(provider, ToText(kThumbnailProvider.clsid, true)) &&
+               !IsSame(provider, kPhotoThumbnails);
+    });
+}
+
+// Whether a program opens files of a type, or has offered to.
+bool HasProgram(const wchar_t* extension)
+{
+    const auto isUsable = [](const std::wstring& type) { return !type.empty() && OpenClass(Join({type, L"shell"})); };
+    if (isUsable(TextOfClass(extension)))
     {
-        wil::unique_hkey key;
-        const std::wstring path = place + Join({extension, L"ShellEx", kThumbnailInterface});
-        if (RegOpenKeyExW(HKEY_CLASSES_ROOT, path.c_str(), 0, KEY_READ, &key) == ERROR_SUCCESS)
+        return true;
+    }
+    if (const wil::unique_hkey others = OpenClass(Join({extension, kProgramsKey})))
+    {
+        for (const auto& value : wil::make_range(wil::reg::value_iterator(others.get()), wil::reg::value_iterator()))
         {
-            const std::wstring provider = wil::reg::try_get_value_string(key.get(), nullptr).value_or(L"");
-            if (!provider.empty() && provider != ToText(kThumbnailProvider.clsid, true))
+            if (isUsable(value.name))
             {
                 return true;
             }
@@ -360,29 +457,18 @@ bool HasOtherThumbnails(const wchar_t* extension)
     return false;
 }
 
-// Lets Explorer treat a file type Windows does not know as video or audio.
-void RegisterFileType(const View& view, const Container& container)
+// Lets Explorer treat a file type Windows does not know as "video", "audio" or "image".
+void RegisterFileType(const View& view, const wchar_t* extension, const wchar_t* mimeType, const wchar_t* kind)
 {
-    wil::unique_hkey known;
-    if (RegOpenKeyExW(HKEY_CLASSES_ROOT, container.extension, 0, KEY_READ, &known) == ERROR_SUCCESS &&
-        wil::reg::try_get_value_string(known.get(), L"PerceivedType"))
+    if (!TextOfClass(extension, L"PerceivedType").empty())
     {
-        // Windows knows what .ivf files are, for example, but not what they look like.
-        if (container.isVideo && !HasOtherThumbnails(container.extension))
-        {
-            RegisterThumbnails(view, container.extension);
-        }
         return;
     }
-    const std::wstring key = Join({kClassesKey, container.extension});
-    view.SetText(key, L"PerceivedType", container.isVideo ? L"video" : L"audio");
-    view.SetText(key, L"Content Type", container.mimeType);
-    if (container.isVideo)
-    {
-        RegisterThumbnails(view, container.extension);
-    }
+    const std::wstring key = Join({kClassesKey, extension});
+    view.SetText(key, L"PerceivedType", kind);
+    view.SetText(key, L"Content Type", mimeType);
     // Remembered for the removal: the type may be changed by another program later.
-    view.SetText(Join({kProductKey, L"FileTypes"}), container.extension, container.mimeType);
+    view.SetText(Join({kProductKey, L"FileTypes"}), extension, mimeType);
 }
 
 void UnregisterFileTypes(const View& view)
@@ -398,6 +484,73 @@ void UnregisterFileTypes(const View& view)
         }
         view.DeleteIfEmpty(path);
     }
+}
+
+// Nearly no program opens the rarer pictures. The photo viewer of older versions of Windows does, now that there is a
+// decoder: it is still there, but only registered for TIFF. This is how.
+void RegisterViewer(const View& view)
+{
+    const auto setExpandable = [&](const std::wstring& path, const wchar_t* name, const std::wstring& value) {
+        wil::reg::set_value_expanded_string(view.Create(path).get(), name, value.c_str());
+    };
+    const std::wstring key = Join({kClassesKey, kPictureClass});
+    const std::wstring open = Join({key, L"shell\\open"});
+    setExpandable(Join({key, L"DefaultIcon"}), nullptr, L"%SystemRoot%\\System32\\imageres.dll,-72");
+    setExpandable(open, L"MuiVerb", std::wstring(L"@") + kViewer + L",-3043");
+    setExpandable(Join({open, L"command"}), nullptr,
+                  std::wstring(L"%SystemRoot%\\System32\\rundll32.exe \"") + kViewer + L"\", ImageView_Fullscreen %1");
+    view.SetText(Join({open, L"DropTarget"}), L"Clsid", L"{FFE2A43C-56B9-4BF5-9A79-CC6D4285608A}");
+}
+
+void RegisterPictures(const View& view, Scope scope)
+{
+    wil::unique_cotaskmem_string viewer;
+    const bool hasViewer = SUCCEEDED(wil::ExpandEnvironmentStringsW(kViewer, viewer)) &&
+                           GetFileAttributesW(viewer.get()) != INVALID_FILE_ATTRIBUTES;
+    if (hasViewer)
+    {
+        RegisterViewer(view);
+    }
+    for (const ImagingClass& type : ImagingClasses())
+    {
+        for (const PictureFormat& format : type.formats)
+        {
+            for (const wchar_t* extension : format.extensions)
+            {
+                RegisterFileType(view, extension, format.mimeTypes.front(), L"image");
+                if (!HasOtherThumbnails(extension))
+                {
+                    Take(view, Thumbnails(), extension);
+                }
+                if (hasViewer && !HasProgram(extension))
+                {
+                    Take(view, Program(), extension);
+                    view.SetText(Join({kClassesKey, extension, kProgramsKey}), kPictureClass, L"");
+                }
+                // Explorer only looks for these where they are for all users.
+                if (scope == Scope::AllUsers && !view.Open(Properties().place(extension)))
+                {
+                    Take(view, Properties(), extension);
+                }
+            }
+        }
+    }
+}
+
+void UnregisterPictures(const View& view)
+{
+    for (const auto& [extension, previous] : ValuesOf(view, Join({kProductKey, Program().list})))
+    {
+        const std::wstring programs = Join({kClassesKey, extension, kProgramsKey});
+        if (const wil::unique_hkey key = view.Open(programs, KEY_READ | KEY_WRITE))
+        {
+            RegDeleteValueW(key.get(), kPictureClass);
+        }
+        view.DeleteIfEmpty(programs);
+    }
+    GiveBack(view, Program());
+    GiveBack(view, Properties());
+    view.DeleteTree(Join({kClassesKey, kPictureClass}));
 }
 
 std::optional<std::wstring> FindText(HKEY key, const std::wstring& name)
@@ -525,11 +678,14 @@ void Register(Scope scope, const Registration& registration)
         {
             continue;
         }
-        for (const ComponentClass* component : kClasses)
+        for (const ComponentClass& component : Classes())
         {
-            RegisterClass(view, *component, library);
+            RegisterClass(view, component, library);
         }
-        RegisterImageDecoder(view);
+        for (const ImagingClass& type : ImagingClasses())
+        {
+            RegisterImageDecoder(view, type);
+        }
         RegisterTransform(view, kVideoDecoder, MediaKind::Video, registration.subtypes);
         RegisterTransform(view, kAudioDecoder, MediaKind::Audio, registration.subtypes);
         for (const Container& container : Containers())
@@ -539,12 +695,14 @@ void Register(Scope scope, const Registration& registration)
     }
     for (const Container& container : Containers())
     {
-        RegisterFileType(views[0], container);
+        RegisterFileType(views[0], container.extension, container.mimeType, container.isVideo ? L"video" : L"audio");
+        // Windows knows what .ivf files are, for example, but not what they look like.
+        if (container.isVideo && !HasOtherThumbnails(container.extension))
+        {
+            Take(views[0], Thumbnails(), container.extension);
+        }
     }
-    for (const wchar_t* extension : kImageExtensions)
-    {
-        RegisterThumbnails(views[0], extension);
-    }
+    RegisterPictures(views[0], scope);
     views[0].SetText(kProductKey, L"Version", _CRT_WIDE(LIBRECODECS_VERSION));
     SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
 }
@@ -552,7 +710,8 @@ void Register(Scope scope, const Registration& registration)
 void Unregister(Scope scope)
 {
     const auto views = ViewsOf(scope);
-    UnregisterThumbnails(views[0]);
+    UnregisterPictures(views[0]);
+    GiveBack(views[0], Thumbnails());
     UnregisterFileTypes(views[0]);
     for (const View& view : views)
     {
@@ -568,10 +727,10 @@ void Unregister(Scope scope)
         view.DeleteIfEmpty(Join({kTransformsKey, L"Categories"}));
         DeleteTransformsIfEmpty(view);
 
-        UnregisterImageDecoder(view);
-        for (const ComponentClass* component : kClasses)
+        UnregisterImageDecoders(view);
+        for (const ComponentClass& component : Classes())
         {
-            view.DeleteTree(Join({kClassesKey, L"CLSID", ToText(component->clsid, true)}));
+            view.DeleteTree(Join({kClassesKey, L"CLSID", ToText(component.clsid, true)}));
         }
         for (const Container& container : Containers())
         {

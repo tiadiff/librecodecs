@@ -4,20 +4,10 @@
 
 #include "codecs/color.h"
 #include "image/heif_file.h"
-#include "image/picture.h"
+#include "image/picture_reader.h"
 
 namespace lc
 {
-
-// The brands that mark a file as a picture: the four characters after "ftyp". There are two for every way to code it,
-// for photos and for films, and more for HEVC.
-inline constexpr std::string_view kHeifBrands[] = {
-    "mif1", "mif2", "msf1", "heic", "heix", "heim", "heis", "hevc", "hevx", "hevm", "hevs",
-    "avif", "avis", "avci", "avcs", "vvic", "vvis", "jpeg", "jpgs", "j2ki", "j2is",
-};
-
-// Looks at the first bytes of a file.
-bool IsHeif(std::span<const uint8_t> beginning) noexcept;
 
 // A compressed picture, and what its decoder has to know.
 struct CodedPicture
@@ -31,24 +21,16 @@ struct CodedPicture
     ColorDescription color;         // more certain than what the picture says about itself
 };
 
-class HeifReader
+class HeifReader final : public PictureReader
 {
 public:
     // Reads the structure of the file. Throws when there is no image in it.
     explicit HeifReader(std::unique_ptr<InputStream> input);
 
-    // The size of the picture as it has to be shown.
-    int Width() const noexcept { return m_view.Upright().width; }
-    int Height() const noexcept { return m_view.Upright().height; }
-    bool HasAlpha() const noexcept { return m_hasAlpha; }
-
-    // Embedded colour profile, may be empty.
-    const std::vector<uint8_t>& IccProfile() const noexcept { return m_iccProfile; }
-    // Exif metadata, starting with a TIFF header; may be empty. It does not ask to turn the picture, which is done.
-    const std::vector<uint8_t>& Exif() const noexcept { return m_exif; }
-
-    // Decodes the picture, and shrinks it when it is wider or higher than `maxSize`.
-    Picture Decode(int maxSize = 0);
+    int Width() const noexcept override { return m_view.Upright().width; }
+    int Height() const noexcept override { return m_view.Upright().height; }
+    bool HasAlpha() const noexcept override { return m_hasAlpha; }
+    Picture Decode(int maxSize = 0) override;
 
 private:
     struct Size
@@ -112,8 +94,6 @@ private:
     View m_view;
     bool m_hasAlpha = false;
     int m_rendered = 0; // how many images one picture has needed
-    std::vector<uint8_t> m_iccProfile;
-    std::vector<uint8_t> m_exif;
 };
 
 } // namespace lc

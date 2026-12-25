@@ -2,6 +2,8 @@
 
 #include "image/picture.h"
 
+#include <thread>
+
 namespace lc
 {
 namespace
@@ -220,6 +222,21 @@ Picture RenderPicture(const AVFrame& frame, const RenderOptions& options)
         }
     }
     return picture;
+}
+
+void WorkOnRows(int rows, const std::function<void(int first, int last)>& work)
+{
+    constexpr int kMostThreads = 8;
+    constexpr int kFewestRows = 32; // for less, a thread is not worth it
+    const int processors = static_cast<int>(std::max(1u, std::thread::hardware_concurrency()));
+    const int parts = std::clamp(rows / kFewestRows, 1, std::min(kMostThreads, processors));
+    const auto beginning = [&](int part) { return static_cast<int>(int64_t{rows} * part / parts); };
+    std::vector<std::jthread> threads;
+    for (int part = 1; part < parts; ++part)
+    {
+        threads.emplace_back(work, beginning(part), beginning(part + 1));
+    }
+    work(0, beginning(1));
 }
 
 } // namespace lc

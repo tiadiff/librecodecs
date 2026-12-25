@@ -1,6 +1,8 @@
 #pragma once
 
-// HEIC and AVIF for everything that uses the Windows Imaging Component: Photos, Paint, Explorer, Office.
+// Our pictures for everything that uses the Windows Imaging Component: Photos, Paint, Explorer, Office.
+
+#include "image/picture_formats.h"
 
 #include <wincodec.h>
 #include <wincodecsdk.h>
@@ -13,6 +15,8 @@ class ImageDecoder final
                                           IWICBitmapDecoder, Microsoft::WRL::FtmBase>
 {
 public:
+    explicit ImageDecoder(const ImagingClass* type) : m_type(*type) {}
+
     IFACEMETHODIMP QueryCapability(IStream* stream, DWORD* capability) override;
     IFACEMETHODIMP Initialize(IStream* stream, WICDecodeOptions options) override;
     IFACEMETHODIMP GetContainerFormat(GUID* format) override;
@@ -26,6 +30,7 @@ public:
     IFACEMETHODIMP GetFrame(UINT index, IWICBitmapFrameDecode** frame) override;
 
 private:
+    const ImagingClass& m_type;
     wil::critical_section m_lock;
     Microsoft::WRL::ComPtr<IWICBitmapFrameDecode> m_frame;
 };

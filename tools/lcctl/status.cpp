@@ -50,6 +50,8 @@ void ShowInstallation()
                                       : L"not set up for you yet, run lcctl install");
     wprintf(L"%-20ls %ls\n", L"HEIC and AVIF",
             HeifExtensionBlocksPictures() ? L"blocked by the HEIF Image Extensions of Microsoft" : L"supported");
+    wprintf(L"%-20ls %ls\n", L"Other pictures",
+            L"JPEG XL, JPEG 2000, Photoshop, OpenEXR, Radiance HDR, Targa and older ones");
 }
 
 void ShowFormats(MediaKind kind, bool all)

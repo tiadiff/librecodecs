@@ -38,7 +38,16 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib")
 
 find_package(ffmpeg-decoders CONFIG REQUIRED)
+find_package(lcms2 CONFIG REQUIRED)
 find_package(wil CONFIG REQUIRED)
+
+# libjxl does not come with a description for CMake. The libraries it needs follow those that need them.
+add_library(lc_jxl INTERFACE)
+foreach(name IN ITEMS jxl jxl_threads jxl_cms hwy brotlidec brotlicommon)
+    find_library(LIBRECODECS_${name}_LIBRARY ${name} REQUIRED)
+    target_link_libraries(lc_jxl INTERFACE "${LIBRECODECS_${name}_LIBRARY}")
+endforeach()
+target_link_libraries(lc_jxl INTERFACE lcms2::lcms2)
 
 # --- Options shared by all targets --------------------------------------------------------------------
 
@@ -118,14 +127,31 @@ add_library(lc_core STATIC
     src/common/input_stream.h
     src/common/log.cpp
     src/common/log.h
+    src/image/codec_picture_reader.cpp
+    src/image/codec_picture_reader.h
+    src/image/color_profile.cpp
+    src/image/color_profile.h
+    src/image/exif.cpp
+    src/image/exif.h
+    src/image/exr_header.cpp
+    src/image/exr_header.h
     src/image/heif_file.cpp
     src/image/heif_file.h
     src/image/heif_reader.cpp
     src/image/heif_reader.h
     src/image/image_decoder.cpp
     src/image/image_decoder.h
+    src/image/jxl_reader.cpp
+    src/image/jxl_reader.h
+    src/image/light.cpp
+    src/image/light.h
     src/image/picture.cpp
     src/image/picture.h
+    src/image/picture_formats.cpp
+    src/image/picture_formats.h
+    src/image/picture_reader.h
+    src/image/psd_reader.cpp
+    src/image/psd_reader.h
     src/image/thumbnail_provider.cpp
     src/image/thumbnail_provider.h
     src/setup/containers.cpp
@@ -196,6 +222,7 @@ target_link_libraries(lc_core
     # Before FFmpeg: that has these identifiers too, in an object file that drags in all of its decoders.
     PRIVATE dxguid
     PUBLIC FFmpeg::decoders
+    PRIVATE lc_jxl lcms2::lcms2
     PRIVATE d3d11 dxgi mf mfplat mfuuid strmiids propsys shell32 shlwapi windowscodecs gdi32 advapi32 ole32 oleaut32
     PRIVATE runtimeobject # the class factories of WRL, and the runtime classes of Windows
 )

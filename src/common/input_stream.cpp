@@ -203,6 +203,19 @@ int64_t InputStream::Seek(void* opaque, int64_t offset, int whence) noexcept
     return target;
 }
 
+PacketPtr ReadWhole(InputStream& stream)
+{
+    AVIOContext* file = stream.Context();
+    const int64_t size = avio_size(file);
+    THROW_HR_IF(HRESULT_FROM_WIN32(ERROR_FILE_TOO_LARGE), size > INT_MAX - AV_INPUT_BUFFER_PADDING_SIZE);
+    THROW_HR_IF(MF_E_INVALID_FILE_FORMAT, size <= 0 || avio_seek(file, 0, SEEK_SET) < 0);
+    PacketPtr packet = AllocatePacket();
+    ThrowIfAvFailed(av_new_packet(packet.get(), static_cast<int>(size)));
+    const int read = ThrowIfAvFailed(avio_read(file, packet->data, packet->size));
+    av_shrink_packet(packet.get(), read);
+    return packet;
+}
+
 FormatContextPtr OpenContainer(InputStream& stream, const wchar_t* name)
 {
     RedirectFFmpegLog();

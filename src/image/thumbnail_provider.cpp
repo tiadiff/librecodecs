@@ -2,7 +2,7 @@
 
 #include "image/thumbnail_provider.h"
 #include "codecs/video_decoder.h"
-#include "image/heif_reader.h"
+#include "image/picture_formats.h"
 #include "source/demuxer.h"
 
 #include <wincodec.h>
@@ -17,15 +17,6 @@ constexpr int64_t kPositionDivisor = 10;
 
 // Gives up on files whose streams do not start with a key frame for a long time.
 constexpr int kMaxFrames = 600;
-
-bool StartsLikeHeif(IStream* stream)
-{
-    std::array<uint8_t, 12> beginning{};
-    ULONG read = 0;
-    THROW_IF_FAILED(stream->Seek({}, STREAM_SEEK_SET, nullptr));
-    THROW_IF_FAILED(stream->Read(beginning.data(), static_cast<ULONG>(beginning.size()), &read));
-    return IsHeif(std::span(beginning).first(read));
-}
 
 // Explorer does not know about colour profiles, and takes everything for sRGB. Photos of phones have more colours.
 void ConvertToSrgb(Picture& picture, const std::vector<uint8_t>& profile)
@@ -68,22 +59,23 @@ void Premultiply(std::span<uint8_t> pixels) noexcept
 
 Picture CreateThumbnail(IStream* stream, const wchar_t* name, int size)
 {
-    if (StartsLikeHeif(stream))
+    auto input = InputStream::Create(stream);
+    if (const PictureFormat* format = FindPictureFormat(*input))
     {
-        HeifReader reader(InputStream::Create(stream));
-        Picture picture = reader.Decode(size);
-        if (!reader.IccProfile().empty())
+        const auto reader = format->open(std::move(input));
+        Picture picture = reader->Decode(size);
+        if (!reader->IccProfile().empty())
         {
             try
             {
-                ConvertToSrgb(picture, reader.IccProfile());
+                ConvertToSrgb(picture, reader->IccProfile());
             }
             CATCH_LOG(); // slightly wrong colours are better than none
         }
         return picture;
     }
 
-    Demuxer demuxer(InputStream::Create(stream), name);
+    Demuxer demuxer(std::move(input), name);
     const auto& tracks = demuxer.Streams();
     const auto track = std::ranges::find(tracks, MediaKind::Video, &Demuxer::Stream::kind);
     THROW_HR_IF(WTS_E_FAILEDEXTRACTION, track == tracks.end());

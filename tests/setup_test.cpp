@@ -4,6 +4,7 @@
 
 #include "codecs/codec_table.h"
 #include "common/guids.h"
+#include "image/picture_formats.h"
 #include "setup/containers.h"
 #include "setup/registration.h"
 #include "setup/support.h"
@@ -12,6 +13,7 @@
 #include <gtest/gtest.h>
 #include <sddl.h>
 #include <wil/registry.h>
+#include <wil/win32_helpers.h>
 
 #include <map>
 #include <set>
@@ -255,6 +257,7 @@ TEST_F(RegistrationTest, RespectsOtherPrograms)
         {L"Software\\Classes\\.heic\\ShellEx\\{E357FCCD-A995-4576-B01F-234630154E96}",
          L"{11111111-1111-1111-1111-111111111111}"},
         {L"Software\\Classes\\.flv", L"OtherPlayer.flv"},
+        {L"Software\\Classes\\.qoi", L"OtherViewer.qoi"},
         {L"Software\\Microsoft\\Windows Media Foundation\\ByteStreamHandlers\\.flv", L"other"},
         {L"Software\\Classes\\MediaFoundation\\Transforms\\22222222-2222-2222-2222-222222222222", L"Other decoder"},
     };
@@ -296,6 +299,49 @@ TEST_F(RegistrationTest, MakesThumbnailsOfFilmsWhenNobodyElseDoes)
         EXPECT_EQ(providerIn(HKEY_CURRENT_USER, L"Software\\Classes\\"), expected)
             << std::filesystem::path(container.extension).string();
     }
+    lc::Unregister(lc::Scope::CurrentUser);
+}
+
+// Hardly any program opens the rarer pictures, but the photo viewer that is still in Windows does.
+TEST_F(RegistrationTest, FindsAProgramForRarePictures)
+{
+    const auto readClass = [](HKEY everybodyOrUser, const std::wstring& type, const wchar_t* name = nullptr) {
+        const std::wstring key = everybodyOrUser == HKEY_CLASSES_ROOT ? type : L"Software\\Classes\\" + type;
+        return wil::reg::try_get_value_string(everybodyOrUser, key.c_str(), name).value_or(L"");
+    };
+    wil::unique_cotaskmem_string viewer;
+    ASSERT_HRESULT_SUCCEEDED(
+        wil::ExpandEnvironmentStringsW(L"%ProgramFiles%\\Windows Photo Viewer\\PhotoViewer.dll", viewer));
+    const bool hasViewer = GetFileAttributesW(viewer.get()) != INVALID_FILE_ATTRIBUTES;
+
+    lc::Register(lc::Scope::CurrentUser, Everything());
+    int ours = 0;
+    for (const lc::ImagingClass& type : lc::ImagingClasses())
+    {
+        for (const lc::PictureFormat& format : type.formats)
+        {
+            for (const std::wstring extension : format.extensions)
+            {
+                const std::string name = std::filesystem::path(extension).string();
+                const bool isKnown = !readClass(HKEY_CLASSES_ROOT, extension, L"PerceivedType").empty();
+                EXPECT_EQ(readClass(HKEY_CURRENT_USER, extension, L"PerceivedType"), isKnown ? L"" : L"image") << name;
+                const std::wstring program = readClass(HKEY_CURRENT_USER, extension);
+                EXPECT_TRUE(program.empty() || program == L"LibreCodecs.Picture") << name;
+                ours += program.empty() ? 0 : 1;
+            }
+        }
+    }
+    const auto command = wil::reg::try_get_value_expanded_string(
+        HKEY_CURRENT_USER, L"Software\\Classes\\LibreCodecs.Picture\\shell\\open\\command", nullptr);
+    EXPECT_EQ(command && command->find(viewer.get()) != command->npos, hasViewer);
+    // HEIC pictures belong to the Photos app, and with an installation for all users nothing is left to do for one.
+    EXPECT_TRUE(readClass(HKEY_CURRENT_USER, L".heic").empty());
+    const bool isInstalled = readClass(HKEY_CLASSES_ROOT, L".qoi") == L"LibreCodecs.Picture";
+    EXPECT_EQ(ours > 0, hasViewer && !isInstalled);
+    // Explorer does not look for this where a user can change it.
+    EXPECT_FALSE(wil::reg::try_get_value_string(
+        HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\PropertySystem\\PropertyHandlers\\.qoi",
+        nullptr));
     lc::Unregister(lc::Scope::CurrentUser);
 }
 

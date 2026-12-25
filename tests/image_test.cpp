@@ -1,8 +1,11 @@
-// Opens HEIC and AVIF pictures the way Photos and Explorer do.
+// Opens still pictures the way Photos and Explorer do.
 
 #include "pch.h"
 
 #include "common/guids.h"
+#include "image/exr_header.h"
+#include "image/light.h"
+#include "image/picture_formats.h"
 #include "support/media.h"
 
 #include <gtest/gtest.h>
@@ -12,6 +15,9 @@
 #include <wincodec.h>
 #include <wincodecsdk.h>
 
+#include <filesystem>
+#include <limits>
+#include <set>
 #include <thread>
 
 namespace lctest
@@ -63,16 +69,72 @@ Bitmap ReadOriginal(const std::string& name)
     return ReadPixels(frame.get());
 }
 
-wil::com_ptr<IWICBitmapFrameDecode> OpenPicture(IStream* stream)
+const GUID& DecoderFor(const std::filesystem::path& file)
 {
-    const auto decoder = CreateComponent<IWICBitmapDecoder>(lc::CLSID_ImageDecoder);
-    THROW_IF_FAILED(decoder->Initialize(stream, WICDecodeMetadataCacheOnDemand));
+    const std::wstring extension = file.extension().wstring();
+    return extension == L".heic" || extension == L".avif" ? lc::CLSID_ImageDecoder
+           : extension == L".jxl"                         ? lc::CLSID_JpegXlDecoder
+                                                          : lc::CLSID_PictureDecoder;
+}
+
+wil::com_ptr<IWICBitmapFrameDecode> OpenPicture(const std::string& name)
+{
+    const auto decoder = CreateComponent<IWICBitmapDecoder>(DecoderFor(name));
+    THROW_IF_FAILED(decoder->Initialize(OpenStream(name).get(), WICDecodeMetadataCacheOnDemand));
     UINT frames = 0;
     THROW_IF_FAILED(decoder->GetFrameCount(&frames));
     THROW_HR_IF(E_UNEXPECTED, frames != 1);
     wil::com_ptr<IWICBitmapFrameDecode> frame;
     THROW_IF_FAILED(decoder->GetFrame(0, &frame));
     return frame;
+}
+
+// What a program shows that knows about colour profiles.
+Bitmap ReadOnScreen(IWICBitmapFrameDecode* frame)
+{
+    wil::com_ptr<IWICColorContext> source;
+    THROW_IF_FAILED(ImagingFactory()->CreateColorContext(&source));
+    IWICColorContext* contexts[] = {source.get()};
+    UINT profiles = 0;
+    THROW_IF_FAILED(frame->GetColorContexts(1, contexts, &profiles));
+    if (profiles == 0)
+    {
+        return ReadPixels(frame);
+    }
+    wil::com_ptr<IWICColorContext> screen;
+    THROW_IF_FAILED(ImagingFactory()->CreateColorContext(&screen));
+    constexpr UINT kSrgb = 1;
+    THROW_IF_FAILED(screen->InitializeFromExifColorSpace(kSrgb));
+    wil::com_ptr<IWICColorTransform> transform;
+    THROW_IF_FAILED(ImagingFactory()->CreateColorTransformer(&transform));
+    THROW_IF_FAILED(transform->Initialize(frame, source.get(), screen.get(), GUID_WICPixelFormat32bppBGRA));
+    return ReadPixels(transform.get());
+}
+
+// The colours of what is invisible do not matter, and those of the rest as much as they can be seen.
+Bitmap LayOnPaper(Bitmap bitmap)
+{
+    for (size_t i = 0; i < bitmap.pixels.size(); i += 4)
+    {
+        const int opacity = bitmap.pixels[i + 3];
+        for (size_t channel = 0; channel < 3; ++channel)
+        {
+            uint8_t& color = bitmap.pixels[i + channel];
+            color = static_cast<uint8_t>((color * opacity + 255 * (255 - opacity) + 127) / 255);
+        }
+    }
+    return bitmap;
+}
+
+Bitmap WithoutColors(Bitmap bitmap)
+{
+    for (size_t i = 0; i < bitmap.pixels.size(); i += 4)
+    {
+        const int grey =
+            (bitmap.pixels[i] * 114 + bitmap.pixels[i + 1] * 587 + bitmap.pixels[i + 2] * 299 + 500) / 1000;
+        std::fill_n(bitmap.pixels.begin() + static_cast<ptrdiff_t>(i), 3, static_cast<uint8_t>(grey));
+    }
+    return bitmap;
 }
 
 struct PictureCase
@@ -95,7 +157,39 @@ const PictureCase kPictures[] = {
     {"picture-alpha.avif", true, false, false},
     {"picture-wide.avif", false, false, false},
     {"picture-hdr.avif", false, false, false, 26}, // mapped to the range of a screen, which costs a bit
+    {"picture.jxl", false, false, true, 45},
+    {"picture-alpha.jxl", true, false, false, 99},
+    {"picture-wide.jxl", false, true, false, 40},
+    {"picture-hdr.jxl", false, false, false, 26},
+    {"picture.psd", false, true, false, 40},
+    {"picture-alpha.psd", true, false, false, 45},
+    {"picture-alpha.psb", true, false, false, 45},
+    {"picture-ink.psd", false, false, false, 24}, // there is no ink for many of the colours
+    {"picture-lab.psd", false, false, false, 38},
+    {"picture.exr", false, false, false, 45},
+    {"picture-alpha.exr", true, false, false, 45},
+    {"picture.hdr", false, false, false, 40},
+    {"picture.j2k", false, false, false, 40},
+    {"picture-wide.jp2", false, true, false, 38},
+    {"picture-alpha.qoi", true, false, false, 99},
+    {"picture.pcx", false, false, false, 99},
+    {"picture-half.tga", false, false, false, 99},
+    {"picture-half.ppm", false, false, false, 99},
+    {"picture-half.pfm", false, false, false, 45},
+    {"picture-half.sgi", false, false, false, 99},
+    {"picture-half.ras", false, false, false, 99},
+    {"picture-half.dpx", false, false, false, 45},
 };
+
+// What a sample looks like.
+Bitmap ReadOriginalOf(const PictureCase& test)
+{
+    const std::string_view file = test.file;
+    const Bitmap original = ReadOriginal(test.hasAlpha                    ? "picture-alpha.png"
+                                         : file.find("half") != file.npos ? "picture-half.png"
+                                                                          : "picture.png");
+    return file.ends_with(".pfm") ? WithoutColors(original) : LayOnPaper(original);
+}
 
 std::string CaseName(const ::testing::TestParamInfo<PictureCase>& info)
 {
@@ -111,14 +205,14 @@ class PictureFile : public ::testing::TestWithParam<PictureCase>
 TEST_P(PictureFile, LooksLikeTheOriginal)
 {
     const PictureCase& test = GetParam();
-    const Bitmap expected = ReadOriginal(test.hasAlpha ? "picture-alpha.png" : "picture.png");
-    const auto frame = OpenPicture(OpenStream(test.file).get());
+    const Bitmap expected = ReadOriginalOf(test);
+    const auto frame = OpenPicture(test.file);
 
     WICPixelFormatGUID format{};
     ASSERT_HRESULT_SUCCEEDED(frame->GetPixelFormat(&format));
     EXPECT_EQ(format, test.hasAlpha ? GUID_WICPixelFormat32bppBGRA : GUID_WICPixelFormat32bppBGR);
 
-    const Bitmap actual = ReadPixels(frame.get());
+    const Bitmap actual = LayOnPaper(ReadOnScreen(frame.get()));
     ASSERT_EQ(actual.width, expected.width);
     ASSERT_EQ(actual.height, expected.height);
     EXPECT_GE(Psnr(actual.pixels, expected.pixels), test.similarity);
@@ -126,7 +220,7 @@ TEST_P(PictureFile, LooksLikeTheOriginal)
 
 TEST_P(PictureFile, CanBeReadInPieces)
 {
-    const auto frame = OpenPicture(OpenStream(GetParam().file).get());
+    const auto frame = OpenPicture(GetParam().file);
     UINT width = 0;
     UINT height = 0;
     ASSERT_HRESULT_SUCCEEDED(frame->GetSize(&width, &height));
@@ -151,7 +245,7 @@ TEST_P(PictureFile, CanBeReadInPieces)
 TEST_P(PictureFile, HasProfileAndMetadata)
 {
     const PictureCase& test = GetParam();
-    const auto frame = OpenPicture(OpenStream(test.file).get());
+    const auto frame = OpenPicture(test.file);
 
     UINT profiles = 99;
     ASSERT_HRESULT_SUCCEEDED(frame->GetColorContexts(0, nullptr, &profiles));
@@ -203,7 +297,7 @@ TEST_P(PictureFile, SurvivesDamage)
     {
         wil::com_ptr<IStream> stream;
         stream.attach(SHCreateMemStream(data.data(), static_cast<UINT>(data.size())));
-        const auto decoder = CreateComponent<IWICBitmapDecoder>(lc::CLSID_ImageDecoder);
+        const auto decoder = CreateComponent<IWICBitmapDecoder>(DecoderFor(GetParam().file));
         DWORD capability = 0;
         decoder->QueryCapability(stream.get(), &capability);
         if (FAILED(decoder->Initialize(stream.get(), WICDecodeMetadataCacheOnDemand)))
@@ -240,18 +334,23 @@ TEST(ImageDecoder, DeclaresWhatItCanDo)
 
 TEST(ImageDecoder, RefusesOtherFiles)
 {
-    for (const char* name : {"picture.png", "sorenson.flv", "generate.ps1"})
+    for (const lc::ImagingClass& type : lc::ImagingClasses())
     {
-        const auto decoder = CreateComponent<IWICBitmapDecoder>(lc::CLSID_ImageDecoder);
-        EXPECT_HRESULT_FAILED(decoder->Initialize(OpenStream(name).get(), WICDecodeMetadataCacheOnDemand)) << name;
-        wil::com_ptr<IWICBitmapFrameDecode> frame;
-        EXPECT_EQ(decoder->GetFrame(0, &frame), WINCODEC_ERR_NOTINITIALIZED);
+        for (const char* name : {"picture.png", "sorenson.flv", "generate.ps1"})
+        {
+            const auto decoder = CreateComponent<IWICBitmapDecoder>(type.clsid);
+            EXPECT_EQ(decoder->Initialize(OpenStream(name).get(), WICDecodeMetadataCacheOnDemand),
+                      WINCODEC_ERR_UNKNOWNIMAGEFORMAT)
+                << name;
+            wil::com_ptr<IWICBitmapFrameDecode> frame;
+            EXPECT_EQ(decoder->GetFrame(0, &frame), WINCODEC_ERR_NOTINITIALIZED);
+        }
     }
 }
 
 TEST(ImageDecoder, WorksOnSeveralThreads)
 {
-    const auto frame = OpenPicture(OpenStream("picture-grid.heic").get());
+    const auto frame = OpenPicture("picture-grid.heic");
     std::vector<std::vector<uint8_t>> results(8);
     {
         std::vector<std::jthread> threads;
@@ -268,6 +367,164 @@ TEST(ImageDecoder, WorksOnSeveralThreads)
     {
         EXPECT_EQ(result, results[0]);
     }
+}
+
+// --- Telling pictures apart --------------------------------------------------------------------------------------
+
+TEST(PictureFormats, AreWellFormed)
+{
+    std::set<std::wstring_view> extensions;
+    for (const lc::ImagingClass& type : lc::ImagingClasses())
+    {
+        for (const lc::PictureFormat& format : type.formats)
+        {
+            ASSERT_FALSE(format.extensions.empty());
+            for (const std::wstring_view extension : format.extensions)
+            {
+                EXPECT_TRUE(extension.starts_with(L'.') && extension.size() > 1);
+                EXPECT_TRUE(extensions.insert(extension).second);
+            }
+            ASSERT_FALSE(format.mimeTypes.empty());
+            EXPECT_TRUE(std::wstring_view(format.mimeTypes.front()).starts_with(L"image/"));
+            ASSERT_FALSE(format.patterns.empty());
+            for (const lc::FilePattern& pattern : format.patterns)
+            {
+                EXPECT_FALSE(pattern.bytes.empty());
+                ASSERT_EQ(pattern.bytes.size(), pattern.mask.size());
+                for (size_t i = 0; i < pattern.bytes.size(); ++i)
+                {
+                    EXPECT_EQ(pattern.bytes[i] & ~pattern.mask[i], 0) << "a bit that does not matter is set";
+                }
+            }
+        }
+    }
+}
+
+// Explorer asks us about films as well, and some of these formats hardly have anything to recognise them by.
+TEST(PictureFormats, AreToldByTheFirstBytes)
+{
+    int pictures = 0;
+    for (const auto& entry : std::filesystem::directory_iterator(MediaPath("")))
+    {
+        const std::string name = entry.path().filename().string();
+        const auto input = lc::InputStream::Create(OpenStream(name).get());
+        const lc::PictureFormat* format = lc::FindPictureFormat(*input);
+        const std::wstring extension = entry.path().extension().wstring();
+        const bool isPicture = name.starts_with("picture") && extension != L".png";
+        ASSERT_EQ(format != nullptr, isPicture) << name;
+        if (format && extension != L".pfm")
+        {
+            EXPECT_TRUE(std::ranges::any_of(format->extensions, [&](const wchar_t* each) { return each == extension; }))
+                << name;
+            ++pictures;
+        }
+    }
+    EXPECT_GT(pictures, 30);
+}
+
+// A renderer has stored the distances first, and one of the lamps next to the finished picture.
+TEST(PictureFormats, FindTheFinishedPictureOfARenderer)
+{
+    const lc::ExrPicture found = lc::FindExrPicture(ReadFile(MediaPath("picture-alpha.exr")));
+    EXPECT_EQ(found.part, 1);
+    EXPECT_EQ(found.layer, "Scene.Combined");
+    EXPECT_FALSE(found.chromaticities);
+
+    const lc::ExrPicture film = lc::FindExrPicture(ReadFile(MediaPath("picture.exr")));
+    EXPECT_EQ(film.part, 0);
+    EXPECT_EQ(film.layer, "");
+    ASSERT_TRUE(film.chromaticities);
+    EXPECT_FLOAT_EQ((*film.chromaticities)[0], 0.708f);
+}
+
+// --- Light -------------------------------------------------------------------------------------------------------
+
+// Shades of grey, as the screen shows them.
+std::vector<int> ShowLight(const std::vector<float>& light)
+{
+    const lc::FramePtr frame = lc::AllocateFrame();
+    frame->format = AV_PIX_FMT_GRAYF32;
+    frame->width = static_cast<int>(light.size());
+    frame->height = 1;
+    lc::ThrowIfAvFailed(av_frame_get_buffer(frame.get(), 0));
+    memcpy(frame->data[0], light.data(), light.size() * sizeof(float));
+    const lc::Picture picture = lc::RenderLight(*frame, {});
+    std::vector<int> shown;
+    for (size_t i = 0; i < picture.pixels.size(); i += 4)
+    {
+        EXPECT_EQ(picture.pixels[i], picture.pixels[i + 1]);
+        EXPECT_EQ(picture.pixels[i], picture.pixels[i + 2]);
+        shown.push_back(picture.pixels[i]);
+    }
+    return shown;
+}
+
+TEST(Light, LooksLikeColorsForAScreen)
+{
+    EXPECT_EQ(ShowLight({0, 0.001f, 0.18f, 0.5f, 1}), (std::vector<int>{0, 3, 118, 188, 255}));
+}
+
+TEST(Light, KeepsWhatIsBrighterThanPaper)
+{
+    std::vector<float> scene(1000, 0.18f);
+    std::fill_n(scene.begin(), 100, 8.0f); // a lamp
+    scene[100] = 0.5f;
+    scene[101] = 1;
+    scene[102] = 2;
+    scene[103] = 4;
+    const std::vector<int> shown = ShowLight(scene);
+    EXPECT_EQ(shown[999], 118) << "the rest of the scene should not change";
+    EXPECT_EQ(shown[100], 188);
+    EXPECT_GT(shown[101], shown[100] + 10);
+    EXPECT_GT(shown[102], shown[101] + 5);
+    EXPECT_GT(shown[103], shown[102] + 2);
+    EXPECT_GT(shown[0], shown[103]);
+    EXPECT_EQ(shown[0], 255);
+}
+
+TEST(Light, CorrectsTheExposureWhenThereIsNothingToSee)
+{
+    // In the units of physicists, the sky is thousands of times as bright as white paper on a screen.
+    const std::vector<int> bright = ShowLight({1000, 2000, 4000, 8000});
+    EXPECT_GT(bright[0], 100);
+    EXPECT_LT(bright[0], bright[1] - 5);
+    EXPECT_LT(bright[1], bright[2] - 5);
+    const std::vector<int> dark = ShowLight({0.00001f, 0.00002f, 0.00004f, 0.00004f});
+    EXPECT_GT(dark[2], 50);
+    EXPECT_LT(dark[0], dark[1] - 5);
+}
+
+TEST(Light, IgnoresWhatIsNoNumber)
+{
+    constexpr float kNothing = std::numeric_limits<float>::quiet_NaN();
+    constexpr float kEndless = std::numeric_limits<float>::infinity();
+    std::vector<float> scene(1000, 0.18f);
+    scene[0] = kNothing;
+    scene[1] = kEndless;
+    scene[2] = -kEndless;
+    scene[3] = -1;
+    const std::vector<int> shown = ShowLight(scene);
+    EXPECT_EQ(shown[0], 0);
+    EXPECT_EQ(shown[1], 255);
+    EXPECT_EQ(shown[2], 0);
+    EXPECT_EQ(shown[3], 0);
+    EXPECT_EQ(shown[4], 118);
+}
+
+TEST(Light, KnowsOtherPrimaries)
+{
+    const auto unchanged = lc::MatrixFromPrimaries({{0.64f, 0.33f, 0.30f, 0.60f, 0.15f, 0.06f, 0.3127f, 0.3290f}});
+    const auto wide = lc::MatrixFromPrimaries({{0.708f, 0.292f, 0.170f, 0.797f, 0.131f, 0.046f, 0.3127f, 0.3290f}});
+    ASSERT_TRUE(unchanged);
+    ASSERT_TRUE(wide);
+    // The second one is in ITU-R BT.2087.
+    const float expected[] = {1.6605f, -0.5876f, -0.0728f, -0.1246f, 1.1329f, -0.0083f, -0.0182f, -0.1006f, 1.1187f};
+    for (size_t i = 0; i < 9; ++i)
+    {
+        EXPECT_NEAR((*unchanged)[i], i % 4 == 0 ? 1 : 0, 0.0001);
+        EXPECT_NEAR((*wide)[i], expected[i], 0.001);
+    }
+    EXPECT_FALSE(lc::MatrixFromPrimaries({{0, 0, 0, 0, 0, 0, 0, 0}}));
 }
 
 // --- Thumbnails --------------------------------------------------------------------------------------------------
@@ -289,18 +546,22 @@ Bitmap MakeThumbnail(const std::string& name, UINT size, WTS_ALPHATYPE* alphaTyp
     return ReadPixels(bitmap.get());
 }
 
-TEST(Thumbnail, ShowsThePicture)
+Bitmap SmallOriginal()
 {
     wil::com_ptr<IWICBitmapDecoder> decoder;
-    ASSERT_HRESULT_SUCCEEDED(ImagingFactory()->CreateDecoderFromFilename(
-        MediaPath("picture.png").c_str(), nullptr, GENERIC_READ, WICDecodeMetadataCacheOnDemand, &decoder));
+    THROW_IF_FAILED(ImagingFactory()->CreateDecoderFromFilename(MediaPath("picture.png").c_str(), nullptr, GENERIC_READ,
+                                                                WICDecodeMetadataCacheOnDemand, &decoder));
     wil::com_ptr<IWICBitmapFrameDecode> frame;
-    ASSERT_HRESULT_SUCCEEDED(decoder->GetFrame(0, &frame));
+    THROW_IF_FAILED(decoder->GetFrame(0, &frame));
     wil::com_ptr<IWICBitmapScaler> scaler;
-    ASSERT_HRESULT_SUCCEEDED(ImagingFactory()->CreateBitmapScaler(&scaler));
-    ASSERT_HRESULT_SUCCEEDED(scaler->Initialize(frame.get(), 128, 96, WICBitmapInterpolationModeFant));
-    const Bitmap expected = ReadPixels(scaler.get());
+    THROW_IF_FAILED(ImagingFactory()->CreateBitmapScaler(&scaler));
+    THROW_IF_FAILED(scaler->Initialize(frame.get(), 128, 96, WICBitmapInterpolationModeFant));
+    return ReadPixels(scaler.get());
+}
 
+TEST(Thumbnail, ShowsThePicture)
+{
+    const Bitmap original = SmallOriginal();
     for (const PictureCase& test : kPictures)
     {
         if (!test.hasAlpha)
@@ -308,18 +569,34 @@ TEST(Thumbnail, ShowsThePicture)
             const Bitmap actual = MakeThumbnail(test.file, 128);
             ASSERT_EQ(actual.width, 128u) << test.file;
             ASSERT_EQ(actual.height, 96u) << test.file;
+            const Bitmap expected = std::string_view(test.file).ends_with(".pfm") ? WithoutColors(original) : original;
             EXPECT_GE(Psnr(actual.pixels, expected.pixels), std::min(test.similarity, 28.0)) << test.file;
         }
     }
 }
 
+// Photoshop can leave the finished picture out to save space. Then the file only holds a small one of it.
+TEST(Thumbnail, ShowsThePreviewOfPhotoshop)
+{
+    const Bitmap actual = MakeThumbnail("picture-missing.psd", 128);
+    ASSERT_EQ(actual.width, 128u);
+    ASSERT_EQ(actual.height, 96u);
+    EXPECT_GE(Psnr(actual.pixels, SmallOriginal().pixels), 28.0);
+}
+
 TEST(Thumbnail, KeepsTransparency)
 {
-    WTS_ALPHATYPE alphaType = WTSAT_UNKNOWN;
-    const Bitmap bitmap = MakeThumbnail("picture-alpha.heic", 96, &alphaType);
-    EXPECT_EQ(alphaType, WTSAT_ARGB);
-    EXPECT_LT(bitmap.pixels[3], 16);                         // the first row is transparent
-    EXPECT_GT(bitmap.pixels[bitmap.pixels.size() - 1], 239); // the last one is not
+    for (const PictureCase& test : kPictures)
+    {
+        if (test.hasAlpha)
+        {
+            WTS_ALPHATYPE alphaType = WTSAT_UNKNOWN;
+            const Bitmap bitmap = MakeThumbnail(test.file, 96, &alphaType);
+            EXPECT_EQ(alphaType, WTSAT_ARGB) << test.file;
+            EXPECT_LT(bitmap.pixels[3], 16) << test.file;                         // the first row is transparent
+            EXPECT_GT(bitmap.pixels[bitmap.pixels.size() - 1], 239) << test.file; // the last one is not
+        }
+    }
 }
 
 TEST(Thumbnail, WorksForVideo)

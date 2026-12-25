@@ -14,17 +14,22 @@
 #include <winrt/base.h>
 #include <wrl/module.h>
 
+#include <tuple>
+
 namespace
 {
 
 using InProcModule = Microsoft::WRL::Module<Microsoft::WRL::InProc>;
 
-template <typename T>
+// The arguments are passed on to every instance.
+template <typename T, typename... Arguments>
 class ClassFactory final
     : public Microsoft::WRL::RuntimeClass<Microsoft::WRL::RuntimeClassFlags<Microsoft::WRL::ClassicCom>, IClassFactory,
                                           Microsoft::WRL::FtmBase>
 {
 public:
+    explicit ClassFactory(Arguments... arguments) : m_arguments(arguments...) {}
+
     IFACEMETHODIMP CreateInstance(IUnknown* outer, REFIID iid, void** object) override
     try
     {
@@ -34,7 +39,8 @@ public:
         {
             return CLASS_E_NOAGGREGATION;
         }
-        const Microsoft::WRL::ComPtr<T> instance = Microsoft::WRL::Make<T>();
+        const Microsoft::WRL::ComPtr<T> instance = std::apply(
+            [](const Arguments&... arguments) { return Microsoft::WRL::Make<T>(arguments...); }, m_arguments);
         RETURN_IF_NULL_ALLOC(instance);
         return instance.CopyTo(iid, object);
     }
@@ -52,12 +58,15 @@ public:
         }
         return S_OK;
     }
+
+private:
+    const std::tuple<Arguments...> m_arguments;
 };
 
-template <typename T>
-HRESULT CreateFactory(REFIID iid, void** object)
+template <typename T, typename... Arguments>
+HRESULT CreateFactory(REFIID iid, void** object, Arguments... arguments)
 {
-    const auto factory = Microsoft::WRL::Make<ClassFactory<T>>();
+    const auto factory = Microsoft::WRL::Make<ClassFactory<T, Arguments...>>(arguments...);
     RETURN_IF_NULL_ALLOC(factory);
     return factory.CopyTo(iid, object);
 }
@@ -80,6 +89,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, void*)
 }
 
 STDAPI DllGetClassObject(REFCLSID clsid, REFIID iid, void** object)
+try
 {
     RETURN_HR_IF_NULL(E_POINTER, object);
     *object = nullptr;
@@ -100,16 +110,20 @@ STDAPI DllGetClassObject(REFCLSID clsid, REFIID iid, void** object)
     {
         return CreateFactory<lc::RescueHandler>(iid, object);
     }
-    if (clsid == lc::CLSID_ImageDecoder)
-    {
-        return CreateFactory<lc::ImageDecoder>(iid, object);
-    }
     if (clsid == lc::CLSID_ThumbnailProvider)
     {
         return CreateFactory<lc::ThumbnailProvider>(iid, object);
     }
+    for (const lc::ImagingClass& type : lc::ImagingClasses())
+    {
+        if (clsid == type.clsid)
+        {
+            return CreateFactory<lc::ImageDecoder>(iid, object, &type);
+        }
+    }
     return CLASS_E_CLASSNOTAVAILABLE;
 }
+CATCH_RETURN();
 
 STDAPI DllCanUnloadNow()
 {

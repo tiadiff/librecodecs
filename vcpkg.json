@@ -7,6 +7,8 @@
   "supports": "windows & (x64 | x86)",
   "dependencies": [
     "ffmpeg-decoders",
+    "lcms",
+    "libjxl",
     "wil"
   ],
   "features": {

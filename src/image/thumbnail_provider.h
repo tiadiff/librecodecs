@@ -10,9 +10,7 @@
 namespace lc
 {
 
-class InputStream;
-
-// The picture in a HEIF file, or one from the beginning of a video, at most `size` pixels wide and high.
+// The picture in a file, or one from the beginning of a video, at most `size` pixels wide and high.
 Picture CreateThumbnail(IStream* stream, const wchar_t* name, int size);
 
 class ThumbnailProvider final

@@ -1,0 +1,260 @@
+Three things the decoder for OpenEXR does not do:
+- Files can consist of several parts. It finds the one it is told to decode, but then looks for its blocks where those of
+  the first part are listed, and reads on after the last header if it is that of the last part.
+- It gives up on PIZ blocks with tens of thousands of different symbols, as in photographed skies with 32 bits per colour.
+- It delivers a black picture when it could not decode anything, instead of an error.
+
+diff --git a/libavcodec/exr.c b/libavcodec/exr.c
+index d969313b..875a046d 100644
+--- a/libavcodec/exr.c
++++ b/libavcodec/exr.c
+@@ -185,6 +185,7 @@ typedef struct EXRContext {
+     int nb_channels;
+     int current_channel_offset;
+     uint32_t chunk_count;
++    uint64_t skipped_chunks; ///< of the parts before the selected one
+ 
+     EXRThreadData *thread_data;
+ 
+@@ -371,10 +372,16 @@ static int huf_unpack_enc_table(GetByteContext *gb,
+     return 0;
+ }
+ 
++// The indices within a VLC table have 16 bits, like its symbols.
++#define MAX_VLC_CODES (INT16_MAX - (1 << 12))
++
++/**
++ * @return AVERROR(ENOSPC) if a VLC table cannot hold all codes
++ */
+ static int huf_build_dec_table(const EXRContext *s,
+                                EXRThreadData *td, int im, int iM)
+ {
+-    int j = 0;
++    int ret, j = 0;
+ 
+     td->run_sym = -1;
+     for (int i = im; i < iM; i++) {
+@@ -396,10 +403,8 @@ static int huf_build_dec_table(const EXRContext *s,
+     else if (iM < 65535)
+         td->run_sym = 65535;
+ 
+-    if (td->run_sym == -1) {
+-        avpriv_request_sample(s->avctx, "No place for run symbol");
+-        return AVERROR_PATCHWELCOME;
+-    }
++    if (td->run_sym == -1 || j > MAX_VLC_CODES)
++        return AVERROR(ENOSPC);
+ 
+     td->he[j].sym = td->run_sym;
+     td->he[j].len = td->freq[iM] & 63;
+@@ -411,10 +416,11 @@ static int huf_build_dec_table(const EXRContext *s,
+     j++;
+ 
+     ff_vlc_free(&td->vlc);
+-    return ff_vlc_init_sparse(&td->vlc, 12, j,
+-                              &td->he[0].len, sizeof(td->he[0]), sizeof(td->he[0].len),
+-                              &td->he[0].code, sizeof(td->he[0]), sizeof(td->he[0].code),
+-                              &td->he[0].sym, sizeof(td->he[0]), sizeof(td->he[0].sym), 0);
++    ret = ff_vlc_init_sparse(&td->vlc, 12, j,
++                             &td->he[0].len, sizeof(td->he[0]), sizeof(td->he[0].len),
++                             &td->he[0].code, sizeof(td->he[0]), sizeof(td->he[0].code),
++                             &td->he[0].sym, sizeof(td->he[0]), sizeof(td->he[0].sym), 0);
++    return ret == AVERROR_PATCHWELCOME ? AVERROR(ENOSPC) : ret;
+ }
+ 
+ static int huf_decode(VLC *vlc, GetByteContext *gb, int nbits, int run_sym,
+@@ -446,6 +452,85 @@ static int huf_decode(VLC *vlc, GetByteContext *gb, int nbits, int run_sym,
+     return 0;
+ }
+ 
++/**
++ * Decode without a VLC table. The codes of a length are consecutive numbers,
++ * in the order of their symbols, so it is enough to know the first of them.
++ */
++static int huf_decode_canonical(const uint64_t *freq, int im, int iM,
++                                GetByteContext *gb, int nbits,
++                                int no, uint16_t *out)
++{
++    GetBitContext gbit;
++    uint32_t first[33] = { 0 }, count[33] = { 0 };
++    int32_t *symbols[33];
++    int32_t *sorted, *next;
++    int min_len = 1, max_len = 32, oe = 0, ret = 0;
++
++    for (int i = im; i <= iM; i++) {
++        int len = freq[i] & 63;
++        if (len > 32)
++            return AVERROR_PATCHWELCOME;
++        if (len > 0 && !count[len]++)
++            first[len] = freq[i] >> 6;
++    }
++    while (min_len < 32 && !count[min_len])
++        min_len++;
++    while (max_len > min_len && !count[max_len])
++        max_len--;
++
++    sorted = next = av_malloc_array(iM - im + 1, sizeof(*sorted));
++    if (!sorted)
++        return AVERROR(ENOMEM);
++    for (int len = min_len; len <= max_len; len++) {
++        symbols[len] = next;
++        next += count[len];
++    }
++    for (int i = im; i <= iM; i++) {
++        int len = freq[i] & 63;
++        if (len > 0)
++            *symbols[len]++ = i;
++    }
++    for (int len = min_len; len <= max_len; len++)
++        symbols[len] -= count[len];
++
++    init_get_bits(&gbit, gb->buffer, nbits);
++    while (get_bits_left(&gbit) > 0 && oe < no) {
++        const uint32_t bits = show_bits_long(&gbit, 32);
++        uint32_t place = 0;
++        int len = min_len, x;
++
++        for (; len <= max_len; len++) {
++            place = (bits >> (32 - len)) - first[len];
++            if (place < count[len])
++                break;
++        }
++        if (len > max_len) {
++            ret = AVERROR_INVALIDDATA;
++            break;
++        }
++        skip_bits_long(&gbit, len);
++
++        x = symbols[len][place];
++        if (x == iM) { // a run
++            int run = get_bits(&gbit, 8);
++            uint16_t fill;
++
++            if (oe == 0 || oe + run > no) {
++                ret = AVERROR_INVALIDDATA;
++                break;
++            }
++            fill = out[oe - 1];
++            while (run-- > 0)
++                out[oe++] = fill;
++        } else {
++            out[oe++] = x;
++        }
++    }
++
++    av_free(sorted);
++    return ret;
++}
++
+ static int huf_uncompress(const EXRContext *s,
+                           EXRThreadData *td,
+                           GetByteContext *gb,
+@@ -483,7 +568,10 @@ static int huf_uncompress(const EXRContext *s,
+         return ret;
+     }
+ 
+-    if ((ret = huf_build_dec_table(s, td, im, iM)) < 0)
++    ret = huf_build_dec_table(s, td, im, iM);
++    if (ret == AVERROR(ENOSPC))
++        return huf_decode_canonical(td->freq, im, iM, gb, nBits, dst_size, dst);
++    if (ret < 0)
+         return ret;
+     return huf_decode(&td->vlc, gb, nBits, td->run_sym, dst_size, dst);
+ }
+@@ -1515,6 +1603,9 @@ static void skip_header_chunk(EXRContext *s)
+     GetByteContext *gb = &s->gb;
+ 
+     while (bytestream2_get_bytes_left(gb) > 0) {
++        const char *name = gb->buffer;
++        uint32_t size;
++
+         if (!bytestream2_peek_byte(gb))
+             break;
+ 
+@@ -1522,8 +1613,13 @@ static void skip_header_chunk(EXRContext *s)
+         for (int i = 0; i < 2; i++) // value_name and value_type
+             while (bytestream2_get_byte(gb) != 0);
+ 
++        size = bytestream2_get_le32(gb);
++        if (s->current_part < s->selected_part && size == 4 &&
++            !strcmp(name, "chunkCount"))
++            s->skipped_chunks += bytestream2_peek_le32(gb);
++
+         // Skip variable length
+-        bytestream2_skip(gb, bytestream2_get_le32(gb));
++        bytestream2_skip(gb, size);
+     }
+ }
+ 
+@@ -1601,6 +1697,7 @@ static int decode_header(EXRContext *s, AVFrame *frame)
+     s->is_luma            = 0;
+     s->has_channel        = 0;
+     s->current_part       = 0;
++    s->skipped_chunks     = 0;
+ 
+     if (bytestream2_get_bytes_left(gb) < 10) {
+         av_log(s->avctx, AV_LOG_ERROR, "Header too short to parse.\n");
+@@ -1654,14 +1751,10 @@ static int decode_header(EXRContext *s, AVFrame *frame)
+                 break;
+             bytestream2_skip(gb, 1);
+             if (s->current_part == s->selected_part) {
+-                while (bytestream2_get_bytes_left(gb) > 0) {
+-                    if (bytestream2_peek_byte(gb)) {
+-                        skip_header_chunk(s);
+-                    } else {
+-                        bytestream2_skip(gb, 1);
+-                        if (!bytestream2_peek_byte(gb))
+-                            break;
+-                    }
++                // up to the empty header, which marks the end of the list
++                while (bytestream2_get_bytes_left(gb) > 0 && bytestream2_peek_byte(gb)) {
++                    skip_header_chunk(s);
++                    bytestream2_skip(gb, 1);
+                 }
+             }
+             if (!bytestream2_peek_byte(gb))
+@@ -1992,6 +2085,8 @@ static int decode_header(EXRContext *s, AVFrame *frame)
+                 ret = AVERROR_PATCHWELCOME;
+                 goto fail;
+             }
++            if (s->is_multipart)
++                s->is_tile = !strncmp("tiledimage", key, var_size);
+ 
+             continue;
+         } else if ((var_size = check_header_variable(s, "preview",
+@@ -2092,6 +2187,7 @@ static int decode_frame(AVCodecContext *avctx, AVFrame *picture,
+     int planes;
+     int out_line_size;
+     int64_t nb_blocks;   /* nb scanline or nb tile */
++    int *block_ret;
+     uint64_t start_offset_table;
+     uint64_t start_next_scanline;
+ 
+@@ -2227,6 +2323,9 @@ static int decode_frame(AVCodecContext *avctx, AVFrame *picture,
+     if ((ret = ff_thread_get_buffer(avctx, picture, 0)) < 0)
+         return ret;
+ 
++    // the offset tables of all parts are stored one after the other
++    bytestream2_skip(gb, FFMIN(s->skipped_chunks, INT_MAX / 8) * 8);
++
+     if (bytestream2_get_bytes_left(gb)/8 < nb_blocks)
+         return AVERROR_INVALIDDATA;
+ 
+@@ -2280,7 +2379,16 @@ static int decode_frame(AVCodecContext *avctx, AVFrame *picture,
+ 
+     s->picture = picture;
+ 
+-    avctx->execute2(avctx, decode_block, s->thread_data, NULL, nb_blocks);
++    block_ret = av_malloc_array(nb_blocks, sizeof(*block_ret));
++    if (!block_ret)
++        return AVERROR(ENOMEM);
++    avctx->execute2(avctx, decode_block, s->thread_data, block_ret, nb_blocks);
++    ret = AVERROR_INVALIDDATA;
++    for (i = 0; i < nb_blocks && ret < 0; i++)
++        ret = block_ret[i];
++    av_freep(&block_ret);
++    if (ret < 0) // not a single one could be decoded
++        return ret;
+ 
+     ymax = FFMAX(0, s->ymax + 1);
+     // Zero out the end if ymax+1 is not h
