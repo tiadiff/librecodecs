@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com), the versions
   strictest settings, so we cannot tell what the reason was.
   [This page](https://github.com/tiadiff/librecodecs/blob/main/docs/code-signing.md#antivirus-programs) says what to do
   if a virus scanner complains.
+- A double click on `lcctl.exe` tells how to install LibreCodecs. So far its window vanished at once.
 
 ### Fixed
 

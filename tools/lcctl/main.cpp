@@ -5,7 +5,10 @@
 #include "commands.h"
 #include "common/ffmpeg.h"
 
+#include <conio.h>
+
 #include <cstdio>
+#include <filesystem>
 
 namespace lcctl
 {
@@ -24,6 +27,26 @@ Usage:
   lcctl version                  Show the version
 )";
 
+// Somebody has started the tool with a double click. The window would vanish at once, and most likely they want to
+// install LibreCodecs.
+void ShowWayToInstall()
+{
+    DWORD mode = 0;
+    DWORD processes[2];
+    if (!GetConsoleMode(GetStdHandle(STD_OUTPUT_HANDLE), &mode) ||
+        GetConsoleProcessList(processes, ARRAYSIZE(processes)) != 1)
+    {
+        return; // another program reads this, or the window belongs to a command prompt
+    }
+    const std::filesystem::path tool = wil::GetModuleFileNameW<wil::unique_cotaskmem_string>(nullptr).get();
+    if (exists(tool.parent_path() / L"install.cmd"))
+    {
+        fputws(L"\nTo install LibreCodecs, start install.cmd in the same folder.\n", stdout);
+    }
+    fputws(L"\nPress any key to close this window.\n", stdout);
+    _getwch();
+}
+
 int ShowVersion(Arguments arguments)
 {
     ExpectNoMore(arguments);
@@ -37,6 +60,10 @@ int Run(Arguments arguments)
         arguments.front() == L"/?")
     {
         fputws(kUsage, stdout);
+        if (arguments.empty())
+        {
+            ShowWayToInstall();
+        }
         return 0;
     }
     const std::pair<std::wstring_view, int (*)(Arguments)> commands[] = {
