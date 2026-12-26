@@ -512,6 +512,7 @@ TEST(VideoTransform, DoesWhatFirefoxExpects)
          {std::pair("hevc-main.mp4", MFVideoFormat_NV12), std::pair("hevc-main10-hdr.mp4", MFVideoFormat_P010)})
     {
         SCOPED_TRACE(name);
+        const bool canBeHeld = !manager || SupportsTextures(manager.get(), deepest);
         const CompressedStream stream = AsFromBrowsers(name);
         const auto transform = CreateVideoDecoder();
         wil::com_ptr<IMFAttributes> attributes;
@@ -550,7 +551,7 @@ TEST(VideoTransform, DoesWhatFirefoxExpects)
         ASSERT_HRESULT_SUCCEEDED(transform->GetOutputCurrentType(0, type.put()));
         GUID subtype{};
         ASSERT_HRESULT_SUCCEEDED(type->GetGUID(MF_MT_SUBTYPE, &subtype));
-        EXPECT_EQ(subtype, deepest);
+        EXPECT_EQ(subtype, canBeHeld ? deepest : MFVideoFormat_NV12);
         if (manager)
         {
             wil::com_ptr<IMFMediaBuffer> buffer;
