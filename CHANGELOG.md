@@ -14,6 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com), the versions
   [This page](https://github.com/tiadiff/librecodecs/blob/main/docs/code-signing.md#antivirus-programs) says what to do
   if a virus scanner complains.
 - A double click on `lcctl.exe` tells how to install LibreCodecs. So far its window vanished at once.
+- Colour profiles in pictures are read with version 2.20 of Little CMS, which corrects mistakes with damaged ones.
 
 ### Fixed
 

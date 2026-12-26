@@ -579,7 +579,7 @@ The library parses files from anywhere inside the processes of others. Therefore
   in every program that opens them with Media Foundation. FFmpeg's code for that is tested continuously by
   [OSS-Fuzz](https://google.github.io/oss-fuzz/).
 - FFmpeg is newer than its last release: `ports/ffmpeg-decoders` adds what its developers have corrected since then for
-  damaged files.
+  damaged files. Little CMS is newer than in vcpkg for the same reason.
 - Everything was tried with AddressSanitizer before version 0.9.0, also in FFmpeg, dav1d, `libjxl` and Little CMS: with
   the tests, with the 1682 films and sounds from the collection FFmpeg is tested with, with 321 recordings of broadcasts,
   camcorders and DVDs, and with 16 314 damaged copies of them, while jumping around. It found one mistake in FFmpeg,
@@ -599,4 +599,4 @@ The library parses files from anywhere inside the processes of others. Therefore
 
 FFmpeg, dav1d, libjxl and Little CMS are linked statically, with the static C runtime. A program that brings its own
 FFmpeg does not notice, and there is nothing to go missing. The versions are pinned by the baseline in
-`vcpkg-configuration.json` and by `ports/ffmpeg-decoders/portfile.cmake`.
+`vcpkg-configuration.json` and by our own `ports`.

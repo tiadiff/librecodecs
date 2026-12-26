@@ -1,0 +1,14 @@
+{
+  "name": "lcms",
+  "version": "2.20",
+  "description": "Little CMS, in a newer version than vcpkg has.",
+  "homepage": "https://github.com/mm2/Little-CMS",
+  "license": "MIT",
+  "supports": "windows & static",
+  "dependencies": [
+    {
+      "name": "vcpkg-tool-meson",
+      "host": true
+    }
+  ]
+}
