@@ -21,6 +21,26 @@ computer of anybody. GitHub certifies this. To check it for a file you have down
 gh attestation verify LibreCodecs-0.0.0.zip --repo tiadiff/librecodecs
 ```
 
+## Antivirus programs
+
+Virus scanners do not only look for what they know. They also guess, and what they distrust most are programs that
+nobody has seen before and that nobody has signed. Every new version of LibreCodecs is one. So GitHub shows the archive
+and everything in it to Microsoft Defender before it is published. [This script](../tests/defender.ps1) makes Defender
+more suspicious than it usually is, lets it ask the servers of Microsoft, and lets it watch the installation. If it
+objects to anything, the version is not published.
+
+If your scanner complains all the same:
+
+1. Find out whether the file comes from here, with `gh attestation verify` as above. If it does not, delete it.
+2. Look up what the scanner calls it. *Windows Security* tells that in *Virus & threat protection > Protection history*.
+   A name that ends in `!ml` comes from machine learning, which means that it is a guess.
+3. Please [tell us](https://github.com/tiadiff/librecodecs/issues/new?template=something-else.yml) this name, the
+   file, and the version of LibreCodecs. You can also tell
+   [Microsoft](https://www.microsoft.com/wdsi/filesubmission) that Defender is wrong. They look at the file and correct
+   that for everybody.
+
+There is no need to switch a scanner off, and we would not recommend it.
+
 ## Who decides
 
 | Role | Who |

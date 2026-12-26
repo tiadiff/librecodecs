@@ -265,9 +265,10 @@ become grey. `WithGreyChroma()` gives them the colour grey, and then they are tr
 
 ### Other pictures
 
-[A table](../src/image/picture_formats.cpp) says how the files of every format are called, how they begin, and which
-`PictureReader` opens them. The entries for WIC and for Explorer are made from it, and thumbnails use it to tell pictures
-from films. Targa files do not begin with anything special, so they are recognised by numbers that make sense.
+[A table](../src/image/picture_formats.cpp) says how the files of every format are called and how they begin. The entries
+for WIC and for Explorer are made from it, and thumbnails use it to tell pictures from films. Targa files do not begin
+with anything special, so they are recognised by numbers that make sense. Which `PictureReader` opens a file is decided
+[elsewhere](../src/image/open_picture.cpp), because `lcctl` needs the table as well, but not the decoders.
 
 [`CodecPictureReader`](../src/image/codec_picture_reader.cpp) is for formats whose file is what a decoder of FFmpeg takes.
 Explorer often only wants to know how large a picture is. Most decoders can tell without decoding it, from the first 256

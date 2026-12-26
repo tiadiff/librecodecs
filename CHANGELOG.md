@@ -3,6 +3,22 @@
 The format follows [Keep a Changelog](https://keepachangelog.com), the versions
 [Semantic Versioning](https://semver.org).
 
+## [0.11.1] - 2026-12-26
+
+### Changed
+
+- Microsoft Defender checks every version before it is published: the archive, the programs in it, and what they do while
+  they are installed and removed. Somebody has told us that it had deleted one
+  ([#1](https://github.com/tiadiff/librecodecs/issues/1)). When we tried, it did not object to any of them, also with its
+  strictest settings, so we cannot tell what the reason was.
+  [This page](https://github.com/tiadiff/librecodecs/blob/main/docs/code-signing.md#antivirus-programs) says what to do
+  if a virus scanner complains.
+
+### Fixed
+
+- The download has 12 MB instead of 19, and LibreCodecs takes 30 MB of the disk instead of 47. Since version 0.9.0, the
+  control tool contained all decoders, and it does not use any of them.
+
 ## [0.11.0] - 2026-12-26
 
 ### Added
@@ -297,6 +313,7 @@ The first version.
 - A package that offers the decoders to Store apps.
 - `lcctl` to install and remove all of this, and to find out who decodes what.
 
+[0.11.1]: https://github.com/tiadiff/librecodecs/releases/tag/v0.11.1
 [0.11.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.11.0
 [0.10.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.10.0
 [0.9.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.9.0

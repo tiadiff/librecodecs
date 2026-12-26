@@ -23,10 +23,11 @@ param(
 $ErrorActionPreference = 'Stop'
 $scanner = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
 
-# GitHub switches it off on its computers, and excludes all drives.
-$excluded = @((Get-MpPreference).ExclusionPath | Where-Object { $_ })
-if ($excluded) { Remove-MpPreference -ExclusionPath $excluded }
+# GitHub switches it off on its computers, and excludes all drives. One exclusion has to stay: Defender takes a program
+# of GitHub that runs on all of them for a trojan (actions/runner-images#15272), and would end it.
+$programOfGitHub = 'provjobd.exe'
 $suspicious = @{
+    ExclusionPath             = "$env:SystemDrive\Users\*\AppData\Local\Temp\$programOfGitHub*"
     DisableRealtimeMonitoring = $false
     DisableBehaviorMonitoring = $false
     DisableIOAVProtection     = $false
@@ -65,10 +66,14 @@ $suspects = @(foreach ($file in $files) {
     }
 })
 # What it has noticed without being asked, for example during the installation.
-$suspects += @(Get-MpThreat -ErrorAction Ignore | ForEach-Object { "$($_.ThreatName) in $($_.Resources)" })
+foreach ($detection in Get-MpThreatDetection -ErrorAction Ignore) {
+    $detection | Format-List InitialDetectionTime, ThreatID, ProcessName, Resources | Out-String | Write-Host
+    $isOfGitHub = $detection.Resources -and -not ($detection.Resources -notlike "*\$programOfGitHub*")
+    if (-not $isOfGitHub) { $suspects += "threat $($detection.ThreatID) in '$($detection.Resources)'" }
+}
 
 $uploads = @{ LogName = 'Microsoft-Windows-Windows Defender/Operational'; Id = 2050 }
 foreach ($upload in Get-WinEvent -FilterHashtable $uploads -ErrorAction Ignore) {
     if ($upload.Message -match 'Filename: (.+)') { Write-Host "Microsoft wanted to look at $($Matches[1].Trim())" }
 }
-if ($suspects) { throw "Defender does not like: $($suspects -join ', ')" }
+if ($suspects.Count) { throw "Defender does not like: $($suspects -join ', ')" }

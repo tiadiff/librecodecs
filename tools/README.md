@@ -15,7 +15,7 @@ Percorso dall’utility lcctl agli artefatti di release. Distingue la diagnosi i
 
 ## Lettura dello stato e modifiche al sistema
 
-Il programma di controllo condivide `lc_core` con la DLL. Il dispatcher analizza i comandi, inizializza Media Foundation e distingue errori di sintassi e di esecuzione. Lo stato di un codec in elenco non dimostra che una specifica applicazione passi da quella trasformazione.
+Il programma di controllo condivide con la DLL `lc_core`, ma non i decoder: da lì prende solo le tabelle e la registrazione, e una prova controlla che resti piccolo. Il dispatcher analizza i comandi, inizializza Media Foundation e distingue errori di sintassi e di esecuzione. Lo stato di un codec in elenco non dimostra che una specifica applicazione passi da quella trasformazione.
 
 | Azione | Cosa si osserva | Confine della prova |
 | --- | --- | --- |
@@ -71,6 +71,7 @@ La directory `dist` viene ricreata dalla build, non è una seconda sorgente. La 
 | [Workflow release](../.github/workflows/release.yml) | Build su Windows 2025 senza la cache condivisa della CI. Per un tag, verificare la corrispondenza con il manifesto e la sezione del registro modifiche. La condizione del job publish è sul tipo di riferimento: per un collaudo manuale senza pubblicare scegliere un branch, non un tag. |
 | [Preparazione degli artefatti](package.ps1) | Ricrea le directory di uscita e dei simboli, comprime il contenuto di dist, separa i PDB, cerca il sorgente FFmpeg scaricato dalla build, nella versione scritta nella ricetta, ed estrae le note della versione. La confezione non ricompila e non completa una dist parziale. |
 | [Prova da archivio](../tests/installation.ps1) | Il workflow di release estrae il pacchetto applicativo, non i simboli. Il test controlla installazione, voce di rimozione, lettura di quattordici campioni, riproduzione con le regole delle app Store, disinstallazione e residui noti. |
+| [Controllo antivirus](../tests/defender.ps1) | Prima e dopo la prova da archivio Microsoft Defender, regolato per essere più sospettoso del solito e collegato ai server di Microsoft, esamina gli artefatti e il pacchetto estratto. Ciò che non accetta non viene pubblicato. Lo script cambia le impostazioni di Defender: usarlo solo su una macchina di compilazione. |
 | Pubblicazione | Il job separato riceve i file prodotti, crea attestazioni per gli ZIP e allega alla release anche il sorgente FFmpeg. Un’attestazione di provenienza non equivale a una firma Authenticode dei singoli eseguibili. |
 
 La versione di progetto è letta dal [manifesto](../vcpkg.json); il [registro delle versioni](../CHANGELOG.md) e le [note sulle dipendenze](../THIRD-PARTY-NOTICES.txt) fanno parte del controllo di distribuzione. La presenza del workflow non dimostra che una build sia stata eseguita o pubblicata.

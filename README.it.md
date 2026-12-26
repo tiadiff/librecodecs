@@ -34,6 +34,11 @@ LibreCodecs [non è ancora firmato](docs/code-signing.md), perciò Windows chied
 firmati senza chiedere. Gli archivi li compila GitHub dal codice sorgente della loro versione: lo dimostra
 `gh attestation verify <archivio> --repo tiadiff/librecodecs`.
 
+Prima di ogni pubblicazione Microsoft Defender controlla l'archivio e l'installazione. Un antivirus può però diffidare lo
+stesso di un programma nuovo e senza firma, cioè tirare a indovinare. In quel caso non disattivarlo: controlla la
+provenienza del file con il comando qui sopra, poi [scrivici](https://github.com/tiadiff/librecodecs/issues) come lo
+chiama (in *Sicurezza di Windows > Protezione da virus e minacce > Cronologia protezione*) e di quale versione si tratta.
+
 Servono Windows 11 a 64 bit, oppure Windows 10 dalla versione 1809, e un processore Intel o AMD. I test girano su
 Windows 11 e su Windows Server 2022 e 2025: chi lo prova su Windows 10 ci faccia sapere com'è andata.
 

@@ -22,6 +22,10 @@ the installation.
 the button *Run anyway* appears after a click on *More info*. *Smart App Control* offers no such button: LibreCodecs only
 works where it is off.
 
+**An antivirus program deletes the archive, or something in it.** It is guessing, because every new version is a program
+that nobody has seen before. [This page](code-signing.md#antivirus-programs) tells how to make sure that the file is
+genuine, and what helps.
+
 **A program does not notice LibreCodecs.** Close it completely and start it again. Some programs, like Chrome and VLC,
 bring their own decoders and never ask Windows.
 

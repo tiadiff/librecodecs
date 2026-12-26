@@ -5,6 +5,9 @@ body:
     id: text
     attributes:
       label: What is it about?
+      description: >
+        If an antivirus program complains: which one is it, which version of LibreCodecs, which file, and what does it
+        call it? Windows Security tells that in "Protection history".
     validations:
       required: true
   - type: textarea

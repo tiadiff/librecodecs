@@ -170,7 +170,7 @@ La [struttura del file HEIF](image/heif_file.cpp) è letta separatamente da ciò
 
 ### Gli altri formati di immagine
 
-La [tabella dei formati](image/picture_formats.cpp) dice per ognuno estensioni, primi byte e lettore: da lì vengono riconoscimento, registrazione e voci di Explorer, quindi un formato si aggiunge in un punto solo. Il Targa non ha una firma e si riconosce da valori plausibili dell’intestazione. Tutti i lettori realizzano [PictureReader](image/picture_reader.h).
+La [tabella dei formati](image/picture_formats.cpp) dice per ognuno estensioni, primi byte e codec: da lì vengono riconoscimento, registrazione e voci di Explorer. Il lettore giusto lo sceglie [open_picture.cpp](image/open_picture.cpp), separato perché `lcctl` usa la stessa tabella e non deve portarsi dentro i decoder. Il Targa non ha una firma e si riconosce da valori plausibili dell’intestazione. Tutti i lettori realizzano [PictureReader](image/picture_reader.h).
 
 | Lettore | Che cosa decide |
 | --- | --- |

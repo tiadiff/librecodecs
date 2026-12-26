@@ -72,5 +72,5 @@ By contributing you agree that your work is published under the [MIT License](LI
 2. When the tests of `main` have passed, push a tag: `git tag v1.2.3`, then `git push origin v1.2.3`.
 
 The [release workflow](.github/workflows/release.yml) builds the tag from the sources alone, tests it, installs and
-removes what is in the archive, and publishes it together with the source code of FFmpeg. Started by hand, it does
-everything but the publication.
+removes what is in the archive, asks Microsoft Defender about it, and publishes it together with the source code of
+FFmpeg. Started by hand, it does everything but the publication.
