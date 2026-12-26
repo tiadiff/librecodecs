@@ -1,6 +1,7 @@
 #include "pch.h"
 
 #include "image/image_decoder.h"
+#include "image/open_picture.h"
 
 #include <shlwapi.h>
 
@@ -243,12 +244,12 @@ private:
     Picture m_picture; // decoded when the first pixels are asked for
 };
 
-std::unique_ptr<PictureReader> OpenPicture(const ImagingClass& type, IStream* stream)
+std::unique_ptr<PictureReader> Open(const ImagingClass& type, IStream* stream)
 {
     auto input = InputStream::Create(stream);
     const PictureFormat* format = FindPictureFormat(type.formats, *input);
     THROW_HR_IF_NULL(WINCODEC_ERR_UNKNOWNIMAGEFORMAT, format);
-    return format->open(std::move(input));
+    return OpenPicture(*format, std::move(input));
 }
 
 } // namespace
@@ -266,7 +267,7 @@ try
         target.QuadPart = static_cast<LONGLONG>(position.QuadPart);
         stream->Seek(target, STREAM_SEEK_SET, nullptr);
     });
-    const auto reader = OpenPicture(m_type, stream);
+    const auto reader = Open(m_type, stream);
     *capability = WICBitmapDecoderCapabilityCanDecodeAllImages | WICBitmapDecoderCapabilityCanDecodeSomeImages |
                   (reader->Exif().empty() ? 0 : WICBitmapDecoderCapabilityCanEnumerateMetadata);
     return S_OK;
@@ -282,7 +283,7 @@ try
     {
         return WINCODEC_ERR_WRONGSTATE;
     }
-    const auto frame = Microsoft::WRL::Make<ImageFrame>(OpenPicture(m_type, stream), m_type.container);
+    const auto frame = Microsoft::WRL::Make<ImageFrame>(Open(m_type, stream), m_type.container);
     RETURN_IF_NULL_ALLOC(frame);
     m_frame = frame;
     return S_OK;

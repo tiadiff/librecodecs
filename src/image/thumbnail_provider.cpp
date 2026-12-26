@@ -2,7 +2,7 @@
 
 #include "image/thumbnail_provider.h"
 #include "codecs/video_decoder.h"
-#include "image/picture_formats.h"
+#include "image/open_picture.h"
 #include "source/demuxer.h"
 
 #include <wincodec.h>
@@ -108,7 +108,7 @@ Picture CreateThumbnail(IStream* stream, const wchar_t* name, int size)
     auto input = InputStream::Create(stream);
     if (const PictureFormat* format = FindPictureFormat(*input))
     {
-        const auto reader = format->open(std::move(input));
+        const auto reader = OpenPicture(*format, std::move(input));
         Picture picture = reader->Decode(size);
         if (!reader->IccProfile().empty())
         {

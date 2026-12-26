@@ -15,6 +15,7 @@
 #include <wil/registry.h>
 #include <wil/win32_helpers.h>
 
+#include <filesystem>
 #include <map>
 #include <set>
 
@@ -144,6 +145,13 @@ TEST(Support, AsksForWhatNobodyElseDecodes)
     {
         EXPECT_TRUE(contains(codec.kind, lc::SubtypesOf(codec).back().guid)) << codec.id << " from our own source";
     }
+}
+
+// It shares the tables of formats with the library. If one of these leads to a decoder, the linker puts all of them
+// into the tool, which nobody notices, except for those who download it and for virus scanners.
+TEST(ControlTool, HasNoDecoders)
+{
+    EXPECT_LT(std::filesystem::file_size(LC_TEST_TOOL), std::filesystem::file_size(LC_TEST_LIBRARY) / 10);
 }
 
 TEST(Containers, AreWellFormed)

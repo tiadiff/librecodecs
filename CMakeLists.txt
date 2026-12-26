@@ -147,6 +147,8 @@ add_library(lc_core STATIC
     src/image/jxl_reader.h
     src/image/light.cpp
     src/image/light.h
+    src/image/open_picture.cpp
+    src/image/open_picture.h
     src/image/picture.cpp
     src/image/picture.h
     src/image/picture_formats.cpp

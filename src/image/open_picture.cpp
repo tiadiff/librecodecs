@@ -1,0 +1,65 @@
+#include "pch.h"
+
+#include "image/open_picture.h"
+#include "image/codec_picture_reader.h"
+#include "image/heif_reader.h"
+#include "image/jxl_reader.h"
+#include "image/psd_reader.h"
+
+namespace lc
+{
+
+const PictureFormat* FindPictureFormat(std::span<const PictureFormat> formats, InputStream& input)
+{
+    std::array<uint8_t, 32> beginning{};
+    avio_seek(input.Context(), 0, SEEK_SET);
+    const int read = avio_read(input.Context(), beginning.data(), static_cast<int>(beginning.size()));
+    avio_seek(input.Context(), 0, SEEK_SET);
+    const auto matches = [&](const FilePattern& pattern) {
+        if (read < static_cast<int>(pattern.position + pattern.bytes.size()))
+        {
+            return false;
+        }
+        for (size_t i = 0; i < pattern.bytes.size(); ++i)
+        {
+            const int difference = beginning[pattern.position + i] ^ static_cast<uint8_t>(pattern.bytes[i]);
+            if ((difference & static_cast<uint8_t>(pattern.mask[i])) != 0)
+            {
+                return false;
+            }
+        }
+        return true;
+    };
+    const auto found = std::ranges::find_if(
+        formats, [&](const PictureFormat& format) { return std::ranges::any_of(format.patterns, matches); });
+    return found != formats.end() ? &*found : nullptr;
+}
+
+const PictureFormat* FindPictureFormat(InputStream& input)
+{
+    for (const ImagingClass& type : ImagingClasses())
+    {
+        if (const PictureFormat* format = FindPictureFormat(type.formats, input))
+        {
+            return format;
+        }
+    }
+    return nullptr;
+}
+
+std::unique_ptr<PictureReader> OpenPicture(const PictureFormat& format, std::unique_ptr<InputStream> input)
+{
+    switch (format.codec)
+    {
+    case AV_CODEC_ID_NONE:
+        return std::make_unique<HeifReader>(std::move(input));
+    case AV_CODEC_ID_JPEGXL:
+        return std::make_unique<JxlReader>(std::move(input));
+    case AV_CODEC_ID_PSD:
+        return std::make_unique<PsdReader>(std::move(input));
+    default:
+        return std::make_unique<CodecPictureReader>(std::move(input), format.codec);
+    }
+}
+
+} // namespace lc

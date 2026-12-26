@@ -5,7 +5,7 @@
 #include "common/guids.h"
 #include "image/exr_header.h"
 #include "image/light.h"
-#include "image/picture_formats.h"
+#include "image/open_picture.h"
 #include "support/media.h"
 
 #include <gtest/gtest.h>

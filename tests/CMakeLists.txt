@@ -31,12 +31,13 @@ target_precompile_headers(lc_tests PRIVATE "${PROJECT_SOURCE_DIR}/src/pch.h")
 target_compile_definitions(lc_tests PRIVATE
     LC_TEST_MEDIA="${CMAKE_CURRENT_SOURCE_DIR}/media"
     LC_TEST_LIBRARY=L"$<TARGET_FILE:librecodecs>"
+    LC_TEST_TOOL=L"$<TARGET_FILE:lcctl>"
 )
 target_link_libraries(lc_tests PRIVATE
     lc_core GTest::gtest GTest::gtest_main
     bcrypt d3d11 dxgi mf mfplat mfreadwrite mfuuid propsys runtimeobject shlwapi windowscodecs
 )
-add_dependencies(lc_tests librecodecs)
+add_dependencies(lc_tests librecodecs lcctl)
 
 # The files are decoded in one process: starting Media Foundation for every test would take longer than
 # the tests themselves.
