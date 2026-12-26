@@ -444,6 +444,20 @@ TEST_F(SharedRegistrationTest, ReadsPropertiesWhenNobodyElseDoes)
     }
 }
 
+// Version 0.10.0 did not know about properties, and left them behind when it replaced a newer one.
+TEST_F(SharedRegistrationTest, RemovesWhatAnOlderVersionHasForgotten)
+{
+    lc::Register(lc::Scope::AllUsers, Everything());
+    const std::wstring thumbnails = L"Software\\Classes\\.gxf\\ShellEx\\{E357FCCD-A995-4576-B01F-234630154E96}";
+    ASSERT_EQ(RegDeleteTreeW(HKEY_LOCAL_MACHINE, L"Software\\LibreCodecs"), ERROR_SUCCESS);
+
+    lc::Register(lc::Scope::AllUsers, Everything());
+    EXPECT_EQ(Read(kHandlers + L".flv"), NameOf(lc::CLSID_PropertyHandler));
+    lc::Unregister(lc::Scope::AllUsers);
+    EXPECT_EQ(Read(kHandlers + L".flv"), L"-");
+    EXPECT_EQ(Read(thumbnails), L"-");
+}
+
 TEST_F(SharedRegistrationTest, ShowsTheSamePropertiesAsWindows)
 {
     const auto listOf = [](const wchar_t* extension) {

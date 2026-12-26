@@ -427,6 +427,8 @@ void Take(const View& view, const Role& role, const wchar_t* extension)
     {
         previous = wil::reg::try_get_value_string(key.get(), nullptr).value_or(L"");
     }
+    // Ours is only there when an older version has replaced a newer one, without knowing what that had written.
+    previous = previous != role.ours ? previous : L"";
     view.SetText(Join({kProductKey, role.list}), extension, previous);
     view.SetText(place, nullptr, role.ours);
 }
@@ -610,18 +612,11 @@ void RegisterKind(const View& view, const wchar_t* extension, const wchar_t* kin
 void RegisterPropertyLists(const View& view, const Container& container)
 {
     const std::wstring place = Join({kAssociations, container.extension});
-    if (std::ranges::any_of(kPropertyLists, [&](const wchar_t* list) { return !TextOfClass(place, list).empty(); }))
-    {
-        return;
-    }
     const wchar_t* example = container.isVideo ? L".mkv" : L".flac";
+    Values lists;
     for (const wchar_t* list : kPropertyLists)
     {
         std::wstring properties = TextOfClass(Join({kAssociations, example}), list);
-        if (properties.empty())
-        {
-            continue;
-        }
         // Who has music in such formats wants to know this, but Windows leaves it out.
         const std::wstring_view rate = L"System.Audio.EncodingBitrate;";
         if (const size_t position = properties.find(rate);
@@ -630,10 +625,21 @@ void RegisterPropertyLists(const View& view, const Container& container)
             properties.insert(position + rate.size(),
                               L"System.Audio.ChannelCount;System.Audio.SampleRate;System.Audio.SampleSize;");
         }
-        view.SetText(Join({kClassesKey, place}), list, properties);
-        // For the removal
-        view.SetText(Join({kProductKey, L"PropertyLists", example}), list, properties);
-        view.SetText(Join({kProductKey, L"PropertyLists"}), container.extension, example);
+        if (const std::wstring present = TextOfClass(place, list); !present.empty() && present != properties)
+        {
+            return; // somebody else wants something else
+        }
+        lists.emplace_back(list, properties);
+    }
+    for (const auto& [list, properties] : lists)
+    {
+        if (!properties.empty())
+        {
+            view.SetText(Join({kClassesKey, place}), list.c_str(), properties);
+            // For the removal
+            view.SetText(Join({kProductKey, L"PropertyLists", example}), list.c_str(), properties);
+            view.SetText(Join({kProductKey, L"PropertyLists"}), container.extension, example);
+        }
     }
 }
 
@@ -643,7 +649,8 @@ void RegisterPropertyLists(const View& view, const Container& container)
 void RegisterProperties(const View& view)
 {
     const auto takeIfFree = [&](const Role& role, const wchar_t* extension) {
-        const bool isFree = !view.Open(role.place(extension));
+        const wil::unique_hkey present = view.Open(role.place(extension));
+        const bool isFree = !present || FindText(present.get(), L"") == MediaProperties().ours;
         if (isFree)
         {
             Take(view, role, extension);
