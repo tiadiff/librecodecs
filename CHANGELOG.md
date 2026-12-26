@@ -3,6 +3,18 @@
 The format follows [Keep a Changelog](https://keepachangelog.com), the versions
 [Semantic Versioning](https://semver.org).
 
+## [0.10.0] - 2026-12-26
+
+### Added
+
+- Firefox plays films in HEVC, also with 10 bits, HDR or 4:2:2. It has no decoder for them, and did not accept the one of
+  LibreCodecs so far. No extension from the Store is needed, but a graphics card that can decode HEVC. AV1 is now
+  decoded by the graphics card there, too.
+
+### Changed
+
+- Players know from the beginning when a broadcast in HEVC has 10 bits.
+
 ## [0.9.0] - 2026-12-25
 
 This version is about the pictures that Windows does not know at all. It was tried with 703 of them, from the
@@ -267,6 +279,7 @@ The first version.
 - A package that offers the decoders to Store apps.
 - `lcctl` to install and remove all of this, and to find out who decodes what.
 
+[0.10.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.10.0
 [0.9.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.9.0
 [0.8.1]: https://github.com/tiadiff/librecodecs/releases/tag/v0.8.1
 [0.8.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.8.0
