@@ -1,0 +1,44 @@
+name: Code analysis
+
+# Looks for typical mistakes, such as a size that is used without checking it. Nothing is compiled for that.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: analysis-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # On Windows, because the headers of the system are there.
+          - { language: c-cpp, name: C++, image: windows-2025 }
+          - { language: python, name: Python, image: ubuntu-latest }
+          - { language: actions, name: Workflows, image: ubuntu-latest }
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.image }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          queries: security-extended
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:${{ matrix.language }}
