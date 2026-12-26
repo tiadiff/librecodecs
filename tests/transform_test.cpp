@@ -491,17 +491,7 @@ TEST(VideoTransform, WorksWithAndWithoutDevice)
 // A film as web browsers pass it on: the headers are in front of the first picture, and the type only knows the size.
 CompressedStream AsFromBrowsers(const std::string& name)
 {
-    CompressedStream stream = ReadCompressed(OpenReader(MediaPath(name)).get(), kFirstVideo);
-    UINT32 headerSize = 0;
-    THROW_IF_FAILED(stream.type->GetBlobSize(MF_MT_MPEG_SEQUENCE_HEADER, &headerSize));
-    std::vector<uint8_t> data(headerSize);
-    THROW_IF_FAILED(stream.type->GetBlob(MF_MT_MPEG_SEQUENCE_HEADER, data.data(), headerSize, nullptr));
-    std::ranges::copy(Contents(stream.samples.front().get()), std::back_inserter(data));
-    LONGLONG time = 0;
-    THROW_IF_FAILED(stream.samples.front()->GetSampleTime(&time));
-    stream.samples.front() = MakeSample(data);
-    THROW_IF_FAILED(stream.samples.front()->SetSampleTime(time));
-
+    CompressedStream stream = ReadCompressed(OpenReader(MediaPath(name), {.ourSource = true}).get(), kFirstVideo);
     const auto type = MakeType(MFMediaType_Video, MFVideoFormat_HEVC);
     THROW_IF_FAILED(type->SetUINT32(MF_MT_INTERLACE_MODE, MFVideoInterlace_Progressive));
     for (const GUID& key : {MF_MT_FRAME_SIZE, MF_MT_FRAME_RATE})
