@@ -127,6 +127,8 @@ add_library(lc_core STATIC
     src/common/input_stream.h
     src/common/log.cpp
     src/common/log.h
+    src/common/text.cpp
+    src/common/text.h
     src/image/codec_picture_reader.cpp
     src/image/codec_picture_reader.h
     src/image/color_profile.cpp
@@ -154,6 +156,10 @@ add_library(lc_core STATIC
     src/image/psd_reader.h
     src/image/thumbnail_provider.cpp
     src/image/thumbnail_provider.h
+    src/properties/file_properties.cpp
+    src/properties/file_properties.h
+    src/properties/property_handler.cpp
+    src/properties/property_handler.h
     src/setup/containers.cpp
     src/setup/containers.h
     src/setup/permissions.cpp

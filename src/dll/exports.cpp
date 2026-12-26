@@ -6,6 +6,7 @@
 #include "common/log.h"
 #include "image/image_decoder.h"
 #include "image/thumbnail_provider.h"
+#include "properties/property_handler.h"
 #include "source/byte_stream_handler.h"
 #include "transforms/audio_transform.h"
 #include "transforms/video_transform.h"
@@ -113,6 +114,11 @@ try
     if (clsid == lc::CLSID_ThumbnailProvider)
     {
         return CreateFactory<lc::ThumbnailProvider>(iid, object);
+    }
+    if (clsid == lc::CLSID_PropertyHandler || clsid == lc::CLSID_PropertyReader)
+    {
+        using enum lc::PropertyHandler::Role;
+        return CreateFactory<lc::PropertyHandler>(iid, object, clsid == lc::CLSID_PropertyReader ? Reader : Handler);
     }
     for (const lc::ImagingClass& type : lc::ImagingClasses())
     {

@@ -276,8 +276,9 @@ TEST_F(RegistrationTest, RespectsOtherPrograms)
     }
 }
 
-// Windows does it itself for .mpg files, but not for .ivf, although it knows that they are films.
-TEST_F(RegistrationTest, MakesThumbnailsOfFilmsWhenNobodyElseDoes)
+// Windows does it itself for .mpg files, but not for .ivf, although it knows that they are films. For music it shows
+// the cover, but only in its own formats.
+TEST_F(RegistrationTest, MakesThumbnailsWhenNobodyElseDoes)
 {
     constexpr wchar_t kInterface[] = L"\\ShellEx\\{E357FCCD-A995-4576-B01F-234630154E96}";
     wchar_t ours[39] = {};
@@ -295,8 +296,7 @@ TEST_F(RegistrationTest, MakesThumbnailsOfFilmsWhenNobodyElseDoes)
             other = providerIn(HKEY_LOCAL_MACHINE, L"Software\\Classes\\SystemFileAssociations\\");
         }
         const bool hasOther = !other.empty() && other != ours; // LibreCodecs may be installed on this computer
-        const std::wstring expected = container.isVideo && !hasOther ? ours : L"";
-        EXPECT_EQ(providerIn(HKEY_CURRENT_USER, L"Software\\Classes\\"), expected)
+        EXPECT_EQ(providerIn(HKEY_CURRENT_USER, L"Software\\Classes\\"), hasOther ? L"" : ours)
             << std::filesystem::path(container.extension).string();
     }
     lc::Unregister(lc::Scope::CurrentUser);
@@ -359,6 +359,114 @@ TEST_F(RegistrationTest, FindsAProgramForRarePictures)
         HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\PropertySystem\\PropertyHandlers\\.qoi",
         nullptr));
     lc::Unregister(lc::Scope::CurrentUser);
+}
+
+// What is written for all users goes to the same place here. In reality only an administrator can do that.
+class SharedRegistrationTest : public RegistrationTest
+{
+protected:
+    void SetUp() override
+    {
+        RegistrationTest::SetUp();
+        ASSERT_EQ(RegOverridePredefKey(HKEY_LOCAL_MACHINE, root.get()), ERROR_SUCCESS);
+    }
+
+    void TearDown() override
+    {
+        RegOverridePredefKey(HKEY_LOCAL_MACHINE, nullptr);
+        RegistrationTest::TearDown();
+    }
+
+    static std::wstring Read(const std::wstring& key, const wchar_t* name = nullptr)
+    {
+        return wil::reg::try_get_value_string(HKEY_LOCAL_MACHINE, key.c_str(), name).value_or(L"-");
+    }
+
+    static std::wstring NameOf(const GUID& guid)
+    {
+        wchar_t text[39] = {};
+        EXPECT_NE(StringFromGUID2(guid, text, ARRAYSIZE(text)), 0);
+        return text;
+    }
+
+    static inline const std::wstring kHandlers =
+        L"Software\\Microsoft\\Windows\\CurrentVersion\\PropertySystem\\PropertyHandlers\\";
+    static constexpr wchar_t kKinds[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\KindMap";
+    static inline const std::wstring kLists = L"Software\\Classes\\SystemFileAssociations\\";
+};
+
+TEST_F(SharedRegistrationTest, ReadsPropertiesWhenNobodyElseDoes)
+{
+    constexpr wchar_t kOther[] = L"{11111111-1111-1111-1111-111111111111}";
+    wil::reg::set_value_string(HKEY_LOCAL_MACHINE, (kHandlers + L".mkv").c_str(), nullptr, kOther);
+    wil::reg::set_value_string(HKEY_LOCAL_MACHINE, kKinds, L".mpp", L"document");
+    wil::reg::set_value_string(HKEY_LOCAL_MACHINE, kKinds, L".aiff", L"music");
+    const auto before = Dump(root.get());
+
+    lc::Register(lc::Scope::AllUsers, Everything());
+    const std::wstring ours = NameOf(lc::CLSID_PropertyHandler);
+    for (const wchar_t* extension : {L".flv", L".hevc", L".wv", L".dsf", L".aiff"})
+    {
+        EXPECT_EQ(Read(kHandlers + extension), ours) << std::filesystem::path(extension).string();
+    }
+    EXPECT_EQ(Read(kHandlers + L".mkv"), kOther);
+    EXPECT_EQ(Read(kHandlers + L".mpp"), L"-") << "Windows reads the plans of Microsoft Project itself";
+    EXPECT_NE(Read(kHandlers + L".qoi"), L"-");
+    EXPECT_NE(Read(kHandlers + L".qoi"), ours) << "photos have a handler of Windows, which asks our decoders";
+
+    const std::pair<const wchar_t*, const wchar_t*> kinds[] = {
+        {L".flv", L"video"}, {L".wv", L"music"}, {L".aiff", L"music"}, {L".mpp", L"document"}, {L".qoi", L"picture"}};
+    for (const auto& [extension, kind] : kinds)
+    {
+        EXPECT_EQ(Read(kKinds, extension), kind) << std::filesystem::path(extension).string();
+    }
+
+    // Explorer reads the files in a process of its own, and lets others write to them in the meantime.
+    const std::wstring reader = NameOf(lc::CLSID_PropertyReader);
+    EXPECT_EQ(Read(L"Software\\Classes\\CLSID\\" + reader, L"AppID"), reader);
+    EXPECT_EQ(Read(L"Software\\Classes\\AppID\\" + reader, L"DllSurrogate"), L"");
+    EXPECT_EQ(wil::reg::try_get_value_dword(HKEY_LOCAL_MACHINE, (L"Software\\Classes\\CLSID\\" + ours).c_str(),
+                                            L"EnableShareDenyNone"),
+              1u);
+
+    lc::Unregister(lc::Scope::AllUsers);
+    const auto after = Dump(root.get());
+    for (const auto& [name, value] : after)
+    {
+        const bool isEmptyKey = value == L"(key)" && name.find(L'.') == std::wstring::npos;
+        const bool isCounter = name.ends_with(L"\\GlobalAssocChangedCounter"); // of Explorer
+        EXPECT_TRUE(isEmptyKey || isCounter || before.contains(name)) << std::filesystem::path(name).string();
+    }
+    for (const auto& [name, value] : before)
+    {
+        ASSERT_TRUE(after.contains(name)) << std::filesystem::path(name).string();
+        EXPECT_EQ(after.at(name), value) << std::filesystem::path(name).string();
+    }
+}
+
+TEST_F(SharedRegistrationTest, ShowsTheSamePropertiesAsWindows)
+{
+    const auto listOf = [](const wchar_t* extension) {
+        const std::wstring key = std::wstring(L"SystemFileAssociations\\") + extension;
+        return wil::reg::try_get_value_string(HKEY_CLASSES_ROOT, key.c_str(), L"FullDetails").value_or(L"");
+    };
+    if (listOf(L".mkv").empty() || listOf(L".flac").empty() || !listOf(L".wv").empty())
+    {
+        GTEST_SKIP() << "Windows has no lists, or LibreCodecs is installed";
+    }
+    lc::Register(lc::Scope::AllUsers, Everything());
+    EXPECT_EQ(Read(kLists + L".flv", L"FullDetails"), listOf(L".mkv"));
+    EXPECT_NE(Read(kLists + L".wv", L"PreviewDetails"), L"-");
+    const std::wstring music = Read(kLists + L".wv", L"FullDetails");
+    EXPECT_NE(music.find(L"System.Music.AlbumTitle"), std::wstring::npos);
+    EXPECT_NE(music.find(L"System.Audio.SampleSize"), std::wstring::npos);
+
+    // Another program that comes later wants to show something else.
+    wil::reg::set_value_string(HKEY_LOCAL_MACHINE, (kLists + L".flv").c_str(), L"FullDetails", L"prop:System.Size");
+    lc::Unregister(lc::Scope::AllUsers);
+    EXPECT_EQ(Read(kLists + L".flv", L"FullDetails"), L"prop:System.Size");
+    EXPECT_EQ(Read(kLists + L".flv", L"PreviewDetails"), L"-");
+    EXPECT_EQ(Read(kLists + L".wv", L"FullDetails"), L"-");
 }
 
 TEST_F(RegistrationTest, SetsUpStoreAppsForTheUser)

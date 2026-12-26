@@ -31,8 +31,15 @@ public:
         PacketPtr packet;
     };
 
+    // In some files it takes long to find the subtitles. Whoever only takes a look at the film can do without them.
+    enum class Purpose
+    {
+        Playback,
+        Inspection,
+    };
+
     // Throws MF_E_UNSUPPORTED_BYTESTREAM_TYPE when the data is not a format we know, or has nothing to play.
-    Demuxer(std::unique_ptr<InputStream> input, const wchar_t* url);
+    Demuxer(std::unique_ptr<InputStream> input, const wchar_t* url, Purpose purpose = Purpose::Playback);
 
     const std::vector<Stream>& Streams() const noexcept { return m_streams; }
     // Wherever a stream is meant by its number, these are counted behind the others.
@@ -40,6 +47,10 @@ public:
     int64_t Duration() const noexcept { return m_duration; } // 0 when unknown
     bool CanSeek() const noexcept;
     const char* FormatName() const noexcept;
+
+    // What FFmpeg knows about the file, and about one of the streams.
+    const AVFormatContext& Source() const noexcept { return *m_context; }
+    const AVStream& Source(size_t stream) const;
 
     // Frames of streams that are not selected are skipped.
     void Select(size_t stream, bool selected);
@@ -129,6 +140,7 @@ private:
     void ForgetTime(Track& track, AVPacket& packet) const noexcept;
     bool ReadFiltered(size_t trackIndex, AVPacket* packet);
 
+    const Purpose m_purpose;
     std::unique_ptr<InputStream> m_input;
     const std::wstring m_url;
     FormatContextPtr m_context; // destroyed before m_input

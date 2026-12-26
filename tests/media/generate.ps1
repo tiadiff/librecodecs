@@ -172,6 +172,19 @@ $untimed = @(
     '-x265-params', 'log-level=error:keyint=50:pools=1:frame-threads=1:vui-timing-info=0:info=0'
 )
 
+# Music with everything that programs for it write into a file.
+$tags = @(
+    "title=Caf$([char]0xe9) at Night", 'artist=First Artist;Second Artist', 'album=The Album', 'album_artist=The Band'
+    'genre=Jazz', 'date=2019-05-17', 'track=3/12', 'disc=1/2', 'composer=The Composer', 'comment=A comment'
+    'copyright=Nobody', 'publisher=The Label', 'encoded_by=A program'
+) | ForEach-Object { '-metadata', $_ }
+$tagged = [ordered]@{
+    'tagged.aiff' = @('-i', (Join-Path $PSScriptRoot 'picture.png'), '-map', '0', '-map', '1', '-ac', '1', '-ar', '8000', '-t', '0.2',
+        '-c:a', 'pcm_s16be', '-write_id3v2', '1', '-vf', 'scale=96:72', '-c:v', 'mjpeg', '-q:v', '5', '-pix_fmt', 'yuvj420p',
+        '-disposition:v', 'attached_pic')
+    'tagged.opus' = @('-c:a', 'libopus', '-b:a', '16k', '-t', '0.2')
+}
+
 # Pictures that are not meant for an ordinary screen, made from picture.png (see generate_pictures.py).
 $toLinear = 'format=gbrpf32le,zscale=tin=iec61966-2-1:pin=bt709:min=gbr:rin=full:r=full'
 $pictures = [ordered]@{
@@ -197,7 +210,7 @@ function Invoke-FFmpeg([string]$file, [string[]]$arguments) {
 # ffmpeg.exe decodes. It is a different build than the one inside LibreCodecs.
 function Write-Checksums([string]$file, [string]$target) {
     # The AVI source of Windows says that the palette changes, but not the new colours. So they cannot be right.
-    if ($file -like 'picture*' -or $file -in 'msrle-palettes.avi', 'movie-long.flv', 'two-programs.ts') { return }
+    if ($file -match '^(picture|tagged)' -or $file -in 'msrle-palettes.avi', 'movie-long.flv', 'two-programs.ts') { return }
     $probe = Join-Path (Split-Path (Get-Command $FFmpeg).Source) 'ffprobe.exe'
     $format = & $probe -v error -select_streams v:0 -show_entries stream=pix_fmt -of csv=p=0 $target | Select-Object -First 1
     $delivered = @{
@@ -223,6 +236,9 @@ foreach ($file in $audio.Keys) {
     $source, $rest = $audio[$file]
     $generator = if ($source -eq 'surround') { $surround } else { $tone }
     Invoke-FFmpeg $file (@('-f', 'lavfi', '-i', $generator) + $rest)
+}
+foreach ($file in $tagged.Keys) {
+    Invoke-FFmpeg $file (@('-f', 'lavfi', '-i', $tone) + $tagged[$file] + $tags)
 }
 # A video of a phone that was turned.
 Invoke-FFmpeg 'hevc-rotated.mp4' @('-display_rotation', '90', '-i', (Join-Path $OutputDirectory 'hevc-main.mp4'), '-c', 'copy')

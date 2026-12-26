@@ -40,6 +40,14 @@ constexpr wchar_t kPhotoProperties[] = L"{A38B883C-1682-497E-97B0-0A3A9E801682}"
 constexpr wchar_t kPropertyHandlersKey[] =
     L"Software\\Microsoft\\Windows\\CurrentVersion\\PropertySystem\\PropertyHandlers";
 
+// Whether an extension stands for music, a film or something else. That is what people can search for.
+constexpr wchar_t kKindsKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\KindMap";
+
+// The properties that Explorer shows: all of them in the dialog, some beside the files, and even fewer when the mouse
+// rests on one.
+constexpr wchar_t kAssociations[] = L"SystemFileAssociations";
+constexpr const wchar_t* kPropertyLists[] = {L"FullDetails", L"PreviewDetails", L"InfoTip", L"ExtendedTileInfo"};
+
 // The programs that offer to open a file type.
 constexpr wchar_t kProgramsKey[] = L"OpenWithProgids";
 
@@ -58,11 +66,13 @@ const ComponentClass kAudioDecoder{CLSID_AudioDecoder, L"LibreCodecs Audio Decod
 const ComponentClass kByteStreamHandler{CLSID_ByteStreamHandler, L"LibreCodecs Media Source"};
 const ComponentClass kRescueHandler{CLSID_RescueHandler, L"LibreCodecs Media Source for files Windows cannot play"};
 const ComponentClass kThumbnailProvider{CLSID_ThumbnailProvider, L"LibreCodecs Thumbnail Provider"};
+const ComponentClass kPropertyHandler{CLSID_PropertyHandler, L"LibreCodecs Property Handler"};
+const ComponentClass kPropertyReader{CLSID_PropertyReader, L"LibreCodecs Property Reader"};
 
 std::vector<ComponentClass> Classes()
 {
-    std::vector<ComponentClass> classes = {kVideoDecoder, kAudioDecoder, kByteStreamHandler, kRescueHandler,
-                                           kThumbnailProvider};
+    std::vector<ComponentClass> classes = {kVideoDecoder,      kAudioDecoder,    kByteStreamHandler, kRescueHandler,
+                                           kThumbnailProvider, kPropertyHandler, kPropertyReader};
     for (const ImagingClass& type : ImagingClasses())
     {
         classes.push_back({type.clsid, type.name});
@@ -208,6 +218,16 @@ void RegisterClass(const View& view, const ComponentClass& component, const std:
     const std::wstring server = Join({key, L"InprocServer32"});
     view.SetText(server, nullptr, library.wstring());
     view.SetText(server, L"ThreadingModel", L"Both");
+}
+
+// Lets Windows start a process for the class, for programs that do not want to do its work themselves.
+void RegisterProcess(const View& view, const ComponentClass& component)
+{
+    const std::wstring id = ToText(component.clsid, true);
+    view.SetText(Join({kClassesKey, L"CLSID", id}), L"AppID", id);
+    const std::wstring process = Join({kClassesKey, L"AppID", id});
+    view.SetText(process, nullptr, component.name);
+    view.SetText(process, L"DllSurrogate", L""); // the one of Windows
 }
 
 void RegisterTransform(const View& view, const ComponentClass& component, MediaKind kind,
@@ -367,13 +387,19 @@ const Role& Program()
     return role;
 }
 
-const Role& Properties()
+const Role& PhotoProperties()
 {
     static const Role role{
         L"Properties",
         [](const std::wstring& extension) { return Join({kPropertyHandlersKey, extension}); },
         kPhotoProperties,
     };
+    return role;
+}
+
+const Role& MediaProperties()
+{
+    static const Role role{L"MediaProperties", PhotoProperties().place, ToText(kPropertyHandler.clsid, true)};
     return role;
 }
 
@@ -502,7 +528,7 @@ void RegisterViewer(const View& view)
     view.SetText(Join({open, L"DropTarget"}), L"Clsid", L"{FFE2A43C-56B9-4BF5-9A79-CC6D4285608A}");
 }
 
-void RegisterPictures(const View& view, Scope scope)
+void RegisterPictures(const View& view)
 {
     wil::unique_cotaskmem_string viewer;
     const bool hasViewer = SUCCEEDED(wil::ExpandEnvironmentStringsW(kViewer, viewer)) &&
@@ -527,11 +553,6 @@ void RegisterPictures(const View& view, Scope scope)
                     Take(view, Program(), extension);
                     view.SetText(Join({kClassesKey, extension, kProgramsKey}), kPictureClass, L"");
                 }
-                // Explorer only looks for these where they are for all users.
-                if (scope == Scope::AllUsers && !view.Open(Properties().place(extension)))
-                {
-                    Take(view, Properties(), extension);
-                }
             }
         }
     }
@@ -549,13 +570,116 @@ void UnregisterPictures(const View& view)
         view.DeleteIfEmpty(programs);
     }
     GiveBack(view, Program());
-    GiveBack(view, Properties());
     view.DeleteTree(Join({kClassesKey, kPictureClass}));
 }
 
 std::optional<std::wstring> FindText(HKEY key, const std::wstring& name)
 {
     return key ? wil::reg::try_get_value_string(key, name.c_str()) : std::nullopt;
+}
+
+void RegisterKind(const View& view, const wchar_t* extension, const wchar_t* kind)
+{
+    if (!FindText(view.Open(kKindsKey).get(), extension))
+    {
+        view.SetText(kKindsKey, extension, kind);
+        view.SetText(Join({kProductKey, L"Kinds"}), extension, kind);
+    }
+}
+
+// Shows the same about a file as Windows does about the formats it knows itself.
+void RegisterPropertyLists(const View& view, const Container& container)
+{
+    const std::wstring place = Join({kAssociations, container.extension});
+    if (std::ranges::any_of(kPropertyLists, [&](const wchar_t* list) { return !TextOfClass(place, list).empty(); }))
+    {
+        return;
+    }
+    const wchar_t* example = container.isVideo ? L".mkv" : L".flac";
+    for (const wchar_t* list : kPropertyLists)
+    {
+        std::wstring properties = TextOfClass(Join({kAssociations, example}), list);
+        if (properties.empty())
+        {
+            continue;
+        }
+        // Who has music in such formats wants to know this, but Windows leaves it out.
+        const std::wstring_view rate = L"System.Audio.EncodingBitrate;";
+        if (const size_t position = properties.find(rate);
+            position != properties.npos && properties.find(L"System.Audio.ChannelCount") == properties.npos)
+        {
+            properties.insert(position + rate.size(),
+                              L"System.Audio.ChannelCount;System.Audio.SampleRate;System.Audio.SampleSize;");
+        }
+        view.SetText(Join({kClassesKey, place}), list, properties);
+        // For the removal
+        view.SetText(Join({kProductKey, L"PropertyLists", example}), list, properties);
+        view.SetText(Join({kProductKey, L"PropertyLists"}), container.extension, example);
+    }
+}
+
+// Explorer only looks for these where they are for all users. It would be good to say more about Matroska files than
+// Windows, which only knows how long they take and what they are called. But for its own formats it has another list,
+// which is protected even from administrators.
+void RegisterProperties(const View& view)
+{
+    const auto takeIfFree = [&](const Role& role, const wchar_t* extension) {
+        const bool isFree = !view.Open(role.place(extension));
+        if (isFree)
+        {
+            Take(view, role, extension);
+        }
+        return isFree;
+    };
+    for (const ImagingClass& type : ImagingClasses())
+    {
+        for (const PictureFormat& format : type.formats)
+        {
+            for (const wchar_t* extension : format.extensions)
+            {
+                takeIfFree(PhotoProperties(), extension);
+                RegisterKind(view, extension, L"picture");
+            }
+        }
+    }
+    for (const Container& container : Containers())
+    {
+        // Most .mpp files are plans of Microsoft Project, and Windows reads the properties of those as long as nobody
+        // else says that he can.
+        const bool isDocument = IsSame(container.extension, L".mpp");
+        if (!isDocument && takeIfFree(MediaProperties(), container.extension))
+        {
+            RegisterPropertyLists(view, container);
+        }
+        RegisterKind(view, container.extension, container.isVideo ? L"video" : L"music");
+    }
+}
+
+void UnregisterProperties(const View& view)
+{
+    GiveBack(view, PhotoProperties());
+    GiveBack(view, MediaProperties());
+    for (const auto& [extension, kind] : ValuesOf(view, Join({kProductKey, L"Kinds"})))
+    {
+        const wil::unique_hkey kinds = view.Open(kKindsKey, KEY_READ | KEY_WRITE);
+        if (FindText(kinds.get(), extension) == kind)
+        {
+            RegDeleteValueW(kinds.get(), extension.c_str());
+        }
+    }
+    for (const auto& [extension, example] : ValuesOf(view, Join({kProductKey, L"PropertyLists"})))
+    {
+        const std::wstring place = Join({kClassesKey, kAssociations, extension});
+        for (const auto& [list, properties] : ValuesOf(view, Join({kProductKey, L"PropertyLists", example})))
+        {
+            const wil::unique_hkey key = view.Open(place, KEY_READ | KEY_WRITE);
+            if (FindText(key.get(), list) == properties)
+            {
+                RegDeleteValueW(key.get(), list.c_str());
+            }
+        }
+        view.DeleteIfEmpty(place);
+    }
 }
 
 // Names a component in a list of the user. The choice of another program stays.
@@ -682,6 +806,10 @@ void Register(Scope scope, const Registration& registration)
         {
             RegisterClass(view, component, library);
         }
+        RegisterProcess(view, kPropertyReader);
+        // Files that are still being written may be looked at too.
+        const std::wstring handler = Join({kClassesKey, L"CLSID", ToText(kPropertyHandler.clsid, true)});
+        wil::reg::set_value_dword(view.Create(handler).get(), L"EnableShareDenyNone", 1);
         for (const ImagingClass& type : ImagingClasses())
         {
             RegisterImageDecoder(view, type);
@@ -692,17 +820,21 @@ void Register(Scope scope, const Registration& registration)
         {
             RegisterContainer(view, container);
         }
+        if (scope == Scope::AllUsers)
+        {
+            RegisterProperties(view);
+        }
     }
     for (const Container& container : Containers())
     {
         RegisterFileType(views[0], container.extension, container.mimeType, container.isVideo ? L"video" : L"audio");
         // Windows knows what .ivf files are, for example, but not what they look like.
-        if (container.isVideo && !HasOtherThumbnails(container.extension))
+        if (!HasOtherThumbnails(container.extension))
         {
             Take(views[0], Thumbnails(), container.extension);
         }
     }
-    RegisterPictures(views[0], scope);
+    RegisterPictures(views[0]);
     views[0].SetText(kProductKey, L"Version", _CRT_WIDE(LIBRECODECS_VERSION));
     SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
 }
@@ -728,10 +860,13 @@ void Unregister(Scope scope)
         DeleteTransformsIfEmpty(view);
 
         UnregisterImageDecoders(view);
+        UnregisterProperties(view);
         for (const ComponentClass& component : Classes())
         {
             view.DeleteTree(Join({kClassesKey, L"CLSID", ToText(component.clsid, true)}));
         }
+        view.DeleteTree(Join({kClassesKey, L"AppID", ToText(kPropertyReader.clsid, true)}));
+        view.DeleteIfEmpty(Join({kClassesKey, L"AppID"}));
         for (const Container& container : Containers())
         {
             for (const wchar_t* name : {container.extension, container.mimeType})

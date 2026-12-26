@@ -611,6 +611,26 @@ TEST(Thumbnail, WorksForVideo)
     }
 }
 
+TEST(Thumbnail, ShowsTheCoverOfMusic)
+{
+    const Bitmap cover = MakeThumbnail("tagged.aiff", 256);
+    EXPECT_EQ(cover.width, 96u) << "it is not made larger than it is";
+    EXPECT_EQ(cover.height, 72u);
+    const Bitmap icon = MakeThumbnail("tagged.aiff", 32);
+    EXPECT_EQ(icon.width, 32u);
+    EXPECT_EQ(icon.height, 24u);
+
+    wil::com_ptr<IWICBitmapDecoder> decoder;
+    THROW_IF_FAILED(ImagingFactory()->CreateDecoderFromFilename(MediaPath("picture.png").c_str(), nullptr, GENERIC_READ,
+                                                                WICDecodeMetadataCacheOnDemand, &decoder));
+    wil::com_ptr<IWICBitmapFrameDecode> original;
+    THROW_IF_FAILED(decoder->GetFrame(0, &original));
+    wil::com_ptr<IWICBitmapScaler> scaler;
+    THROW_IF_FAILED(ImagingFactory()->CreateBitmapScaler(&scaler));
+    THROW_IF_FAILED(scaler->Initialize(original.get(), 96, 72, WICBitmapInterpolationModeFant));
+    EXPECT_GE(Psnr(cover.pixels, ReadPixels(scaler.get()).pixels), 25.0);
+}
+
 TEST(Thumbnail, FailsForOtherFiles)
 {
     for (const char* name : {"picture.png", "ac3-51.ac3"})

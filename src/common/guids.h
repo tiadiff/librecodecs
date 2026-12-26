@@ -35,6 +35,13 @@ inline constexpr GUID CLSID_PictureDecoder = {0x4b001c78, 0xb0ff, 0x4b00, 0xb5, 
 // {BC2ADA92-E683-4E61-A4C1-84D25B4B6587}
 inline constexpr GUID CLSID_ThumbnailProvider = {0xbc2ada92, 0xe683, 0x4e61, 0xa4, 0xc1, 0x84, 0xd2, 0x5b, 0x4b, 0x65, 0x87};
 
+// {FA5E3311-6A34-45C9-8744-598FE4EB9715}
+inline constexpr GUID CLSID_PropertyHandler = {0xfa5e3311, 0x6a34, 0x45c9, 0x87, 0x44, 0x59, 0x8f, 0xe4, 0xeb, 0x97, 0x15};
+
+// The part of it that reads the files, in a process of its own. This is also the identifier of that process.
+// {8865A1CD-102F-44DF-BB87-EB1FCB1BD362}
+inline constexpr GUID CLSID_PropertyReader = {0x8865a1cd, 0x102f, 0x44df, 0xbb, 0x87, 0xeb, 0x1f, 0xcb, 0x1b, 0xd3, 0x62};
+
 // The kinds of pictures. The one for JPEG XL comes from Microsoft, but older versions of the SDK do not have it.
 // {FEC14E3F-427A-4736-AAE6-27ED84F69322}
 inline constexpr GUID CONTAINER_JpegXl = {0xfec14e3f, 0x427a, 0x4736, 0xaa, 0xe6, 0x27, 0xed, 0x84, 0xf6, 0x93, 0x22};

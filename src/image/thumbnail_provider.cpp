@@ -42,6 +42,52 @@ void ConvertToSrgb(Picture& picture, const std::vector<uint8_t>& profile)
     THROW_IF_FAILED(transform->CopyPixels(nullptr, stride, size, picture.pixels.data()));
 }
 
+// The picture that comes with a sound: the first one is the front of the cover.
+std::span<const uint8_t> FindCover(const AVFormatContext& file) noexcept
+{
+    for (const AVStream* stream : std::span(file.streams, file.nb_streams))
+    {
+        if ((stream->disposition & AV_DISPOSITION_ATTACHED_PIC) != 0 && stream->attached_pic.size > 0)
+        {
+            return {stream->attached_pic.data, static_cast<size_t>(stream->attached_pic.size)};
+        }
+    }
+    return {};
+}
+
+// Covers are ordinary pictures, which Windows opens itself.
+Picture DecodeCover(std::span<const uint8_t> file, int size)
+{
+    THROW_HR_IF(WTS_E_FAILEDEXTRACTION, file.empty());
+    const auto factory = wil::CoCreateInstance<IWICImagingFactory>(CLSID_WICImagingFactory);
+    wil::com_ptr<IWICStream> stream;
+    THROW_IF_FAILED(factory->CreateStream(&stream));
+    THROW_IF_FAILED(stream->InitializeFromMemory(const_cast<uint8_t*>(file.data()), static_cast<DWORD>(file.size())));
+    wil::com_ptr<IWICBitmapDecoder> decoder;
+    THROW_IF_FAILED(factory->CreateDecoderFromStream(stream.get(), nullptr, WICDecodeMetadataCacheOnDemand, &decoder));
+    wil::com_ptr<IWICBitmapFrameDecode> cover;
+    THROW_IF_FAILED(decoder->GetFrame(0, &cover));
+    UINT width = 0;
+    UINT height = 0;
+    THROW_IF_FAILED(cover->GetSize(&width, &height));
+    const UINT longer = std::max({width, height, 1u});
+    const UINT limit = std::min(static_cast<UINT>(size), longer);
+    const auto scale = [&](UINT length) { return std::max(static_cast<UINT>(MulDiv(length, limit, longer)), 1u); };
+    wil::com_ptr<IWICBitmapScaler> scaler;
+    THROW_IF_FAILED(factory->CreateBitmapScaler(&scaler));
+    THROW_IF_FAILED(
+        scaler->Initialize(cover.get(), scale(width), scale(height), WICBitmapInterpolationModeHighQualityCubic));
+    wil::com_ptr<IWICBitmapSource> converted;
+    THROW_IF_FAILED(WICConvertBitmapSource(GUID_WICPixelFormat32bppBGR, scaler.get(), &converted));
+
+    Picture picture{.width = static_cast<int>(scale(width)), .height = static_cast<int>(scale(height))};
+    const UINT stride = 4 * scale(width);
+    picture.pixels.resize(size_t{stride} * scale(height));
+    THROW_IF_FAILED(
+        converted->CopyPixels(nullptr, stride, static_cast<UINT>(picture.pixels.size()), picture.pixels.data()));
+    return picture;
+}
+
 // Bitmaps of the shell have their colours multiplied by the opacity.
 void Premultiply(std::span<uint8_t> pixels) noexcept
 {
@@ -75,10 +121,13 @@ Picture CreateThumbnail(IStream* stream, const wchar_t* name, int size)
         return picture;
     }
 
-    Demuxer demuxer(std::move(input), name);
+    Demuxer demuxer(std::move(input), name, Demuxer::Purpose::Inspection);
     const auto& tracks = demuxer.Streams();
     const auto track = std::ranges::find(tracks, MediaKind::Video, &Demuxer::Stream::kind);
-    THROW_HR_IF(WTS_E_FAILEDEXTRACTION, track == tracks.end());
+    if (track == tracks.end())
+    {
+        return DecodeCover(FindCover(demuxer.Source()), size);
+    }
     demuxer.Select(static_cast<size_t>(track - tracks.begin()), true);
     if (demuxer.CanSeek())
     {

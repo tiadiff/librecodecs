@@ -56,6 +56,25 @@ foreach ($file in 'picture.heic', 'picture.jxl', 'picture.psd', 'picture.exr', '
 & $TestProgram '--gtest_also_run_disabled_tests' '--gtest_filter=StoreApp.*' '--gtest_brief=1'
 Assert-Success 'Playing files in a Store app'
 
+# What Explorer shows about them.
+$media = (New-Object -ComObject Shell.Application).NameSpace((Resolve-Path (Join-Path $PSScriptRoot 'media')).Path)
+$expected = [ordered]@{
+    'tagged.aiff'    = @{ 'System.Music.AlbumTitle' = 'The Album'; 'System.Media.Duration' = 2000000; 'System.Kind' = 'music' }
+    'movie-flv.flv'  = @{ 'System.Video.FrameWidth' = 320; 'System.Audio.ChannelCount' = 2; 'System.Kind' = 'video' }
+    'hevc-main.hevc' = @{ 'System.Video.FrameHeight' = 180; 'System.Kind' = 'video' }
+}
+foreach ($file in $expected.Keys) {
+    foreach ($property in $expected[$file].Keys) {
+        $value = $media.ParseName($file).ExtendedProperty($property)
+        if ("$value" -ne "$($expected[$file][$property])") { throw "Explorer shows $property = '$value' for $file." }
+    }
+}
+# Their files are read somewhere else than here, so that a damaged one cannot take Explorer with it.
+$reader = '{8865A1CD-102F-44DF-BB87-EB1FCB1BD362}'
+if (-not (Get-CimInstance Win32_Process -Filter "Name = 'dllhost.exe'" | Where-Object CommandLine -Like "*$reader*")) {
+    throw 'The properties were not read in a process of their own.'
+}
+
 & $tool uninstall --all-users
 Assert-Success 'The removal'
 $left = @(
@@ -66,6 +85,9 @@ $left = @(
         Where-Object { $_.GetValue('') -like 'LibreCodecs*' }
     Get-ChildItem 'HKLM:\SOFTWARE\Classes' | Where-Object { $_.GetValue('') -like 'LibreCodecs*' }
     Get-Item 'HKLM:\SOFTWARE\Classes\.qoi', 'HKLM:\SOFTWARE\Classes\LibreCodecs.Picture' -ErrorAction Ignore
+    Get-Item "HKLM:\SOFTWARE\Classes\AppID\$reader", 'HKLM:\SOFTWARE\Classes\SystemFileAssociations\.flv' -ErrorAction Ignore
+    Get-Item 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\PropertySystem\PropertyHandlers\.flv' -ErrorAction Ignore
+    (Get-Item 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\KindMap').GetValue('.flv')
 )
 if ($left) { throw "Still there: $($left -join ', ')" }
 Write-Host 'Nothing is left.'

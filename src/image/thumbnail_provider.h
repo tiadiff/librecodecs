@@ -1,6 +1,6 @@
 #pragma once
 
-// Thumbnails in Explorer for the videos and pictures Windows cannot open itself.
+// Thumbnails in Explorer for the videos, the music and the pictures Windows cannot open itself.
 
 #include "image/picture.h"
 
@@ -10,7 +10,8 @@
 namespace lc
 {
 
-// The picture in a file, or one from the beginning of a video, at most `size` pixels wide and high.
+// The picture in a file, one from the beginning of a video or the cover of some music, at most `size` pixels wide and
+// high.
 Picture CreateThumbnail(IStream* stream, const wchar_t* name, int size);
 
 class ThumbnailProvider final

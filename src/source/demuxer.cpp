@@ -3,6 +3,7 @@
 #include "source/demuxer.h"
 #include "codecs/dolby_vision.h"
 #include "common/log.h"
+#include "common/text.h"
 #include "source/language.h"
 #include "source/program_map.h"
 #include "source/stream_type.h"
@@ -15,26 +16,10 @@ namespace lc
 namespace
 {
 
-std::wstring FromUtf8(const char* text)
-{
-    if (!text || !*text)
-    {
-        return {};
-    }
-    const int length = MultiByteToWideChar(CP_UTF8, 0, text, -1, nullptr, 0);
-    if (length <= 1)
-    {
-        return {};
-    }
-    std::wstring result(static_cast<size_t>(length) - 1, L'\0');
-    MultiByteToWideChar(CP_UTF8, 0, text, -1, result.data(), length);
-    return result;
-}
-
 std::wstring TagOf(const AVStream& stream, const char* key)
 {
     const AVDictionaryEntry* entry = av_dict_get(stream.metadata, key, nullptr, 0);
-    return entry ? FromUtf8(entry->value) : std::wstring();
+    return entry ? ToWide(entry->value) : std::wstring();
 }
 
 int64_t TimeOf(const AVPacket& packet) noexcept
@@ -90,7 +75,7 @@ void FindSubtitlesOfDvd(AVFormatContext& context)
 }
 
 // Opens a container and finds out what is in it.
-FormatContextPtr Open(InputStream& input, const wchar_t* url)
+FormatContextPtr Open(InputStream& input, const wchar_t* url, Demuxer::Purpose purpose)
 {
     FormatContextPtr context = OpenContainer(input, url);
     THROW_HR_IF(MF_E_INVALID_FILE_FORMAT, avformat_find_stream_info(context.get(), nullptr) < 0);
@@ -107,7 +92,7 @@ FormatContextPtr Open(InputStream& input, const wchar_t* url)
             }
         }
     }
-    if (IsDvd(*context) && input.IsSeekable() && !input.IsSlow())
+    if (IsDvd(*context) && purpose == Demuxer::Purpose::Playback && input.IsSeekable() && !input.IsSlow())
     {
         FindSubtitlesOfDvd(*context);
     }
@@ -143,14 +128,15 @@ constexpr auto kPatience = std::chrono::milliseconds(50); // the player is waiti
 
 } // namespace
 
-Demuxer::Demuxer(std::unique_ptr<InputStream> input, const wchar_t* url)
-    : m_input(std::move(input)), m_url(url ? url : L""), m_context(Open(*m_input, m_url.c_str()))
+Demuxer::Demuxer(std::unique_ptr<InputStream> input, const wchar_t* url, Purpose purpose)
+    : m_purpose(purpose), m_input(std::move(input)), m_url(url ? url : L""),
+      m_context(Open(*m_input, m_url.c_str(), purpose))
 {
     if (const int64_t beginning = FindBeginning(*m_context))
     {
         m_context.reset();
         m_input->StartAt(beginning);
-        m_context = Open(*m_input, m_url.c_str());
+        m_context = Open(*m_input, m_url.c_str(), purpose);
     }
     for (AVStream* stream : std::span(m_context->streams, m_context->nb_streams))
     {
@@ -166,9 +152,12 @@ Demuxer::Demuxer(std::unique_ptr<InputStream> input, const wchar_t* url)
         AddTrack(*stream);
     }
     THROW_HR_IF_MSG(MF_E_UNSUPPORTED_BYTESTREAM_TYPE, m_tracks.empty(), "no stream that can be played");
-    for (AVStream* stream : streams)
+    if (purpose == Purpose::Playback)
     {
-        AddSubtitles(*stream);
+        for (AVStream* stream : streams)
+        {
+            AddSubtitles(*stream);
+        }
     }
     MeasureTime();
     Log(LogLevel::Info, "opened a %s file with %zu streams and %zu subtitles", FormatName(), m_streams.size(),
@@ -287,7 +276,7 @@ void Demuxer::AddSubtitles(AVStream& stream)
         m_subtitles.push_back({
             .format = language.converter->Format(),
             .header = language.converter->Header(),
-            .language = LanguageTag(FromUtf8(language.code.c_str())),
+            .language = LanguageTag(ToWide(language.code.c_str())),
             .title = TagOf(stream, "title"),
             .note = std::move(language.note),
         });
@@ -301,6 +290,11 @@ void Demuxer::AddSubtitles(AVStream& stream)
 const char* Demuxer::FormatName() const noexcept
 {
     return m_context->iformat->name;
+}
+
+const AVStream& Demuxer::Source(size_t stream) const
+{
+    return *m_context->streams[m_tracks.at(stream).index];
 }
 
 bool Demuxer::CanSeek() const noexcept
@@ -516,7 +510,7 @@ void Demuxer::Forget()
 void Demuxer::StartOver()
 {
     THROW_HR_IF(E_FAIL, avio_seek(m_input->Context(), 0, SEEK_SET) < 0);
-    FormatContextPtr context = Open(*m_input, m_url.c_str());
+    FormatContextPtr context = Open(*m_input, m_url.c_str(), m_purpose);
     for (unsigned i = 0; i < context->nb_streams; ++i)
     {
         context->streams[i]->discard = AVDISCARD_ALL;

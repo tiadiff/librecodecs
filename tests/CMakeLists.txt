@@ -9,6 +9,7 @@ add_executable(lc_tests
     image_test.cpp
     picture_times_test.cpp
     player_test.cpp
+    property_test.cpp
     setup_test.cpp
     source_test.cpp
     store_app_test.cpp
@@ -33,7 +34,7 @@ target_compile_definitions(lc_tests PRIVATE
 )
 target_link_libraries(lc_tests PRIVATE
     lc_core GTest::gtest GTest::gtest_main
-    bcrypt d3d11 dxgi mf mfplat mfreadwrite mfuuid runtimeobject shlwapi windowscodecs
+    bcrypt d3d11 dxgi mf mfplat mfreadwrite mfuuid propsys runtimeobject shlwapi windowscodecs
 )
 add_dependencies(lc_tests librecodecs)
 

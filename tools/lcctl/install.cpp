@@ -154,9 +154,10 @@ bool HasLoaded(HANDLE process, const fs::path& library)
     });
 }
 
-// Explorer leaves it to a process of its own to make thumbnails. That goes on with the library it has loaded while any
-// folder is open, which can be for days. When it has ended, Explorer starts it again.
-void EndThumbnailHost(const fs::path& library)
+// Explorer leaves it to processes of their own to make thumbnails, and we do the same with everything else that is in
+// the files. The one for thumbnails goes on with the library it has loaded while any folder is open, which can be for
+// days. When it has ended, Explorer starts it again.
+void EndHelpers(const fs::path& library)
 {
     const wil::unique_tool_help_snapshot snapshot(CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0));
     PROCESSENTRY32W entry{sizeof(entry)};
@@ -246,7 +247,7 @@ void InstallProgram(Scope scope, const fs::path& source, const fs::path& folder)
     }
     lc::Register(scope, registration);
     ListAsInstalledApp(scope, folder);
-    EndThumbnailHost(registration.library);
+    EndHelpers(registration.library);
 }
 
 void UninstallProgram(Scope scope)
@@ -256,7 +257,7 @@ void UninstallProgram(Scope scope)
     RegDeleteKeyExW(RootOf(scope), kUninstallKey, KEY_WOW64_64KEY, 0);
     if (library)
     {
-        EndThumbnailHost(*library);
+        EndHelpers(*library);
     }
     // Only the folder we have created ourselves; a build folder stays.
     if (library && library->parent_path() == ProgramFolder(scope))
