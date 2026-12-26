@@ -18,8 +18,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com), the versions
 
 ### Fixed
 
-- The download has 12 MB instead of 19, and LibreCodecs takes 30 MB of the disk instead of 47. Since version 0.9.0, the
-  control tool contained all decoders, and it does not use any of them.
+- The download has 12.8 MB instead of 19.5, and LibreCodecs takes 30 MB of the disk instead of 47. Since version 0.9.0,
+  the control tool contained all decoders, and it does not use any of them.
 
 ## [0.11.0] - 2026-12-26
 
