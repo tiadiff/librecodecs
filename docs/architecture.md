@@ -585,7 +585,8 @@ The library parses files from anywhere inside the processes of others. Therefore
   camcorders and DVDs, and with 16 314 damaged copies of them, while jumping around. It found one mistake in FFmpeg,
   which our port corrects.
 - The decoders for still pictures are more exposed than others: Explorer opens such files as soon as somebody looks into
-  a folder. They were tried with almost 90 000 damaged files in the same way.
+  a folder. They were tried with almost 90 000 damaged files in the same way, and Little CMS 2.20 with another 118 000
+  whose colour profile was damaged.
 - So are the tags and covers of films and music, since Explorer shows them. They are read in
   [processes of their own](#file-properties), and were tried with 64 000 damaged files.
 - Everything is compiled with Control Flow Guard and marked as compatible with shadow stacks. Imported libraries are
