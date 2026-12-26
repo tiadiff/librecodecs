@@ -161,6 +161,13 @@ public:
         return key;
     }
 
+    // Empty when there is none.
+    std::wstring Text(const std::wstring& path, const wchar_t* name = nullptr) const
+    {
+        const wil::unique_hkey key = Open(path);
+        return key ? wil::reg::try_get_value_string(key.get(), name).value_or(L"") : L"";
+    }
+
     void SetText(const std::wstring& path, const wchar_t* name, const std::wstring& value) const
     {
         wil::reg::set_value_string(Create(path).get(), name, value.c_str());
@@ -422,14 +429,7 @@ const Role& MediaProperties()
 void Take(const View& view, const Role& role, const wchar_t* extension)
 {
     const std::wstring place = role.place(extension);
-    std::wstring previous;
-    if (const wil::unique_hkey key = view.Open(place))
-    {
-        previous = wil::reg::try_get_value_string(key.get(), nullptr).value_or(L"");
-    }
-    // Ours is only there when an older version has replaced a newer one, without knowing what that had written.
-    previous = previous != role.ours ? previous : L"";
-    view.SetText(Join({kProductKey, role.list}), extension, previous);
+    view.SetText(Join({kProductKey, role.list}), extension, view.Text(place));
     view.SetText(place, nullptr, role.ours);
 }
 
@@ -454,6 +454,36 @@ void GiveBack(const View& view, const Role& role)
         view.DeleteIfEmpty(Join({kClassesKey, extension, L"ShellEx"}));
         view.DeleteIfEmpty(Join({kClassesKey, extension}));
     }
+}
+
+// The extensions of all files that we open.
+std::vector<const wchar_t*> Extensions()
+{
+    std::vector<const wchar_t*> extensions;
+    std::ranges::transform(Containers(), std::back_inserter(extensions), &Container::extension);
+    for (const ImagingClass& type : ImagingClasses())
+    {
+        for (const PictureFormat& format : type.formats)
+        {
+            extensions.insert(extensions.end(), format.extensions.begin(), format.extensions.end());
+        }
+    }
+    return extensions;
+}
+
+// The first versions kept no list, and an older version that replaces a newer one deletes a list that it does not know.
+// So everything that names us goes, whether it is on the list or not.
+void GiveBackEverywhere(const View& view, const Role& role)
+{
+    const std::wstring list = Join({kProductKey, role.list});
+    for (const wchar_t* extension : Extensions())
+    {
+        if (view.Text(role.place(extension)) == role.ours && view.Text(list, extension).empty())
+        {
+            view.SetText(list, extension, L"");
+        }
+    }
+    GiveBack(view, role);
 }
 
 // What Windows and all programs have registered together.
@@ -490,7 +520,9 @@ std::wstring AppOf(const std::wstring& type)
 bool HasProgram(const wchar_t* extension)
 {
     const auto isUsable = [](const std::wstring& type) {
-        return !type.empty() && OpenClass(Join({type, L"shell"})) && !AppOf(type).starts_with(kEditor);
+        // Ours may still be there from an installation for one user, which is removed afterwards.
+        return !type.empty() && type != kPictureClass && OpenClass(Join({type, L"shell"})) &&
+               !AppOf(type).starts_with(kEditor);
     };
     const Values offers = ValuesOf(OpenClass(Join({extension, kProgramsKey})).get());
     return isUsable(TextOfClass(extension)) || std::ranges::any_of(offers, [&](const auto& offer) {
@@ -581,16 +613,16 @@ void RegisterPictures(const View& view)
 
 void UnregisterPictures(const View& view)
 {
-    for (const auto& [extension, previous] : ValuesOf(view, Join({kProductKey, Program().list})))
+    for (const wchar_t* extension : Extensions())
     {
         const std::wstring programs = Join({kClassesKey, extension, kProgramsKey});
-        if (const wil::unique_hkey key = view.Open(programs, KEY_READ | KEY_WRITE))
+        if (const wil::unique_hkey key = view.Open(programs, KEY_READ | KEY_WRITE);
+            key && RegDeleteValueW(key.get(), kPictureClass) == ERROR_SUCCESS)
         {
-            RegDeleteValueW(key.get(), kPictureClass);
+            view.DeleteIfEmpty(programs);
         }
-        view.DeleteIfEmpty(programs);
     }
-    GiveBack(view, Program());
+    GiveBackEverywhere(view, Program());
     view.DeleteTree(Join({kClassesKey, kPictureClass}));
 }
 
@@ -649,8 +681,7 @@ void RegisterPropertyLists(const View& view, const Container& container)
 void RegisterProperties(const View& view)
 {
     const auto takeIfFree = [&](const Role& role, const wchar_t* extension) {
-        const wil::unique_hkey present = view.Open(role.place(extension));
-        const bool isFree = !present || FindText(present.get(), L"") == MediaProperties().ours;
+        const bool isFree = !view.Open(role.place(extension));
         if (isFree)
         {
             Take(view, role, extension);
@@ -681,8 +712,8 @@ void RegisterProperties(const View& view)
 
 void UnregisterProperties(const View& view)
 {
-    GiveBack(view, PhotoProperties());
-    GiveBack(view, MediaProperties());
+    GiveBack(view, PhotoProperties()); // these name a handler of Windows, not us
+    GiveBackEverywhere(view, MediaProperties());
     for (const auto& [extension, kind] : ValuesOf(view, Join({kProductKey, L"Kinds"})))
     {
         const wil::unique_hkey kinds = view.Open(kKindsKey, KEY_READ | KEY_WRITE);
@@ -919,7 +950,7 @@ void Unregister(Scope scope)
 {
     const auto views = ViewsOf(scope);
     UnregisterPictures(views[0]);
-    GiveBack(views[0], Thumbnails());
+    GiveBackEverywhere(views[0], Thumbnails());
     UnregisterFileTypes(views[0]);
     for (const View& view : views)
     {

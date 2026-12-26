@@ -351,9 +351,7 @@ TEST_F(RegistrationTest, FindsAProgramForRarePictures)
     const auto command = wil::reg::try_get_value_expanded_string(
         HKEY_CURRENT_USER, L"Software\\Classes\\LibreCodecs.Picture\\shell\\open\\command", nullptr);
     EXPECT_EQ(command && command->find(viewer.get()) != command->npos, hasViewer);
-    // With an installation for all users nothing is left to do for one.
-    const bool isInstalled = readClass(HKEY_CLASSES_ROOT, L".qoi") == L"LibreCodecs.Picture";
-    EXPECT_EQ(ours > 0, hasViewer && !isInstalled);
+    EXPECT_EQ(ours > 0, hasViewer);
     // Explorer does not look for this where a user can change it.
     EXPECT_FALSE(wil::reg::try_get_value_string(
         HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\PropertySystem\\PropertyHandlers\\.qoi",
@@ -444,18 +442,36 @@ TEST_F(SharedRegistrationTest, ReadsPropertiesWhenNobodyElseDoes)
     }
 }
 
-// Version 0.10.0 did not know about properties, and left them behind when it replaced a newer one.
-TEST_F(SharedRegistrationTest, RemovesWhatAnOlderVersionHasForgotten)
+// An older version that replaces a newer one deletes the lists of what has to be removed.
+TEST_F(SharedRegistrationTest, RemovesWhatIsOnNoList)
 {
-    lc::Register(lc::Scope::AllUsers, Everything());
-    const std::wstring thumbnails = L"Software\\Classes\\.gxf\\ShellEx\\{E357FCCD-A995-4576-B01F-234630154E96}";
-    ASSERT_EQ(RegDeleteTreeW(HKEY_LOCAL_MACHINE, L"Software\\LibreCodecs"), ERROR_SUCCESS);
-
-    lc::Register(lc::Scope::AllUsers, Everything());
-    EXPECT_EQ(Read(kHandlers + L".flv"), NameOf(lc::CLSID_PropertyHandler));
-    lc::Unregister(lc::Scope::AllUsers);
-    EXPECT_EQ(Read(kHandlers + L".flv"), L"-");
-    EXPECT_EQ(Read(thumbnails), L"-");
+    const std::wstring places[] = {
+        kHandlers + L".flv",
+        L"Software\\Classes\\.gxf\\ShellEx\\{E357FCCD-A995-4576-B01F-234630154E96}",
+        L"Software\\Classes\\.wv\\ShellEx\\{E357FCCD-A995-4576-B01F-234630154E96}",
+        L"Software\\Classes\\.qoi",
+    };
+    for (const bool registersAgain : {false, true})
+    {
+        lc::Register(lc::Scope::AllUsers, Everything());
+        for (const std::wstring& place : places)
+        {
+            const bool isViewer = place.ends_with(L".qoi"); // which a server does not have
+            EXPECT_TRUE(isViewer || Read(place) != L"-") << std::filesystem::path(place).string();
+        }
+        ASSERT_EQ(RegDeleteTreeW(HKEY_LOCAL_MACHINE, L"Software\\LibreCodecs"), ERROR_SUCCESS);
+        if (registersAgain)
+        {
+            lc::Register(lc::Scope::AllUsers, Everything());
+            EXPECT_EQ(Read(kHandlers + L".flv"), NameOf(lc::CLSID_PropertyHandler));
+        }
+        lc::Unregister(lc::Scope::AllUsers);
+        for (const std::wstring& place : places)
+        {
+            EXPECT_EQ(Read(place), L"-") << std::filesystem::path(place).string();
+        }
+        EXPECT_EQ(Read(L"Software\\Classes\\.qoi\\OpenWithProgids", L"LibreCodecs.Picture"), L"-");
+    }
 }
 
 TEST_F(SharedRegistrationTest, ShowsTheSamePropertiesAsWindows)
