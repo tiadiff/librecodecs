@@ -497,6 +497,16 @@ only then: it must not get in the way of all other sound that is not compressed.
 folder is open, which can be for days. After an update it would go on with the old library, so `lcctl` ends it. Explorer
 starts it again when it needs it.
 
+**Web browsers have rules of their own.** Chrome decodes HEVC with the graphics card, and asks nobody. Edge looks for the
+extension from the Store. It finds our decoder, but never loads it. Firefox takes the first decoder Windows knows, if it
+can use the graphics card, and there are three obstacles on the way. Before it hands over its Direct3D 11 device, it asks
+for `MF_SA_D3D_AWARE`, which is about Direct3D 9. We say yes, and refuse the devices of the old programs that mean it.
+They go on with pictures in system memory, as before. It wants textures with `D3D11_BIND_DECODER`, which graphics cards
+refuse together with what we need to fill them. That wish is ignored. And if it is offered P010 before the first picture,
+it asks the graphics card for a decoder with 8 bits and textures with 10. There is no such thing, so it gives up, but
+after the first picture it does not ask any more. So `VideoTransform` admits that it does not know the depth yet when
+nobody has said anything about the film, which only happens with browsers.
+
 **Small numbers mean Direct3D.** If the first part of a video subtype is a small number, the media engine takes it for one
 of the `D3DFMT_…` constants, whatever the rest says. The private identifiers of version 0.1.0 were numbered like the
 decoders of FFmpeg. There Sorenson Spark is 21, like `D3DFMT_A8R8G8B8`, and it did not play.

@@ -61,7 +61,8 @@ private:
         AVRational frameRate{0, 1};
         ColorDescription color;
         HdrMetadata hdr;
-        bool isSeen = false; // in a picture, and not only read in the headers
+        bool isSeen = false;          // in a picture, and not only read in the headers
+        bool hasUnknownDepth = false; // nobody has said yet how many bits the colours have
     };
 
     PictureFormat Describe(const AVFrame& frame) const;

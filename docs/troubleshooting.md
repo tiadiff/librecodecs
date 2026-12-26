@@ -22,8 +22,14 @@ the installation.
 the button *Run anyway* appears after a click on *More info*. *Smart App Control* offers no such button: LibreCodecs only
 works where it is off.
 
-**A program does not notice LibreCodecs.** Close it completely and start it again. Some programs, like web browsers
-and VLC, bring their own decoders and never ask Windows.
+**A program does not notice LibreCodecs.** Close it completely and start it again. Some programs, like Chrome and VLC,
+bring their own decoders and never ask Windows.
+
+**A web page does not play a film in HEVC.** *Firefox* needs LibreCodecs, a restart, and a graphics card that can decode
+HEVC, because it does not accept anything slower. The page `about:support` shows what it has found under *Codec Support
+Information*. It does not decode more than eight films at once, and does not open Dolby Vision profile 5. *Chrome* and
+*Opera* only need the graphics card. *Edge* wants the *HEVC Video Extensions* from the Store: without them, `edge://gpu`
+says *HEVC installed: true*, because it has found LibreCodecs, but also *HEVC version: Not Installed*.
 
 **It works everywhere but in the media player of Windows 11 or other Store apps.** `lcctl status` says what is missing.
 Store apps need an installation for all users, with `install.cmd` or `lcctl install --all-users`. And every user of the

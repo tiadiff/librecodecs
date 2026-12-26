@@ -29,6 +29,7 @@ struct StreamFormat
     uint32_t rotation = 0;
     AVPixelFormat pixelFormat = AV_PIX_FMT_NONE; // only known when the stream comes from our own source
     int videoDelay = 0;                          // the same; how many pictures wait for others to be sorted
+    UINT32 profile = 0;                          // what the decoder has to master; 0: the source does not tell
     ColorDescription color;
     bool hasDolbyVisionColors = false; // see dolby_vision.h; not every source knows it
     HdrMetadata hdr;

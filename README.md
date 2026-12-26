@@ -10,7 +10,7 @@
 
 LibreCodecs teaches Windows 10 and 11 to open HEVC and HEIC, AV1, MPEG-2, ProRes, DTS and many other
 formats. It is not a player. It adds decoders to the places where Windows programs look for them, so that
-the media player of Windows 11, Photos, Explorer and other programs that rely on Windows simply work.
+the media player of Windows 11, Photos, Explorer, Firefox and other programs that rely on Windows simply work.
 
 | | Formats |
 |---|---|
@@ -75,6 +75,14 @@ Store apps such as the media player of Windows 11, and files that Windows opens 
 subtitles below the film. Those of teletext are called by their language and their page, like *Italian (777)*, and *CC*
 stands for those that are made for the deaf.
 
+**Web browsers** decode most films themselves, but not HEVC:
+
+| | HEVC on web pages |
+|---|---|
+| Firefox | with LibreCodecs, if the graphics card can decode it. It then also decodes AV1, instead of the processor |
+| Chrome, Opera | always, if the graphics card can decode it. They do not ask Windows |
+| Edge | only with the *HEVC Video Extensions* from the Store. It finds LibreCodecs, but does not use anything else |
+
 **Other users of the computer** can use the decoders in desktop programs at once. For everything else, such as Store
 apps and HEIC pictures, everyone has to run `lcctl install` in `C:\Program Files\LibreCodecs` once: Windows keeps that
 separately for every user.
@@ -111,8 +119,8 @@ Stream 0: video, HEVC (H.265), 3840x2160
 
 ## What does not work
 
-- Videos that come from the web are left to Windows, even if it fails with them. That concerns H.264 with 10 bits or
-  4:2:2, AAC with more than six channels, and MPEG-2 with 4:2:2 if Microsoft's extension for MPEG-2 is installed.
+- Videos that a player opens from the web are left to Windows, even if it fails with them. That concerns H.264 with 10
+  bits or 4:2:2, AAC with more than six channels, and MPEG-2 with 4:2:2 if Microsoft's extension for MPEG-2 is installed.
 - Teletext in Arabic and Hebrew is not shown. The subtitles of DVDs have numbers instead of names, and their colours are
   a guess, because both are in another file. In files LibreCodecs opens, there are no subtitles at all before version
   2004 of Windows 10.

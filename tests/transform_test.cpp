@@ -488,6 +488,126 @@ TEST(VideoTransform, WorksWithAndWithoutDevice)
     EXPECT_FALSE(buffer.try_query<IMFDXGIBuffer>());
 }
 
+// A film as web browsers pass it on: the headers are in front of the first picture, and the type only knows the size.
+CompressedStream AsFromBrowsers(const std::string& name)
+{
+    CompressedStream stream = ReadCompressed(OpenReader(MediaPath(name)).get(), kFirstVideo);
+    UINT32 headerSize = 0;
+    THROW_IF_FAILED(stream.type->GetBlobSize(MF_MT_MPEG_SEQUENCE_HEADER, &headerSize));
+    std::vector<uint8_t> data(headerSize);
+    THROW_IF_FAILED(stream.type->GetBlob(MF_MT_MPEG_SEQUENCE_HEADER, data.data(), headerSize, nullptr));
+    std::ranges::copy(Contents(stream.samples.front().get()), std::back_inserter(data));
+    LONGLONG time = 0;
+    THROW_IF_FAILED(stream.samples.front()->GetSampleTime(&time));
+    stream.samples.front() = MakeSample(data);
+    THROW_IF_FAILED(stream.samples.front()->SetSampleTime(time));
+
+    const auto type = MakeType(MFMediaType_Video, MFVideoFormat_HEVC);
+    THROW_IF_FAILED(type->SetUINT32(MF_MT_INTERLACE_MODE, MFVideoInterlace_Progressive));
+    for (const GUID& key : {MF_MT_FRAME_SIZE, MF_MT_FRAME_RATE})
+    {
+        UINT64 value = 0;
+        THROW_IF_FAILED(stream.type->GetUINT64(key, &value));
+        THROW_IF_FAILED(type->SetUINT64(key, value));
+    }
+    stream.type = type;
+    return stream;
+}
+
+// Firefox has no decoder for HEVC, and uses the first one that Windows knows, if it can work on the graphics card.
+TEST(VideoTransform, DoesWhatFirefoxExpects)
+{
+    const auto manager = CreateDeviceManager();
+    for (const auto& [name, deepest] :
+         {std::pair("hevc-main.mp4", MFVideoFormat_NV12), std::pair("hevc-main10-hdr.mp4", MFVideoFormat_P010)})
+    {
+        SCOPED_TRACE(name);
+        const CompressedStream stream = AsFromBrowsers(name);
+        const auto transform = CreateVideoDecoder();
+        wil::com_ptr<IMFAttributes> attributes;
+        ASSERT_HRESULT_SUCCEEDED(transform->GetAttributes(&attributes));
+        EXPECT_EQ(MFGetAttributeUINT32(attributes.get(), MF_SA_D3D_AWARE, 0), 1u) << "it only looks at the old one";
+        ASSERT_HRESULT_SUCCEEDED(attributes->SetUINT32(CODECAPI_AVLowLatencyMode, TRUE));
+        if (manager)
+        {
+            ASSERT_HRESULT_SUCCEEDED(transform->ProcessMessage(
+                MFT_MESSAGE_SET_D3D_MANAGER, reinterpret_cast<ULONG_PTR>(static_cast<IUnknown*>(manager.get()))));
+        }
+        // It shows the textures of the decoder without copying them.
+        wil::com_ptr<IMFAttributes> wishes;
+        ASSERT_HRESULT_SUCCEEDED(transform->GetOutputStreamAttributes(0, &wishes));
+        ASSERT_HRESULT_SUCCEEDED(wishes->SetUINT32(MF_SA_D3D11_SHARED_WITHOUT_MUTEX, TRUE));
+        ASSERT_HRESULT_SUCCEEDED(
+            wishes->SetUINT32(MF_SA_D3D11_BINDFLAGS, D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_DECODER));
+
+        // When it is offered P010 now, it asks the graphics card whether that goes together with 8 bits.
+        ASSERT_HRESULT_SUCCEEDED(transform->SetInputType(0, stream.type.get(), 0));
+        wil::com_ptr<IMFMediaType> type;
+        for (DWORD i = 0; SUCCEEDED(transform->GetOutputAvailableType(0, i, type.put())); ++i)
+        {
+            GUID subtype{};
+            ASSERT_HRESULT_SUCCEEDED(type->GetGUID(MF_MT_SUBTYPE, &subtype));
+            EXPECT_NE(subtype, MFVideoFormat_P010);
+        }
+
+        TransformRunner runner(transform, stream.type.get());
+        for (const auto& sample : stream.samples)
+        {
+            runner.Send(sample.get());
+        }
+        runner.Drain();
+        EXPECT_EQ(runner.samples.size(), 30u);
+        ASSERT_HRESULT_SUCCEEDED(transform->GetOutputCurrentType(0, type.put()));
+        GUID subtype{};
+        ASSERT_HRESULT_SUCCEEDED(type->GetGUID(MF_MT_SUBTYPE, &subtype));
+        EXPECT_EQ(subtype, deepest);
+        if (manager)
+        {
+            wil::com_ptr<IMFMediaBuffer> buffer;
+            ASSERT_HRESULT_SUCCEEDED(runner.samples.back()->GetBufferByIndex(0, &buffer));
+            wil::com_ptr<ID3D11Texture2D> texture;
+            ASSERT_HRESULT_SUCCEEDED(buffer.query<IMFDXGIBuffer>()->GetResource(IID_PPV_ARGS(&texture)));
+            D3D11_TEXTURE2D_DESC description{};
+            texture->GetDesc(&description);
+            EXPECT_NE(description.BindFlags & D3D11_BIND_SHADER_RESOURCE, 0u);
+            EXPECT_NE(description.MiscFlags & D3D11_RESOURCE_MISC_SHARED, 0u);
+            EXPECT_EQ(description.MiscFlags & D3D11_RESOURCE_MISC_SHARED_KEYEDMUTEX, 0u);
+        }
+    }
+}
+
+// The source of Windows for broadcasts knows the profile of a film in HEVC, but not its headers.
+TEST(VideoTransform, LearnsTheDepthFromTheProfile)
+{
+    const CompressedStream stream = AsFromBrowsers("hevc-main10-hdr.mp4");
+    ASSERT_HRESULT_SUCCEEDED(stream.type->SetUINT32(MF_MT_VIDEO_PROFILE, eAVEncH265VProfile_Main_420_10));
+    const auto transform = CreateVideoDecoder();
+    ASSERT_HRESULT_SUCCEEDED(transform->SetInputType(0, stream.type.get(), 0));
+    wil::com_ptr<IMFMediaType> type;
+    ASSERT_HRESULT_SUCCEEDED(transform->GetOutputAvailableType(0, 0, &type));
+    GUID subtype{};
+    ASSERT_HRESULT_SUCCEEDED(type->GetGUID(MF_MT_SUBTYPE, &subtype));
+    EXPECT_EQ(subtype, MFVideoFormat_P010);
+}
+
+// Programs from before Windows 8 have a device for Direct3D 9. They have to go on with pictures in system memory.
+TEST(VideoTransform, RefusesDevicesOfDirect3D9)
+{
+    wil::com_ptr<IMFAttributes> something; // for us, any object is the same as such a device
+    ASSERT_HRESULT_SUCCEEDED(MFCreateAttributes(&something, 0));
+    const auto transform = CreateVideoDecoder();
+    EXPECT_EQ(transform->ProcessMessage(MFT_MESSAGE_SET_D3D_MANAGER,
+                                        reinterpret_cast<ULONG_PTR>(static_cast<IUnknown*>(something.get()))),
+              MF_E_UNSUPPORTED_D3D_TYPE);
+    TransformRunner runner(transform, HevcStream().type.get(), MFVideoFormat_NV12);
+    for (const auto& sample : HevcStream().samples)
+    {
+        runner.Send(sample.get());
+    }
+    runner.Drain();
+    EXPECT_EQ(runner.samples.size(), 30u);
+}
+
 TEST(VideoTransform, RefusesDevicesThatCannotHoldVideo)
 {
     const auto manager = CreateDeviceManager(D3D_FEATURE_LEVEL_9_1);

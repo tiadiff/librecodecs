@@ -222,7 +222,7 @@ std::vector<OutputFormat> OutputFormatsFor(AVPixelFormat decoded, std::span<cons
     }
     else
     {
-        // The last two are for streams whose depth is not known in advance: a caller may want them already.
+        // A caller may want the last two all the same.
         formats = {kNv12, kYv12, kIyuv, kI420, kYuy2, kP010, kY210};
     }
     if (!textureFormats.empty())
@@ -275,7 +275,8 @@ void FrameWriter::SetFormat(const OutputFormat& format, int width, int height, I
         UINT32 bindFlags = 0;
         if (attributes)
         {
-            bindFlags = MFGetAttributeUINT32(attributes, MF_SA_D3D11_BINDFLAGS, 0);
+            // Nothing is decoded into these textures, and graphics cards refuse that together with what we need.
+            bindFlags = MFGetAttributeUINT32(attributes, MF_SA_D3D11_BINDFLAGS, 0) & ~D3D11_BIND_DECODER;
             for (const GUID& key : {MF_SA_D3D11_SHARED, MF_SA_D3D11_SHARED_WITHOUT_MUTEX})
             {
                 if (const UINT32 value = MFGetAttributeUINT32(attributes, key, FALSE))

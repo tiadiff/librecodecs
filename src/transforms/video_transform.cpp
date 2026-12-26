@@ -61,7 +61,9 @@ AVPixelFormat GuessPixelFormat(const StreamFormat& stream, const ColorDescriptio
     {
         return stream.bitsPerCodedSample == 32 ? AV_PIX_FMT_RGBA : AV_PIX_FMT_RGB24;
     }
-    return IsHdr(color) ? AV_PIX_FMT_YUV420P10LE : AV_PIX_FMT_YUV420P;
+    const bool isMain10 =
+        stream.codec->avCodecId == AV_CODEC_ID_HEVC && stream.profile == eAVEncH265VProfile_Main_420_10;
+    return isMain10 || IsHdr(color) ? AV_PIX_FMT_YUV420P10LE : AV_PIX_FMT_YUV420P;
 }
 
 bool DifferOnlyInPalette(IMFMediaType* first, IMFMediaType* second)
@@ -90,6 +92,7 @@ VideoTransform::VideoTransform()
 {
     IMFAttributes* attributes = Attributes();
     THROW_IF_FAILED(attributes->SetUINT32(MF_SA_D3D11_AWARE, TRUE));
+    THROW_IF_FAILED(attributes->SetUINT32(MF_SA_D3D_AWARE, TRUE));
     THROW_IF_FAILED(attributes->SetUINT32(MFT_SUPPORT_DYNAMIC_FORMAT_CHANGE, TRUE));
     for (const Setting& setting : kSettings)
     {
@@ -169,6 +172,8 @@ void VideoTransform::BeginStream(IMFMediaType* type)
     if (m_announced.pixelFormat == AV_PIX_FMT_NONE)
     {
         m_announced.pixelFormat = GuessPixelFormat(m_stream, m_announced.color);
+        // The source of a film in HEVC always knows something. Web browsers do not, and feed the decoder themselves.
+        m_announced.hasUnknownDepth = m_stream.codec->avCodecId == AV_CODEC_ID_HEVC && m_stream.profile == 0;
     }
 }
 
@@ -212,7 +217,17 @@ std::vector<OutputFormat> VideoTransform::FormatsFor(AVPixelFormat decoded) cons
 
 std::vector<OutputFormat> VideoTransform::AvailableFormats() const
 {
-    return FormatsFor(m_announced.pixelFormat);
+    std::vector<OutputFormat> formats = FormatsFor(m_announced.pixelFormat);
+    if (m_announced.hasUnknownDepth)
+    {
+        // Firefox takes P010 for films with 10 bits after the first picture. But if it is offered before, Firefox asks
+        // the graphics card for something that does not exist, and gives up.
+        const int depth = av_pix_fmt_desc_get(m_announced.pixelFormat)->comp[0].depth;
+        std::erase_if(formats, [&](const OutputFormat& format) {
+            return av_pix_fmt_desc_get(format.pixelFormat)->comp[0].depth > depth;
+        });
+    }
+    return formats;
 }
 
 wil::com_ptr<IMFMediaType> VideoTransform::CreateOutputType(const OutputFormat& format) const
@@ -341,6 +356,7 @@ VideoTransform::PictureFormat VideoTransform::Describe(const AVFrame& frame) con
     format.height = frame.height;
     format.pixelFormat = LayoutOf(frame);
     format.isSeen = true;
+    format.hasUnknownDepth = false;
 
     // Square pixels are what containers claim when they do not know better.
     const bool containerKnowsAspect = m_stream.pixelAspect.num > 0 && av_cmp_q(m_stream.pixelAspect, {1, 1}) != 0;

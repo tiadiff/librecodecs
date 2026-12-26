@@ -5,7 +5,8 @@
 
 LibreCodecs insegna a Windows 10 e 11 ad aprire HEVC e HEIC, AV1, MPEG-2, ProRes, DTS e molti altri formati. Non
 è un lettore: aggiunge i decoder nei punti in cui i programmi per Windows li cercano. Così il lettore
-multimediale di Windows 11, Foto, Esplora file e gli altri programmi che si affidano a Windows funzionano e basta.
+multimediale di Windows 11, Foto, Esplora file, Firefox e gli altri programmi che si affidano a Windows funzionano e
+basta.
 
 Il lettore offre anche i sottotitoli che Windows non vede: quelli delle registrazioni TV (televideo, come la pagina 777
 di Rai e Mediaset, e immagini DVB), di Blu-ray e DVD, il testo degli `.mp4` e il WebVTT; nei file che apre LibreCodecs
@@ -68,13 +69,21 @@ serve, disinstallale da *Impostazioni > App* e le immagini le aprirà LibreCodec
 se nessun programma se ne occupa, il doppio clic li apre nel *Visualizzatore foto di Windows*, che in Windows c'è sempre
 stato. Possono aprirli anche gli altri programmi che usano il componente di Windows per le immagini.
 
+**I browser** decodificano da soli quasi tutti i filmati, ma non l'HEVC:
+
+| | HEVC nelle pagine web |
+|---|---|
+| Firefox | con LibreCodecs, se la scheda grafica lo sa decodificare. Allora le affida anche l'AV1, che altrimenti pesa sul processore |
+| Chrome, Opera | sempre, se la scheda grafica lo sa decodificare: non chiedono nulla a Windows |
+| Edge | solo con le *Estensioni video HEVC* dello Store: trova LibreCodecs, ma non accetta altro |
+
 **Gli altri utenti del computer** possono usare subito i decoder nei programmi desktop. Per tutto il resto, come le app
 dello Store e le immagini HEIC, ognuno deve eseguire una volta `lcctl install` nella cartella
 `C:\Program Files\LibreCodecs`: Windows lo gestisce separatamente per ogni utente.
 
 ## Cosa non funziona
 
-- I video in arrivo dal web restano a Windows, anche quando non riesce a riprodurli. Succede con l'H.264 a 10 bit o
+- I video che un lettore apre dal web restano a Windows, anche quando non riesce a riprodurli. Succede con l'H.264 a 10 bit o
   4:2:2, l'AAC con più di sei canali e l'MPEG-2 4:2:2 se è installata l'estensione MPEG-2 di Microsoft.
 - Il televideo in arabo e in ebraico non viene mostrato. I sottotitoli dei DVD hanno un numero al posto del nome e
   colori ricostruiti, perché entrambi stanno in un altro file. Prima della versione 2004 di Windows 10 i file aperti da
