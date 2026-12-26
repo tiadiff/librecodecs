@@ -2,6 +2,7 @@
 
 // Decodes compressed video with FFmpeg, on the GPU when possible and on the CPU otherwise.
 
+#include "codecs/decoded_texture.h"
 #include "codecs/packet_reader.h"
 #include "codecs/picture_times.h"
 
@@ -27,7 +28,8 @@ public:
     VideoDecoder& operator=(const VideoDecoder&) = delete;
 
     // Selects the device for GPU decoding, or the CPU when it is null. Decoding restarts, so the next
-    // frames appear at the next key frame.
+    // frames appear at the next key frame. Large films of cameras that the device cannot decode are left to another
+    // graphics card of the computer if there is one that can, but their frames come out in system memory.
     void SetDevice(ID3D11Device* device);
     void SetOptions(const VideoDecoderOptions& options);
 
@@ -76,8 +78,11 @@ private:
     void Close() noexcept;
     void Submit(const AVPacket* packet);
     bool Receive();
+    void NoteError(int error);
     void Crop(AVFrame& frame) const;
-    void ContinueOnCpu();
+    bool BringOver(FramePtr& frame) noexcept;
+    void ContinueElsewhere();
+    bool TakeAnotherCard();
     static AVPixelFormat ChooseFormat(AVCodecContext* context, const AVPixelFormat* formats);
 
     StreamFormat m_format;
@@ -85,13 +90,18 @@ private:
     PacketReader m_reader;
 
     wil::com_ptr<ID3D11Device> m_device;
-    BufferPtr m_deviceContext; // AVHWDeviceContext of m_device
+    BufferPtr m_deviceContext; // AVHWDeviceContext of m_device, or of another graphics card
+    UINT m_nextCard = 0;       // the first one that has not been tried
+    bool m_onOtherCard = false;
+    TextureReader m_textures; // brings the pictures of another graphics card
     CodecContextPtr m_context;
 
-    bool m_gpu = false;          // m_context decodes on the GPU
-    bool m_gpuFailed = false;    // the GPU cannot decode this stream; stay on the CPU
-    bool m_gpuRejected = false;  // set by ChooseFormat during a call into FFmpeg
-    bool m_gpuConfirmed = false; // the GPU has produced a frame
+    bool m_gpu = false;           // m_context decodes on the GPU
+    bool m_gpuFailed = false;     // the GPU cannot decode this stream; stay on the CPU
+    bool m_gpuOffered = false;    // FFmpeg knows how to decode this stream on a GPU
+    bool m_gpuRejected = false;   // set by ChooseFormat during a call into FFmpeg
+    bool m_gpuConfirmed = false;  // the GPU has produced a frame
+    bool m_driverRefused = false; // the driver has not taken a picture
     int m_consecutiveErrors = 0;
     std::deque<PacketPtr> m_replay; // packets to decode again if the GPU turns out not to work
 

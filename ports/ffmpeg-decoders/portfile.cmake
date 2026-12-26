@@ -14,6 +14,10 @@ vcpkg_from_github(
         exr.patch
         # Our own: no reading behind the end of Dolby Vision metadata.
         av1-metadata.patch
+        # Our own: 4:2:2, 4:4:4 and 12 bits in HEVC on the graphics card.
+        hevc-range-extensions.patch
+        # Our own: no more memory of the graphics card for HEVC than the film needs.
+        hevc-surfaces.patch
         # Our own: the last columns of P010 pictures.
         swscale-last-columns.patch
 )

@@ -140,9 +140,17 @@ struct GpuProfile
     DXGI_FORMAT surface;
 };
 
+// Older versions of the Windows SDK do not have these.
+constexpr GUID kHevcMain12{0x1a72925f, 0x0c2c, 0x4f15, {0x96, 0xfb, 0xb1, 0x7d, 0x14, 0x73, 0x60, 0x3f}};
+constexpr GUID kHevcMain10In422{0x0bac4fe5, 0x1532, 0x4429, {0xa8, 0x54, 0xf8, 0x4d, 0xe0, 0x49, 0x53, 0xdb}};
+constexpr GUID kHevcMainIn444{0x4008018f, 0xf537, 0x4b36, {0x98, 0xcf, 0x61, 0xaf, 0x8a, 0x2c, 0x1a, 0x33}};
+
 const GpuProfile kGpuProfiles[] = {
     {"hevc", D3D11_DECODER_PROFILE_HEVC_VLD_MAIN, DXGI_FORMAT_NV12},
     {"hevc 10-bit", D3D11_DECODER_PROFILE_HEVC_VLD_MAIN10, DXGI_FORMAT_P010},
+    {"hevc 12-bit", kHevcMain12, DXGI_FORMAT_P016},
+    {"hevc 4:2:2", kHevcMain10In422, DXGI_FORMAT_Y210},
+    {"hevc 4:4:4", kHevcMainIn444, DXGI_FORMAT_AYUV},
     {"av1", D3D11_DECODER_PROFILE_AV1_VLD_PROFILE0, DXGI_FORMAT_NV12},
     {"av1 10-bit", D3D11_DECODER_PROFILE_AV1_VLD_PROFILE0, DXGI_FORMAT_P010},
     {"vp9", D3D11_DECODER_PROFILE_VP9_VLD_PROFILE0, DXGI_FORMAT_NV12},

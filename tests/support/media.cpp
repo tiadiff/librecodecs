@@ -2,6 +2,7 @@
 
 #include "support/media.h"
 #include "codecs/codec_table.h"
+#include "codecs/video_decoder.h"
 #include "common/guids.h"
 #include "setup/registration.h"
 #include "setup/support.h"
@@ -341,12 +342,40 @@ wil::com_ptr<IMFDXGIDeviceManager> CreateDeviceManager(D3D_FEATURE_LEVEL level)
     {
         return nullptr;
     }
-    device.query<ID3D11Multithread>()->SetMultithreadProtected(TRUE);
+    return CreateDeviceManager(device.get());
+}
+
+wil::com_ptr<IMFDXGIDeviceManager> CreateDeviceManager(ID3D11Device* device)
+{
+    wil::com_query<ID3D11Multithread>(device)->SetMultithreadProtected(TRUE);
     UINT token = 0;
     wil::com_ptr<IMFDXGIDeviceManager> manager;
     THROW_IF_FAILED(MFCreateDXGIDeviceManager(&token, &manager));
-    THROW_IF_FAILED(manager->ResetDevice(device.get(), token));
+    THROW_IF_FAILED(manager->ResetDevice(device, token));
     return manager;
+}
+
+std::vector<wil::com_ptr<ID3D11Device>> GraphicsCards(bool withImitation)
+{
+    std::vector<wil::com_ptr<ID3D11Device>> cards;
+    wil::com_ptr<IDXGIFactory1> factory;
+    THROW_IF_FAILED(CreateDXGIFactory1(IID_PPV_ARGS(&factory)));
+    wil::com_ptr<IDXGIAdapter1> adapter;
+    for (UINT index = 0; factory->EnumAdapters1(index, adapter.put()) == S_OK; ++index)
+    {
+        DXGI_ADAPTER_DESC1 description{};
+        THROW_IF_FAILED(adapter->GetDesc1(&description));
+        const bool isImitation = (description.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) != 0;
+        const UINT flags = isImitation ? 0 : D3D11_CREATE_DEVICE_VIDEO_SUPPORT;
+        wil::com_ptr<ID3D11Device> device;
+        if ((withImitation || !isImitation) &&
+            SUCCEEDED(D3D11CreateDevice(adapter.get(), D3D_DRIVER_TYPE_UNKNOWN, nullptr, flags, nullptr, 0,
+                                        D3D11_SDK_VERSION, device.put(), nullptr, nullptr)))
+        {
+            cards.push_back(std::move(device));
+        }
+    }
+    return cards;
 }
 
 bool SupportsTextures(IMFDXGIDeviceManager* manager, const GUID& subtype)
@@ -450,6 +479,28 @@ Video DecodeVideo(IMFSourceReader* reader, const GUID& subtype)
             return video;
         }
     }
+}
+
+void ForEachFrame(const std::filesystem::path& path, ID3D11Device* device,
+                  const std::function<void(const AVFrame&)>& visit)
+{
+    constexpr auto kStream = static_cast<DWORD>(MF_SOURCE_READER_FIRST_VIDEO_STREAM);
+    const CompressedStream stream = ReadCompressed(OpenReader(path).get(), kStream);
+    lc::VideoDecoder decoder(lc::ReadStreamFormat(stream.type.get()));
+    decoder.SetDevice(device);
+    const auto visitAll = [&] {
+        for (; const AVFrame* frame = decoder.Front(); decoder.Pop())
+        {
+            visit(*frame);
+        }
+    };
+    for (const auto& sample : stream.samples)
+    {
+        decoder.Decode(sample.get());
+        visitAll();
+    }
+    decoder.Drain();
+    visitAll();
 }
 
 Sound DecodeAudio(IMFSourceReader* reader)
@@ -702,6 +753,8 @@ std::vector<uint8_t> ToNv12(IMFMediaType* type, std::span<const uint8_t> data, b
         }
     }
 
+    // The chroma of two pixels is where the left one is. If each has its own, the neighbours count as well.
+    const bool isRgb = subtype == MFVideoFormat_RGB32 || subtype == MFVideoFormat_ARGB32;
     std::vector<uint8_t> result = luma;
     for (size_t row = 0; row < height / 2; ++row)
     {
@@ -709,15 +762,34 @@ std::vector<uint8_t> ToNv12(IMFMediaType* type, std::span<const uint8_t> data, b
         const size_t next = interlaced ? 2 * width : width;
         for (size_t x = 0; x < width; x += 2)
         {
+            const size_t i = y * width + x;
+            const size_t left = isRgb && x > 0 ? i - 1 : i;
+            const size_t right = isRgb ? i + 1 : i;
             for (const std::vector<uint8_t>* plane : {&blue, &red})
             {
-                const size_t i = y * width + x;
-                result.push_back(static_cast<uint8_t>(
-                    ((*plane)[i] + (*plane)[i + 1] + (*plane)[i + next] + (*plane)[i + next + 1] + 2) / 4));
+                const auto across = [&](size_t offset) {
+                    return (*plane)[left + offset] + 2 * (*plane)[i + offset] + (*plane)[right + offset];
+                };
+                result.push_back(static_cast<uint8_t>((across(0) + across(next) + 4) / 8));
             }
         }
     }
     return result;
+}
+
+std::vector<uint16_t> NumbersOf(const AVFrame& frame, int component)
+{
+    const AVPixFmtDescriptor& layout = *av_pix_fmt_desc_get(static_cast<AVPixelFormat>(frame.format));
+    const int width = AV_CEIL_RSHIFT(frame.width, component == 0 ? 0 : layout.log2_chroma_w);
+    const int height = AV_CEIL_RSHIFT(frame.height, component == 0 ? 0 : layout.log2_chroma_h);
+    std::vector<uint16_t> numbers(static_cast<size_t>(width) * static_cast<size_t>(height));
+    const uint8_t* planes[] = {frame.data[0], frame.data[1], frame.data[2], frame.data[3]};
+    for (int y = 0; y < height; ++y)
+    {
+        uint16_t* const row = numbers.data() + static_cast<size_t>(y) * static_cast<size_t>(width);
+        av_read_image_line2(row, planes, frame.linesize, &layout, 0, y, component, width, 0, sizeof(uint16_t));
+    }
+    return numbers;
 }
 
 double Psnr(std::span<const uint8_t> first, std::span<const uint8_t> second)

@@ -18,25 +18,6 @@ bool HasTenBits(const AVFrame& frame) noexcept
     return format == AV_PIX_FMT_YUV420P10LE || format == AV_PIX_FMT_P010LE;
 }
 
-// Copies the visible part of a picture from the GPU to system memory.
-FramePtr Fetch(const AVFrame& frame)
-{
-    // Only as much as the size of the picture says is copied, from the corner of the texture on.
-    const FramePtr whole(av_frame_clone(&frame));
-    THROW_IF_NULL_ALLOC(whole.get());
-    const size_t left = frame.crop_left & ~size_t{1};
-    const size_t top = frame.crop_top & ~size_t{1};
-    whole->width += static_cast<int>(left);
-    whole->height += static_cast<int>(top);
-    FramePtr copy = AllocateFrame();
-    ThrowIfAvFailed(av_hwframe_transfer_data(copy.get(), whole.get(), 0));
-    copy->crop_left = left;
-    copy->crop_top = top;
-    copy->chroma_location = frame.chroma_location;
-    ThrowIfAvFailed(av_frame_apply_cropping(copy.get(), AV_FRAME_CROP_UNALIGNED));
-    return copy;
-}
-
 } // namespace
 
 DolbyVisionConverter::DolbyVisionConverter() = default;
@@ -88,7 +69,8 @@ const AVFrame& DolbyVisionConverter::Convert(const AVFrame& frame)
             m_device.reset();
         }
     }
-    ConvertInMemory(*Fetch(frame));
+    const FramePtr picture = m_reader.Read(frame);
+    ConvertInMemory(*picture);
     return *m_result;
 }
 

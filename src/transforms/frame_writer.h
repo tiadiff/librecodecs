@@ -2,7 +2,7 @@
 
 // Delivers decoded pictures as Media Foundation samples, in system memory or as Direct3D 11 textures.
 
-#include "common/ffmpeg.h"
+#include "transforms/texture_converter.h"
 
 namespace lc
 {
@@ -44,10 +44,10 @@ private:
 
     wil::com_ptr<IMFSample> AllocateSample();
     void WriteToMemory(const AVFrame& frame, IMFSample* sample);
+    void WriteTexture(const AVFrame& frame, const TextureTarget& target);
+    bool ConvertTexture(const DecodedTexture& source, const TextureTarget& target);
     void Upload(const AVFrame& frame, const TextureTarget& target);
-    void CopyTexture(const AVFrame& frame, const TextureTarget& target);
-    void ConvertTexture(const AVFrame& frame, const TextureTarget& target);
-    void ConvertPicture(const AVFrame& original, uint8_t* const planes[4], const int strides[4]);
+    void ConvertPicture(const AVFrame& original, uint8_t* const planes[], const int strides[]);
     void CreateStagingTextures();
 
     OutputFormat m_format{};
@@ -63,8 +63,9 @@ private:
     std::array<wil::com_ptr<ID3D11Texture2D>, 3> m_staging;
     size_t m_nextStaging = 0;
 
-    wil::com_ptr<ID3D11VideoProcessor> m_processor;
-    wil::com_ptr<ID3D11VideoProcessorEnumerator> m_processorEnumerator;
+    std::unique_ptr<TextureConverter> m_converter;
+    bool m_converterFailed = false;
+    TextureReader m_reader; // for what the video processor cannot do
 
     ScalerPtr m_scaler;
 };

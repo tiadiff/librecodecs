@@ -2,8 +2,7 @@
 
 #include "transforms/frame_writer.h"
 #include "common/log.h"
-
-#include <emmintrin.h>
+#include "transforms/chroma.h"
 
 namespace lc
 {
@@ -27,73 +26,6 @@ constexpr DWORD kMaxSamples = 4096;
 constexpr int EvenUp(int value) noexcept
 {
     return (value + 1) & ~1;
-}
-
-// Interleaves the rows of two chroma planes. FFmpeg would do this too, but not with the GPU's strides.
-void InterleaveRow8(const uint8_t* u, const uint8_t* v, uint8_t* target, int width) noexcept
-{
-    int x = 0;
-    for (; x + 16 <= width; x += 16)
-    {
-        const __m128i blue = _mm_loadu_si128(reinterpret_cast<const __m128i*>(u + x));
-        const __m128i red = _mm_loadu_si128(reinterpret_cast<const __m128i*>(v + x));
-        _mm_storeu_si128(reinterpret_cast<__m128i*>(target + 2 * x), _mm_unpacklo_epi8(blue, red));
-        _mm_storeu_si128(reinterpret_cast<__m128i*>(target + 2 * x + 16), _mm_unpackhi_epi8(blue, red));
-    }
-    for (; x < width; ++x)
-    {
-        target[2 * x] = u[x];
-        target[2 * x + 1] = v[x];
-    }
-}
-
-// P010 keeps its 10 bits at the top of each word, FFmpeg's planar formats keep them at the bottom.
-void ShiftRow16(const uint16_t* source, uint16_t* target, int width, int shift) noexcept
-{
-    const __m128i count = _mm_cvtsi32_si128(shift);
-    int x = 0;
-    for (; x + 8 <= width; x += 8)
-    {
-        const __m128i row = _mm_loadu_si128(reinterpret_cast<const __m128i*>(source + x));
-        _mm_storeu_si128(reinterpret_cast<__m128i*>(target + x), _mm_sll_epi16(row, count));
-    }
-    for (; x < width; ++x)
-    {
-        target[x] = static_cast<uint16_t>(source[x] << shift);
-    }
-}
-
-void InterleaveRow16(const uint16_t* u, const uint16_t* v, uint16_t* target, int width, int shift) noexcept
-{
-    const __m128i count = _mm_cvtsi32_si128(shift);
-    int x = 0;
-    for (; x + 8 <= width; x += 8)
-    {
-        const __m128i blue = _mm_sll_epi16(_mm_loadu_si128(reinterpret_cast<const __m128i*>(u + x)), count);
-        const __m128i red = _mm_sll_epi16(_mm_loadu_si128(reinterpret_cast<const __m128i*>(v + x)), count);
-        _mm_storeu_si128(reinterpret_cast<__m128i*>(target + 2 * x), _mm_unpacklo_epi16(blue, red));
-        _mm_storeu_si128(reinterpret_cast<__m128i*>(target + 2 * x + 8), _mm_unpackhi_epi16(blue, red));
-    }
-    for (; x < width; ++x)
-    {
-        target[2 * x] = static_cast<uint16_t>(u[x] << shift);
-        target[2 * x + 1] = static_cast<uint16_t>(v[x] << shift);
-    }
-}
-
-bool IsPlanar420(AVPixelFormat format, int depth) noexcept
-{
-    switch (depth)
-    {
-    case 8:
-        return format == AV_PIX_FMT_YUV420P || format == AV_PIX_FMT_YUVJ420P;
-    case 10:
-        return format == AV_PIX_FMT_YUV420P10LE;
-    case 12:
-        return format == AV_PIX_FMT_YUV420P12LE;
-    default:
-        return false;
-    }
 }
 
 // Repeats the last column and row of a picture with odd dimensions, since samples need even ones. What comes behind
@@ -248,8 +180,9 @@ void FrameWriter::SetDevice(IMFDXGIDeviceManager* manager, ID3D11Device* device)
     }
     m_allocator.reset();
     m_staging = {};
-    m_processor.reset();
-    m_processorEnumerator.reset();
+    m_converter.reset();
+    m_converterFailed = false;
+    m_reader = {};
 }
 
 void FrameWriter::SetFormat(const OutputFormat& format, int width, int height, IMFAttributes* attributes)
@@ -258,8 +191,6 @@ void FrameWriter::SetFormat(const OutputFormat& format, int width, int height, I
     m_width = EvenUp(width);
     m_height = EvenUp(height);
     m_staging = {};
-    m_processor.reset();
-    m_processorEnumerator.reset();
     m_scaler.reset();
 
     wil::com_ptr<IMFMediaType> type;
@@ -335,23 +266,7 @@ wil::com_ptr<IMFSample> FrameWriter::Write(const AVFrame& frame)
         }
     });
 
-    if (frame.format != AV_PIX_FMT_D3D11)
-    {
-        Upload(frame, target);
-    }
-    else
-    {
-        D3D11_TEXTURE2D_DESC description{};
-        reinterpret_cast<ID3D11Texture2D*>(frame.data[0])->GetDesc(&description);
-        if (description.Format == m_format.dxgiFormat)
-        {
-            CopyTexture(frame, target);
-        }
-        else
-        {
-            ConvertTexture(frame, target);
-        }
-    }
+    WriteTexture(frame, target);
 
     // Consumers that read the buffer as memory need to know its length.
     DWORD length = 0;
@@ -421,75 +336,56 @@ void FrameWriter::Upload(const AVFrame& frame, const TextureTarget& target)
     m_context->CopySubresourceRegion(target.texture.get(), target.subresource, 0, 0, 0, staging, 0, nullptr);
 }
 
-void FrameWriter::CopyTexture(const AVFrame& frame, const TextureTarget& target)
+void FrameWriter::WriteTexture(const AVFrame& frame, const TextureTarget& target)
 {
-    // The decoder works on surfaces that are larger than the picture.
-    const UINT left = static_cast<UINT>(frame.crop_left) & ~1u;
-    const UINT top = static_cast<UINT>(frame.crop_top) & ~1u;
-    const D3D11_BOX box{left, top, 0, left + m_width, top + m_height, 1};
-    auto* source = reinterpret_cast<ID3D11Texture2D*>(frame.data[0]);
-    const auto slice = static_cast<UINT>(reinterpret_cast<intptr_t>(frame.data[1]));
-    m_context->CopySubresourceRegion(target.texture.get(), target.subresource, 0, 0, 0, source, slice, &box);
-}
-
-void FrameWriter::ConvertTexture(const AVFrame& frame, const TextureTarget& target)
-{
-    const auto videoDevice = m_device.query<ID3D11VideoDevice>();
-    const auto videoContext = m_context.query<ID3D11VideoContext>();
-    auto* source = reinterpret_cast<ID3D11Texture2D*>(frame.data[0]);
-    const auto slice = static_cast<UINT>(reinterpret_cast<intptr_t>(frame.data[1]));
-
-    if (!m_processor)
+    if (frame.format != AV_PIX_FMT_D3D11)
     {
-        D3D11_TEXTURE2D_DESC description{};
-        source->GetDesc(&description);
-        const D3D11_VIDEO_PROCESSOR_CONTENT_DESC content{
-            .InputFrameFormat = D3D11_VIDEO_FRAME_FORMAT_PROGRESSIVE,
-            .InputFrameRate = {1, 1},
-            .InputWidth = description.Width,
-            .InputHeight = description.Height,
-            .OutputFrameRate = {1, 1},
-            .OutputWidth = static_cast<UINT>(m_width),
-            .OutputHeight = static_cast<UINT>(m_height),
-            .Usage = D3D11_VIDEO_USAGE_PLAYBACK_NORMAL,
-        };
-        THROW_IF_FAILED(videoDevice->CreateVideoProcessorEnumerator(&content, m_processorEnumerator.put()));
-        THROW_IF_FAILED(videoDevice->CreateVideoProcessor(m_processorEnumerator.get(), 0, m_processor.put()));
-        // Only the number of bits changes. The same colour space on both sides keeps the driver from
-        // converting anything else, and the picture must not be "enhanced" either.
-        const D3D11_VIDEO_PROCESSOR_COLOR_SPACE colorSpace{};
-        videoContext->VideoProcessorSetStreamColorSpace(m_processor.get(), 0, &colorSpace);
-        videoContext->VideoProcessorSetOutputColorSpace(m_processor.get(), &colorSpace);
-        videoContext->VideoProcessorSetStreamAutoProcessingMode(m_processor.get(), 0, FALSE);
+        Upload(frame, target);
+        return;
     }
-
-    const D3D11_VIDEO_PROCESSOR_INPUT_VIEW_DESC inputDescription{
-        .FourCC = 0,
-        .ViewDimension = D3D11_VPIV_DIMENSION_TEXTURE2D,
-        .Texture2D = {.MipSlice = 0, .ArraySlice = slice},
-    };
-    wil::com_ptr<ID3D11VideoProcessorInputView> input;
-    THROW_IF_FAILED(videoDevice->CreateVideoProcessorInputView(source, m_processorEnumerator.get(), &inputDescription,
-                                                               input.put()));
-    const D3D11_VIDEO_PROCESSOR_OUTPUT_VIEW_DESC outputDescription{
-        .ViewDimension = D3D11_VPOV_DIMENSION_TEXTURE2DARRAY,
-        .Texture2DArray = {.MipSlice = 0, .FirstArraySlice = target.subresource, .ArraySize = 1},
-    };
-    wil::com_ptr<ID3D11VideoProcessorOutputView> output;
-    THROW_IF_FAILED(videoDevice->CreateVideoProcessorOutputView(target.texture.get(), m_processorEnumerator.get(),
-                                                                &outputDescription, output.put()));
-
-    const LONG left = static_cast<LONG>(frame.crop_left) & ~1;
-    const LONG top = static_cast<LONG>(frame.crop_top) & ~1;
-    const RECT visible{left, top, left + m_width, top + m_height};
-    const RECT whole{0, 0, m_width, m_height};
-    videoContext->VideoProcessorSetStreamSourceRect(m_processor.get(), 0, TRUE, &visible);
-    videoContext->VideoProcessorSetStreamDestRect(m_processor.get(), 0, TRUE, &whole);
-    const D3D11_VIDEO_PROCESSOR_STREAM stream{.Enable = TRUE, .pInputSurface = input.get()};
-    THROW_IF_FAILED(videoContext->VideoProcessorBlt(m_processor.get(), output.get(), 0, 1, &stream));
+    const DecodedTexture source(frame);
+    if (source.format == m_format.dxgiFormat)
+    {
+        const D3D11_BOX visible = source.Visible(m_width, m_height);
+        m_context->CopySubresourceRegion(target.texture.get(), target.subresource, 0, 0, 0, source.texture,
+                                         source.slice, &visible);
+        return;
+    }
+    if (!ConvertTexture(source, target))
+    {
+        const FramePtr picture = m_reader.Read(frame);
+        Upload(*picture, target);
+    }
 }
 
-void FrameWriter::ConvertPicture(const AVFrame& original, uint8_t* const planes[4], const int strides[4])
+// Returns false if the graphics card does not know how to do it.
+bool FrameWriter::ConvertTexture(const DecodedTexture& source, const TextureTarget& target)
+{
+    if (m_converterFailed)
+    {
+        return false;
+    }
+    try
+    {
+        if (!m_converter)
+        {
+            m_converter = std::make_unique<TextureConverter>(m_device.get());
+        }
+        if (m_converter->Supports(source.format, m_format.dxgiFormat))
+        {
+            m_converter->Convert(source, target.texture.get(), target.subresource, m_width, m_height);
+            return true;
+        }
+    }
+    catch (const wil::ResultException& error)
+    {
+        Log(LogLevel::Warning, "the GPU does not convert its pictures: 0x%08lX", error.GetErrorCode());
+        m_converterFailed = true;
+    }
+    return false;
+}
+
+void FrameWriter::ConvertPicture(const AVFrame& original, uint8_t* const planes[], const int strides[])
 {
     const FramePtr grey = WithGreyChroma(original);
     const AVFrame& picture = grey ? *grey : original;
@@ -497,38 +393,11 @@ void FrameWriter::ConvertPicture(const AVFrame& original, uint8_t* const planes[
     const FramePtr even = isEven ? nullptr : MakeEven(picture, m_width, m_height);
     const AVFrame& frame = isEven ? picture : *even;
     const auto sourceFormat = static_cast<AVPixelFormat>(frame.format);
-    const int chromaWidth = m_width / 2;
-    const int chromaHeight = m_height / 2;
 
-    if (m_format.pixelFormat == AV_PIX_FMT_NV12 && IsPlanar420(sourceFormat, 8))
+    if (ConvertTo420(frame, m_format.pixelFormat, planes, strides))
     {
-        av_image_copy_plane(planes[0], strides[0], frame.data[0], frame.linesize[0], m_width, m_height);
-        for (int y = 0; y < chromaHeight; ++y)
-        {
-            InterleaveRow8(frame.data[1] + ptrdiff_t{frame.linesize[1]} * y,
-                           frame.data[2] + ptrdiff_t{frame.linesize[2]} * y, planes[1] + ptrdiff_t{strides[1]} * y,
-                           chromaWidth);
-        }
         return;
     }
-    if (m_format.pixelFormat == AV_PIX_FMT_P010LE && (IsPlanar420(sourceFormat, 10) || IsPlanar420(sourceFormat, 12)))
-    {
-        const int shift = IsPlanar420(sourceFormat, 10) ? 6 : 4;
-        const auto row = [&](int plane, int y) {
-            return reinterpret_cast<const uint16_t*>(frame.data[plane] + ptrdiff_t{frame.linesize[plane]} * y);
-        };
-        for (int y = 0; y < m_height; ++y)
-        {
-            ShiftRow16(row(0, y), reinterpret_cast<uint16_t*>(planes[0] + ptrdiff_t{strides[0]} * y), m_width, shift);
-        }
-        for (int y = 0; y < chromaHeight; ++y)
-        {
-            InterleaveRow16(row(1, y), row(2, y), reinterpret_cast<uint16_t*>(planes[1] + ptrdiff_t{strides[1]} * y),
-                            chromaWidth, shift);
-        }
-        return;
-    }
-
     if (sourceFormat == m_format.pixelFormat)
     {
         // Not a job for swscale: when it only has to copy, its threads forget rows of chroma.
@@ -587,8 +456,13 @@ void FrameWriter::ConvertPicture(const AVFrame& original, uint8_t* const planes[
     {
         target->colorspace = source->colorspace;
         target->color_range = source->color_range;
-        target->chroma_location = source->chroma_location;
     }
+    if (source->chroma_location == AVCHROMA_LOC_UNSPECIFIED)
+    {
+        // This is where players expect the colours if nobody tells them. swscale would take the middle.
+        source->chroma_location = AVCHROMA_LOC_LEFT;
+    }
+    target->chroma_location = source->chroma_location;
     ThrowIfAvFailed(sws_scale_frame(m_scaler.get(), target.get(), source.get()));
 }
 

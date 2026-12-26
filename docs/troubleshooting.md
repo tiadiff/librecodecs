@@ -84,7 +84,10 @@ Cleanup*, or rename the file.
 
 **Playback stutters.** Compare `lcctl probe` with and without `--cpu`. If both take the same time and the frames are
 *delivered in system memory*, the graphics card is not used. The list at the end of `lcctl status` shows what it
-supports; a new driver may help.
+supports; a new driver may help. Films of cameras in 4K often have 4:2:2 and need a card that knows it. The processors of
+Intel contain one since the 11th generation, unless their name ends with *F*. If it is not in the list, it is switched
+off, as in many computers that have another card. The setting for it in the firmware is often called *iGPU Multi-Monitor*
+or *Internal Graphics*.
 
 **Something is wrong and it might be LibreCodecs.** `lcctl uninstall` removes everything it has added.
 

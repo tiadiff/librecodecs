@@ -3,6 +3,8 @@
 // Helpers shared by the tests: Media Foundation with the decoders of librecodecs.dll registered for this
 // process only, and simple ways to read files through it.
 
+#include "common/ffmpeg.h"
+
 #include <mfreadwrite.h>
 
 #include <filesystem>
@@ -55,6 +57,11 @@ wil::com_ptr<IMFMediaEvent> NextEvent(IMFMediaEventGenerator* generator);
 // A device for GPU decoding, or null on a computer without one. A low feature level makes it as limited as an old one.
 wil::com_ptr<IMFDXGIDeviceManager> CreateDeviceManager(D3D_FEATURE_LEVEL level = D3D_FEATURE_LEVEL_11_0);
 
+wil::com_ptr<IMFDXGIDeviceManager> CreateDeviceManager(ID3D11Device* device);
+
+// Every graphics card of the computer, and the one that Windows imitates if that is wanted. Only real ones know video.
+std::vector<wil::com_ptr<ID3D11Device>> GraphicsCards(bool withImitation = false);
+
 // Whether the device can hold pictures of a format.
 bool SupportsTextures(IMFDXGIDeviceManager* manager, const GUID& subtype);
 
@@ -86,6 +93,10 @@ struct Video
 
 // Decodes the first video stream to the given format.
 Video DecodeVideo(IMFSourceReader* reader, const GUID& subtype);
+
+// Shows the pictures of a film as they come from our decoder. Those of a graphics card are still there.
+void ForEachFrame(const std::filesystem::path& path, ID3D11Device* device,
+                  const std::function<void(const AVFrame&)>& visit);
 
 struct Sound
 {
@@ -145,6 +156,9 @@ wil::com_ptr<IMFSample> MakeSample(std::span<const uint8_t> data);
 // Brings an uncompressed picture to the layout of NV12, so that different ones can be compared. RGB is
 // converted with the matrix for HD video. In an interlaced picture, each field has its own rows of chroma.
 std::vector<uint8_t> ToNv12(IMFMediaType* type, std::span<const uint8_t> data, bool interlaced = false);
+
+// The numbers of one component of a picture in system memory, wherever its layout has them.
+std::vector<uint16_t> NumbersOf(const AVFrame& frame, int component);
 
 // Peak signal-to-noise ratio of 8-bit data, in decibels; 100 for identical data.
 double Psnr(std::span<const uint8_t> first, std::span<const uint8_t> second);

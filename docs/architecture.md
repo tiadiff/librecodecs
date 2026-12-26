@@ -30,8 +30,9 @@ that belong to others, next to other code, on files from anywhere.
    decoder, or when its decoder refuses the stream. Only for Opus, MPEG-4 and H.263 it is the first.
 4. `PacketReader` turns samples into packets with exactly one frame each. `VideoDecoder` feeds them to FFmpeg, on
    the graphics card if there is a Direct3D 11 device and the driver supports the stream. If the driver gives up,
-   the packets since the last key frame are decoded again on the processor. `PictureTimes` says when to show each
-   frame, also when the source [does not know it](#what-we-had-to-find-out-about-windows).
+   the packets since the last key frame are decoded again on the processor, or on
+   [another graphics card](#422-and-444-on-the-graphics-card). `PictureTimes` says when to show each frame, also when the
+   source [does not know it](#what-we-had-to-find-out-about-windows).
 5. `FrameWriter` copies the frame to a sample in the format the pipeline has chosen. Frames from the graphics card
    stay there. Those in the colours of Dolby Vision are [converted](#dolby-vision) before.
 
@@ -180,6 +181,50 @@ and executed at once, after which everything is as before. Where that is not pos
 [processor](../src/transforms/dolby_vision_cpu.cpp) does the same with SSE2 on all its cores. A picture in 4K takes
 0.4 ms on an RTX 4070, 10 ms on the graphics of a Core i7-11700K and 21 ms on its processor. In films made by Dolby, none
 of the three was off by more than one step of 1023 from what an exact calculation gives.
+
+### 4:2:2 and 4:4:4 on the graphics card
+
+Cameras record HEVC with 4:2:2 and 10 bits: twice as many colours as in ordinary films, at several times their bit rate.
+Programs that record the screen use 4:4:4. The standard calls all of that range extensions. Many graphics cards can
+decode them, and since version 26100 the Windows SDK documents how to ask for it. FFmpeg does not do that with Direct3D
+yet, so [a patch](../ports/ffmpeg-decoders/hevc-range-extensions.patch) of ours adds it. Drivers have their habits:
+
+- Those of NVIDIA want the longer structure with the new parameters also when there is nothing in it, and show nothing
+  but black when a film with fewer bits uses the profile for twelve.
+- Those of Intel from before the official profiles have some of their own, with another structure.
+- A film with 4:2:0 that only calls itself an extension, but does not use any, goes to the ordinary decoder.
+- If a picture has too much data for the driver, as in films without loss, it does not take it, and FFmpeg delivers
+  whatever was in the memory. `VideoDecoder` notices that and goes on with the processor.
+- Cards of NVIDIA decode 4:4:4 to memory of their own first. They mix that up without a word if a film has more than nine
+  pictures in use at the same time, or if there is not room for twice as many in our textures. Such films, which hardly
+  exist, go to the processor, and all others get the room.
+
+An RTX 4070 and the UHD Graphics 750 of a Core i7-11700K were tried with the 49 streams that the ITU has made for these
+extensions, with 178 others for HEVC, and with films from the encoders of NVIDIA, Intel and x265. Whatever we let
+them decode has exactly the same numbers as from the processor.
+
+**Memory** is worth a look, too: a picture in 4K has 25 MB with 10 bits, and 33 with 4:2:2. FFmpeg takes 24 of them for
+HEVC, because the standard allows a film to refer to 16. But every film says how many it needs, and in 4K these are
+rarely more than six. [Another patch](../ports/ffmpeg-decoders/hevc-surfaces.patch) looks at that, except for 4:4:4.
+
+**A second card helps.** Cards of NVIDIA and AMD mostly do not know 4:2:2. But the processors of Intel contain another
+card, and since the 11th generation that one does. So if a film with 4:2:2 is larger than Full HD and the device of the
+player refuses it, `VideoDecoder` tries the other cards of the computer. Their pictures come through system memory, and
+`TextureReader` starts to copy each one while the next is decoded: therefore the decoder stays one picture behind. Other
+formats do not take this way. For them the processor is fast enough, and reading a picture with two planes takes the
+driver of Intel up to 14 ms, while one with 4:2:2, where everything is in a single plane, takes 3.5.
+
+| A film in 4K with 4:2:2, 10 bits and 215 Mbit/s | Pictures per second | Time of the processor for each |
+|---|---|---|
+| UHD Graphics 750 | 190 | 2 ms |
+| RTX 4070 with the help of the UHD Graphics 750 | 104 | 8 ms |
+| Core i7-11700K | 76 | 144 ms |
+| The same before version 0.12.0 | 62 | 184 ms |
+
+**Players get 4:2:0**, because hardly any renderer takes more. `TextureConverter` leaves that to the video processor of
+the card. The one of NVIDIA takes the mean of four pixels, the one of Intel every second column. Without a card it is the
+job of [`chroma.cpp`](../src/transforms/chroma.cpp) for the common formats, and of FFmpeg for all others. Both keep the
+colours where players expect them if nobody tells them anything else: where the left one of two pixels is.
 
 ### Jumping to another place
 

@@ -1,0 +1,40 @@
+Take as much memory of the graphics card for HEVC as the stream needs, and not as much as the standard allows. In 4K
+with 10 bits, a picture has 25 MB, and hardly any film needs more than six of them at the same time, instead of 16.
+
+This does not work for 4:4:4. GPUs of NVIDIA decode it to surfaces of their own before they fill ours, and mix them up
+if there are not at least twice as many as the stream needs. If it needs more than nine, they always do. That gives
+wrong pictures without any error. Seen with an RTX 4070 and driver 621.47, and streams that x265 has made with different
+numbers of reference pictures.
+
+diff --git a/libavcodec/dxva2.c b/libavcodec/dxva2.c
+--- a/libavcodec/dxva2.c
++++ b/libavcodec/dxva2.c
+@@ -32,6 +32,7 @@
+ #include "avcodec.h"
+ #include "decode.h"
+ #include "dxva2_internal.h"
++#include "hevc/hevcdec.h"
+ 
+ /* define all the GUIDs used directly here,
+  to avoid problems with inconsistent dxva2api.h versions in mingw-w64 and different MSVC version */
+@@ -706,7 +707,19 @@ int ff_dxva2_common_frame_params(AVCodecContext *avctx,
+     num_surfaces = 1;
+ 
+     /* add surfaces based on number of possible refs */
+-    if (avctx->codec_id == AV_CODEC_ID_H264 || avctx->codec_id == AV_CODEC_ID_HEVC)
++    if (avctx->codec_id == AV_CODEC_ID_HEVC) {
++        const HEVCSPS *sps = ((const HEVCContext *)avctx->priv_data)->layers[0].sps;
++        const int pictures = sps->temporal_layer[sps->max_sub_layers - 1].max_dec_pic_buffering;
++
++        if (sps->chroma_format_idc != 3) {
++            num_surfaces += pictures;
++        } else if (pictures <= 9) {
++            num_surfaces += 16;
++        } else {
++            av_log(avctx, AV_LOG_ERROR, "This picture needs too many others for a GPU\n");
++            return AVERROR(ENOSYS);
++        }
++    } else if (avctx->codec_id == AV_CODEC_ID_H264)
+         num_surfaces += 16;
+     else if (avctx->codec_id == AV_CODEC_ID_VP9 || avctx->codec_id == AV_CODEC_ID_AV1)
+         num_surfaces += 8;

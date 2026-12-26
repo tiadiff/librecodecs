@@ -74,6 +74,10 @@ durata e titolo: li legge Windows, che non accetta nessun altro.
 *Lingue e sottotitoli* è sotto il filmato. Quelli del televideo hanno il nome della lingua e la pagina, per esempio
 *Italiano (777)*; *CC* indica quelli per non udenti.
 
+**I filmati HEVC delle videocamere**, con colori 4:2:2, li decodifica la scheda grafica. Se quella che mostra il filmato
+non ne è capace, come succede spesso con NVIDIA e AMD, i filmati in 4K li decodifica quella integrata nei processori
+Intel. `lcctl status` elenca ciò che ogni scheda sa fare.
+
 **Le foto HEIC e AVIF** vengono aperte dalle *Estensioni per immagini HEIF* di Microsoft, se sono installate, con i
 decoder di LibreCodecs al posto di quelli a pagamento dello Store. Quelle estensioni ignorano la trasparenza: se ti
 serve, disinstallale da *Impostazioni > App* e le immagini le aprirà LibreCodecs da solo.

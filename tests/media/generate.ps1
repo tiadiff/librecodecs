@@ -45,6 +45,20 @@ $video = [ordered]@{
     'hevc-main10-hdr.mp4'   = @('-c:v', 'libx265', '-preset', 'medium', '-pix_fmt', 'yuv420p10le', '-tag:v', 'hvc1', '-x265-params',
         'log-level=error:keyint=15:pools=1:frame-threads=1:colorprim=bt2020:transfer=smpte2084:colormatrix=bt2020nc:master-display=G(13250,34500)B(7500,3000)R(34000,16000)WP(15635,16450)L(10000000,50):max-cll=1000,400')
     'hevc-422-10.mp4'       = $x265 + @('-pix_fmt', 'yuv422p10le', '-tag:v', 'hvc1')
+    # The other pictures of the range extensions that graphics cards know.
+    'hevc-420-12.mp4'       = $x265 + @('-pix_fmt', 'yuv420p12le', '-tag:v', 'hvc1', '-frames:v', '8')
+    'hevc-422.mp4'          = $x265 + @('-pix_fmt', 'yuv422p', '-tag:v', 'hvc1', '-frames:v', '8')
+    'hevc-422-12.mp4'       = $x265 + @('-pix_fmt', 'yuv422p12le', '-tag:v', 'hvc1', '-frames:v', '8')
+    'hevc-444.mp4'          = $x265 + @('-pix_fmt', 'yuv444p', '-tag:v', 'hvc1', '-frames:v', '8')
+    'hevc-444-10.mp4'       = $x265 + @('-pix_fmt', 'yuv444p10le', '-tag:v', 'hvc1', '-frames:v', '8')
+    'hevc-444-12.mp4'       = $x265 + @('-pix_fmt', 'yuv444p12le', '-tag:v', 'hvc1', '-frames:v', '8')
+    # With nine pictures in use at the same time, and with eleven, which graphics cards of NVIDIA do not manage.
+    'hevc-444-many.mp4'     = @('-c:v', 'libx265', '-preset', 'medium', '-pix_fmt', 'yuv444p', '-tag:v', 'hvc1', '-frames:v', '20', '-x265-params',
+        'log-level=error:keyint=50:bframes=0:ref=8:pools=1:frame-threads=1')
+    'hevc-444-too-many.mp4' = @('-c:v', 'libx265', '-preset', 'medium', '-pix_fmt', 'yuv444p', '-tag:v', 'hvc1', '-frames:v', '20', '-x265-params',
+        'log-level=error:keyint=50:bframes=0:ref=10:pools=1:frame-threads=1')
+    # Larger than Full HD, so that another graphics card helps if that of the player cannot decode it.
+    'hevc-422-10-large.mp4' = @('-vf', 'scale=2560:1440:flags=neighbor') + $x265 + @('-pix_fmt', 'yuv422p10le', '-tag:v', 'hvc1', '-frames:v', '12')
     # Without colour, and with a matrix that hardly anybody uses.
     'hevc-grey.mp4'         = @('-c:v', 'libx265', '-preset', 'medium', '-pix_fmt', 'gray10le', '-tag:v', 'hvc1', '-frames:v', '10', '-x265-params',
         'log-level=error:keyint=15:bframes=3:pools=1:frame-threads=1:range=limited')

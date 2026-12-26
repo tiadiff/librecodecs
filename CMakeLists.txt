@@ -108,6 +108,8 @@ add_library(lc_core STATIC
     src/codecs/codec_table.h
     src/codecs/color.cpp
     src/codecs/color.h
+    src/codecs/decoded_texture.cpp
+    src/codecs/decoded_texture.h
     src/codecs/dolby_vision.cpp
     src/codecs/dolby_vision.h
     src/codecs/packet_reader.cpp
@@ -206,6 +208,8 @@ add_library(lc_core STATIC
     src/subtitles/teletext_converter.h
     src/transforms/audio_transform.cpp
     src/transforms/audio_transform.h
+    src/transforms/chroma.cpp
+    src/transforms/chroma.h
     src/transforms/decoder_transform.cpp
     src/transforms/decoder_transform.h
     src/transforms/dolby_vision_converter.cpp
@@ -216,6 +220,8 @@ add_library(lc_core STATIC
     src/transforms/dolby_vision_shader.h
     src/transforms/frame_writer.cpp
     src/transforms/frame_writer.h
+    src/transforms/texture_converter.cpp
+    src/transforms/texture_converter.h
     src/transforms/video_transform.cpp
     src/transforms/video_transform.h
 )

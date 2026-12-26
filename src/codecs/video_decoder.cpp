@@ -10,8 +10,8 @@ namespace lc
 namespace
 {
 
-// Surfaces beyond those the codec needs for prediction: frames waiting in our queue.
-constexpr int kExtraSurfaces = 4;
+// Surfaces beyond those the codec needs for prediction: frames waiting in our queue. FFmpeg adds three itself.
+constexpr int kExtraSurfaces = 1;
 
 // How many packets are kept to repeat them on the CPU. The GPU either works from the first key frame
 // on or not at all, so this only has to bridge the distance to that frame.
@@ -19,6 +19,16 @@ constexpr size_t kMaxReplayPackets = 300;
 
 // Errors in a row after which GPU decoding is given up.
 constexpr int kMaxGpuErrors = 30;
+
+// What FFmpeg says when the driver does not take a picture, for example because it has too much data. The picture comes
+// out all the same, with whatever was in its memory.
+constexpr int kDriverError = AVERROR(EPERM);
+
+// The same for a film that uses more pictures at the same time than it has announced.
+constexpr int kNoSurface = AVERROR(ENOMEM);
+
+// Up to this size, the CPU is fast enough for everything, and another graphics card does not have to wake up.
+constexpr int64_t kLargePicture = 1920 * 1088;
 
 bool SupportsGpu(const AVCodec& codec) noexcept
 {
@@ -79,6 +89,24 @@ BufferPtr CreateDeviceContext(ID3D11Device* device)
     return reference;
 }
 
+// Large films with colours in 4:2:2, as cameras record them, are too much for many CPUs. The graphics cards in the
+// processors of Intel decode them, while most others cannot. Nothing else is worth the way from one card to the other.
+bool DeservesAnotherCard(const AVCodecContext& context) noexcept
+{
+    const AVPixFmtDescriptor* layout = av_pix_fmt_desc_get(context.sw_pix_fmt);
+    const int64_t pixels = int64_t{context.coded_width} * context.coded_height;
+    return layout && layout->log2_chroma_w == 1 && layout->log2_chroma_h == 0 && pixels > kLargePicture;
+}
+
+LUID CardOf(ID3D11Device* device)
+{
+    wil::com_ptr<IDXGIAdapter> adapter;
+    DXGI_ADAPTER_DESC description{};
+    THROW_IF_FAILED(wil::com_query<IDXGIDevice>(device)->GetAdapter(&adapter));
+    THROW_IF_FAILED(adapter->GetDesc(&description));
+    return description.AdapterLuid;
+}
+
 } // namespace
 
 VideoDecoder::VideoDecoder(StreamFormat format) : m_format(std::move(format)), m_reader(m_format)
@@ -99,6 +127,8 @@ void VideoDecoder::SetDevice(ID3D11Device* device)
     Close();
     m_deviceContext.reset();
     m_device = device;
+    m_nextCard = 0;
+    m_onOtherCard = false;
     m_gpuFailed = false;
     if (device)
     {
@@ -141,8 +171,10 @@ void VideoDecoder::Open()
 {
     const AVCodec* gpuCodec = FindDecoder(m_format.codec->avCodecId, true);
     m_gpu = m_deviceContext && !m_gpuFailed && gpuCodec && SupportsGpu(*gpuCodec);
+    m_gpuOffered = false;
     m_gpuRejected = false;
     m_gpuConfirmed = false;
+    m_driverRefused = false;
     m_consecutiveErrors = 0;
 
     const AVCodec* codec = m_gpu ? gpuCodec : FindDecoder(m_format.codec->avCodecId, false);
@@ -186,15 +218,17 @@ void VideoDecoder::Open()
 AVPixelFormat VideoDecoder::ChooseFormat(AVCodecContext* context, const AVPixelFormat* formats)
 {
     // Only installed for GPU decoding. FFmpeg asks again without D3D11 when the driver refuses the
-    // stream; in that case the decoder is replaced by one that is set up for the CPU.
+    // stream; in that case the decoder is replaced by one that is set up for something else.
+    auto* self = static_cast<VideoDecoder*>(context->opaque);
     for (const AVPixelFormat* format = formats; *format != AV_PIX_FMT_NONE; ++format)
     {
         if (*format == AV_PIX_FMT_D3D11)
         {
+            self->m_gpuOffered = true;
             return AV_PIX_FMT_D3D11;
         }
     }
-    static_cast<VideoDecoder*>(context->opaque)->m_gpuRejected = true;
+    self->m_gpuRejected = true;
     return AV_PIX_FMT_NONE;
 }
 
@@ -323,37 +357,88 @@ void VideoDecoder::Submit(const AVPacket* packet)
         }
         result = avcodec_send_packet(m_context.get(), packet);
     }
-    if (result == AVERROR(ENOMEM))
-    {
-        ThrowIfAvFailed(result);
-    }
     if (result < 0)
     {
-        ++m_consecutiveErrors;
+        NoteError(result);
     }
-    while (Receive())
+    while (!m_driverRefused && Receive())
     {
     }
 
-    if (m_gpu && (m_gpuRejected || m_consecutiveErrors >= kMaxGpuErrors))
+    if (m_gpu && (m_gpuRejected || m_driverRefused || m_consecutiveErrors >= kMaxGpuErrors))
     {
-        ContinueOnCpu();
+        if (m_gpuConfirmed)
+        {
+            m_replay.push_back(ClonePacket(*packet)); // the ones before are gone, but it is often a key frame
+        }
+        ContinueElsewhere();
     }
 }
 
-void VideoDecoder::ContinueOnCpu()
+void VideoDecoder::NoteError(int error)
 {
-    Log(LogLevel::Info, "the GPU cannot decode this %s stream, continuing on the CPU", m_format.codec->id);
+    ++m_consecutiveErrors;
+    if (m_gpu && (error == kDriverError || error == kNoSurface))
+    {
+        m_driverRefused = true;
+    }
+    else if (error == AVERROR(ENOMEM))
+    {
+        ThrowIfAvFailed(error);
+    }
+}
+
+// The device cannot decode the stream. Goes on with another graphics card or with the CPU.
+void VideoDecoder::ContinueElsewhere()
+{
     std::deque<PacketPtr> replay = std::move(m_replay);
     std::deque<FramePtr> frames = std::move(m_frames);
+    const bool deservesAnotherCard = m_gpuOffered && !m_options.keyFramesOnly && DeservesAnotherCard(*m_context);
     Close();
     m_frames = std::move(frames);
-    m_gpuFailed = true;
+    if (!deservesAnotherCard || !TakeAnotherCard())
+    {
+        Log(LogLevel::Info, "no GPU can decode this %s stream, continuing on the CPU", m_format.codec->id);
+        m_gpuFailed = true;
+    }
     Open();
     for (const PacketPtr& packet : replay)
     {
         Submit(packet.get());
     }
+}
+
+// Prepares the next graphics card of the computer. Returns false if there is none that has not been tried.
+bool VideoDecoder::TakeAnotherCard()
+{
+    try
+    {
+        const LUID own = CardOf(m_device.get());
+        wil::com_ptr<IDXGIFactory1> factory;
+        THROW_IF_FAILED(CreateDXGIFactory1(IID_PPV_ARGS(&factory)));
+        wil::com_ptr<IDXGIAdapter1> adapter;
+        while (factory->EnumAdapters1(m_nextCard, adapter.put()) == S_OK)
+        {
+            ++m_nextCard;
+            DXGI_ADAPTER_DESC1 description{};
+            THROW_IF_FAILED(adapter->GetDesc1(&description));
+            const bool isOwn = memcmp(&description.AdapterLuid, &own, sizeof(own)) == 0;
+            wil::com_ptr<ID3D11Device> device;
+            if (isOwn || (description.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) != 0 ||
+                FAILED(D3D11CreateDevice(adapter.get(), D3D_DRIVER_TYPE_UNKNOWN, nullptr,
+                                         D3D11_CREATE_DEVICE_VIDEO_SUPPORT, nullptr, 0, D3D11_SDK_VERSION, device.put(),
+                                         nullptr, nullptr)))
+            {
+                continue;
+            }
+            m_deviceContext = CreateDeviceContext(device.get());
+            m_onOtherCard = true;
+            Log(LogLevel::Info, "trying to decode this %s stream on %ls", m_format.codec->id, description.Description);
+            return true;
+        }
+    }
+    CATCH_LOG();
+    return false;
 }
 
 // Reduces a picture to what is meant to be seen. FrameWriter finds the beginning of one on the GPU itself.
@@ -388,6 +473,18 @@ void VideoDecoder::Crop(AVFrame& frame) const
     ThrowIfAvFailed(av_frame_apply_cropping(&frame, AV_FRAME_CROP_UNALIGNED));
 }
 
+// Sends a picture of another graphics card on its way to system memory.
+bool VideoDecoder::BringOver(FramePtr& frame) noexcept
+{
+    try
+    {
+        frame = m_textures.Begin(*frame);
+        return true;
+    }
+    CATCH_LOG();
+    return false;
+}
+
 // Moves one frame from the decoder to the queue. Returns false when there is none.
 bool VideoDecoder::Receive()
 {
@@ -398,14 +495,19 @@ bool VideoDecoder::Receive()
         const int result = avcodec_receive_frame(m_context.get(), frame.get());
         if (result == 0)
         {
+            frame->best_effort_timestamp = m_times.TimeOf(*frame, m_context->has_b_frames);
+            Crop(*frame);
+            if (m_gpu && m_onOtherCard && !BringOver(frame))
+            {
+                NoteError(kDriverError);
+                return false;
+            }
             m_consecutiveErrors = 0;
             if (m_gpu && !m_gpuConfirmed)
             {
                 m_gpuConfirmed = true;
                 m_replay.clear();
             }
-            frame->best_effort_timestamp = m_times.TimeOf(*frame, m_context->has_b_frames);
-            Crop(*frame);
             m_frames.push_back(std::move(frame));
             return true;
         }
@@ -413,12 +515,8 @@ bool VideoDecoder::Receive()
         {
             return false;
         }
-        if (result == AVERROR(ENOMEM))
-        {
-            ThrowIfAvFailed(result);
-        }
-        ++m_consecutiveErrors;
-        if (m_gpuRejected)
+        NoteError(result);
+        if (m_gpuRejected || m_driverRefused)
         {
             return false;
         }
@@ -433,7 +531,21 @@ const AVFrame* VideoDecoder::Front()
         // Everything is out. The decoder accepts input again after a flush.
         Flush();
     }
-    return m_frames.empty() ? nullptr : m_frames.front().get();
+    if (m_frames.empty())
+    {
+        return nullptr;
+    }
+    AVFrame& frame = *m_frames.front();
+    if (TextureReader::IsOnItsWay(frame))
+    {
+        // It may take its time while the next picture is decoded, if there is one.
+        if (m_frames.size() == 1 && !m_draining && !m_options.lowLatency)
+        {
+            return nullptr;
+        }
+        TextureReader::Finish(frame);
+    }
+    return &frame;
 }
 
 void VideoDecoder::Pop()

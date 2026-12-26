@@ -22,7 +22,8 @@ the media player of Windows 11, Photos, Explorer, Firefox and other programs tha
 | **Files** | What Windows opens itself, like `.mp4`, `.mkv`, `.mpg` and `.m2ts`, and also `.flv` `.f4v` `.ogv` `.mxf` `.rm` `.rmvb` `.evo` `.trp` `.m2v` `.hevc` `.ivf` `.ogg` `.opus` `.ape` `.wv` `.dts` `.thd` … |
 
 - **Fast.** HEVC, AV1, VP9, MPEG-2, VC-1 and H.264 are decoded by the graphics card if it can, by the processor
-  otherwise.
+  otherwise. HEVC can have 4:2:2 like the films of cameras, 4:4:4 or 12 bits. If the card of the player does not know the
+  4:2:2 of a large film, as is common with NVIDIA and AMD, the one inside an Intel processor does the work.
 - **Considerate.** What Windows does well stays with Windows. LibreCodecs adds what is missing, and only takes a file
   over if Windows would fail with it or not see its subtitles. Where a format depends on an extension from the Store,
   LibreCodecs steps in when that is gone. Removing LibreCodecs leaves nothing behind.

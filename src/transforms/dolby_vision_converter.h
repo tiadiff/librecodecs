@@ -2,6 +2,7 @@
 
 // Turns the pictures of Dolby Vision profile 5 into HDR10, wherever they are: on the GPU or in system memory.
 
+#include "codecs/decoded_texture.h"
 #include "codecs/dolby_vision.h"
 
 namespace lc
@@ -35,6 +36,7 @@ private:
     std::optional<DolbyVision> m_instructions;
     wil::com_ptr<ID3D11Device> m_device;
     std::unique_ptr<DolbyVisionShader> m_shader;
+    TextureReader m_reader;
     FramePtr m_result;
     std::vector<float> m_buffer;
 };

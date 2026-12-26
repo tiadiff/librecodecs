@@ -51,6 +51,8 @@ const VideoCase kVideoCases[] = {
     {"h264.avi", MFVideoFormat_NV12, true, true},
     {"h264.mpg", MFVideoFormat_NV12, true, true},
     {"hevc-422-10.mp4", MFVideoFormat_Y210, false, true},
+    {"hevc-422-10-large.mp4", MFVideoFormat_Y210, false, true},
+    {"hevc-422.mp4", MFVideoFormat_YUY2, false, true},
     {"prores-422hq.mov", MFVideoFormat_Y210, false, false},
     {"prores-interlaced.mov", MFVideoFormat_Y210, false, false},
     {"dnxhr-hq.mxf", MFVideoFormat_YUY2, true, false},
@@ -136,28 +138,35 @@ TEST_P(VideoFile, MatchesIndependentDecoder)
 
 TEST_P(VideoFile, GpuMatchesCpu)
 {
-    const auto manager = CreateDeviceManager();
-    if (!manager)
-    {
-        GTEST_SKIP() << "no GPU with video support";
-    }
     const VideoCase& test = GetParam();
-    if (!SupportsTextures(manager.get(), test.subtype))
-    {
-        GTEST_SKIP() << "the GPU does not know the format";
-    }
     const auto path = MediaPath(test.file);
-    const Video cpu = DecodeVideo(OpenReader(path, {.ourSource = test.ourSource}).get(), test.subtype);
-    const Video gpu = DecodeVideo(OpenReader(path, {.ourSource = test.ourSource, .deviceManager = manager.get()}).get(),
-                                  test.subtype);
-
-    ASSERT_EQ(gpu.pictures.size(), cpu.pictures.size());
-    for (size_t i = 0; i < cpu.pictures.size(); ++i)
+    Video cpu;
+    for (const auto& card : GraphicsCards())
     {
-        ASSERT_TRUE(gpu.pictures[i].fromGpu) << "picture " << i << " is not a texture";
-        ASSERT_EQ(gpu.pictures[i].time, cpu.pictures[i].time);
-        const double psnr = Psnr(gpu.pictures[i].data, cpu.pictures[i].data);
-        ASSERT_GE(psnr, test.isExact ? 100.0 : 40.0) << "picture " << i << " is different";
+        const auto manager = CreateDeviceManager(card.get());
+        if (!SupportsTextures(manager.get(), test.subtype))
+        {
+            continue;
+        }
+        if (cpu.pictures.empty())
+        {
+            cpu = DecodeVideo(OpenReader(path, {.ourSource = test.ourSource}).get(), test.subtype);
+        }
+        const ReaderOptions options{.ourSource = test.ourSource, .deviceManager = manager.get()};
+        const Video gpu = DecodeVideo(OpenReader(path, options).get(), test.subtype);
+
+        ASSERT_EQ(gpu.pictures.size(), cpu.pictures.size());
+        for (size_t i = 0; i < cpu.pictures.size(); ++i)
+        {
+            ASSERT_TRUE(gpu.pictures[i].fromGpu) << "picture " << i << " is not a texture";
+            ASSERT_EQ(gpu.pictures[i].time, cpu.pictures[i].time);
+            const double psnr = Psnr(gpu.pictures[i].data, cpu.pictures[i].data);
+            ASSERT_GE(psnr, test.isExact ? 100.0 : 40.0) << "picture " << i << " is different";
+        }
+    }
+    if (cpu.pictures.empty())
+    {
+        GTEST_SKIP() << "no graphics card knows the format";
     }
 }
 

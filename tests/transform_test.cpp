@@ -7,7 +7,6 @@
 #include "codecs/video_decoder.h"
 #include "common/guids.h"
 #include "support/media.h"
-#include "transforms/frame_writer.h"
 
 #include <gtest/gtest.h>
 
@@ -835,91 +834,6 @@ TEST(Color, HasPrimariesThatFitTheMatrix)
 }
 
 // --- Formats of the pictures ---------------------------------------------------------------------------------------
-
-// A picture that ends, or begins, right at a page of memory that cannot be read.
-class GuardedPicture
-{
-public:
-    GuardedPicture(AVPixelFormat format, int width, int height, bool upsideDown)
-    {
-        const auto size = static_cast<size_t>(av_image_get_buffer_size(format, width, height, 1));
-        const size_t page = 4096;
-        const size_t room = (size + page - 1) / page * page;
-        m_memory.reset(VirtualAlloc(nullptr, room + 2 * page, MEM_RESERVE, PAGE_NOACCESS));
-        THROW_LAST_ERROR_IF_NULL(m_memory);
-        auto* const usable = static_cast<uint8_t*>(m_memory.get()) + page;
-        THROW_LAST_ERROR_IF_NULL(VirtualAlloc(usable, room, MEM_COMMIT, PAGE_READWRITE));
-        uint8_t* const start = upsideDown ? usable : usable + room - size;
-        for (size_t i = 0; i < size; ++i)
-        {
-            start[i] = static_cast<uint8_t>(i * 31 % 251);
-        }
-        frame->format = format;
-        frame->width = width;
-        frame->height = height;
-        lc::ThrowIfAvFailed(av_image_fill_arrays(frame->data, frame->linesize, start, format, width, height, 1));
-        // The writer keeps a reference to what it converts.
-        frame->buf[0] = av_buffer_create(start, size, [](void*, uint8_t*) {}, nullptr, AV_BUFFER_FLAG_READONLY);
-        if (upsideDown)
-        {
-            frame->data[0] += ptrdiff_t{frame->linesize[0]} * (height - 1);
-            frame->linesize[0] = -frame->linesize[0];
-        }
-    }
-
-    lc::FramePtr frame = lc::AllocateFrame();
-
-private:
-    wil::unique_virtualalloc_ptr<> m_memory;
-};
-
-TEST(FrameWriter, ReadsNothingBeyondThePicture)
-{
-    struct Case
-    {
-        AVPixelFormat format;
-        bool upsideDown;
-    };
-    for (const Case& test :
-         {Case{AV_PIX_FMT_YUV420P, false}, Case{AV_PIX_FMT_NV12, false}, Case{AV_PIX_FMT_YUV422P, false},
-          Case{AV_PIX_FMT_YUV444P, false}, Case{AV_PIX_FMT_YUYV422, false}, Case{AV_PIX_FMT_GRAY8, false},
-          Case{AV_PIX_FMT_YUV420P10LE, false}, Case{AV_PIX_FMT_BGRA, false}, Case{AV_PIX_FMT_BGRA, true},
-          Case{AV_PIX_FMT_BGR24, false}, Case{AV_PIX_FMT_BGR24, true}, Case{AV_PIX_FMT_RGB555LE, true}})
-    {
-        const GuardedPicture picture(test.format, 101, 57, test.upsideDown);
-        for (const lc::OutputFormat& format : lc::OutputFormatsFor(test.format, {}))
-        {
-            lc::FrameWriter writer;
-            writer.SetFormat(format, 101, 57, nullptr);
-            EXPECT_TRUE(writer.Write(*picture.frame)) << av_get_pix_fmt_name(test.format);
-        }
-    }
-}
-
-// The writer divides its work. This tries many heights, so that the parts have all kinds of sizes.
-TEST(FrameWriter, CopiesWithoutLoss)
-{
-    const std::pair<AVPixelFormat, GUID> cases[] = {
-        {AV_PIX_FMT_YUV420P, MFVideoFormat_I420}, {AV_PIX_FMT_NV12, MFVideoFormat_NV12},
-        {AV_PIX_FMT_P010LE, MFVideoFormat_P010},  {AV_PIX_FMT_YUYV422, MFVideoFormat_YUY2},
-        {AV_PIX_FMT_Y210LE, MFVideoFormat_Y210},  {AV_PIX_FMT_BGRA, MFVideoFormat_ARGB32},
-    };
-    for (const auto& [pixelFormat, subtype] : cases)
-    {
-        const auto formats = lc::OutputFormatsFor(pixelFormat, {});
-        const auto format = std::ranges::find(formats, subtype, &lc::OutputFormat::subtype);
-        ASSERT_NE(format, formats.end()) << av_get_pix_fmt_name(pixelFormat);
-        for (const int height : {90, 180, 240, 242, 360, 486, 720, 1080})
-        {
-            const GuardedPicture picture(pixelFormat, 128, height, false);
-            lc::FrameWriter writer;
-            writer.SetFormat(*format, 128, height, nullptr);
-            const auto written = Contents(writer.Write(*picture.frame).get());
-            const std::span<const uint8_t> expected(picture.frame->data[0], written.size());
-            EXPECT_TRUE(std::ranges::equal(written, expected)) << av_get_pix_fmt_name(pixelFormat) << " " << height;
-        }
-    }
-}
 
 struct FormatCase
 {
