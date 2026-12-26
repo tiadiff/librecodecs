@@ -14,6 +14,8 @@ vcpkg_from_github(
         exr.patch
         # Our own: no reading behind the end of Dolby Vision metadata.
         av1-metadata.patch
+        # Our own: the last columns of P010 pictures.
+        swscale-last-columns.patch
 )
 
 if(SOURCE_PATH MATCHES " ")

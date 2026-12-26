@@ -1,0 +1,33 @@
+Convert the last columns of pictures like all others when their width is not a multiple of 8. In formats that keep their
+bits at the top of each word, like P010, those had wrong numbers.
+
+diff --git a/libswscale/swscale_unscaled.c b/libswscale/swscale_unscaled.c
+--- a/libswscale/swscale_unscaled.c
++++ b/libswscale/swscale_unscaled.c
+@@ -2182,7 +2182,7 @@ static int packedCopyWrapper(SwsInternal *c, const uint8_t *const src[],
+                 tmp = ((bswap(src[j+7]) >> src_shift) + bias)>>shift; dst[j+7] = dbswap((tmp - (tmp>>dst_depth)) << dst_shift);\
+             }\
+             for (; j < length; j++) {\
+-                tmp = (bswap(src[j]) + bias)>>shift; dst[j] = dbswap(tmp - (tmp>>dst_depth) << dst_shift);\
++                tmp = ((bswap(src[j]) >> src_shift) + bias)>>shift; dst[j] = dbswap((tmp - (tmp>>dst_depth)) << dst_shift);\
+             }\
+             dst += dstStride;\
+             src += srcStride;\
+@@ -2201,7 +2201,7 @@ static int packedCopyWrapper(SwsInternal *c, const uint8_t *const src[],
+                 tmp = ((bswap(src[j+7]) >> src_shift) + dither[7])>>shift; dst[j+7] = dbswap((tmp - (tmp>>dst_depth)) << dst_shift);\
+             }\
+             for (; j < length; j++) {\
+-                tmp = (bswap(src[j]) + dither[j&7])>>shift; dst[j] = dbswap(tmp - (tmp>>dst_depth) << dst_shift);\
++                tmp = ((bswap(src[j]) >> src_shift) + dither[j&7])>>shift; dst[j] = dbswap((tmp - (tmp>>dst_depth)) << dst_shift);\
+             }\
+             dst += dstStride;\
+             src += srcStride;\
+@@ -2220,7 +2220,7 @@ static int packedCopyWrapper(SwsInternal *c, const uint8_t *const src[],
+                 tmp = bswap(src[j+7]) >> src_shift; dst[j+7] = dbswap(((tmp - (tmp>>dst_depth) + dither[7])>>shift) << dst_shift);\
+             }\
+             for (; j < length; j++) {\
+-                tmp = bswap(src[j]); dst[j] = dbswap((tmp - (tmp>>dst_depth) + dither[j&7])>>shift);\
++                tmp = bswap(src[j]) >> src_shift; dst[j] = dbswap(((tmp - (tmp>>dst_depth) + dither[j&7])>>shift) << dst_shift);\
+             }\
+             dst += dstStride;\
+             src += srcStride;\
