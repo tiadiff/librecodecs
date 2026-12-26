@@ -71,6 +71,13 @@ Store apps such as the media player of Windows 11, and files that Windows opens 
 
 ### Good to know
 
+**A double click** opens the files that only LibreCodecs knows in the media player of Windows 11, if no other program is
+responsible for them. Where there are several, Windows asks. *Open with > Choose another app* changes that later.
+
+**Explorer** shows how long these files take, how large their pictures are, and the title, the artist, the album and the
+cover of music. It also finds them when you search for *kind:music* or *kind:video*. For `.mkv` and `.webm` files it only
+shows the length and the title: Windows does that itself, and accepts nobody else.
+
 **Subtitles** are off until somebody chooses them. The media player of Windows 11 has a button for languages and
 subtitles below the film. Those of teletext are called by their language and their page, like *Italian (777)*, and *CC*
 stands for those that are made for the deaf.
@@ -148,7 +155,7 @@ flowchart LR
         S[Media source]
         T[Decoder transforms]
         I[Image decoder]
-        N[Thumbnail provider]
+        N[Thumbnails and properties]
     end
     A -- Media Foundation --> S & T
     B -- Windows Imaging Component --> I

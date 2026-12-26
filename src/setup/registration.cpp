@@ -48,8 +48,18 @@ constexpr wchar_t kKindsKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\
 constexpr wchar_t kAssociations[] = L"SystemFileAssociations";
 constexpr const wchar_t* kPropertyLists[] = {L"FullDetails", L"PreviewDetails", L"InfoTip", L"ExtendedTileInfo"};
 
-// The programs that offer to open a file type.
+// The programs that offer to open a file type. Windows does not look at the text beside them, so we mark ours with it.
 constexpr wchar_t kProgramsKey[] = L"OpenWithProgids";
+constexpr wchar_t kOurMark[] = L"LibreCodecs";
+
+// What the current user has chosen instead.
+constexpr wchar_t kChoicesKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts";
+
+// The media player of Windows 11, and the one for films that Windows 10 has.
+constexpr const wchar_t* kPlayers[] = {L"Microsoft.ZuneMusic_", L"Microsoft.ZuneVideo_"};
+
+// An editor that comes with Windows, and offers to open some of these films. Most people want to watch them.
+constexpr wchar_t kEditor[] = L"Clipchamp.Clipchamp_";
 
 // The kind of file that is opened with the photo viewer every Windows has.
 constexpr wchar_t kPictureClass[] = L"LibreCodecs.Picture";
@@ -196,19 +206,25 @@ std::vector<View> ViewsOf(Scope scope)
     return {View(scope, KEY_WOW64_64KEY), View(scope, KEY_WOW64_32KEY)};
 }
 
-// The names and texts of all values of a key.
-std::vector<std::pair<std::wstring, std::wstring>> ValuesOf(const View& view, const std::wstring& path)
+// The names and texts of all values of a key. Those that are no texts are empty.
+using Values = std::vector<std::pair<std::wstring, std::wstring>>;
+Values ValuesOf(HKEY key)
 {
-    std::vector<std::pair<std::wstring, std::wstring>> values;
-    if (const wil::unique_hkey key = view.Open(path))
+    Values values;
+    if (key)
     {
-        for (const auto& value : wil::make_range(wil::reg::value_iterator(key.get()), wil::reg::value_iterator()))
+        for (const auto& value : wil::make_range(wil::reg::value_iterator(key), wil::reg::value_iterator()))
         {
-            values.emplace_back(value.name,
-                                wil::reg::try_get_value_string(key.get(), value.name.c_str()).value_or(L""));
+            const bool isText = value.type == REG_SZ;
+            values.emplace_back(value.name, isText ? wil::reg::get_value_string(key, value.name.c_str()) : L"");
         }
     }
     return values;
+}
+
+Values ValuesOf(const View& view, const std::wstring& path)
+{
+    return ValuesOf(view.Open(path).get());
 }
 
 void RegisterClass(const View& view, const ComponentClass& component, const std::filesystem::path& library)
@@ -462,25 +478,28 @@ bool HasOtherThumbnails(const wchar_t* extension)
     });
 }
 
+// The app from the Store that opens a kind of file, if it is one.
+std::wstring AppOf(const std::wstring& type)
+{
+    return TextOfClass(Join({type, L"Application"}), L"AppUserModelID");
+}
+
 // Whether a program opens files of a type, or has offered to.
 bool HasProgram(const wchar_t* extension)
 {
-    const auto isUsable = [](const std::wstring& type) { return !type.empty() && OpenClass(Join({type, L"shell"})); };
-    if (isUsable(TextOfClass(extension)))
-    {
-        return true;
-    }
-    if (const wil::unique_hkey others = OpenClass(Join({extension, kProgramsKey})))
-    {
-        for (const auto& value : wil::make_range(wil::reg::value_iterator(others.get()), wil::reg::value_iterator()))
-        {
-            if (isUsable(value.name))
-            {
-                return true;
-            }
-        }
-    }
-    return false;
+    const auto isUsable = [](const std::wstring& type) {
+        return !type.empty() && OpenClass(Join({type, L"shell"})) && !AppOf(type).starts_with(kEditor);
+    };
+    const Values offers = ValuesOf(OpenClass(Join({extension, kProgramsKey})).get());
+    return isUsable(TextOfClass(extension)) || std::ranges::any_of(offers, [&](const auto& offer) {
+               return offer.second != kOurMark && isUsable(offer.first);
+           });
+}
+
+// Most .mpp files are plans of Microsoft Project, not music.
+bool IsDocument(const Container& container)
+{
+    return IsSame(container.extension, L".mpp");
 }
 
 // Lets Explorer treat a file type Windows does not know as "video", "audio" or "image".
@@ -644,10 +663,8 @@ void RegisterProperties(const View& view)
     }
     for (const Container& container : Containers())
     {
-        // Most .mpp files are plans of Microsoft Project, and Windows reads the properties of those as long as nobody
-        // else says that he can.
-        const bool isDocument = IsSame(container.extension, L".mpp");
-        if (!isDocument && takeIfFree(MediaProperties(), container.extension))
+        // Windows reads the properties of documents as long as nobody else says that he can.
+        if (!IsDocument(container) && takeIfFree(MediaProperties(), container.extension))
         {
             RegisterPropertyLists(view, container);
         }
@@ -752,6 +769,58 @@ void PreferSources(const View& view, const View& windows)
         view.SetText(path, handler.c_str(), kRescueHandler.name);
         AllowSandboxedProcesses(view.Open(path, KEY_READ | WRITE_DAC).get()); // unlike the lists, this is private
         Prefer(list.get(), name, handler);
+    }
+}
+
+// The kind of file that the media player of Windows opens. Its name is different for every app, and only the current
+// user has it.
+std::wstring FindPlayer(const wchar_t* knownExtension)
+{
+    const Values offers = ValuesOf(OpenClass(Join({knownExtension, kProgramsKey})).get());
+    for (const wchar_t* player : kPlayers)
+    {
+        const auto found =
+            std::ranges::find_if(offers, [&](const auto& offer) { return AppOf(offer.first).starts_with(player); });
+        if (found != offers.end())
+        {
+            return found->first;
+        }
+    }
+    return {};
+}
+
+// No program is responsible for most of the files that only we can open. The media player plays them now, but does not
+// say so, because it only knows the formats of Windows. Somebody who has made a choice keeps it.
+void OfferPlayer(const View& view)
+{
+    const std::wstring films = FindPlayer(L".mkv");
+    const std::wstring music = FindPlayer(L".flac");
+    for (const Container& container : Containers())
+    {
+        const std::wstring& player = container.isVideo ? films : music;
+        const bool hasChoice = view.Open(Join({kChoicesKey, container.extension, L"UserChoice"})) != nullptr;
+        if (!player.empty() && !hasChoice && !IsDocument(container) && !HasProgram(container.extension))
+        {
+            view.SetText(Join({kClassesKey, container.extension, kProgramsKey}), player.c_str(), kOurMark);
+        }
+    }
+}
+
+void WithdrawPlayer(const View& view)
+{
+    for (const Container& container : Containers())
+    {
+        const std::wstring type = Join({kClassesKey, container.extension});
+        const std::wstring programs = Join({type, kProgramsKey});
+        for (const auto& [program, mark] : ValuesOf(view, programs))
+        {
+            if (mark == kOurMark)
+            {
+                RegDeleteValueW(view.Open(programs, KEY_READ | KEY_WRITE).get(), program.c_str());
+            }
+        }
+        view.DeleteIfEmpty(programs);
+        view.DeleteIfEmpty(type);
     }
 }
 
@@ -901,8 +970,10 @@ void Approve(Scope scope, const std::vector<Subtype>& subtypes)
         if (scope == Scope::AllUsers)
         {
             PreferSources(view, windows);
+            OfferPlayer(view);
         }
     }
+    SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
 }
 
 void WithdrawApproval()
@@ -929,6 +1000,7 @@ void WithdrawApproval()
         }
         view.DeleteIfEmpty(kSourcesKey);
         DeleteTransformsIfEmpty(view);
+        WithdrawPlayer(view);
         for (const wchar_t* name : RescuedTypes())
         {
             DeleteHandler(view, name, CLSID_RescueHandler);

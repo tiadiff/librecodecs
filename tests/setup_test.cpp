@@ -510,7 +510,10 @@ TEST_F(RegistrationTest, SetsUpStoreAppsForTheUser)
               wil::reg::try_get_value_string(HKEY_LOCAL_MACHINE, kDecoders, nameOf(MFAudioFormat_Opus).c_str())
                   .value_or(L""));
     lc::WithdrawApproval();
-    EXPECT_LE(Dump(root.get()).size(), 3u) << "only Software, and Classes and Microsoft in it, may be left";
+    const auto isLeft = [](const auto& entry) {
+        return !entry.first.starts_with(L"\\Software\\Microsoft\\Windows\\"); // where Explorer counts the changes
+    };
+    EXPECT_LE(std::ranges::count_if(Dump(root.get()), isLeft), 3) << "Software, and Classes and Microsoft in it";
 
     // Store apps cannot load what is registered for one user, so they must keep what Windows has.
     lc::Approve(lc::Scope::CurrentUser, subtypes);
@@ -531,6 +534,58 @@ TEST_F(RegistrationTest, SetsUpStoreAppsForTheUser)
     EXPECT_EQ(decoderFor(MFVideoFormat_HEVC), L"");
     EXPECT_EQ(decoderFor(MFVideoFormat_AV1), kOther);
     EXPECT_EQ(preferred(kSources, L".flv"), kOther);
+}
+
+// No program is responsible for most of the files that only we can open. The media player of Windows plays them, but it
+// only says so about the formats that Windows knows.
+TEST_F(RegistrationTest, LetsTheMediaPlayerOpenFilesWithoutProgram)
+{
+    const auto offersFor = [](HKEY everybodyOrUser, const std::wstring& type) {
+        std::map<std::wstring, std::wstring> offers;
+        wil::unique_hkey key;
+        if (RegOpenKeyExW(everybodyOrUser, (type + L"\\OpenWithProgids").c_str(), 0, KEY_READ, &key) == ERROR_SUCCESS)
+        {
+            for (const auto& value : wil::make_range(wil::reg::value_iterator(key.get()), wil::reg::value_iterator()))
+            {
+                const bool isText = value.type == REG_SZ;
+                offers[value.name] = isText ? wil::reg::get_value_string(key.get(), value.name.c_str()) : L"";
+            }
+        }
+        return offers;
+    };
+    const auto isPlayer = [](const auto& offer) {
+        const std::wstring key = offer.first + L"\\Application";
+        const auto app = wil::reg::try_get_value_string(HKEY_CLASSES_ROOT, key.c_str(), L"AppUserModelID");
+        return app && app->starts_with(L"Microsoft.Zune");
+    };
+    if (std::ranges::none_of(offersFor(HKEY_CLASSES_ROOT, L".flac"), isPlayer) ||
+        std::ranges::none_of(offersFor(HKEY_CLASSES_ROOT, L".mkv"), isPlayer))
+    {
+        GTEST_SKIP() << "this version of Windows has no media player";
+    }
+    const std::wstring classes = L"Software\\Classes\\";
+    const std::wstring choice = L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts\\.ape\\UserChoice";
+    wil::reg::set_value_string(HKEY_CURRENT_USER, choice.c_str(), L"ProgId", L"OtherPlayer.ape");
+    wil::reg::set_value_string(HKEY_CURRENT_USER, (classes + L".wv\\OpenWithProgids").c_str(), L"OtherPlayer.wv", L"");
+    lc::Approve(lc::Scope::AllUsers, {});
+    for (const wchar_t* extension : {L".hevc", L".ivf", L".gxf", L".wv", L".dsf", L".dts"})
+    {
+        EXPECT_TRUE(std::ranges::any_of(offersFor(HKEY_CURRENT_USER, classes + extension), isPlayer))
+            << std::filesystem::path(extension).string();
+    }
+    EXPECT_TRUE(offersFor(HKEY_CURRENT_USER, classes + L".mkv").empty()) << "Windows opens these itself";
+    EXPECT_TRUE(offersFor(HKEY_CURRENT_USER, classes + L".mpp").empty()) << "a plan of Microsoft Project";
+    EXPECT_TRUE(offersFor(HKEY_CURRENT_USER, classes + L".ape").empty()) << "the user has chosen something else";
+
+    lc::WithdrawApproval();
+    EXPECT_EQ(offersFor(HKEY_CURRENT_USER, classes + L".wv"),
+              (std::map<std::wstring, std::wstring>{{L"OtherPlayer.wv", L""}}));
+    EXPECT_FALSE(Dump(root.get()).contains(L"\\Software\\Classes\\.hevc\\"));
+
+    // Store apps cannot use what is only registered for one user.
+    lc::Approve(lc::Scope::CurrentUser, {});
+    EXPECT_TRUE(offersFor(HKEY_CURRENT_USER, classes + L".hevc").empty());
+    lc::WithdrawApproval();
 }
 
 // A name we take away from Windows must not be the only one that approves something that works.

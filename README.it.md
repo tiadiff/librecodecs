@@ -57,6 +57,14 @@ dei file che Windows apre senza riuscire a riprodurli.
 
 ## Buono a sapersi
 
+**Il doppio clic** apre nel lettore multimediale di Windows 11 i file che solo LibreCodecs conosce, se nessun altro
+programma se ne occupa. Dove ce n'è più d'uno, Windows chiede quale usare: si cambia idea con *Apri con > Scegli un'altra
+app*.
+
+**Esplora file** mostra quanto durano, quanto sono grandi le immagini, e della musica titolo, artista, album e
+copertina. Li trova anche nelle ricerche per *tipologia:musica* e *tipologia:video*. Dei file `.mkv` e `.webm` mostra solo
+durata e titolo: li legge Windows, che non accetta nessun altro.
+
 **I sottotitoli** restano spenti finché qualcuno non li sceglie. Nel lettore multimediale di Windows 11 il pulsante
 *Lingue e sottotitoli* è sotto il filmato. Quelli del televideo hanno il nome della lingua e la pagina, per esempio
 *Italiano (777)*; *CC* indica quelli per non udenti.

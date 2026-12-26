@@ -63,8 +63,17 @@ then LibreCodecs opens these files.
 **A Photoshop file is white, with a note.** Whoever saved it has switched *Maximize Compatibility* off. Then only
 Photoshop can put the layers together. The thumbnail in Explorer comes from a small preview in the file.
 
-**A picture opens in a program that cannot show it.** Windows remembers what somebody has chosen for a file type. With a
-right click, *Open with > Choose another app* offers *Windows Photo Viewer* for the types that had no program before.
+**A file opens in a program that cannot show it.** Windows remembers what somebody has chosen for a file type, or used
+last. With a right click, *Open with > Choose another app* also offers the media player of Windows 11 for the films and
+the music that had no program before, and *Windows Photo Viewer* for the pictures. *Always* keeps the choice.
+
+**Windows asks for a program when somebody opens a film.** Either there are several, and it wants to know which one, or
+LibreCodecs has not been set up for this user yet: run `lcctl install` in `C:\Program Files\LibreCodecs`. The latter is
+also the reason when the media player does not play the file.
+
+**Explorer does not show how large the pictures of an `.mkv` file are.** Windows reads the properties of Matroska and WebM
+files itself, and only knows their length and their title. It protects that from other programs. `lcctl probe` tells more
+about any file, and so do the properties of films in most other formats.
 
 **Explorer shows no thumbnail for a file it tried before.** It remembers failures. Clear the thumbnails with *Disk
 Cleanup*, or rename the file.

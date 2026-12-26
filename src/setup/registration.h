@@ -35,7 +35,8 @@ std::optional<std::filesystem::path> RegisteredLibrary(Scope scope);
 // there, and so do some components of Windows, among them the HEIF Image Extensions. The lists for all users are
 // protected by Windows. What Windows opens or decodes itself stays with it, apart from formats where we come first.
 // The scope is that of the registration: Store apps cannot load what is registered for one user, so the lists only name
-// what is missing in Windows then.
+// what is missing in Windows then. Otherwise the media player of Windows also offers to open the files of other
+// formats.
 void Approve(Scope scope, const std::vector<Subtype>& subtypes);
 
 // Takes them off the lists again.

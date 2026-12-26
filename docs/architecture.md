@@ -13,6 +13,7 @@ that belong to others, next to other code, on files from anywhere.
 | `src/source` | The media source, for files Windows cannot open, or opens and cannot play |
 | `src/subtitles` | [Subtitles](#subtitles) in the forms that Windows can show, and their way to the player |
 | `src/image` | [Photos](#photos) and [other pictures](#other-pictures) for the Windows Imaging Component (WIC), thumbnails for Explorer |
+| `src/properties` | What Explorer shows [about files](#file-properties): how long they take, how large their pictures are, their tags |
 | `src/setup` | Which formats are missing on this computer, and the registry |
 | `src/dll` | The entry points of the library |
 | `src/common` | FFmpeg glue, reading from the streams of Windows, tracing |
@@ -300,6 +301,37 @@ no program. But the photo viewer of Windows 7 is still there, only registered fo
 decode. So Explorer opens them with it, unless another program is responsible. Their size is read by the property handler
 that Windows has for photos.
 
+## File properties
+
+Explorer shows how long a film takes and who made some music, and people sort and search by that. For every extension
+Windows asks a *property handler*, and it has none for most of the files that only we open. So ours is registered for
+those, and for no others. [`DescribeFile`](../src/properties/file_properties.cpp) says what the media source knows about
+the streams, so that Explorer and players never disagree about the length. The tags come from FFmpeg, which has the same
+names for them in most formats. How many bits a stream takes is often only what somebody has asked the encoder for. So
+the pictures get what the sounds leave of the whole file.
+
+Thumbnails are made in a process of their own, but property handlers run inside Explorer. A file that is damaged in a way
+that nobody has thought of would close all windows and the taskbar, and again whenever somebody opens the folder. So
+[`PropertyHandler`](../src/properties/property_handler.cpp) reads nothing itself. It has Windows start a `dllhost.exe`
+with a second object, `CLSID_PropertyReader`, hands the file over to that one, and copies what it has found. The first
+file takes some 40 ms more for that, all others a few, and the process ends some seconds after the last one. If it does
+not survive a file, that file has no properties, and the next one starts another process.
+
+Which properties are shown is written in lists, and those belong to an extension as well. Music gets the ones that Windows
+has for FLAC, and films those for Matroska. The thumbnail of some music is the cover in the file. The media player of
+Windows 11 shows neither the cover nor the title of these formats, but the name of the file. It only looks for them in the
+formats it knows, and asks neither the handler nor the media source.
+
+### What a double click does
+
+That app also only says that it opens the formats it knows, so Windows would ask for a program every time. But it plays
+the others as well when it is told to. Every app from the Store has a name in the registry for the files it opens, such as
+`AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs`. `OfferPlayer` looks it up beside `.mkv` and `.flac`, and writes it beside the
+extensions of our formats, where programs say what they can open (`OpenWithProgids`). If it is the only one there,
+Windows starts it right away. The choices of the user and other programs come first. Clipchamp does not count: it offers
+to open Flash and RealMedia, but it is an editor. The text beside the name says that it comes from us, so that the
+removal takes away nothing else.
+
 ## What we had to find out about Windows
 
 Some of this is not documented, and some of it contradicts what can be read elsewhere. It was observed on
@@ -494,8 +526,13 @@ audio renderer refuses that, and nobody else has a decoder for PCM. Ours accepts
 only then: it must not get in the way of all other sound that is not compressed.
 
 **Thumbnails are made by a process that stays.** Explorer starts a `dllhost.exe` for that, and keeps it as long as any
-folder is open, which can be for days. After an update it would go on with the old library, so `lcctl` ends it. Explorer
-starts it again when it needs it.
+folder is open, which can be for days. After an update it would go on with the old library, so `lcctl` ends it, together
+with the one that reads [properties](#file-properties). Explorer starts them again when it needs them.
+
+**Some property handlers cannot be replaced.** The one for Matroska and WebM only knows how long a film takes and what it
+is called, but not how large its pictures are. We could say more. But apart from the documented list, `PropertyHandlers`,
+there is another one for 56 extensions, `SystemPropertyHandlers`. That one counts, and it is protected even from
+administrators.
 
 **Web browsers have rules of their own.** Chrome decodes HEVC with the graphics card, and asks nobody. Edge looks for the
 extension from the Store. It finds our decoder, but never loads it. Firefox takes the first decoder Windows knows, if it

@@ -80,7 +80,7 @@ Assert-Success 'The removal'
 $left = @(
     Get-Item $programFolder, $listEntry -ErrorAction Ignore
     Get-Item 'HKCU:\Software\Classes\MediaFoundation' -ErrorAction Ignore
-    Get-Item 'HKCU:\Software\Microsoft\Windows Media Foundation' -ErrorAction Ignore
+    Get-Item 'HKCU:\Software\Microsoft\Windows Media Foundation', 'HKCU:\Software\Classes\.wv' -ErrorAction Ignore
     Get-ChildItem 'HKLM:\SOFTWARE\Classes\CLSID', 'HKLM:\SOFTWARE\Classes\WOW6432Node\CLSID' -ErrorAction Ignore |
         Where-Object { $_.GetValue('') -like 'LibreCodecs*' }
     Get-ChildItem 'HKLM:\SOFTWARE\Classes' | Where-Object { $_.GetValue('') -like 'LibreCodecs*' }

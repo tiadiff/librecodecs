@@ -3,6 +3,16 @@
 The format follows [Keep a Changelog](https://keepachangelog.com), the versions
 [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+### Added
+
+- A double click on a film or on music that only LibreCodecs can open starts the media player of Windows 11, if no other
+  program is responsible for it. So far Windows asked for a program, for 49 of the 75 file types.
+- Explorer shows how long these files take, how large their pictures are and how many bits they need, and the title, the
+  artist, the album and the other tags of music, also in the search. Windows did that for 13 of these file types.
+- The cover of music in these formats is its thumbnail in Explorer.
+
 ## [0.10.0] - 2026-12-26
 
 ### Added
