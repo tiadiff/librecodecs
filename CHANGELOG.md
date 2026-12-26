@@ -3,7 +3,7 @@
 The format follows [Keep a Changelog](https://keepachangelog.com), the versions
 [Semantic Versioning](https://semver.org).
 
-## [Unreleased]
+## [0.11.0] - 2026-12-26
 
 ### Added
 
@@ -12,6 +12,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com), the versions
 - Explorer shows how long these files take, how large their pictures are and how many bits they need, and the title, the
   artist, the album and the other tags of music, also in the search. Windows did that for 13 of these file types.
 - The cover of music in these formats is its thumbnail in Explorer.
+
+### Fixed
+
+- 32-bit programs did not show how large the pictures in the new formats are when somebody opens or saves a file.
 
 ## [0.10.0] - 2026-12-26
 
@@ -289,6 +293,7 @@ The first version.
 - A package that offers the decoders to Store apps.
 - `lcctl` to install and remove all of this, and to find out who decodes what.
 
+[0.11.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.11.0
 [0.10.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.10.0
 [0.9.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.9.0
 [0.8.1]: https://github.com/tiadiff/librecodecs/releases/tag/v0.8.1

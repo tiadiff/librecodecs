@@ -318,16 +318,16 @@ file takes some 40 ms more for that, all others a few, and the process ends some
 not survive a file, that file has no properties, and the next one starts another process.
 
 Which properties are shown is written in lists, and those belong to an extension as well. Music gets the ones that Windows
-has for FLAC, and films those for Matroska. The thumbnail of some music is the cover in the file. The media player of
-Windows 11 shows neither the cover nor the title of these formats, but the name of the file. It only looks for them in the
-formats it knows, and asks neither the handler nor the media source.
+has for FLAC, and films those for Matroska. If there is a cover in the music, it is also the thumbnail. The media player
+of Windows 11 only looks for a title and a cover in the formats it knows. For all others it shows the name of the file,
+and asks neither the handler nor the media source.
 
 ### What a double click does
 
-That app also only says that it opens the formats it knows, so Windows would ask for a program every time. But it plays
-the others as well when it is told to. Every app from the Store has a name in the registry for the files it opens, such as
-`AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs`. `OfferPlayer` looks it up beside `.mkv` and `.flac`, and writes it beside the
-extensions of our formats, where programs say what they can open (`OpenWithProgids`). If it is the only one there,
+The media player of Windows 11 says that it opens the formats it knows, and Windows asks for a program for all others. But
+it plays those as well when it is told to. Every app from the Store has a name in the registry for the files it opens,
+such as `AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs`. `OfferPlayer` looks it up beside `.mkv` and `.flac`, and writes it beside
+the extensions of our formats, where programs say what they can open (`OpenWithProgids`). If it is the only one there,
 Windows starts it right away. The choices of the user and other programs come first. Clipchamp does not count: it offers
 to open Flash and RealMedia, but it is an editor. The text beside the name says that it comes from us, so that the
 removal takes away nothing else.
@@ -585,6 +585,8 @@ The library parses files from anywhere inside the processes of others. Therefore
   which our port corrects.
 - The decoders for still pictures are more exposed than others: Explorer opens such files as soon as somebody looks into
   a folder. They were tried with almost 90 000 damaged files in the same way.
+- So are the tags and covers of films and music, since Explorer shows them. They are read in
+  [processes of their own](#file-properties), and were tried with 64 000 damaged files.
 - Everything is compiled with Control Flow Guard and marked as compatible with shadow stacks. Imported libraries are
   only loaded from `System32`.
 - Exceptions never leave a COM method. Damaged data leads to missing frames or an error, not to the end of the
