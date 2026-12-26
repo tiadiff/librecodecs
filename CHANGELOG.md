@@ -19,7 +19,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com), the versions
   `.amv` files they could not jump at all.
 - 32-bit programs did not show how large the pictures in the new formats are when somebody opens or saves a file.
 - Whoever replaced an installation for one user by one for all users had no program for the rarer pictures any more.
-- After somebody had gone back to an older version, some entries of the newer one stayed in the registry for good.
+- When somebody goes back to an older version for a while, the entries of the newer one are removed later all the same.
 
 ## [0.10.0] - 2026-12-26
 

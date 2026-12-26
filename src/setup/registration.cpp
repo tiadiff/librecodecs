@@ -161,11 +161,16 @@ public:
         return key;
     }
 
+    std::optional<std::wstring> FindText(const std::wstring& path, const wchar_t* name = nullptr) const
+    {
+        const wil::unique_hkey key = Open(path);
+        return key ? wil::reg::try_get_value_string(key.get(), name) : std::nullopt;
+    }
+
     // Empty when there is none.
     std::wstring Text(const std::wstring& path, const wchar_t* name = nullptr) const
     {
-        const wil::unique_hkey key = Open(path);
-        return key ? wil::reg::try_get_value_string(key.get(), name).value_or(L"") : L"";
+        return FindText(path, name).value_or(L"");
     }
 
     void SetText(const std::wstring& path, const wchar_t* name, const std::wstring& value) const
@@ -433,9 +438,9 @@ void Take(const View& view, const Role& role, const wchar_t* extension)
     view.SetText(place, nullptr, role.ours);
 }
 
-void GiveBack(const View& view, const Role& role)
+void GiveBack(const View& view, const Role& role, const View& lists)
 {
-    for (const auto& [extension, previous] : ValuesOf(view, Join({kProductKey, role.list})))
+    for (const auto& [extension, previous] : ValuesOf(lists, Join({kProductKey, role.list})))
     {
         const std::wstring place = role.place(extension);
         if (const wil::unique_hkey key = view.Open(place, KEY_READ | KEY_WRITE);
@@ -483,7 +488,7 @@ void GiveBackEverywhere(const View& view, const Role& role)
             view.SetText(list, extension, L"");
         }
     }
-    GiveBack(view, role);
+    GiveBack(view, role, view);
 }
 
 // What Windows and all programs have registered together.
@@ -638,7 +643,7 @@ constexpr wchar_t kPicture[] = L"Picture";
 
 void RegisterKind(const View& view, const wchar_t* extension, const wchar_t* kind)
 {
-    if (!FindText(view.Open(kKindsKey).get(), extension))
+    if (!view.FindText(kKindsKey, extension))
     {
         view.SetText(kKindsKey, extension, kind);
     }
@@ -646,13 +651,12 @@ void RegisterKind(const View& view, const wchar_t* extension, const wchar_t* kin
 
 void UnregisterKinds(const View& view)
 {
-    const wil::unique_hkey kinds = view.Open(kKindsKey, KEY_READ | KEY_WRITE);
     for (const wchar_t* extension : Extensions())
     {
-        const std::wstring kind = FindText(kinds.get(), extension).value_or(L"");
+        const std::wstring kind = view.Text(kKindsKey, extension);
         if (kind == kFilm || kind == kMusic || kind == kPicture)
         {
-            RegDeleteValueW(kinds.get(), extension);
+            RegDeleteValueW(view.Open(kKindsKey, KEY_READ | KEY_WRITE).get(), extension);
         }
     }
 }
@@ -729,7 +733,7 @@ void RegisterProperties(const View& view)
 
 void UnregisterProperties(const View& view)
 {
-    GiveBack(view, PhotoProperties()); // these name a handler of Windows, not us
+    GiveBack(view, PhotoProperties(), view); // these name a handler of Windows, which others may want as well
     GiveBackEverywhere(view, MediaProperties());
     UnregisterKinds(view);
     for (const auto& [extension, example] : ValuesOf(view, Join({kProductKey, L"PropertyLists"})))
@@ -962,6 +966,9 @@ void Unregister(Scope scope)
     UnregisterPictures(views[0]);
     GiveBackEverywhere(views[0], Thumbnails());
     UnregisterFileTypes(views[0]);
+    // Version 0.10.0 only wrote these for 64-bit programs, and deletes the list of the others when it replaces this
+    // one.
+    GiveBack(views[1], PhotoProperties(), views[0]);
     for (const View& view : views)
     {
         for (const auto& [component, kind] :

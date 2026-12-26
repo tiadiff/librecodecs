@@ -397,6 +397,8 @@ TEST_F(SharedRegistrationTest, ReadsPropertiesWhenNobodyElseDoes)
 {
     constexpr wchar_t kOther[] = L"{11111111-1111-1111-1111-111111111111}";
     wil::reg::set_value_string(HKEY_LOCAL_MACHINE, (kHandlers + L".mkv").c_str(), nullptr, kOther);
+    wil::reg::set_value_string(HKEY_LOCAL_MACHINE, (kHandlers + L".heic").c_str(), nullptr,
+                               L"{A38B883C-1682-497E-97B0-0A3A9E801682}");
     wil::reg::set_value_string(HKEY_LOCAL_MACHINE, kKinds, L".mpp", L"document");
     wil::reg::set_value_string(HKEY_LOCAL_MACHINE, kKinds, L".aiff", L"music");
     const auto before = Dump(root.get());
@@ -411,6 +413,7 @@ TEST_F(SharedRegistrationTest, ReadsPropertiesWhenNobodyElseDoes)
     EXPECT_EQ(Read(kHandlers + L".mpp"), L"-") << "Windows reads the plans of Microsoft Project itself";
     EXPECT_NE(Read(kHandlers + L".qoi"), L"-");
     EXPECT_NE(Read(kHandlers + L".qoi"), ours) << "photos have a handler of Windows, which asks our decoders";
+    EXPECT_EQ(Read(kHandlers + L".heic"), Read(kHandlers + L".qoi")) << "somebody else has written the same";
 
     const std::pair<const wchar_t*, const wchar_t*> kinds[] = {
         {L".flv", L"Video"}, {L".wv", L"Music"}, {L".aiff", L"music"}, {L".mpp", L"document"}, {L".qoi", L"Picture"}};
@@ -456,7 +459,7 @@ TEST_F(SharedRegistrationTest, RemovesWhatIsOnNoList)
         lc::Register(lc::Scope::AllUsers, Everything());
         for (const std::wstring& place : places)
         {
-            const bool isViewer = place.ends_with(L".qoi"); // which a server does not have
+            const bool isViewer = place.ends_with(L"Classes\\.qoi"); // which a server does not have
             EXPECT_TRUE(isViewer || Read(place) != L"-") << std::filesystem::path(place).string();
         }
         ASSERT_EQ(RegDeleteTreeW(HKEY_LOCAL_MACHINE, L"Software\\LibreCodecs"), ERROR_SUCCESS);
