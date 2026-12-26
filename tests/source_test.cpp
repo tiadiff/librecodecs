@@ -136,7 +136,7 @@ struct ContainerCase
 };
 
 const ContainerCase kContainers[] = {
-    {"movie-flv.flv", 2, 1.0, true},       {"movie-hevc-eac3.mkv", 2, 1.0, true}, {"movie-amv.amv", 2, 0, false},
+    {"movie-flv.flv", 2, 1.0, true},       {"movie-hevc-eac3.mkv", 2, 1.0, true}, {"movie-amv.amv", 2, 1.0, true},
     {"movie-av1-opus.webm", 2, 1.0, true}, {"movie-mpeg2-ac3.ts", 2, 1.0, true},  {"hevc-main.mp4", 1, 1.0, true},
     {"dnxhr-hq.mxf", 1, 0.2, true},        {"theora.ogv", 1, 0.33, true},         {"rv20.rm", 1, 1.0, true},
     {"huffyuv.avi", 1, 0.13, true},        {"mpeg2.mpg", 1, 1.0, true},           {"av1-main.ivf", 1, 1.0, true},
@@ -340,7 +340,7 @@ TEST(MediaSource, StartsAgainAfterStop)
 TEST(MediaSource, SeekingGivesTheSamePictures)
 {
     for (const char* name : {"hevc-main.mkv", "hevc-main.ts", "av1-main.mkv", "vp9-profile0.webm", "sorenson.flv",
-                             "mpeg2.ts", "mpeg2.mpg", "movie-mpeg2-ac3.ts"})
+                             "mpeg2.ts", "mpeg2.mpg", "movie-mpeg2-ac3.ts", "av1-main.ivf"})
     {
         const auto path = MediaPath(name);
         const Video whole = DecodeVideo(OpenReader(path, {.ourSource = true}).get(), MFVideoFormat_NV12);
@@ -392,7 +392,7 @@ TEST(MediaSource, JumpsToTheBeginningAndToTheEnd)
                              "h264-422-10.ts", "hevc-main.mp4",       "aac-51-side.mp4",     "png.mov",
                              "dnxhr-hq.mxf",   "mpeg2-422.mxf",       "theora.ogv",          "vorbis.ogg",
                              "rv20.rm",        "huffyuv.avi",         "av1-main.ivf",        "dts-51.dts",
-                             "wavpack.wv",     "flac-32.flac",        "aac-71.aac"})
+                             "wavpack.wv",     "flac-32.flac",        "aac-71.aac",          "movie-amv.amv"})
     {
         SCOPED_TRACE(name);
         const auto reader = OpenReader(MediaPath(name), {.ourSource = true});
@@ -415,6 +415,40 @@ TEST(MediaSource, JumpsToTheBeginningAndToTheEnd)
             EXPECT_EQ(NextSamples(reader.get(), 2), beginning) << "after " << target;
         }
     }
+}
+
+// These files count their pictures. That is only the same as their length if a unit of time is as long as a picture.
+TEST(Demuxer, KnowsHowLongIvfFilesTake)
+{
+    const auto durationOf = [](std::span<const uint8_t> file) {
+        return lc::Demuxer(lc::InputStream::Create(StreamFromMemory(file).get()), L"film.ivf").Duration();
+    };
+    const std::vector<uint8_t> original = ReadFile(MediaPath("av1-main.ivf"));
+    EXPECT_EQ(durationOf(original), kSecond);
+
+    // What FFmpeg makes of an MP4 file has 512 units per picture.
+    constexpr uint32_t kUnits = 512;
+    constexpr size_t kHeader = 32;
+    std::vector<uint8_t> film = original;
+    const auto change = [&]<typename T>(size_t place, T) {
+        T number{};
+        memcpy(&number, &film.at(place), sizeof(number));
+        number *= kUnits;
+        memcpy(&film[place], &number, sizeof(number));
+    };
+    change(16, uint32_t{});
+    for (size_t place = kHeader; place + 12 <= film.size();)
+    {
+        uint32_t size = 0;
+        memcpy(&size, &film[place], sizeof(size));
+        change(place + sizeof(size), uint64_t{});
+        place += 12 + size;
+    }
+    EXPECT_EQ(durationOf(film), kSecond);
+
+    // Nobody has written the number after the last picture.
+    std::ranges::fill(std::span(film).subspan(24, 4), uint8_t{0xff});
+    EXPECT_EQ(durationOf(film), 0);
 }
 
 TEST(MediaSource, PlaysBareStreamsAgain)

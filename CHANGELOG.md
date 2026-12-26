@@ -15,6 +15,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com), the versions
 
 ### Fixed
 
+- Players could not jump in `.ivf` files that FFmpeg has made from other files, because their length was wrong. In
+  `.amv` files they could not jump at all.
 - 32-bit programs did not show how large the pictures in the new formats are when somebody opens or saves a file.
 
 ## [0.10.0] - 2026-12-26

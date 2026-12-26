@@ -74,6 +74,41 @@ void FindSubtitlesOfDvd(AVFormatContext& context)
     THROW_HR_IF(E_FAIL, hasMoved && av_seek_frame(&context, -1, 0, AVSEEK_FLAG_BYTE) < 0);
 }
 
+// What two formats say about their length, and FFmpeg does not understand.
+void CorrectDuration(AVFormatContext& context)
+{
+    if (context.nb_streams == 0)
+    {
+        return;
+    }
+    AVStream& stream = *context.streams[0];
+    if (std::string_view(context.iformat->name) == "ivf")
+    {
+        // It counts the pictures, and FFmpeg takes that for units of time. Often they are the same, but not always. If
+        // nobody has written the number, it is far too large.
+        constexpr int64_t kFrameHeader = 12;
+        const bool isCounted = stream.nb_frames > 0 && stream.nb_frames < avio_size(context.pb) / kFrameHeader;
+        const bool isMeasured = stream.avg_frame_rate.num > 0 && stream.avg_frame_rate.den > 0;
+        const AVRational rate = isMeasured ? stream.avg_frame_rate : av_guess_frame_rate(&context, &stream, nullptr);
+        const bool isKnown = isCounted && rate.num > 0 && rate.den > 0;
+        context.duration = isKnown ? av_rescale_q(stream.nb_frames, av_inv_q(rate), AV_TIME_BASE_Q) : AV_NOPTS_VALUE;
+    }
+    if (stream.codecpar->codec_id == AV_CODEC_ID_AMV && context.duration == AV_NOPTS_VALUE)
+    {
+        // The format for cheap players is an AVI file without anything that is not needed. It has a clock instead.
+        constexpr int64_t kClock = 84;
+        const int64_t position = avio_tell(context.pb);
+        if (avio_seek(context.pb, kClock, SEEK_SET) == kClock)
+        {
+            const int64_t seconds = avio_r8(context.pb);
+            const int64_t minutes = avio_r8(context.pb);
+            const int64_t hours = avio_rl16(context.pb);
+            context.duration = (seconds + 60 * minutes + 3600 * hours) * AV_TIME_BASE;
+        }
+        THROW_HR_IF(E_FAIL, avio_seek(context.pb, position, SEEK_SET) < 0);
+    }
+}
+
 // Opens a container and finds out what is in it.
 FormatContextPtr Open(InputStream& input, const wchar_t* url, Demuxer::Purpose purpose)
 {
@@ -91,6 +126,10 @@ FormatContextPtr Open(InputStream& input, const wchar_t* url, Demuxer::Purpose p
                 stream->r_frame_rate = rate;
             }
         }
+    }
+    if (input.IsSeekable())
+    {
+        CorrectDuration(*context);
     }
     if (IsDvd(*context) && purpose == Demuxer::Purpose::Playback && input.IsSeekable() && !input.IsSlow())
     {
