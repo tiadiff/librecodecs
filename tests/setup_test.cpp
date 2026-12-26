@@ -413,7 +413,7 @@ TEST_F(SharedRegistrationTest, ReadsPropertiesWhenNobodyElseDoes)
     EXPECT_NE(Read(kHandlers + L".qoi"), ours) << "photos have a handler of Windows, which asks our decoders";
 
     const std::pair<const wchar_t*, const wchar_t*> kinds[] = {
-        {L".flv", L"video"}, {L".wv", L"music"}, {L".aiff", L"music"}, {L".mpp", L"document"}, {L".qoi", L"picture"}};
+        {L".flv", L"Video"}, {L".wv", L"Music"}, {L".aiff", L"music"}, {L".mpp", L"document"}, {L".qoi", L"Picture"}};
     for (const auto& [extension, kind] : kinds)
     {
         EXPECT_EQ(Read(kKinds, extension), kind) << std::filesystem::path(extension).string();
@@ -471,6 +471,7 @@ TEST_F(SharedRegistrationTest, RemovesWhatIsOnNoList)
             EXPECT_EQ(Read(place), L"-") << std::filesystem::path(place).string();
         }
         EXPECT_EQ(Read(L"Software\\Classes\\.qoi\\OpenWithProgids", L"LibreCodecs.Picture"), L"-");
+        EXPECT_EQ(Read(kKinds, L".flv"), L"-");
     }
 }
 

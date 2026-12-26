@@ -631,12 +631,29 @@ std::optional<std::wstring> FindText(HKEY key, const std::wstring& name)
     return key ? wil::reg::try_get_value_string(key, name.c_str()) : std::nullopt;
 }
 
+// Windows does not care about capital letters here, and uses none. That tells its entries from ours.
+constexpr wchar_t kFilm[] = L"Video";
+constexpr wchar_t kMusic[] = L"Music";
+constexpr wchar_t kPicture[] = L"Picture";
+
 void RegisterKind(const View& view, const wchar_t* extension, const wchar_t* kind)
 {
     if (!FindText(view.Open(kKindsKey).get(), extension))
     {
         view.SetText(kKindsKey, extension, kind);
-        view.SetText(Join({kProductKey, L"Kinds"}), extension, kind);
+    }
+}
+
+void UnregisterKinds(const View& view)
+{
+    const wil::unique_hkey kinds = view.Open(kKindsKey, KEY_READ | KEY_WRITE);
+    for (const wchar_t* extension : Extensions())
+    {
+        const std::wstring kind = FindText(kinds.get(), extension).value_or(L"");
+        if (kind == kFilm || kind == kMusic || kind == kPicture)
+        {
+            RegDeleteValueW(kinds.get(), extension);
+        }
     }
 }
 
@@ -695,7 +712,7 @@ void RegisterProperties(const View& view)
             for (const wchar_t* extension : format.extensions)
             {
                 takeIfFree(PhotoProperties(), extension);
-                RegisterKind(view, extension, L"picture");
+                RegisterKind(view, extension, kPicture);
             }
         }
     }
@@ -706,7 +723,7 @@ void RegisterProperties(const View& view)
         {
             RegisterPropertyLists(view, container);
         }
-        RegisterKind(view, container.extension, container.isVideo ? L"video" : L"music");
+        RegisterKind(view, container.extension, container.isVideo ? kFilm : kMusic);
     }
 }
 
@@ -714,14 +731,7 @@ void UnregisterProperties(const View& view)
 {
     GiveBack(view, PhotoProperties()); // these name a handler of Windows, not us
     GiveBackEverywhere(view, MediaProperties());
-    for (const auto& [extension, kind] : ValuesOf(view, Join({kProductKey, L"Kinds"})))
-    {
-        const wil::unique_hkey kinds = view.Open(kKindsKey, KEY_READ | KEY_WRITE);
-        if (FindText(kinds.get(), extension) == kind)
-        {
-            RegDeleteValueW(kinds.get(), extension.c_str());
-        }
-    }
+    UnregisterKinds(view);
     for (const auto& [extension, example] : ValuesOf(view, Join({kProductKey, L"PropertyLists"})))
     {
         const std::wstring place = Join({kClassesKey, kAssociations, extension});
