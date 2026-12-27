@@ -80,9 +80,17 @@ jobs:
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: >
-          gh release create "$GITHUB_REF_NAME" *.zip *.tar.gz
-          --repo "$GITHUB_REPOSITORY"
-          --verify-tag
-          --title "HEVC, HEIC, & More LibreCodec ${GITHUB_REF_NAME#v}"
-          --notes-file notes.md
+        shell: bash
+        run: |
+          title="HEVC, HEIC, & More LibreCodec ${GITHUB_REF_NAME#v}"
+          options=()
+          # A preview must never replace the download linked from the README.
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then
+            options+=(--prerelease --latest=false)
+            if [[ "$GITHUB_REF_NAME" == *-alpha.* ]]; then
+              title="$title (Alpha test)"
+            fi
+          fi
+          gh release create "$GITHUB_REF_NAME" *.zip *.tar.gz \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "$title" \
+            --notes-file notes.md "${options[@]}"

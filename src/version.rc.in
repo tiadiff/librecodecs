@@ -4,7 +4,7 @@ VS_VERSION_INFO VERSIONINFO
 FILEVERSION     @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0
 PRODUCTVERSION  @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0
 FILEFLAGSMASK   VS_FFI_FILEFLAGSMASK
-FILEFLAGS       0
+FILEFLAGS       @LC_FILE_FLAGS@
 FILEOS          VOS_NT_WINDOWS32
 FILETYPE        @LC_FILE_TYPE@
 BEGIN
@@ -14,12 +14,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName",      "The LibreCodecs contributors"
             VALUE "FileDescription",  "@LC_FILE_DESCRIPTION@"
-            VALUE "FileVersion",      "@PROJECT_VERSION@"
+            VALUE "FileVersion",      "@LC_VERSION@"
             VALUE "InternalName",     "@LC_FILE_NAME@"
             VALUE "LegalCopyright",   "MIT License. Contains FFmpeg (LGPL 2.1) and dav1d (BSD)."
             VALUE "OriginalFilename", "@LC_FILE_NAME@"
             VALUE "ProductName",      "@LC_PRODUCT_NAME@"
-            VALUE "ProductVersion",   "@PROJECT_VERSION@"
+            VALUE "ProductVersion",   "@LC_VERSION@"
         END
     END
     BLOCK "VarFileInfo"

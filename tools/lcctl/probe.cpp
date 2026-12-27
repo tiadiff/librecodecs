@@ -1,5 +1,6 @@
 #include "pch.h"
 
+#include "activity.h"
 #include "codecs/codec_table.h"
 #include "commands.h"
 #include "setup/registration.h"
@@ -85,12 +86,13 @@ wil::com_ptr<IMFDXGIDeviceManager> CreateDeviceManager()
 }
 
 // Asks for uncompressed data; the source reader then looks for a decoder like any application.
-HRESULT SelectDecoder(IMFSourceReader* reader, DWORD stream, const GUID& major)
+HRESULT SelectDecoder(IMFSourceReader* reader, DWORD stream, const GUID& major, bool p010)
 {
-    const std::vector<GUID> formats =
-        major == MFMediaType_Video
-            ? std::vector<GUID>{MFVideoFormat_NV12, MFVideoFormat_P010, MFVideoFormat_YUY2, MFVideoFormat_RGB32}
-            : std::vector<GUID>{MFAudioFormat_Float, MFAudioFormat_PCM};
+    const std::vector<GUID> formats = major == MFMediaType_Video
+                                          ? (p010 ? std::vector<GUID>{MFVideoFormat_P010}
+                                                  : std::vector<GUID>{MFVideoFormat_NV12, MFVideoFormat_P010,
+                                                                      MFVideoFormat_YUY2, MFVideoFormat_RGB32})
+                                          : std::vector<GUID>{MFAudioFormat_Float, MFAudioFormat_PCM};
     HRESULT result = E_FAIL;
     for (const GUID& format : formats)
     {
@@ -112,6 +114,7 @@ struct Decoded
     HRESULT result = S_OK;
     size_t samples = 0;
     bool onGpu = false;
+    size_t textures = 0;
     LONGLONG length = 0; // of all samples together
     double seconds = 0;  // it has taken to decode them
 };
@@ -147,6 +150,7 @@ Decoded DecodeAll(IMFSourceReader* reader, DWORD stream)
             wil::com_ptr<IMFMediaBuffer> buffer;
             THROW_IF_FAILED(sample->GetBufferByIndex(0, &buffer));
             decoded.onGpu = buffer.try_query<IMFDXGIBuffer>() != nullptr;
+            decoded.textures += decoded.onGpu;
         }
     }
     const std::chrono::duration<double> elapsed = std::chrono::steady_clock::now() - start;
@@ -154,16 +158,44 @@ Decoded DecodeAll(IMFSourceReader* reader, DWORD stream)
     return decoded;
 }
 
-bool ProbeStream(IMFSourceReader* reader, DWORD stream, IMFMediaType* type)
+const wchar_t* OutputOf(IMFSourceReader* reader, DWORD stream) noexcept
+{
+    wil::com_ptr<IMFMediaType> type;
+    GUID subtype{};
+    if (FAILED(reader->GetCurrentMediaType(stream, &type)) || FAILED(type->GetGUID(MF_MT_SUBTYPE, &subtype)))
+    {
+        return L"unknown";
+    }
+    if (subtype == MFVideoFormat_NV12)
+    {
+        return L"NV12";
+    }
+    if (subtype == MFVideoFormat_P010)
+    {
+        return L"P010";
+    }
+    if (subtype == MFVideoFormat_YUY2)
+    {
+        return L"YUY2";
+    }
+    return subtype == MFVideoFormat_RGB32 ? L"RGB32" : L"other";
+}
+
+bool ProbeStream(IMFSourceReader* reader, DWORD stream, IMFMediaType* type, bool details, bool p010)
 {
     GUID major{};
     THROW_IF_FAILED(type->GetMajorType(&major));
-    if (const HRESULT result = SelectDecoder(reader, stream, major); FAILED(result))
+    if (const HRESULT result = SelectDecoder(reader, stream, major, p010); FAILED(result))
     {
-        wprintf(L"  no decoder: 0x%08lX\n", result);
+        wprintf(p010 && major == MFMediaType_Video ? L"  cannot request P010: 0x%08lX\n" : L"  no decoder: 0x%08lX\n",
+                result);
         return false;
     }
+    const bool measure = details && major == MFMediaType_Video;
+    const auto enginesBefore = measure ? ReadVideoEngines() : std::nullopt;
+    const auto cpuBefore = measure ? CpuTime() : std::nullopt;
     const Decoded decoded = DecodeAll(reader, stream);
+    const auto cpuAfter = measure ? CpuTime() : std::nullopt;
     if (FAILED(decoded.result) || decoded.samples == 0)
     {
         wprintf(L"  decoding failed after %zu samples: 0x%08lX\n", decoded.samples, decoded.result);
@@ -174,6 +206,23 @@ bool ProbeStream(IMFSourceReader* reader, DWORD stream, IMFMediaType* type)
         wprintf(L"  %zu frames in %.2f s: %.0f frames per second, delivered in %ls memory\n", decoded.samples,
                 decoded.seconds, static_cast<double>(decoded.samples) / decoded.seconds,
                 decoded.onGpu ? L"video" : L"system");
+        if (details)
+        {
+            wprintf(L"  final output format: %ls\n", OutputOf(reader, stream));
+            wprintf(L"  output frames: %zu video memory, %zu system memory\n", decoded.textures,
+                    decoded.samples - decoded.textures);
+            if (cpuBefore && cpuAfter && *cpuAfter > *cpuBefore)
+            {
+                const double milliseconds = static_cast<double>(*cpuAfter - *cpuBefore) / 10'000;
+                wprintf(L"  CPU work: %.2f ms per frame (all threads)\n",
+                        milliseconds / static_cast<double>(decoded.samples));
+            }
+            else
+            {
+                wprintf(L"  CPU work: unavailable or below timer resolution\n");
+            }
+            ShowVideoEngines(enginesBefore, ReadVideoEngines());
+        }
     }
     else
     {
@@ -230,6 +279,8 @@ std::optional<bool> ProbePicture(const std::wstring& file)
 int Probe(Arguments arguments)
 {
     const bool cpuOnly = TakeFlag(arguments, L"--cpu");
+    const bool details = TakeFlag(arguments, L"--details");
+    const bool p010 = TakeFlag(arguments, L"--p010");
     const std::wstring file(TakeValue(arguments, L"file"));
     ExpectNoMore(arguments);
 
@@ -272,7 +323,7 @@ int Probe(Arguments arguments)
         THROW_IF_FAILED(type->GetMajorType(&major));
         if (major == MFMediaType_Video || major == MFMediaType_Audio)
         {
-            success = ProbeStream(reader.get(), stream, type.get()) && success;
+            success = ProbeStream(reader.get(), stream, type.get(), details, p010) && success;
         }
     }
     return success ? 0 : 1;

@@ -3,6 +3,25 @@
 The format follows [Keep a Changelog](https://keepachangelog.com), the versions
 [Semantic Versioning](https://semver.org).
 
+## [0.14.0-alpha.1] - 2026-12-27
+
+### Alpha test
+
+**For testers only.** For everyday use, keep the [latest stable release](https://github.com/tiadiff/librecodecs/releases/latest).
+This preview is based on 0.13.0. It adds diagnostics, not a new decoding algorithm. You can try the extracted
+`lcctl.exe` with your existing installation without starting `install.cmd`. Installing this preview replaces the
+installed codecs; it does not create a separate installation.
+
+### What to test
+
+- `lcctl probe clip.mp4 --details` reports the final output format, the number of frames in system and video memory,
+  CPU time per frame across all threads and video decode engines with activity in this process. A card receiving a
+  frame is not necessarily the card that decoded it. Unavailable or quiet counters do not prove CPU-only decoding.
+- `lcctl probe clip.mp4 --details --p010` requests 10-bit P010 instead of trying 8-bit NV12 first. If the reader
+  refuses P010, the probe reports the failure rather than measuring another format. Use `--cpu` for comparison.
+- Please [report differences](https://github.com/tiadiff/librecodecs/issues) with the Windows build, graphics cards,
+  driver versions and probe output. No personal footage is needed.
+
 ## [0.13.0] - 2026-12-27
 
 ### New name, same installation
@@ -371,6 +390,7 @@ The first version.
 - A package that offers the decoders to Store apps.
 - `lcctl` to install and remove all of this, and to find out who decodes what.
 
+[0.14.0-alpha.1]: https://github.com/tiadiff/librecodecs/releases/tag/v0.14.0-alpha.1
 [0.13.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.13.0
 [0.12.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.12.0
 [0.11.1]: https://github.com/tiadiff/librecodecs/releases/tag/v0.11.1

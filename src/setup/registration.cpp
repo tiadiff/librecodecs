@@ -327,7 +327,7 @@ void RegisterImageDecoder(const View& view, const ImagingClass& type)
         {L"FriendlyName", type.name},
         {L"Author", L"The LibreCodecs contributors"},
         {L"Vendor", ToText(VENDOR_LibreCodecs, true)},
-        {L"Version", _CRT_WIDE(LIBRECODECS_VERSION) L".0"},
+        {L"Version", _CRT_WIDE(LIBRECODECS_NUMERIC_VERSION) L".0"},
         {L"SpecVersion", L"1.0.0.0"},
         {L"ContainerFormat", ToText(type.container, true)},
         {L"FileExtensions", List(type, &PictureFormat::extensions)},

@@ -42,6 +42,9 @@ if ($command -ne "`"$tool`" uninstall --all-users") { throw "The settings of Win
 
 foreach ($file in 'lcctl.exe', 'librecodecs.dll', 'x86\librecodecs.dll') {
     $info = (Get-Item (Join-Path $programFolder $file)).VersionInfo
+    if ($info.FileVersion -cne $version -or $info.IsPreRelease -ne ($version -like '*-*')) {
+        throw "Unexpected release channel in ${file}: $($info.FileVersion)"
+    }
     if ($info.ProductName -cne $product -or $info.ProductVersion -cne $version) {
         throw "Unexpected product in ${file}: $($info.ProductName) $($info.ProductVersion)"
     }
@@ -56,6 +59,7 @@ foreach ($file in 'hevc-main.mp4', 'av1-main.mkv', 'mpeg2.mpg', 'movie-flv.flv',
     & $tool probe (Join-Path $PSScriptRoot "media\$file")
     Assert-Success "Decoding $file"
 }
+& (Join-Path $PSScriptRoot 'probe.ps1') -Tool $tool
 # Windows plays the first of these itself, and that has to stay so. With the others it is silent.
 foreach ($file in 'flac.flac', 'aac-51-side.mp4', 'aac-51-side.ts') {
     & $tool probe (Join-Path $PSScriptRoot "media\$file") | Tee-Object -Variable result

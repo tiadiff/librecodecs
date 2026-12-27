@@ -22,6 +22,8 @@ constexpr const wchar_t* kUsage = LR"(Usage:
       --in-place                 Use the files where they are instead of copying them
   lcctl uninstall [--all-users]  Remove the codecs from Windows
   lcctl probe <file> [--cpu]     Decode a file the way an application would, and time it
+      --p010                     Request 10-bit video output instead of trying 8-bit first
+      --details                  Show CPU work and observed video decode activity for each video stream
   lcctl version                  Show the version
 )";
 

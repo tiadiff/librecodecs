@@ -1,0 +1,29 @@
+# Read-only. An installed LibreCodecs and the control tool to test are needed.
+[CmdletBinding()]
+param([Parameter(Mandatory)][string]$Tool)
+
+$ErrorActionPreference = 'Stop'
+$film = Join-Path $PSScriptRoot 'media\hevc-422-10-large.mp4'
+$plain = & $Tool probe $film
+if ($LASTEXITCODE -or "$plain" -notmatch '12 frames in' -or "$plain" -match 'CPU work:|output frames:') {
+    throw 'The ordinary probe has changed.'
+}
+foreach ($mode in 'auto', 'cpu') {
+    $options = @('--details', '--p010')
+    if ($mode -eq 'cpu') { $options += '--cpu' }
+    $lines = & $Tool probe $film @options
+    if ($LASTEXITCODE -or "$lines" -notmatch '12 frames in' -or "$lines" -notmatch 'final output format: P010') {
+        throw "No P010 video in $mode mode."
+    }
+    if ("$lines" -notmatch 'output frames: (\d+) video memory, (\d+) system memory') {
+        throw 'The output counts are missing.'
+    }
+    if (([int]$Matches[1] + [int]$Matches[2]) -ne 12) { throw 'A frame is missing.' }
+    if ("$lines" -notmatch 'CPU work:' -or "$lines" -notmatch 'video decode (activity|counters):') {
+        throw 'Metrics must be reported, even when unavailable.'
+    }
+}
+$audio = & $Tool probe (Join-Path $PSScriptRoot 'media\movie-hevc-eac3.mkv') --details
+if ($LASTEXITCODE -or "$audio" -notmatch 's of sound' -or "$audio" -notmatch '30 frames in') {
+    throw 'A stream is missing.'
+}

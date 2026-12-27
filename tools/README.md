@@ -22,6 +22,8 @@ Il programma di controllo condivide con la DLL `lc_core`, ma non i decoder: da l
 | `version` | Versioni di LibreCodec e del backend FFmpeg | Identifica la build chiamata, non la DLL caricata da un altro processo. |
 | `status` e `status --all` | Disponibilità dei formati e fornitori rilevati | La rilevazione considera la creazione del componente. Un inoltro S/PDIF non equivale a un decoder PCM. |
 | `probe` su un campione noto | Richiesta di uscita non compressa al lettore di Windows, tempi di decodifica e durata complessiva del suono ottenuto | Confrontare lo stesso input con e senza `--cpu`. Il confronto non identifica da solo il collo di bottiglia. Un suono più corto del file segnala dati persi. |
+| `probe --p010` | Richiede solo P010 per il video; può essere abbinato a `--cpu` e `--details`. | La profondità dell’uscita non dimostra la profondità originale. Il lettore può inserire un convertitore. |
+| `probe --details` su un video | Lavoro CPU per fotogramma, numero di fotogrammi per tipo di memoria e attività dei motori video del processo | Il confronto dei contatori prima e dopo ogni traccia esclude gli altri programmi. Non attribuisce ogni singolo fotogramma a un decoder, né misura il rendering. |
 | `probe` su un’immagine | Decoder scelto da WIC, dimensioni e tempo di decodifica | Foto e il Visualizzatore usano lo stesso percorso; un programma con lettori propri no. |
 | `install` o `uninstall` | Cambiamento persistente dello stato di registrazione | Non sono comandi diagnostici. Distinguere installazione per utente e per macchina. |
 

@@ -36,7 +36,13 @@ $section = "(?ms)^## \[$([regex]::Escape($version))\][^\n]*\n(.*?)(?=^## |^\[|\z
 if ((Get-Content "$root\CHANGELOG.md" -Raw) -notmatch $section) { throw "CHANGELOG.md does not know $version." }
 # A release shows every line break, so there must be none within a sentence. Those before items of a list stay.
 $changes = $Matches[1].Trim() -replace '(?<=[^\r\n])\r?\n(?> *)(?!- |#|\r?\n)', ' '
-$installation = "Download **$archive.zip**, extract it and start ``install.cmd``. " +
+$directions = if ($version -like '*-*') {
+    "Download **$archive.zip** and extract it. To test the diagnostics, run ``lcctl.exe`` in that folder " +
+        'without installing anything. Only start `install.cmd` if you want to replace your current installation. '
+} else {
+    "Download **$archive.zip**, extract it and start ``install.cmd``. "
+}
+$installation = $directions +
     'The [README](https://github.com/tiadiff/librecodecs#installation) says what to expect. ' +
     'The programs are not signed yet: [here](https://github.com/tiadiff/librecodecs/blob/main/docs/code-signing.md) ' +
     'is how to check where they come from. ' +
