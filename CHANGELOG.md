@@ -34,6 +34,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com), the versions
 - If the graphics card gives up in the middle of a film, the processor goes on with the next picture. It used to begin
   with the next key frame, and until then the picture stood still.
 - HEVC with 12 bits and very low quality has the right brightness. This is one of the corrections of FFmpeg.
+- Before version 24H2 of Windows 11, apps with the player of Windows could not open films with 10 bits and the colours of
+  older television while there was no place for the pictures, for example to only hear the sound.
 
 ## [0.11.1] - 2026-12-26
 

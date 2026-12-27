@@ -9,6 +9,7 @@
 #include "support/media.h"
 
 #include <gtest/gtest.h>
+#include <wil/registry.h>
 
 namespace lctest
 {
@@ -20,6 +21,15 @@ constexpr auto kFirstVideo = static_cast<DWORD>(MF_SOURCE_READER_FIRST_VIDEO_STR
 wil::com_ptr<IMFTransform> CreateVideoDecoder()
 {
     return CreateComponent<IMFTransform>(lc::CLSID_VideoDecoder);
+}
+
+// What is offered first for a film with 10 bits and the colours of television before HD, like all small ones that do
+// not say anything else. The player of older versions of Windows does not know that.
+const GUID& FirstForTelevision()
+{
+    static const int build = std::stoi(wil::reg::get_value_string(
+        HKEY_LOCAL_MACHINE, L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion", L"CurrentBuildNumber"));
+    return build >= 26100 ? MFVideoFormat_P010 : MFVideoFormat_NV12;
 }
 
 const CompressedStream& HevcStream()
@@ -40,6 +50,18 @@ HRESULT GetOutput(IMFTransform* transform, wil::com_ptr<IMFSample>* sample = nul
         *sample = received;
     }
     return result;
+}
+
+// All formats of pictures that it can deliver, the best one first.
+std::vector<GUID> OfferedSubtypes(IMFTransform* transform)
+{
+    std::vector<GUID> subtypes;
+    wil::com_ptr<IMFMediaType> type;
+    for (DWORD i = 0; transform->GetOutputAvailableType(0, i, type.put()) == S_OK; ++i)
+    {
+        THROW_IF_FAILED(type->GetGUID(MF_MT_SUBTYPE, &subtypes.emplace_back()));
+    }
+    return subtypes;
 }
 
 void SelectFirstOutputType(IMFTransform* transform)
@@ -532,13 +554,7 @@ TEST(VideoTransform, DoesWhatFirefoxExpects)
 
         // When it is offered P010 now, it asks the graphics card whether that goes together with 8 bits.
         ASSERT_HRESULT_SUCCEEDED(transform->SetInputType(0, stream.type.get(), 0));
-        wil::com_ptr<IMFMediaType> type;
-        for (DWORD i = 0; SUCCEEDED(transform->GetOutputAvailableType(0, i, type.put())); ++i)
-        {
-            GUID subtype{};
-            ASSERT_HRESULT_SUCCEEDED(type->GetGUID(MF_MT_SUBTYPE, &subtype));
-            EXPECT_NE(subtype, MFVideoFormat_P010);
-        }
+        EXPECT_EQ(std::ranges::count(OfferedSubtypes(transform.get()), MFVideoFormat_P010), 0);
 
         TransformRunner runner(transform, stream.type.get());
         for (const auto& sample : stream.samples)
@@ -547,7 +563,8 @@ TEST(VideoTransform, DoesWhatFirefoxExpects)
         }
         runner.Drain();
         EXPECT_EQ(runner.samples.size(), 30u);
-        ASSERT_HRESULT_SUCCEEDED(transform->GetOutputCurrentType(0, type.put()));
+        wil::com_ptr<IMFMediaType> type;
+        ASSERT_HRESULT_SUCCEEDED(transform->GetOutputCurrentType(0, &type));
         GUID subtype{};
         ASSERT_HRESULT_SUCCEEDED(type->GetGUID(MF_MT_SUBTYPE, &subtype));
         EXPECT_EQ(subtype, canBeHeld ? deepest : MFVideoFormat_NV12);
@@ -573,11 +590,10 @@ TEST(VideoTransform, LearnsTheDepthFromTheProfile)
     ASSERT_HRESULT_SUCCEEDED(stream.type->SetUINT32(MF_MT_VIDEO_PROFILE, eAVEncH265VProfile_Main_420_10));
     const auto transform = CreateVideoDecoder();
     ASSERT_HRESULT_SUCCEEDED(transform->SetInputType(0, stream.type.get(), 0));
-    wil::com_ptr<IMFMediaType> type;
-    ASSERT_HRESULT_SUCCEEDED(transform->GetOutputAvailableType(0, 0, &type));
-    GUID subtype{};
-    ASSERT_HRESULT_SUCCEEDED(type->GetGUID(MF_MT_SUBTYPE, &subtype));
-    EXPECT_EQ(subtype, MFVideoFormat_P010);
+    const std::vector<GUID> subtypes = OfferedSubtypes(transform.get());
+    ASSERT_FALSE(subtypes.empty());
+    EXPECT_EQ(subtypes.front(), FirstForTelevision());
+    EXPECT_EQ(std::ranges::count(subtypes, MFVideoFormat_P010), 1);
 }
 
 // Programs from before Windows 8 have a device for Direct3D 9. They have to go on with pictures in system memory.
@@ -744,7 +760,7 @@ TEST(VideoTransform, OffersPhotosAsMicrosoftNeedsThem)
     const Case cases[] = {
         // Without colour
         {"hevc-grey.mp4", false, MFVideoPrimaries_Unknown, MFVideoTransFunc_Unknown, MFVideoTransferMatrix_Unknown,
-         MFVideoFormat_P010},
+         FirstForTelevision()},
         {"hevc-grey.mp4", true, MFVideoPrimaries_Unknown, MFVideoTransFunc_Unknown, MFVideoTransferMatrix_Unknown,
          MFVideoFormat_NV12},
         // In sRGB with the matrix of BT.601, like most photos
@@ -873,6 +889,25 @@ TEST(VideoTransform, SaysWhichMatrixFilmsWithoutColorHave)
     EXPECT_EQ(matrixOf("hevc-422-10-large.mp4", MFVideoFormat_P010), static_cast<UINT32>(MFVideoTransferMatrix_BT709));
 }
 
+// Whoever asks for 10 bits gets them, also where they are not the first choice.
+TEST(VideoTransform, OffersFirstWhatThePlayerKnows)
+{
+    const auto subtypesOf = [](const char* file) {
+        const auto stream = ReadCompressed(OpenReader(MediaPath(file)).get(), kFirstVideo);
+        const auto transform = CreateVideoDecoder();
+        THROW_IF_FAILED(transform->SetInputType(0, stream.type.get(), 0));
+        return OfferedSubtypes(transform.get());
+    };
+    const std::vector<GUID> television = subtypesOf("hevc-422-10.mp4");
+    ASSERT_FALSE(television.empty());
+    EXPECT_EQ(television.front(), FirstForTelevision());
+    EXPECT_EQ(std::ranges::count(television, MFVideoFormat_P010), 1);
+    EXPECT_EQ(std::ranges::count(television, MFVideoFormat_NV12), 1);
+    const std::vector<GUID> hd = subtypesOf("hevc-422-10-large.mp4");
+    ASSERT_FALSE(hd.empty());
+    EXPECT_EQ(hd.front(), MFVideoFormat_P010);
+}
+
 // --- Formats of the pictures ---------------------------------------------------------------------------------------
 
 struct FormatCase
@@ -884,10 +919,10 @@ struct FormatCase
 
 const FormatCase kFormats[] = {
     {"hevc-main10-hdr.mp4", MFVideoFormat_P010, 30},
-    {"hevc-422-10.mp4", MFVideoFormat_P010, 30},
-    {"prores-422hq.mov", MFVideoFormat_P010, 6},
-    {"prores-interlaced.mov", MFVideoFormat_P010, 6},
-    {"prores-4444.mov", MFVideoFormat_P010, 4},
+    {"hevc-422-10.mp4", FirstForTelevision(), 30},
+    {"prores-422hq.mov", FirstForTelevision(), 6},
+    {"prores-interlaced.mov", FirstForTelevision(), 6},
+    {"prores-4444.mov", FirstForTelevision(), 4},
     {"mpeg2-422.mxf", MFVideoFormat_NV12, 15},
     {"dv.mov", MFVideoFormat_NV12, 2},
     {"dnxhr-hq.mov", MFVideoFormat_NV12, 6},
@@ -921,21 +956,17 @@ TEST_P(PictureFormat, AllShowTheSame)
     // Some codecs only tell with the first picture what is in them, so the formats are looked up afterwards.
     TransformRunner preferred = decode(GUID_NULL);
     ASSERT_EQ(preferred.samples.size(), test.pictures);
-    std::vector<GUID> subtypes;
-    wil::com_ptr<IMFMediaType> type;
-    for (DWORD index = 0; preferred.Transform()->GetOutputAvailableType(0, index, type.put()) == S_OK; ++index)
-    {
-        ASSERT_HRESULT_SUCCEEDED(type->GetGUID(MF_MT_SUBTYPE, &subtypes.emplace_back()));
-    }
+    const std::vector<GUID> subtypes = OfferedSubtypes(preferred.Transform());
     ASSERT_FALSE(subtypes.empty());
-    EXPECT_EQ(subtypes[0], test.preferred);
+    EXPECT_EQ(subtypes.front(), test.preferred);
 
     std::vector<uint8_t> reference;
     for (const GUID& subtype : subtypes)
     {
         const TransformRunner runner = decode(subtype);
         ASSERT_EQ(runner.samples.size(), test.pictures);
-        ASSERT_HRESULT_SUCCEEDED(runner.Transform()->GetOutputCurrentType(0, type.put()));
+        wil::com_ptr<IMFMediaType> type;
+        ASSERT_HRESULT_SUCCEEDED(runner.Transform()->GetOutputCurrentType(0, &type));
         UINT32 width = 0;
         UINT32 height = 0;
         ASSERT_HRESULT_SUCCEEDED(MFGetAttributeSize(type.get(), MF_MT_FRAME_SIZE, &width, &height));

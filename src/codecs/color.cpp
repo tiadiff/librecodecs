@@ -147,6 +147,20 @@ ColorDescription ColorDescription::WithUsualMatrix(int width, int height) const 
     return result;
 }
 
+bool ColorDescription::IsOlderTelevision() const noexcept
+{
+    switch (PrimariesToTell(*this))
+    {
+    case AVCOL_PRI_BT470M:
+    case AVCOL_PRI_BT470BG:
+    case AVCOL_PRI_SMPTE170M:
+    case AVCOL_PRI_SMPTE240M:
+        return true;
+    default:
+        return false;
+    }
+}
+
 bool HdrMetadata::IsEmpty() const noexcept
 {
     return !primaries && maxMasteringLuminance == 0 && maxContentLight == 0 && maxFrameAverageLight == 0;

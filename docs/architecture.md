@@ -575,7 +575,9 @@ processor and the renderer go by the primaries, and take the matrix that belongs
 guess, and small pictures get the wrong one. So our decoders tell the primaries that belong to the matrix, unless the
 film has wider ones. And if a film says nothing at all, Windows only looks at the height, and takes everything with 10
 bits for HD. Then films in HD without their black bars and small ones with 10 bits, like many anime, have the wrong
-colours. So our decoders say what is usual for the size, by the same rule as other players.
+colours. So our decoders say what is usual for the size, by the same rule as other players. `MediaPlayer` does not expect
+the colours of older television with 10 bits before build 26100, and fails as long as nobody has given it a place for the
+pictures. There, such films are offered with 8 bits first.
 
 **Old QuickTime files count bytes.** Their first version describes compressed sound as if it was not compressed, one
 sample at a time. The source of Windows takes that literally and delivers IMA ADPCM byte by byte.

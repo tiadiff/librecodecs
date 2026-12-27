@@ -86,6 +86,25 @@ bool SameSubtypes(const std::vector<OutputFormat>& first, const std::vector<Outp
     return std::ranges::equal(first, second, {}, &OutputFormat::subtype, &OutputFormat::subtype);
 }
 
+int DepthOf(AVPixelFormat format) noexcept
+{
+    return av_pix_fmt_desc_get(format)->comp[0].depth;
+}
+
+// The MediaPlayer of older versions fails with films that have more than 8 bits and the colours of television before
+// HD, as long as nobody has given it a place for the pictures. Seen with build 20348, but not with 26100.
+bool PlayerKnowsAllColors() noexcept
+{
+    static const DWORD build = [] {
+        using RtlGetVersion = LONG(WINAPI*)(OSVERSIONINFOW*);
+        const auto getVersion =
+            reinterpret_cast<RtlGetVersion>(GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "RtlGetVersion"));
+        OSVERSIONINFOW version{.dwOSVersionInfoSize = sizeof(version)};
+        return getVersion && getVersion(&version) == 0 ? version.dwBuildNumber : 0;
+    }();
+    return build >= 26100;
+}
+
 } // namespace
 
 VideoTransform::VideoTransform()
@@ -196,10 +215,16 @@ void VideoTransform::EndStream()
     m_selected.reset();
 }
 
-std::vector<OutputFormat> VideoTransform::FormatsFor(AVPixelFormat decoded) const
+std::vector<OutputFormat> VideoTransform::FormatsFor(const PictureFormat& pictures) const
 {
-    std::vector<OutputFormat> formats = OutputFormatsFor(decoded, m_textureFormats);
-    const AVPixFmtDescriptor* layout = av_pix_fmt_desc_get(decoded);
+    std::vector<OutputFormat> formats = OutputFormatsFor(pictures.pixelFormat, m_textureFormats);
+    const AVPixFmtDescriptor* layout = av_pix_fmt_desc_get(pictures.pixelFormat);
+    const bool isOlder = pictures.color.WithUsualMatrix(pictures.width, pictures.height).IsOlderTelevision();
+    if (!m_stream.IsStillImage() && !IsRgb(pictures.pixelFormat) && isOlder && !PlayerKnowsAllColors())
+    {
+        std::ranges::stable_partition(formats,
+                                      [](const OutputFormat& format) { return DepthOf(format.pixelFormat) == 8; });
+    }
     if (m_stream.IsStillImage() && layout)
     {
         // The extension of Microsoft for HEIF takes the first one. But in P010 it refuses photos without colour. And in
@@ -217,15 +242,13 @@ std::vector<OutputFormat> VideoTransform::FormatsFor(AVPixelFormat decoded) cons
 
 std::vector<OutputFormat> VideoTransform::AvailableFormats() const
 {
-    std::vector<OutputFormat> formats = FormatsFor(m_announced.pixelFormat);
+    std::vector<OutputFormat> formats = FormatsFor(m_announced);
     if (m_announced.hasUnknownDepth)
     {
         // Firefox takes P010 for films with 10 bits after the first picture. But if it is offered before, Firefox asks
         // the graphics card for something that does not exist, and gives up.
-        const int depth = av_pix_fmt_desc_get(m_announced.pixelFormat)->comp[0].depth;
-        std::erase_if(formats, [&](const OutputFormat& format) {
-            return av_pix_fmt_desc_get(format.pixelFormat)->comp[0].depth > depth;
-        });
+        const int depth = DepthOf(m_announced.pixelFormat);
+        std::erase_if(formats, [&](const OutputFormat& format) { return DepthOf(format.pixelFormat) > depth; });
     }
     return formats;
 }
@@ -398,7 +421,7 @@ bool VideoTransform::NeedsNewType(const PictureFormat& actual) const
     {
         return true;
     }
-    if (!SameSubtypes(FormatsFor(actual.pixelFormat), AvailableFormats()))
+    if (!SameSubtypes(FormatsFor(actual), AvailableFormats()))
     {
         return true;
     }
