@@ -1,6 +1,6 @@
-# LibreCodecs · suite di regressione multimediale
+# LibreCodec · suite di regressione multimediale
 
-[← LibreCodecs · architettura e integrazione Windows](../docs/README.md)
+[← LibreCodec · architettura e integrazione Windows](../docs/README.md)
 
 La suite GoogleTest verifica separatamente il supporto dei formati, le trasformazioni, la sorgente di riproduzione, la resa delle immagini e la decodifica audio/video. Questa cartella non è un progetto CMake autonomo.
 
@@ -45,7 +45,7 @@ Il target CTest avvia un unico processo con riepilogo breve per evitare di inizi
 | Tempi delle immagini | Con i tempi di decodifica di un AVI le immagini escono in ordine e al momento giusto, anche quando ne manca qualcuna? |
 | Trasformazioni | Il componente richiede prima i tipi e respinge quelli incompatibili? Offre solo immagini che il dispositivo grafico può contenere? |
 
-I nomi seguenti sono ricavati dalle dichiarazioni `TEST`, `TEST_F` e `TEST_P`. Una dichiarazione parametrica può produrre più casi e un caso può dipendere dai dispositivi disponibili. Il prefisso `DISABLED_` indica una prova che richiede LibreCodecs installato per tutti gli utenti. Nessun esito è stato inferito dai nomi.
+I nomi seguenti sono ricavati dalle dichiarazioni `TEST`, `TEST_F` e `TEST_P`. Una dichiarazione parametrica può produrre più casi e un caso può dipendere dai dispositivi disponibili. Il prefisso `DISABLED_` indica una prova che richiede LibreCodec installato per tutti gli utenti. Nessun esito è stato inferito dai nomi.
 
 | File | Dichiarazioni | Suite e comportamento |
 | --- | --- | --- |

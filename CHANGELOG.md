@@ -3,6 +3,28 @@
 The format follows [Keep a Changelog](https://keepachangelog.com), the versions
 [Semantic Versioning](https://semver.org).
 
+## [0.13.0] - 2026-12-27
+
+### New name, same installation
+
+**HEVC, HEIC, & More LibreCodec** is the new name of LibreCodecs. You will see it in the installer, in Windows
+Settings, in the file properties and in `lcctl version`. Run the installer to update an existing copy. The installation
+folder, decoder identifiers and commands have not changed.
+
+### If you are upgrading from 0.9.0
+
+This build includes all changes through 0.12.0. Highlights:
+
+- Firefox can play HEVC and use hardware decoding for AV1 on supported graphics cards.
+- Explorer shows more media properties and album covers. A double click opens more video and audio formats in the
+  Windows media player if no other app is assigned.
+- The installer is smaller. The release workflow checks the archive and the installation with Microsoft Defender.
+- Supported graphics cards can decode HEVC with 4:2:2, 4:4:4 and 12-bit colour. HEVC playback uses less memory, and
+  the CPU can resume decoding at the next frame if the GPU stops.
+- Fixes cover colour handling, seeking, playback on older Windows builds and removal of previous installations.
+
+See the [full changelog](https://github.com/tiadiff/librecodecs/blob/v0.13.0/CHANGELOG.md) for details by version.
+
 ## [0.12.0] - 2026-12-27
 
 ### Added
@@ -349,6 +371,7 @@ The first version.
 - A package that offers the decoders to Store apps.
 - `lcctl` to install and remove all of this, and to find out who decodes what.
 
+[0.13.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.13.0
 [0.12.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.12.0
 [0.11.1]: https://github.com/tiadiff/librecodecs/releases/tag/v0.11.1
 [0.11.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.11.0

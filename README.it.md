@@ -1,34 +1,34 @@
 <p align="center"><img src="docs/logo.svg" width="112" alt=""></p>
-<h1 align="center">LibreCodecs</h1>
-<p align="center">I formati multimediali che Windows non conosce, nei programmi che usi già.</p>
+<h1 align="center">HEVC, HEIC, &amp; More LibreCodec</h1>
+<p align="center">Apri più formati video, audio e immagini nelle app di Windows che usi già.</p>
 <p align="center"><a href="README.md">English</a></p>
 
-LibreCodecs insegna a Windows 10 e 11 ad aprire HEVC e HEIC, AV1, MPEG-2, ProRes, DTS e molti altri formati. Non
+LibreCodec insegna a Windows 10 e 11 ad aprire HEVC e HEIC, AV1, MPEG-2, ProRes, DTS e molti altri formati. Non
 è un lettore: aggiunge i decoder nei punti in cui i programmi per Windows li cercano. Così il lettore
 multimediale di Windows 11, Foto, Esplora file, Firefox e gli altri programmi che si affidano a Windows funzionano e
 basta.
 
 Il lettore offre anche i sottotitoli che Windows non vede: quelli delle registrazioni TV (televideo, come la pagina 777
-di Rai e Mediaset, e immagini DVB), di Blu-ray e DVD, il testo degli `.mp4` e il WebVTT; nei file che apre LibreCodecs
+di Rai e Mediaset, e immagini DVB), di Blu-ray e DVD, il testo degli `.mp4` e il WebVTT; nei file che apre LibreCodec
 anche SRT e ASS.
 
 Oltre a HEIC e AVIF si aprono, con le miniature in Esplora file, le immagini JPEG XL, JPEG 2000, Photoshop
 (`.psd`, `.psb`), OpenEXR, Radiance HDR, Targa, QOI, PCX, Netpbm, DPX, SGI e Sun raster.
 
-L'elenco dei formati, i dettagli e le prestazioni misurate sono nel [README in inglese](README.md). LibreCodecs è
+L'elenco dei formati, i dettagli e le prestazioni misurate sono nel [README in inglese](README.md). LibreCodec è
 stato provato anche con 1682 filmati e suoni della raccolta con cui si collauda FFmpeg: la *media session* di Windows,
-usata da molti programmi, da sola ne riproduce 269, con LibreCodecs 1475. Di 322 registrazioni vere da ricevitori TV,
-videocamere e DVD, mandate a FFmpeg da chi aveva problemi, ne riproduce 148 da sola e 304 con LibreCodecs. Di 466 foto
+usata da molti programmi, da sola ne riproduce 269, con LibreCodec 1475. Di 322 registrazioni vere da ricevitori TV,
+videocamere e DVD, mandate a FFmpeg da chi aveva problemi, ne riproduce 148 da sola e 304 con LibreCodec. Di 466 foto
 HEIC e AVIF da telefoni, fotocamere e raccolte di collaudo restano chiuse solo le sette rovinate apposta. Di 703
 immagini negli altri formati, prese da raccolte simili, se ne aprono 678.
 
 ## Installazione
 
-1. Scarica `LibreCodecs-….zip` dall'[ultima versione](https://github.com/tiadiff/librecodecs/releases/latest).
+1. Scarica `HEVC-HEIC-and-More-LibreCodec-….zip` dall'[ultima versione](https://github.com/tiadiff/librecodecs/releases/latest).
 2. Estrai l'archivio e avvia `install.cmd` nella nuova cartella.
 3. Riavvia i programmi che devono usare i nuovi formati.
 
-LibreCodecs [non è ancora firmato](docs/code-signing.md), perciò Windows chiede se vuoi davvero avviarlo: scegli
+LibreCodec [non è ancora firmato](docs/code-signing.md), perciò Windows chiede se vuoi davvero avviarlo: scegli
 *Esegui*, oppure *Ulteriori informazioni* e poi *Esegui comunque*. Non lo chiede se prima di estrarre l'archivio spunti
 *Annulla blocco* nelle sue proprietà. Il *Controllo intelligente delle app*, dove è attivo, blocca i programmi non
 firmati senza chiedere. Gli archivi li compila GitHub dal codice sorgente della loro versione: lo dimostra
@@ -42,7 +42,8 @@ chiama (in *Sicurezza di Windows > Protezione da virus e minacce > Cronologia pr
 Servono Windows 11 a 64 bit, oppure Windows 10 dalla versione 1809, e un processore Intel o AMD. I test girano su
 Windows 11 e su Windows Server 2022 e 2025: chi lo prova su Windows 10 ci faccia sapere com'è andata.
 
-Per rimuovere LibreCodecs usa *Impostazioni > App*: non lascia tracce.
+Usi già **LibreCodecs**? Avvia il nuovo programma di installazione per aggiornarlo. La cartella resta la stessa.
+Per disinstallarlo, cerca **HEVC, HEIC, & More LibreCodec** in *Impostazioni > App*.
 
 ### Compilarlo da sé
 
@@ -57,12 +58,12 @@ cd librecodecs
 ```
 
 Senza `--all-users` non serve un amministratore, ma allora non funziona nulla nei programmi avviati come
-amministratore e nelle app dello Store, compreso il lettore multimediale di Windows 11, e LibreCodecs non si fa carico
+amministratore e nelle app dello Store, compreso il lettore multimediale di Windows 11, e LibreCodec non si fa carico
 dei file che Windows apre senza riuscire a riprodurli.
 
 ## Buono a sapersi
 
-**Il doppio clic** apre nel lettore multimediale di Windows 11 i file che solo LibreCodecs conosce, se nessun altro
+**Il doppio clic** apre nel lettore multimediale di Windows 11 i file che solo LibreCodec conosce, se nessun altro
 programma se ne occupa. Dove ce n'è più d'uno, Windows chiede quale usare: si cambia idea con *Apri con > Scegli un'altra
 app*.
 
@@ -79,8 +80,8 @@ non ne è capace, come succede spesso con NVIDIA e AMD, i filmati in 4K li decod
 Intel. `lcctl status` elenca ciò che ogni scheda sa fare.
 
 **Le foto HEIC e AVIF** vengono aperte dalle *Estensioni per immagini HEIF* di Microsoft, se sono installate, con i
-decoder di LibreCodecs al posto di quelli a pagamento dello Store. Quelle estensioni ignorano la trasparenza: se ti
-serve, disinstallale da *Impostazioni > App* e le immagini le aprirà LibreCodecs da solo.
+decoder di LibreCodec al posto di quelli a pagamento dello Store. Quelle estensioni ignorano la trasparenza: se ti
+serve, disinstallale da *Impostazioni > App* e le immagini le aprirà LibreCodec da solo.
 
 **Le immagini JPEG XL** si aprono in Foto. Gli altri nuovi tipi, come `.psd`, `.exr` e `.tga`, l'app non li accetta:
 se nessun programma se ne occupa, il doppio clic li apre nel *Visualizzatore foto di Windows*, che in Windows c'è sempre
@@ -90,9 +91,9 @@ stato. Possono aprirli anche gli altri programmi che usano il componente di Wind
 
 | | HEVC nelle pagine web |
 |---|---|
-| Firefox | con LibreCodecs, se la scheda grafica lo sa decodificare. Allora le affida anche l'AV1, che altrimenti pesa sul processore |
+| Firefox | con LibreCodec, se la scheda grafica lo sa decodificare. Allora le affida anche l'AV1, che altrimenti pesa sul processore |
 | Chrome, Opera | sempre, se la scheda grafica lo sa decodificare: non chiedono nulla a Windows |
-| Edge | solo con le *Estensioni video HEVC* dello Store: trova LibreCodecs, ma non accetta altro |
+| Edge | solo con le *Estensioni video HEVC* dello Store: trova LibreCodec, ma non accetta altro |
 
 **Gli altri utenti del computer** possono usare subito i decoder nei programmi desktop. Per tutto il resto, come le app
 dello Store e le immagini HEIC, ognuno deve eseguire una volta `lcctl install` nella cartella
@@ -104,7 +105,7 @@ dello Store e le immagini HEIC, ognuno deve eseguire una volta `lcctl install` n
   4:2:2, l'AAC con più di sei canali e l'MPEG-2 4:2:2 se è installata l'estensione MPEG-2 di Microsoft.
 - Il televideo in arabo e in ebraico non viene mostrato. I sottotitoli dei DVD hanno un numero al posto del nome e
   colori ricostruiti, perché entrambi stanno in un altro file. Prima della versione 2004 di Windows 10 i file aperti da
-  LibreCodecs non hanno sottotitoli.
+  LibreCodec non hanno sottotitoli.
 - Dolby Vision viene mostrato come HDR10 o HLG: le indicazioni per adattare ogni scena a uno schermo meno luminoso non
   vengono usate. Se è installata l'estensione HEVC dello Store, viene interpellata per prima, e senza quella per Dolby
   Vision i filmati in profilo 5 appaiono viola e verdi.
@@ -112,7 +113,7 @@ dello Store e le immagini HEIC, ognuno deve eseguire una volta `lcctl install` n
   uno schermo normale. Non si aprono gli OpenEXR con più valori di profondità per pixel o con i colori a risoluzione
   ridotta, né i file di Photoshop in modalità *Multicanale*.
 - I contenuti protetti, come i Blu-ray e lo streaming, non si possono decodificare.
-- LibreCodecs legge e basta: non salva e non converte.
+- LibreCodec legge e basta: non salva e non converte.
 
 ## Guide tecniche
 
@@ -123,5 +124,5 @@ dello Store e le immagini HEIC, ognuno deve eseguire una volta `lcctl install` n
 
 [MIT](LICENSE). Contiene FFmpeg (LGPL 2.1 o successiva) e altro software elencato in
 [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). In alcuni Paesi certi formati, soprattutto HEVC e VVC, sono
-coperti da brevetti. LibreCodecs non comprende licenze su questi brevetti, né con il codice sorgente né con i programmi
+coperti da brevetti. LibreCodec non comprende licenze su questi brevetti, né con il codice sorgente né con i programmi
 già compilati: chi li ridistribuisce o li usa in un prodotto deve verificare se gli serve una licenza.

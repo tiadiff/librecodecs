@@ -183,7 +183,7 @@ void ListAsInstalledApp(Scope scope, const fs::path& folder)
                                          KEY_WRITE | KEY_WOW64_64KEY, nullptr, &key, nullptr));
     const std::wstring tool = (folder / kTool).wstring();
     const std::pair<const wchar_t*, std::wstring> texts[] = {
-        {L"DisplayName", L"LibreCodecs"},
+        {L"DisplayName", kProductName},
         {L"DisplayVersion", _CRT_WIDE(LIBRECODECS_VERSION)},
         {L"Publisher", L"The LibreCodecs contributors"},
         {L"DisplayIcon", tool},
@@ -305,7 +305,7 @@ int Install(Arguments arguments)
     RemoveOldPackage();
     if (const auto library = lc::RegisteredLibrary(Scope::AllUsers); library && scope == Scope::CurrentUser)
     {
-        wprintf(L"LibreCodecs is already installed for all users in %ls\n", library->parent_path().c_str());
+        wprintf(L"%ls is already installed for all users in %ls\n", kProductName, library->parent_path().c_str());
         SetUpForUser(Scope::AllUsers);
         return 0;
     }
@@ -333,7 +333,7 @@ int Install(Arguments arguments)
     {
         UninstallProgram(Scope::CurrentUser); // one is enough
     }
-    wprintf(L"LibreCodecs is installed for %ls in %ls\n", Describe(scope), folder.c_str());
+    wprintf(L"%ls is installed for %ls in %ls\n", kProductName, Describe(scope), folder.c_str());
     SetUpForUser(scope);
     return 0;
 }
@@ -348,7 +348,7 @@ int Uninstall(Arguments arguments)
     {
         if (RunElevated(L"uninstall --all-users") != 0)
         {
-            fwprintf(stderr, L"LibreCodecs could not be removed.\n");
+            fwprintf(stderr, L"%ls could not be removed.\n", kProductName);
             return 1;
         }
     }
@@ -356,7 +356,7 @@ int Uninstall(Arguments arguments)
     {
         UninstallProgram(scope);
     }
-    wprintf(L"LibreCodecs has been removed for %ls.\n", Describe(scope));
+    wprintf(L"%ls has been removed for %ls.\n", kProductName, Describe(scope));
     if (scope == Scope::CurrentUser && lc::RegisteredLibrary(Scope::AllUsers))
     {
         wprintf(L"It is still installed for all users. To remove that, run: lcctl uninstall --all-users\n");

@@ -1,6 +1,6 @@
-# LibreCodecs · architettura e integrazione Windows
+# HEVC, HEIC, & More LibreCodec · architettura e integrazione Windows
 
-Guida tecnica italiana al progetto C++20. LibreCodecs integra lettori e decodificatori in componenti già usati dalle applicazioni Windows: non è un player, un transcoder o una suite di conversione.
+Guida tecnica italiana al progetto C++20. LibreCodec integra lettori e decodificatori in componenti già usati dalle applicazioni Windows: non è un player, un transcoder o una suite di conversione.
 
 *In English: [Architecture](architecture.md) · [Troubleshooting](troubleshooting.md)*
 
@@ -22,9 +22,9 @@ H["Immagini fisse"] --> W["WIC e miniature"] --> A
 
 | Ramo | Scopo e stato |
 | --- | --- |
-| [LibreCodecs · lettura, negoziazione e uscita video](../src/README.md) | Sottotipi e filtri per traccia, palette AVI e QuickTime, trasformazioni, verifica delle texture Direct3D e trasferimento dei fotogrammi al chiamante. |
-| [LibreCodecs · controllo, installazione e distribuzione](../tools/README.md) | Percorso dall’utility lcctl agli artefatti di release. Distingue la diagnosi in lettura dalle operazioni che cambiano lo stato del sistema e dalla verifica del pacchetto completo. |
-| [LibreCodecs · suite di regressione multimediale](../tests/README.md) | La suite GoogleTest verifica separatamente il supporto dei formati, le trasformazioni, la sorgente di riproduzione, la resa delle immagini e la decodifica audio/video. Questa cartella non è un progetto CMake autonomo. |
+| [LibreCodec · lettura, negoziazione e uscita video](../src/README.md) | Sottotipi e filtri per traccia, palette AVI e QuickTime, trasformazioni, verifica delle texture Direct3D e trasferimento dei fotogrammi al chiamante. |
+| [LibreCodec · controllo, installazione e distribuzione](../tools/README.md) | Percorso dall’utility lcctl agli artefatti di release. Distingue la diagnosi in lettura dalle operazioni che cambiano lo stato del sistema e dalla verifica del pacchetto completo. |
+| [LibreCodec · suite di regressione multimediale](../tests/README.md) | La suite GoogleTest verifica separatamente il supporto dei formati, le trasformazioni, la sorgente di riproduzione, la resa delle immagini e la decodifica audio/video. Questa cartella non è un progetto CMake autonomo. |
 
 <a id="sezione-02"></a>
 
@@ -108,7 +108,7 @@ I comandi manuali qui sopra presuppongono una toolchain già inizializzata. Lo [
 
 `lcctl version` distingue la versione della libreria da quella del backend. `lcctl status` indica il supporto rilevato; `lcctl probe` decodifica un file proprio e noto come farebbe un’applicazione e, ripetuto con `--cpu`, permette il confronto con la decodifica sul solo processore. Prima di intervenire sul sistema distinguere il risultato di questi controlli dall’effettiva scelta fatta da un’applicazione con codec interni.
 
-L’installazione e la disinstallazione modificano la registrazione Windows. La modalità `--all-users` richiede un amministratore e copre anche i programmi avviati come amministratore e le app Store; gli elenchi dei componenti approvati, da cui dipendono queste ultime e il soccorso dei file, restano separati per ogni utente, che li attiva eseguendo una volta `lcctl install`. Le estensioni HEIF di Microsoft non vengono sostituite: continuano ad aprire le immagini, con i decoder di quell’elenco. I decoder delle estensioni dello Store mantengono la precedenza e LibreCodecs subentra quando mancano. Consultare il documento principale e la guida di diagnosi prima di scegliere. Nessuna di queste operazioni è necessaria per leggere o modificare le fonti. La presenza delle estensioni HEIF Microsoft, l’architettura del processo e il contesto delle app Store influenzano quale componente viene caricato.
+L’installazione e la disinstallazione modificano la registrazione Windows. La modalità `--all-users` richiede un amministratore e copre anche i programmi avviati come amministratore e le app Store; gli elenchi dei componenti approvati, da cui dipendono queste ultime e il soccorso dei file, restano separati per ogni utente, che li attiva eseguendo una volta `lcctl install`. Le estensioni HEIF di Microsoft non vengono sostituite: continuano ad aprire le immagini, con i decoder di quell’elenco. I decoder delle estensioni dello Store mantengono la precedenza e LibreCodec subentra quando mancano. Consultare il documento principale e la guida di diagnosi prima di scegliere. Nessuna di queste operazioni è necessaria per leggere o modificare le fonti. La presenza delle estensioni HEIF Microsoft, l’architettura del processo e il contesto delle app Store influenzano quale componente viene caricato.
 
 <a id="sezione-08"></a>
 

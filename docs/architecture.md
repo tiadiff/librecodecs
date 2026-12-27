@@ -1,6 +1,6 @@
 # Architecture
 
-LibreCodecs is one library, `librecodecs.dll`, with a small tool, `lcctl.exe`, that registers it. Windows loads
+LibreCodec is one library, `librecodecs.dll`, with a small tool, `lcctl.exe`, that registers it. Windows loads
 the library into whatever program needs a decoder. That decides most of the design: the code runs in processes
 that belong to others, next to other code, on files from anywhere.
 
@@ -280,10 +280,10 @@ believes that a recording of half a minute lasts for a day. `FindBeginning()` re
 to see them.
 
 When the recordings come from different channels, their streams have different numbers. Then only the first one is
-played, by Windows as well as by LibreCodecs.
+played, by Windows as well as by LibreCodec.
 
 Whoever records a whole channel gets all of its programs in one file, each with a clock of its own. Like Windows,
-LibreCodecs only plays the first of them.
+LibreCodec only plays the first of them.
 
 A time may also be damaged, even the first one of a stream. But streams that belong together are never far from each
 other in a file. So one that begins hours away from the others is moved to them. Many pictures have two times, for being
@@ -423,14 +423,14 @@ of a broadcast it fails with `E_UNEXPECTED`, and without a clock it says that th
 there for classes; they need the registration for all users.
 
 **Some keys are protected.** The machine-wide byte stream handlers for `.mkv`, `.mpg` and other types Windows opens
-itself belong to TrustedInstaller. LibreCodecs respects that and leaves them alone.
+itself belong to TrustedInstaller. LibreCodec respects that and leaves them alone.
 
 **Store apps accept what the user has approved.** In their processes Media Foundation only loads components from
 packages, and those that are named in two lists below `HKEY_CLASSES_ROOT`: `MediaFoundation\Transforms\Preferred` for
 decoders and `MediaFoundation\MediaSources\Preferred` for media sources. The lists of the computer are protected, but
 `HKEY_CLASSES_ROOT` also shows what is in `HKEY_CURRENT_USER\Software\Classes`, and that belongs to the user. This is what
 `lcctl install` writes. It takes no package, no signature and no developer mode, only a folder that sandboxed processes
-may read. LibreCodecs then runs inside the app, in its sandbox and on its graphics device. Version 0.1.0 did not know
+may read. LibreCodec then runs inside the app, in its sandbox and on its graphics device. Version 0.1.0 did not know
 that. It used a package with the extension `windows.mediaCodec`, which only Windows in developer mode installs without a
 signature, and which cannot contain a media source.
 
@@ -439,10 +439,10 @@ files. But a handler must also be registered as one, and for these types that is
 `HKEY_CURRENT_USER\Software\Microsoft\Windows Media Foundation\ByteStreamHandlers`. Three details matter. The content type
 counts before the extension, so `video/x-matroska` is needed as well as `.mkv`. Sandboxed processes may not read that key
 until somebody allows it. And when a handler refuses, or cannot even be created any more, the next one is asked, so
-nothing breaks after another user has removed LibreCodecs.
+nothing breaks after another user has removed LibreCodec.
 
 **Every name counts once.** The list of the user replaces the one of the computer name by name. Where it names our
-decoder, the one of Windows loses its approval, unless it has another name. So LibreCodecs only takes the names of
+decoder, the one of Windows loses its approval, unless it has another name. So LibreCodec only takes the names of
 formats Windows cannot decode, and gives whatever was there a second name that nobody asks for. The lists do not tell
 video from sound either: RLE with 16 colours and Microsoft ADPCM share the identifier `{00000002-…}`.
 

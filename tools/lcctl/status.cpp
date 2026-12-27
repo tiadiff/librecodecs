@@ -41,7 +41,7 @@ void ShowInstallation()
     }
     if (!user && !machine)
     {
-        wprintf(L"LibreCodecs is not installed.\n");
+        wprintf(L"%ls is not installed.\n", kProductName);
         return;
     }
     wprintf(L"%-20ls %ls\n", L"Store apps",

@@ -27,14 +27,28 @@ function Assert-Success([string]$step) {
 $programFolder = Join-Path $env:ProgramFiles 'LibreCodecs'
 $tool = Join-Path $programFolder 'lcctl.exe'
 $listEntry = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\LibreCodecs'
+$product = 'HEVC, HEIC, & More LibreCodec'
+$version = (Get-Content (Join-Path $PSScriptRoot '..\vcpkg.json') -Raw | ConvertFrom-Json).version
 
 # The input is the key that install.cmd waits for in the end.
 '' | & (Join-Path (Resolve-Path $Folder) 'install.cmd')
 Assert-Success 'The installation'
-$command = (Get-ItemProperty $listEntry).UninstallString
+$entry = Get-ItemProperty $listEntry
+if ($entry.DisplayName -cne $product -or $entry.DisplayVersion -cne $version) {
+    throw "Unexpected entry in Settings: $($entry.DisplayName) $($entry.DisplayVersion)"
+}
+$command = $entry.UninstallString
 if ($command -ne "`"$tool`" uninstall --all-users") { throw "The settings of Windows would run: $command" }
 
-& $tool version
+foreach ($file in 'lcctl.exe', 'librecodecs.dll', 'x86\librecodecs.dll') {
+    $info = (Get-Item (Join-Path $programFolder $file)).VersionInfo
+    if ($info.ProductName -cne $product -or $info.ProductVersion -cne $version) {
+        throw "Unexpected product in ${file}: $($info.ProductName) $($info.ProductVersion)"
+    }
+}
+& $tool version | Tee-Object -Variable reported
+Assert-Success 'lcctl version'
+if ("$reported" -cnotlike "$product $version with FFmpeg *") { throw "Unexpected version: $reported" }
 & $tool status | Tee-Object -Variable status
 Assert-Success 'lcctl status'
 if ("$status" -notmatch 'Store apps +supported') { throw 'Store apps are not supported.' }

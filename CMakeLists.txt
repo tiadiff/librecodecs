@@ -26,6 +26,9 @@ project(LibreCodecs
     LANGUAGES CXX RC
 )
 
+# Only the public name changes. Keep file names, installation paths and registry keys stable across upgrades.
+set(LC_PRODUCT_NAME "HEVC, HEIC, & More LibreCodec")
+
 if(NOT MSVC)
     message(FATAL_ERROR "LibreCodecs needs the Microsoft C++ compiler.")
 endif()
@@ -249,7 +252,7 @@ add_library(librecodecs SHARED
 )
 target_link_libraries(librecodecs PRIVATE lc_core)
 target_link_options(librecodecs PRIVATE /CETCOMPAT)
-lc_add_version_info(librecodecs librecodecs.dll VFT_DLL "LibreCodecs media decoders")
+lc_add_version_info(librecodecs librecodecs.dll VFT_DLL "${LC_PRODUCT_NAME} media decoders")
 
 # --- The control tool -----------------------------------------------------------------------------------
 
@@ -263,10 +266,12 @@ add_executable(lcctl
     tools/lcctl/store_apps.cpp
     tools/lcctl/store_apps.h
 )
+configure_file(tools/lcctl/product.h.in "${CMAKE_CURRENT_BINARY_DIR}/product.h" @ONLY)
+target_include_directories(lcctl PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 target_precompile_headers(lcctl PRIVATE src/pch.h)
 target_link_libraries(lcctl PRIVATE lc_core mfreadwrite)
 target_link_options(lcctl PRIVATE /CETCOMPAT)
-lc_add_version_info(lcctl lcctl.exe VFT_APP "LibreCodecs control tool")
+lc_add_version_info(lcctl lcctl.exe VFT_APP "${LC_PRODUCT_NAME} control tool")
 
 # --- Tests ------------------------------------------------------------------------------------------------
 

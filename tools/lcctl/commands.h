@@ -2,6 +2,8 @@
 
 // The commands of lcctl. Each one takes the arguments after its name and returns the exit code.
 
+#include "product.h"
+
 #include <string>
 #include <string_view>
 #include <vector>

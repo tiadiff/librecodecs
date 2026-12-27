@@ -1,6 +1,6 @@
-# LibreCodecs · lettura, negoziazione e uscita video
+# LibreCodec · lettura, negoziazione e uscita video
 
-[← LibreCodecs · architettura e integrazione Windows](../docs/README.md)
+[← LibreCodec · architettura e integrazione Windows](../docs/README.md)
 
 Sottotipi e filtri per traccia, palette AVI e QuickTime, trasformazioni, verifica delle texture Direct3D e trasferimento dei fotogrammi al chiamante.
 
@@ -21,7 +21,7 @@ Un errore di apertura non identifica da solo il componente guasto. Il contenitor
 flowchart TD
 B["File o stream Windows"] --> H{"Chi apre il contenitore?"}
 H -->|Sistema| N["Tracce offerte da Windows"]
-H -->|LibreCodecs| S["Demuxer e StreamType"]
+H -->|LibreCodec| S["Demuxer e StreamType"]
 S --> M["Tipo compresso MF"]
 N --> M
 M --> T["Trasformazione e PacketReader"]
@@ -59,7 +59,7 @@ W -->|D3D11| G["Texture supportata"]
 
 ## Identificazione dei profili fuori dal caso comune
 
-La decisione riguarda la sorgente di LibreCodecs. Non riscrive i tipi di un flusso già aperto da un demultiplexer di Windows; i file che questo non porterebbe alla riproduzione arrivano però alla sorgente interna tramite il [soccorso](source/rescue.cpp). Il demultiplexer interno prepara il filtro di bitstream e lo passa a `CreateStreamType`. La scelta `CanOthersDecode` distingue fra sottotipo preferito e sottotipo privato. Accettare un identificatore standard non garantisce infatti che il componente riconosca anche profondità, campionamento e disposizione delle intestazioni.
+La decisione riguarda la sorgente di LibreCodec. Non riscrive i tipi di un flusso già aperto da un demultiplexer di Windows; i file che questo non porterebbe alla riproduzione arrivano però alla sorgente interna tramite il [soccorso](source/rescue.cpp). Il demultiplexer interno prepara il filtro di bitstream e lo passa a `CreateStreamType`. La scelta `CanOthersDecode` distingue fra sottotipo preferito e sottotipo privato. Accettare un identificatore standard non garantisce infatti che il componente riconosca anche profondità, campionamento e disposizione delle intestazioni.
 
 | Gruppo | Requisito previsto per il sottotipo preferito | Perché va controllato |
 | --- | --- | --- |
@@ -88,7 +88,7 @@ Nel [contratto della palette](codecs/palette.h) una tavola completa ha 256 voci 
 
 ### Preferenze e disponibilità non sono sinonimi
 
-Il rilevamento lavora sui sottotipi, non solo sul nome del codec. `SubtypesToAdd` considera sia le limitazioni note sia la disponibilità di un’altra trasformazione funzionante. `SubtypesToApprove` esclude le voci già coperte da un componente Store funzionante. La registrazione delle preferenze per l’utente esclude anche i sottotipi privati, i nomi con due significati e i codec per i quali il decoder di Windows resta la prima scelta, conservando le scelte di terzi già presenti. Le eccezioni sono Opus, il cui decoder di sistema conosce solo mono e stereo, MPEG-4, il cui decoder lascia nere molte immagini codificate da FFmpeg con B-frame, e H.263, il cui decoder accetta l’H.263+ senza mai mostrarne un’immagine. La colonna `Rank` della tabella esprime questa scelta: `Substitute` lascia il campo a Windows, `Reserve` subentra per i flussi che rifiuta, `First` precede. FLAC è del primo tipo per un motivo preciso: nella versione 0.1.0 i lettori preferivano il decoder di LibreCodecs, che consegna campioni in virgola mobile, ma il lettore FLAC di Windows non gli passava fotogrammi interi e il suono si interrompeva. Registrare un decoder dove Windows basta a sé stesso non è mai innocuo. Un formato decodificabile direttamente dalla sorgente interna non è perciò necessariamente il primo per tutte le applicazioni.
+Il rilevamento lavora sui sottotipi, non solo sul nome del codec. `SubtypesToAdd` considera sia le limitazioni note sia la disponibilità di un’altra trasformazione funzionante. `SubtypesToApprove` esclude le voci già coperte da un componente Store funzionante. La registrazione delle preferenze per l’utente esclude anche i sottotipi privati, i nomi con due significati e i codec per i quali il decoder di Windows resta la prima scelta, conservando le scelte di terzi già presenti. Le eccezioni sono Opus, il cui decoder di sistema conosce solo mono e stereo, MPEG-4, il cui decoder lascia nere molte immagini codificate da FFmpeg con B-frame, e H.263, il cui decoder accetta l’H.263+ senza mai mostrarne un’immagine. La colonna `Rank` della tabella esprime questa scelta: `Substitute` lascia il campo a Windows, `Reserve` subentra per i flussi che rifiuta, `First` precede. FLAC è del primo tipo per un motivo preciso: nella versione 0.1.0 i lettori preferivano il decoder di LibreCodec, che consegna campioni in virgola mobile, ma il lettore FLAC di Windows non gli passava fotogrammi interi e il suono si interrompeva. Registrare un decoder dove Windows basta a sé stesso non è mai innocuo. Un formato decodificabile direttamente dalla sorgente interna non è perciò necessariamente il primo per tutte le applicazioni.
 
 <a id="sezione-04"></a>
 

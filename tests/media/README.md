@@ -1,6 +1,6 @@
-# LibreCodecs · campioni sintetici e riferimenti
+# LibreCodec · campioni sintetici e riferimenti
 
-[← LibreCodecs · suite di regressione multimediale](../README.md)
+[← LibreCodec · suite di regressione multimediale](../README.md)
 
 Matrice dei confronti video con ingresso, riferimento, risoluzione, numero di immagini, percorso di lettura e criterio di precisione. Audio e immagini ferme hanno procedure distinte.
 

@@ -11,11 +11,12 @@ param()
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $version = (Get-Content "$root\vcpkg.json" -Raw | ConvertFrom-Json).version
+$archive = "HEVC-HEIC-and-More-LibreCodec-$version"
 $release = "$root\build\release"
 Remove-Item $release -Recurse -Force -ErrorAction Ignore
 New-Item -ItemType Directory $release | Out-Null
 
-Compress-Archive "$root\dist\*" "$release\LibreCodecs-$version.zip"
+Compress-Archive "$root\dist\*" "$release\$archive.zip"
 
 # Without them, a report about a crash only contains addresses.
 $symbols = "$root\build\symbols"
@@ -23,7 +24,7 @@ Remove-Item $symbols -Recurse -Force -ErrorAction Ignore
 New-Item -ItemType Directory "$symbols\x86" | Out-Null
 Copy-Item "$root\build\x64\bin\librecodecs.pdb", "$root\build\x64\bin\lcctl.pdb" $symbols
 Copy-Item "$root\build\x86\bin\librecodecs.pdb" "$symbols\x86"
-Compress-Archive "$symbols\*" "$release\LibreCodecs-$version-symbols.zip"
+Compress-Archive "$symbols\*" "$release\$archive-symbols.zip"
 
 # The LGPL wants the source code of FFmpeg in the same place as the programs. This is what vcpkg has compiled, before
 # it has applied the patches in our port.
@@ -35,7 +36,7 @@ $section = "(?ms)^## \[$([regex]::Escape($version))\][^\n]*\n(.*?)(?=^## |^\[|\z
 if ((Get-Content "$root\CHANGELOG.md" -Raw) -notmatch $section) { throw "CHANGELOG.md does not know $version." }
 # A release shows every line break, so there must be none within a sentence. Those before items of a list stay.
 $changes = $Matches[1].Trim() -replace '(?<=[^\r\n])\r?\n(?> *)(?!- |#|\r?\n)', ' '
-$installation = "Download **LibreCodecs-$version.zip**, extract it and start ``install.cmd``. " +
+$installation = "Download **$archive.zip**, extract it and start ``install.cmd``. " +
     'The [README](https://github.com/tiadiff/librecodecs#installation) says what to expect. ' +
     'The programs are not signed yet: [here](https://github.com/tiadiff/librecodecs/blob/main/docs/code-signing.md) ' +
     'is how to check where they come from. ' +

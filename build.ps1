@@ -125,7 +125,7 @@ try {
         New-Item -ItemType Directory "$dist\x86" | Out-Null
         Copy-Item 'build\x86\bin\librecodecs.dll' "$dist\x86"
     }
-    Write-Host "`nReady. To install LibreCodecs:  $dist\lcctl.exe install"
+    Write-Host "`nReady. To install the codecs:  $dist\lcctl.exe install"
 }
 finally {
     foreach ($name in $previousVariables.Keys) {

@@ -6,8 +6,8 @@ body:
     attributes:
       label: What is it about?
       description: >
-        If an antivirus program complains: which one is it, which version of LibreCodecs, which file, and what does it
-        call it? Windows Security tells that in "Protection history".
+        If an antivirus program complains, please include its name, the version of LibreCodec, the affected file
+        and the name of the detection. Windows Security shows these details in "Protection history".
     validations:
       required: true
   - type: textarea

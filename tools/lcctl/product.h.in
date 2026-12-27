@@ -1,0 +1,8 @@
+#pragma once
+
+namespace lcctl
+{
+
+inline constexpr wchar_t kProductName[] = L"@LC_PRODUCT_NAME@";
+
+} // namespace lcctl

@@ -15,14 +15,12 @@ namespace lcctl
 namespace
 {
 
-constexpr const wchar_t* kUsage = LR"(LibreCodecs control tool
-
-Usage:
+constexpr const wchar_t* kUsage = LR"(Usage:
   lcctl status [--all]           Show which formats this computer can decode, and who does it
-  lcctl install [options]        Add LibreCodecs to Windows
+  lcctl install [options]        Add the codecs to Windows
       --all-users                For every user of the computer; needs an administrator
       --in-place                 Use the files where they are instead of copying them
-  lcctl uninstall [--all-users]  Remove LibreCodecs from Windows
+  lcctl uninstall [--all-users]  Remove the codecs from Windows
   lcctl probe <file> [--cpu]     Decode a file the way an application would, and time it
   lcctl version                  Show the version
 )";
@@ -41,7 +39,7 @@ void ShowWayToInstall()
     const std::filesystem::path tool = wil::GetModuleFileNameW<wil::unique_cotaskmem_string>(nullptr).get();
     if (exists(tool.parent_path() / L"install.cmd"))
     {
-        fputws(L"\nTo install LibreCodecs, start install.cmd in the same folder.\n", stdout);
+        fputws(L"\nTo install the codecs, start install.cmd in the same folder.\n", stdout);
     }
     fputws(L"\nPress any key to close this window.\n", stdout);
     _getwch();
@@ -50,7 +48,7 @@ void ShowWayToInstall()
 int ShowVersion(Arguments arguments)
 {
     ExpectNoMore(arguments);
-    wprintf(L"LibreCodecs %hs with FFmpeg %hs\n", LIBRECODECS_VERSION, av_version_info());
+    wprintf(L"%ls %hs with FFmpeg %hs\n", kProductName, LIBRECODECS_VERSION, av_version_info());
     return 0;
 }
 
@@ -59,7 +57,7 @@ int Run(Arguments arguments)
     if (arguments.empty() || arguments.front() == L"help" || arguments.front() == L"--help" ||
         arguments.front() == L"/?")
     {
-        fputws(kUsage, stdout);
+        wprintf(L"%ls control tool\n\n%ls", kProductName, kUsage);
         if (arguments.empty())
         {
             ShowWayToInstall();

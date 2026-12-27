@@ -36,7 +36,9 @@ jobs:
         run: .\tools\package.ps1
 
       - name: Extract the archive
-        run: Get-ChildItem build\release\LibreCodecs-*.zip -Exclude *-symbols.zip | Expand-Archive -DestinationPath build\package
+        run: >
+          Get-ChildItem build\release\HEVC-HEIC-and-More-LibreCodec-*.zip -Exclude *-symbols.zip |
+          Expand-Archive -DestinationPath build\package
 
       - name: Ask Microsoft Defender
         run: .\tests\defender.ps1 build\release, build\package
@@ -73,7 +75,7 @@ jobs:
       # Proves that the files were built here: gh attestation verify <file> --repo tiadiff/librecodecs
       - uses: actions/attest@v4
         with:
-          subject-path: LibreCodecs-*.zip
+          subject-path: HEVC-HEIC-and-More-LibreCodec-*.zip
 
       - name: Publish
         env:
@@ -82,5 +84,5 @@ jobs:
           gh release create "$GITHUB_REF_NAME" *.zip *.tar.gz
           --repo "$GITHUB_REPOSITORY"
           --verify-tag
-          --title "LibreCodecs ${GITHUB_REF_NAME#v}"
+          --title "HEVC, HEIC, & More LibreCodec ${GITHUB_REF_NAME#v}"
           --notes-file notes.md

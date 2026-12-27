@@ -1,6 +1,6 @@
-# LibreCodecs · controllo, installazione e distribuzione
+# LibreCodec · controllo, installazione e distribuzione
 
-[← LibreCodecs · architettura e integrazione Windows](../docs/README.md)
+[← LibreCodec · architettura e integrazione Windows](../docs/README.md)
 
 Percorso dall’utility lcctl agli artefatti di release. Distingue la diagnosi in lettura dalle operazioni che cambiano lo stato del sistema e dalla verifica del pacchetto completo.
 
@@ -19,7 +19,7 @@ Il programma di controllo condivide con la DLL `lc_core`, ma non i decoder: da l
 
 | Azione | Cosa si osserva | Confine della prova |
 | --- | --- | --- |
-| `version` | Versioni di LibreCodecs e del backend FFmpeg | Identifica la build chiamata, non la DLL caricata da un altro processo. |
+| `version` | Versioni di LibreCodec e del backend FFmpeg | Identifica la build chiamata, non la DLL caricata da un altro processo. |
 | `status` e `status --all` | Disponibilità dei formati e fornitori rilevati | La rilevazione considera la creazione del componente. Un inoltro S/PDIF non equivale a un decoder PCM. |
 | `probe` su un campione noto | Richiesta di uscita non compressa al lettore di Windows, tempi di decodifica e durata complessiva del suono ottenuto | Confrontare lo stesso input con e senza `--cpu`. Il confronto non identifica da solo il collo di bottiglia. Un suono più corto del file segnala dati persi. |
 | `probe` su un’immagine | Decoder scelto da WIC, dimensioni e tempo di decodifica | Foto e il Visualizzatore usano lo stesso percorso; un programma con lettori propri no. |
@@ -33,10 +33,12 @@ Il lettore di `probe` riporta la risorsa all’inizio fra stream successivi. Sen
 
 ## Ambiti della registrazione
 
+Dalla versione 0.13.0 il nome in *Impostazioni > App* è **HEVC, HEIC, & More LibreCodec**. La cartella, la chiave di disinstallazione e i nomi dei componenti registrati mantengono `LibreCodecs` per aggiornare le installazioni esistenti senza duplicarle.
+
 - L’installazione per l’utente corrente e quella per tutti gli utenti hanno cartelle e autorizzazioni distinte. Il percorso `--in-place` è previsto solo per l’utente corrente. L’opzione globale è incompatibile con l’uso diretto di una cartella di sviluppo modificabile.
 - In presenza di un’installazione di macchina, la richiesta locale completa le operazioni individuali sulla copia già registrata. Gli elenchi dei componenti approvati, di cui hanno bisogno le app dello Store e il soccorso dei file di Windows, restano associati all’utente. Non confondere la disponibilità nel desktop con quella in un’app isolata.
-- Il programma di controllo non sostituisce i gestori di sistema: per MP4, QuickTime, Matroska, MPEG, AAC e FLAC quello di LibreCodecs viene interpellato prima, ma accetta solo i file che Windows non riprodurrebbe. Le app dello Store caricano decodificatori e sorgente soltanto da un’installazione per tutti gli utenti. L’esito delle immagini HEIF dipende anche dal gestore già scelto da Windows.
-- Explorer affida le miniature a un processo separato, che tiene caricata la DLL finché una cartella resta aperta; un altro, avviato da LibreCodecs, legge le proprietà dei file. Installazione e rimozione li chiudono, così la versione nuova vale subito; quando servono ripartono da soli.
+- Il programma di controllo non sostituisce i gestori di sistema: per MP4, QuickTime, Matroska, MPEG, AAC e FLAC quello di LibreCodec viene interpellato prima, ma accetta solo i file che Windows non riprodurrebbe. Le app dello Store caricano decodificatori e sorgente soltanto da un’installazione per tutti gli utenti. L’esito delle immagini HEIF dipende anche dal gestore già scelto da Windows.
+- Explorer affida le miniature a un processo separato, che tiene caricata la DLL finché una cartella resta aperta; un altro, avviato da LibreCodec, legge le proprietà dei file. Installazione e rimozione li chiudono, così la versione nuova vale subito; quando servono ripartono da soli.
 - Il Lettore multimediale viene offerto per i tipi senza un programma solo all’utente che esegue `lcctl install`: il nome dell’app nel registro è suo. Le voci aggiunte portano il testo `LibreCodecs`, e la rimozione toglie solo quelle.
 - L’avviatore del pacchetto verifica che la DLL sia stata estratta al suo fianco, annuncia che cosa cambierà e come tornare indietro, richiede un’installazione per tutti gli utenti e attende un tasto. Il test di installazione è una prova invasiva da riservare a un ambiente predisposto, non al computer di uso quotidiano.
 

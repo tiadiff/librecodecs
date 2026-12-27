@@ -6,7 +6,7 @@
 lcctl status
 ```
 
-shows where LibreCodecs is installed, whether Store apps can use it, and which decoder Windows chooses for each format.
+shows where LibreCodec is installed, whether Store apps can use it, and which decoder Windows chooses for each format.
 
 ```powershell
 lcctl probe "C:\Videos\clip.mkv"
@@ -19,21 +19,21 @@ the installation.
 ## Typical cases
 
 **Windows does not start `install.cmd` or `lcctl.exe`.** They are not signed. In the dialog *Windows protected your PC*,
-the button *Run anyway* appears after a click on *More info*. *Smart App Control* offers no such button: LibreCodecs only
+the button *Run anyway* appears after a click on *More info*. *Smart App Control* offers no such button: LibreCodec only
 works where it is off.
 
 **An antivirus program deletes the archive, or something in it.** It is guessing, because every new version is a program
 that nobody has seen before. [This page](code-signing.md#antivirus-programs) tells how to make sure that the file is
 genuine, and what helps.
 
-**A program does not notice LibreCodecs.** Close it completely and start it again. Some programs, like Chrome and VLC,
+**A program does not notice LibreCodec.** Close it completely and start it again. Some programs, like Chrome and VLC,
 bring their own decoders and never ask Windows.
 
-**A web page does not play a film in HEVC.** *Firefox* needs LibreCodecs, a restart, and a graphics card that can decode
+**A web page does not play a film in HEVC.** *Firefox* needs LibreCodec, a restart, and a graphics card that can decode
 HEVC, because it does not accept anything slower. The page `about:support` shows what it has found under *Codec Support
 Information*. It does not decode more than eight films at once, and does not open Dolby Vision profile 5. *Chrome* and
 *Opera* only need the graphics card. *Edge* wants the *HEVC Video Extensions* from the Store: without them, `edge://gpu`
-says *HEVC installed: true*, because it has found LibreCodecs, but also *HEVC version: Not Installed*.
+says *HEVC installed: true*, because it has found LibreCodec, but also *HEVC version: Not Installed*.
 
 **It works everywhere but in the media player of Windows 11 or other Store apps.** `lcctl status` says what is missing.
 Store apps need an installation for all users, with `install.cmd` or `lcctl install --all-users`. And every user of the
@@ -52,17 +52,17 @@ nobody has done that. To go back, delete the key
 `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\ClosedCaptioning` with the registry editor, and restart the
 player. Subtitles that are pictures always look as they were made.
 
-**A film looks purple and green.** It is probably one in Dolby Vision profile 5. LibreCodecs shows these in the right
+**A film looks purple and green.** It is probably one in Dolby Vision profile 5. LibreCodec shows these in the right
 colours since version 0.4.0. If the *HEVC Video Extensions* from the Store are installed, those decode the film. Then it
 also needs the *Dolby Vision Extensions*, or you uninstall the former in *Settings > Apps*. Explorer keeps thumbnails it
 has made before; *Disk Cleanup* removes them.
 
 **An `.ogv` or `.ogg` file does not play, and `lcctl probe` ends with 0xC00DA7FC.** The *Web Media Extensions* of
-Microsoft open Ogg files before LibreCodecs is asked, and fail with a few of them. Uninstall them in *Settings > Apps*;
-then LibreCodecs opens these files.
+Microsoft open Ogg files before LibreCodec is asked, and fail with a few of them. Uninstall them in *Settings > Apps*;
+then LibreCodec opens these files.
 
 **HEIC pictures do not open.** `lcctl status` says that they are blocked by the HEIF Image Extensions of Microsoft. Run
-`lcctl install` as the user who has the problem. That also works if LibreCodecs is installed for all users.
+`lcctl install` as the user who has the problem. That also works if LibreCodec is installed for all users.
 
 **A Photoshop file is white, with a note.** Whoever saved it has switched *Maximize Compatibility* off. Then only
 Photoshop can put the layers together. The thumbnail in Explorer comes from a small preview in the file.
@@ -72,7 +72,7 @@ last. With a right click, *Open with > Choose another app* also offers the media
 the music that had no program before, and *Windows Photo Viewer* for the pictures. *Always* keeps the choice.
 
 **Windows asks for a program when somebody opens a film.** Either there are several, and it wants to know which one, or
-LibreCodecs has not been set up for this user yet: run `lcctl install` in `C:\Program Files\LibreCodecs`. The latter is
+LibreCodec has not been set up for this user yet: run `lcctl install` in `C:\Program Files\LibreCodecs`. The latter is
 also the reason when the media player does not play the file.
 
 **Explorer does not show how large the pictures of an `.mkv` file are.** Windows reads the properties of Matroska and WebM
@@ -89,11 +89,11 @@ Intel contain one since the 11th generation, unless their name ends with *F*. If
 off, as in many computers that have another card. The setting for it in the firmware is often called *iGPU Multi-Monitor*
 or *Internal Graphics*.
 
-**Something is wrong and it might be LibreCodecs.** `lcctl uninstall` removes everything it has added.
+**Something is wrong and it might be LibreCodec.** `lcctl uninstall` removes everything it has added.
 
 ## Recording a trace
 
-LibreCodecs reports what it does to Event Tracing for Windows. In a command prompt that runs as administrator:
+LibreCodec reports what it does to Event Tracing for Windows. In a command prompt that runs as administrator:
 
 ```bat
 logman start LibreCodecs -p {01029A73-A491-414E-981E-FF53586D6282} 0xffffffffffffffff 5 -ets -o trace.etl
@@ -103,5 +103,5 @@ tracerpt trace.etl -o trace.xml -of XML
 ```
 
 `trace.xml` then contains messages such as which decoder was opened, whether the graphics card is used, and
-complaints of FFmpeg about the data. *opened a ... file* means that LibreCodecs has opened the file itself; otherwise
+complaints of FFmpeg about the data. *opened a ... file* means that LibreCodec has opened the file itself; otherwise
 Windows has. File names do not appear in it, except for their last part when a file has an unknown format.
