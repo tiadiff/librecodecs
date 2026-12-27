@@ -889,11 +889,12 @@ TEST(VideoTransform, SaysWhichMatrixFilmsWithoutColorHave)
     EXPECT_EQ(matrixOf("hevc-422-10-large.mp4", MFVideoFormat_P010), static_cast<UINT32>(MFVideoTransferMatrix_BT709));
 }
 
-// Whoever asks for 10 bits gets them, also where they are not the first choice.
+// Whoever asks for 10 bits gets them, also where they are not the first choice. Our own source always knows how many
+// bits there are, but not every version of the one of Windows.
 TEST(VideoTransform, OffersFirstWhatThePlayerKnows)
 {
     const auto subtypesOf = [](const char* file) {
-        const auto stream = ReadCompressed(OpenReader(MediaPath(file)).get(), kFirstVideo);
+        const auto stream = ReadCompressed(OpenReader(MediaPath(file), {.ourSource = true}).get(), kFirstVideo);
         const auto transform = CreateVideoDecoder();
         THROW_IF_FAILED(transform->SetInputType(0, stream.type.get(), 0));
         return OfferedSubtypes(transform.get());
