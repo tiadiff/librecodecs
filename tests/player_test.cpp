@@ -55,6 +55,8 @@ constexpr PlayerCase kPlayerCases[] = {
     {"hevc-main.mp4", true, false},
     {"hevc-main10-hdr.mp4", true, false},
     {"hevc-422-10.mp4", true, false},
+    {"hevc-422-10-large.mp4", true, false},
+    {"hevc-444.mp4", true, false},
     {"hevc-main.ts", true, false},
     {"movie-hevc-eac3.mkv", true, true},
     {"av1-main10.mp4", true, false},

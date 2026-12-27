@@ -284,6 +284,10 @@ wil::com_ptr<IMFMediaType> VideoTransform::CreateOutputType(const OutputFormat& 
         color.matrix = toYuv ? AVCOL_SPC_BT709 : AVCOL_SPC_UNSPECIFIED;
         color.range = toYuv ? AVCOL_RANGE_MPEG : AVCOL_RANGE_JPEG;
     }
+    else if (!m_stream.IsStillImage())
+    {
+        color = color.WithUsualMatrix(m_announced.width, m_announced.height);
+    }
     WriteColor(type.get(), color);
     WriteHdr(type.get(), m_announced.hdr);
     return type;

@@ -833,6 +833,46 @@ TEST(Color, HasPrimariesThatFitTheMatrix)
     }
 }
 
+// When a film does not say anything, its size does.
+TEST(Color, HasTheUsualMatrixIfNobodyKnowsBetter)
+{
+    struct Case
+    {
+        int width;
+        int height;
+        AVColorSpace expected;
+    };
+    const Case cases[] = {
+        {320, 180, AVCOL_SPC_SMPTE170M}, {720, 480, AVCOL_SPC_SMPTE170M},  {854, 480, AVCOL_SPC_SMPTE170M},
+        {720, 576, AVCOL_SPC_SMPTE170M}, {1024, 576, AVCOL_SPC_SMPTE170M}, {1280, 536, AVCOL_SPC_BT709},
+        {1280, 720, AVCOL_SPC_BT709},    {720, 1280, AVCOL_SPC_BT709},     {1920, 1080, AVCOL_SPC_BT709},
+    };
+    for (const Case& test : cases)
+    {
+        EXPECT_EQ(lc::ColorDescription{}.WithUsualMatrix(test.width, test.height).matrix, test.expected)
+            << test.width << " x " << test.height;
+    }
+
+    const lc::ColorDescription hdr{.transfer = AVCOL_TRC_SMPTE2084};
+    EXPECT_EQ(hdr.WithUsualMatrix(1920, 1080).matrix, AVCOL_SPC_BT2020_NCL);
+    const lc::ColorDescription older{.matrix = AVCOL_SPC_SMPTE170M};
+    EXPECT_EQ(older.WithUsualMatrix(1920, 1080), older);
+    const lc::ColorDescription wide{.primaries = AVCOL_PRI_BT2020};
+    EXPECT_EQ(wide.WithUsualMatrix(320, 180), wide);
+}
+
+// Windows would take the matrix of HD for every film with ten bits.
+TEST(VideoTransform, SaysWhichMatrixFilmsWithoutColorHave)
+{
+    const auto matrixOf = [](const char* file, const GUID& subtype) {
+        const Video video = DecodeVideo(OpenReader(MediaPath(file)).get(), subtype);
+        return MFGetAttributeUINT32(video.type.get(), MF_MT_YUV_MATRIX, MFVideoTransferMatrix_Unknown);
+    };
+    EXPECT_EQ(matrixOf("hevc-main.mp4", MFVideoFormat_NV12), static_cast<UINT32>(MFVideoTransferMatrix_BT601));
+    EXPECT_EQ(matrixOf("hevc-422-10.mp4", MFVideoFormat_P010), static_cast<UINT32>(MFVideoTransferMatrix_BT601));
+    EXPECT_EQ(matrixOf("hevc-422-10-large.mp4", MFVideoFormat_P010), static_cast<UINT32>(MFVideoTransferMatrix_BT709));
+}
+
 // --- Formats of the pictures ---------------------------------------------------------------------------------------
 
 struct FormatCase

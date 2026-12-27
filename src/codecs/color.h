@@ -19,6 +19,9 @@ struct ColorDescription
 
     // This description, with every unspecified member taken from the other one.
     ColorDescription CompletedBy(const ColorDescription& other) const noexcept;
+
+    // This description, with the usual matrix for the size of the pictures if nothing says which one it is.
+    ColorDescription WithUsualMatrix(int width, int height) const noexcept;
 };
 
 inline constexpr ColorDescription kHdr10{AVCOL_PRI_BT2020, AVCOL_TRC_SMPTE2084, AVCOL_SPC_BT2020_NCL, AVCOL_RANGE_MPEG};

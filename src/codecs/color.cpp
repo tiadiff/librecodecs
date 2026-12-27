@@ -133,6 +133,20 @@ ColorDescription ColorDescription::CompletedBy(const ColorDescription& other) co
     };
 }
 
+// Windows guesses, too. But it takes the matrix of HD for everything with ten bits, and that of older television for
+// films in HD without their black bars, because it only looks at the height.
+ColorDescription ColorDescription::WithUsualMatrix(int width, int height) const noexcept
+{
+    ColorDescription result = *this;
+    if (matrix == AVCOL_SPC_UNSPECIFIED && primaries == AVCOL_PRI_UNSPECIFIED)
+    {
+        const bool isHdr = transfer == AVCOL_TRC_SMPTE2084 || transfer == AVCOL_TRC_ARIB_STD_B67;
+        const bool isHd = width >= 1280 || height > 576;
+        result.matrix = isHdr ? AVCOL_SPC_BT2020_NCL : isHd ? AVCOL_SPC_BT709 : AVCOL_SPC_SMPTE170M;
+    }
+    return result;
+}
+
 bool HdrMetadata::IsEmpty() const noexcept
 {
     return !primaries && maxMasteringLuminance == 0 && maxContentLight == 0 && maxFrameAverageLight == 0;
