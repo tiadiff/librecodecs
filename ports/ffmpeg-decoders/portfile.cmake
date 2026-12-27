@@ -16,7 +16,9 @@ vcpkg_from_github(
         av1-metadata.patch
         # Our own: 4:2:2, 4:4:4 and 12 bits in HEVC on the graphics card.
         hevc-range-extensions.patch
-        # Our own: no more memory of the graphics card for HEVC than the film needs.
+        # Our own: no wrong pictures of HEVC when one refers to more others than the graphics card can know.
+        hevc-references.patch
+        # Our own: as much memory of the graphics card for HEVC as the film needs.
         hevc-surfaces.patch
         # Our own: the last columns of P010 pictures.
         swscale-last-columns.patch

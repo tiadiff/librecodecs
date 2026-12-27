@@ -88,6 +88,10 @@ are the commits:
   2e805fa8  avformat/dsfdec: validate sample count and data chunk bounds
   73970fb0  avcodec/hevc/hevcdec: start the QP predictor of an independent slice segment at the slice QP
   ff2296cf3e  avcodec/lossless_videodsp: make the C add_left_pred() and add_median_pred() available
+  c11f95d187  avcodec/hevc: initialize inverse quantization tables through QP 75
+  2930b1efeb  avcodec/av1dec: move av1_frame_unref() above get_pixel_format()
+  2b24363707  avcodec/av1dec: drop the references when the hwaccel is renegotiated
+  d48459f0f7  avcodec/av1dec: renegotiate the hwaccel when the max frame size grows
 
 diff --git a/libavcodec/aac/aacdec.c b/libavcodec/aac/aacdec.c
 index a69e26d85c..e9775a4efc 100644
@@ -321,6 +325,95 @@ index a3f77bedcb..6730551647 100644
  
          avctx->pix_fmt = err;
      }
+diff --git a/libavcodec/av1dec.c b/libavcodec/av1dec.c
+index 315828e18a..5ddec6697e 100644
+--- a/libavcodec/av1dec.c
++++ b/libavcodec/av1dec.c
+@@ -536,6 +536,19 @@ static enum AVPixelFormat get_sw_pixel_format(void *logctx,
+     return pix_fmt;
+ }
+ 
++static void av1_frame_unref(AV1Frame *f)
++{
++    av_refstruct_unref(&f->hwaccel_picture_private);
++    ff_progress_frame_unref(&f->pf);
++    av_refstruct_unref(&f->header_ref);
++    f->raw_frame_header = NULL;
++    f->spatial_id = f->temporal_id = 0;
++    memset(f->skip_mode_frame_idx, 0,
++           2 * sizeof(uint8_t));
++    memset(&f->film_grain, 0, sizeof(f->film_grain));
++    f->coded_lossless = 0;
++}
++
+ static int get_pixel_format(AVCodecContext *avctx)
+ {
+     AV1DecContext *s = avctx->priv_data;
+@@ -697,14 +710,20 @@ static int get_pixel_format(AVCodecContext *avctx)
+     *fmtp = AV_PIX_FMT_NONE;
+ 
+     /* the negotiated hwaccel can only be kept if the underlying pixel
+-     * format did not change, otherwise its surfaces have the wrong format */
+-    if (pix_fmt == avctx->sw_pix_fmt)
++     * format did not change and the new maximum frame size fits */
++    if (pix_fmt == avctx->sw_pix_fmt &&
++        avctx->coded_width  <= s->hwaccel_width &&
++        avctx->coded_height <= s->hwaccel_height)
+         for (int i = 0; pix_fmts[i] != pix_fmt; i++)
+             if (pix_fmts[i] == avctx->pix_fmt) {
+                 s->pix_fmt = pix_fmt;
+                 return 1;
+             }
+ 
++    /* the old references can't be used with a new hwaccel */
++    for (int i = 0; i < FF_ARRAY_ELEMS(s->ref); i++)
++        av1_frame_unref(&s->ref[i]);
++
+     ret = ff_get_format(avctx, pix_fmts);
+ 
+     /**
+@@ -720,6 +739,8 @@ static int get_pixel_format(AVCodecContext *avctx)
+     }
+ 
+     s->pix_fmt = pix_fmt;
++    s->hwaccel_width  = avctx->coded_width;
++    s->hwaccel_height = avctx->coded_height;
+     avctx->pix_fmt = ret;
+ 
+     av_log(avctx, AV_LOG_DEBUG, "AV1 decode get format: %s.\n",
+@@ -728,19 +749,6 @@ static int get_pixel_format(AVCodecContext *avctx)
+     return 0;
+ }
+ 
+-static void av1_frame_unref(AV1Frame *f)
+-{
+-    av_refstruct_unref(&f->hwaccel_picture_private);
+-    ff_progress_frame_unref(&f->pf);
+-    av_refstruct_unref(&f->header_ref);
+-    f->raw_frame_header = NULL;
+-    f->spatial_id = f->temporal_id = 0;
+-    memset(f->skip_mode_frame_idx, 0,
+-           2 * sizeof(uint8_t));
+-    memset(&f->film_grain, 0, sizeof(f->film_grain));
+-    f->coded_lossless = 0;
+-}
+-
+ static void av1_frame_replace(AV1Frame *dst, const AV1Frame *src)
+ {
+     av_assert1(dst != src);
+diff --git a/libavcodec/av1dec.h b/libavcodec/av1dec.h
+index 10c807f73f..5743b7bb41 100644
+--- a/libavcodec/av1dec.h
++++ b/libavcodec/av1dec.h
+@@ -87,6 +87,8 @@ typedef struct AV1DecContext {
+     AVCodecContext *avctx;
+ 
+     enum AVPixelFormat pix_fmt;
++    /* coded size the hwaccel was negotiated for */
++    int hwaccel_width, hwaccel_height;
+     CodedBitstreamContext *cbc;
+     CodedBitstreamFragment current_obu;
+     AVPacket *pkt;
 diff --git a/libavcodec/cinepak.c b/libavcodec/cinepak.c
 index 9ec7ac5a8f..b2f2708fd4 100644
 --- a/libavcodec/cinepak.c
@@ -739,7 +832,7 @@ index 276ea1c4a0..81fbf61762 100644
      int resync_mb_y;
      unsigned int first_mb_addr;
 diff --git a/libavcodec/hevc/cabac.c b/libavcodec/hevc/cabac.c
-index 57f43be06f..04b7cf1400 100644
+index 57f43be06f..eb29faf57c 100644
 --- a/libavcodec/hevc/cabac.c
 +++ b/libavcodec/hevc/cabac.c
 @@ -957,7 +957,7 @@ static int cabac_bypass_bits(CABACContext *c, int n)
@@ -751,6 +844,23 @@ index 57f43be06f..04b7cf1400 100644
          c->low = x % r;
          c->bytestream = bytestream;
          return x / r;
+@@ -1110,14 +1110,14 @@ void ff_hevc_hls_residual_coding(HEVCLocalContext *lc, const HEVCPPS *pps,
+             0, 1, 2, 3, 4, 5, 0, 1, 2, 3, 4, 5, 0, 1, 2, 3, 4, 5, 0, 1, 2,
+             3, 4, 5, 0, 1, 2, 3, 4, 5, 0, 1, 2, 3, 4, 5, 0, 1, 2, 3, 4, 5,
+             0, 1, 2, 3, 4, 5, 0, 1, 2, 3, 4, 5, 0, 1, 2, 3, 4, 5, 0, 1, 2, 3,
+-            4, 5, 0, 1, 2, 3, 4, 5, 0, 1
++            4, 5, 0, 1, 2, 3, 4, 5, 0, 1, 2, 3
+         };
+ 
+         static const uint8_t div6[51 + 4 * 6 + 1] = {
+             0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 3,  3,  3,
+             3, 3, 3, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 6, 6, 6, 6,  6,  6,
+             7, 7, 7, 7, 7, 7, 8, 8, 8, 8, 8, 8, 9, 9, 9, 9, 9, 9, 10, 10, 10, 10,
+-            10, 10, 11, 11, 11, 11, 11, 11, 12, 12
++            10, 10, 11, 11, 11, 11, 11, 11, 12, 12, 12, 12
+         };
+         int qp_y = lc->qp_y;
+ 
 diff --git a/libavcodec/hevc/hevcdec.c b/libavcodec/hevc/hevcdec.c
 index 6dc2dc0eec..17d411089d 100644
 --- a/libavcodec/hevc/hevcdec.c

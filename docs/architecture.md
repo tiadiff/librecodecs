@@ -195,17 +195,28 @@ yet, so [a patch](../ports/ffmpeg-decoders/hevc-range-extensions.patch) of ours 
 - A film with 4:2:0 that only calls itself an extension, but does not use any, goes to the ordinary decoder.
 - If a picture has too much data for the driver, as in films without loss, it does not take it, and FFmpeg delivers
   whatever was in the memory. `VideoDecoder` notices that and goes on with the processor.
-- Cards of NVIDIA decode 4:4:4 to memory of their own first. They mix that up without a word if a film has more than nine
-  pictures in use at the same time, or if there is not room for twice as many in our textures. Such films, which hardly
-  exist, go to the processor, and all others get the room.
+- Cards of NVIDIA decode 4:4:4 to memory of their own first. They mix that up without a word if our textures do not have
+  room for twice as many pictures as the film needs. So they get it. Those that know 4:2:2, from the RTX 50 on, are
+  treated the same way as a precaution: there was none to try.
+- A picture may refer to eight others at most, and Direct3D has no room for more. But x265 also makes films with nine or
+  ten, without a warning. Every card decodes them without an error, and shows something else.
+  [A patch](../ports/ffmpeg-decoders/hevc-references.patch) refuses these pictures, so that the processor gets them.
 
 An RTX 4070 and the UHD Graphics 750 of a Core i7-11700K were tried with the 49 streams that the ITU has made for these
 extensions, with 178 others for HEVC, and with films from the encoders of NVIDIA, Intel and x265. Whatever we let
 them decode has exactly the same numbers as from the processor.
 
+**A card may give up in the middle of a film.** VP9 is another reason for that. In a video call, its pictures get another
+size without a key frame, and then refer to some that are not in the new textures. To start again only at the next key
+frame would mean a still picture for seconds. So [`PacketHistory`](../src/codecs/packet_history.h) keeps what came since
+the last one, up to 64 MB, and the next decoder begins there. It recognises the pictures that somebody has already seen
+by their time, or by a number if they have none, and leaves them out. This was tried with 625 films in HEVC, VP9, AV1,
+H.264, MPEG-2 and VC-1, whose decoder had to give up 5300 times, at different places. The only one with a gap has 1700
+pictures after its key frame, more than are kept.
+
 **Memory** is worth a look, too: a picture in 4K has 25 MB with 10 bits, and 33 with 4:2:2. FFmpeg takes 24 of them for
 HEVC, because the standard allows a film to refer to 16. But every film says how many it needs, and in 4K these are
-rarely more than six. [Another patch](../ports/ffmpeg-decoders/hevc-surfaces.patch) looks at that, except for 4:4:4.
+rarely more than six. [Another patch](../ports/ffmpeg-decoders/hevc-surfaces.patch) looks at that.
 
 **A second card helps.** Cards of NVIDIA and AMD mostly do not know 4:2:2. But the processors of Intel contain another
 card, and since the 11th generation that one does. So if a film with 4:2:2 is larger than Full HD and the device of the
@@ -216,10 +227,10 @@ driver of Intel up to 14 ms, while one with 4:2:2, where everything is in a sing
 
 | A film in 4K with 4:2:2, 10 bits and 215 Mbit/s | Pictures per second | Time of the processor for each |
 |---|---|---|
-| UHD Graphics 750 | 190 | 2 ms |
-| RTX 4070 with the help of the UHD Graphics 750 | 104 | 8 ms |
-| Core i7-11700K | 76 | 144 ms |
-| The same before version 0.12.0 | 62 | 184 ms |
+| UHD Graphics 750 | 197 | 2 ms |
+| RTX 4070 with the help of the UHD Graphics 750 | 110 | 8 ms |
+| Core i7-11700K | 85 | 137 ms |
+| The same before version 0.12.0 | 63 | 186 ms |
 
 **Players get 4:2:0**, because hardly any renderer takes more. `TextureConverter` leaves that to the video processor of
 the card. The one of NVIDIA takes the mean of four pixels, the one of Intel every second column. Without a card it is the
@@ -562,7 +573,9 @@ Matroska file do not play.
 **Players do not look at the matrix.** The type of a picture says with which matrix its colours were made. But the video
 processor and the renderer go by the primaries, and take the matrix that belongs to them. When these are not known, they
 guess, and small pictures get the wrong one. So our decoders tell the primaries that belong to the matrix, unless the
-film has wider ones.
+film has wider ones. And if a film says nothing at all, Windows only looks at the height, and takes everything with 10
+bits for HD. Then films in HD without their black bars and small ones with 10 bits, like many anime, have the wrong
+colours. So our decoders say what is usual for the size, by the same rule as other players.
 
 **Old QuickTime files count bytes.** Their first version describes compressed sound as if it was not compressed, one
 sample at a time. The source of Windows takes that literally and delivers IMA ADPCM byte by byte.

@@ -3,6 +3,7 @@
 // Decodes compressed video with FFmpeg, on the GPU when possible and on the CPU otherwise.
 
 #include "codecs/decoded_texture.h"
+#include "codecs/packet_history.h"
 #include "codecs/packet_reader.h"
 #include "codecs/picture_times.h"
 
@@ -81,7 +82,7 @@ private:
     void NoteError(int error);
     void Crop(AVFrame& frame) const;
     bool BringOver(FramePtr& frame) noexcept;
-    void ContinueElsewhere();
+    void ContinueElsewhere(const AVPacket& last);
     bool TakeAnotherCard();
     static AVPixelFormat ChooseFormat(AVCodecContext* context, const AVPixelFormat* formats);
 
@@ -100,10 +101,10 @@ private:
     bool m_gpuFailed = false;     // the GPU cannot decode this stream; stay on the CPU
     bool m_gpuOffered = false;    // FFmpeg knows how to decode this stream on a GPU
     bool m_gpuRejected = false;   // set by ChooseFormat during a call into FFmpeg
-    bool m_gpuConfirmed = false;  // the GPU has produced a frame
     bool m_driverRefused = false; // the driver has not taken a picture
+    bool m_isKeyFrame = false;    // the packet that is being decoded
     int m_consecutiveErrors = 0;
-    std::deque<PacketPtr> m_replay; // packets to decode again if the GPU turns out not to work
+    PacketHistory m_history; // for somebody else if the GPU turns out not to work
 
     std::deque<PacketPtr> m_packets; // scratch, empty between calls
     PictureTimes m_times;

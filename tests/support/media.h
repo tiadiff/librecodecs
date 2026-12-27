@@ -94,10 +94,6 @@ struct Video
 // Decodes the first video stream to the given format.
 Video DecodeVideo(IMFSourceReader* reader, const GUID& subtype);
 
-// Shows the pictures of a film as they come from our decoder. Those of a graphics card are still there.
-void ForEachFrame(const std::filesystem::path& path, ID3D11Device* device,
-                  const std::function<void(const AVFrame&)>& visit);
-
 struct Sound
 {
     UINT32 sampleRate = 0;
@@ -149,6 +145,12 @@ struct CompressedStream
     std::vector<wil::com_ptr<IMFSample>> samples;
 };
 CompressedStream ReadCompressed(IMFSourceReader* reader, DWORD stream);
+
+// Shows the pictures of a film as they come from our decoder. Those of a graphics card are still there.
+void ForEachFrame(const CompressedStream& stream, ID3D11Device* device,
+                  const std::function<void(const AVFrame&)>& visit);
+void ForEachFrame(const std::filesystem::path& path, ID3D11Device* device,
+                  const std::function<void(const AVFrame&)>& visit);
 
 std::vector<uint8_t> Contents(IMFSample* sample);
 wil::com_ptr<IMFSample> MakeSample(std::span<const uint8_t> data);

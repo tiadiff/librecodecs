@@ -13,10 +13,6 @@ namespace
 // Surfaces beyond those the codec needs for prediction: frames waiting in our queue. FFmpeg adds three itself.
 constexpr int kExtraSurfaces = 1;
 
-// How many packets are kept to repeat them on the CPU. The GPU either works from the first key frame
-// on or not at all, so this only has to bridge the distance to that frame.
-constexpr size_t kMaxReplayPackets = 300;
-
 // Errors in a row after which GPU decoding is given up.
 constexpr int kMaxGpuErrors = 30;
 
@@ -161,7 +157,7 @@ const char* VideoDecoder::DecoderName() const noexcept
 void VideoDecoder::Close() noexcept
 {
     m_context.reset();
-    m_replay.clear();
+    m_history.Clear();
     m_times.Reset();
     m_frames.clear();
     m_draining = false;
@@ -173,7 +169,6 @@ void VideoDecoder::Open()
     m_gpu = m_deviceContext && !m_gpuFailed && gpuCodec && SupportsGpu(*gpuCodec);
     m_gpuOffered = false;
     m_gpuRejected = false;
-    m_gpuConfirmed = false;
     m_driverRefused = false;
     m_consecutiveErrors = 0;
 
@@ -184,6 +179,8 @@ void VideoDecoder::Open()
     context->opaque = this;
     // What is not meant to be seen on the left goes away completely, and not only as far as it is convenient.
     context->flags |= AV_CODEC_FLAG_UNALIGNED;
+    // Every picture tells from which packet it is. PacketHistory wants to know.
+    context->flags |= AV_CODEC_FLAG_COPY_OPAQUE;
 
     if (m_options.lowLatency)
     {
@@ -220,9 +217,12 @@ AVPixelFormat VideoDecoder::ChooseFormat(AVCodecContext* context, const AVPixelF
     // Only installed for GPU decoding. FFmpeg asks again without D3D11 when the driver refuses the
     // stream; in that case the decoder is replaced by one that is set up for something else.
     auto* self = static_cast<VideoDecoder*>(context->opaque);
+    // FFmpeg also asks when the pictures get another size. VP9 does not need a key frame for that, but the new textures
+    // do not have the pictures that the next one refers to.
+    const bool missesPictures = context->codec_id == AV_CODEC_ID_VP9 && self->m_gpuOffered && !self->m_isKeyFrame;
     for (const AVPixelFormat* format = formats; *format != AV_PIX_FMT_NONE; ++format)
     {
-        if (*format == AV_PIX_FMT_D3D11)
+        if (*format == AV_PIX_FMT_D3D11 && !missesPictures)
         {
             self->m_gpuOffered = true;
             return AV_PIX_FMT_D3D11;
@@ -319,7 +319,7 @@ void VideoDecoder::Drain()
 void VideoDecoder::Flush()
 {
     m_reader.Reset();
-    m_replay.clear();
+    m_history.Clear();
     m_times.Reset();
     m_frames.clear();
     m_draining = false;
@@ -339,15 +339,13 @@ void VideoDecoder::Submit(const AVPacket* packet)
     {
         Open();
     }
-    if (m_gpu && !m_gpuConfirmed)
+    const PacketPtr numbered = m_gpu ? m_history.Add(*packet) : nullptr;
+    if (numbered)
     {
-        if (m_replay.size() == kMaxReplayPackets)
-        {
-            m_replay.pop_front();
-        }
-        m_replay.push_back(ClonePacket(*packet));
+        packet = numbered.get();
     }
     m_times.Add(*packet);
+    m_isKeyFrame = (packet->flags & AV_PKT_FLAG_KEY) != 0;
 
     int result = avcodec_send_packet(m_context.get(), packet);
     if (result == AVERROR(EAGAIN))
@@ -367,11 +365,7 @@ void VideoDecoder::Submit(const AVPacket* packet)
 
     if (m_gpu && (m_gpuRejected || m_driverRefused || m_consecutiveErrors >= kMaxGpuErrors))
     {
-        if (m_gpuConfirmed)
-        {
-            m_replay.push_back(ClonePacket(*packet)); // the ones before are gone, but it is often a key frame
-        }
-        ContinueElsewhere();
+        ContinueElsewhere(*packet);
     }
 }
 
@@ -388,13 +382,20 @@ void VideoDecoder::NoteError(int error)
     }
 }
 
-// The device cannot decode the stream. Goes on with another graphics card or with the CPU.
-void VideoDecoder::ContinueElsewhere()
+// The device cannot decode the stream, or not all of it. Goes on with another graphics card or with the CPU, from the
+// last key frame on.
+void VideoDecoder::ContinueElsewhere(const AVPacket& last)
 {
-    std::deque<PacketPtr> replay = std::move(m_replay);
+    std::deque<PacketPtr> packets = m_history.Take();
+    if (packets.empty())
+    {
+        packets.push_back(ClonePacket(last)); // the ones before are gone, but it is often a key frame
+    }
+    PacketHistory history = std::move(m_history);
     std::deque<FramePtr> frames = std::move(m_frames);
     const bool deservesAnotherCard = m_gpuOffered && !m_options.keyFramesOnly && DeservesAnotherCard(*m_context);
     Close();
+    m_history = std::move(history);
     m_frames = std::move(frames);
     if (!deservesAnotherCard || !TakeAnotherCard())
     {
@@ -402,7 +403,7 @@ void VideoDecoder::ContinueElsewhere()
         m_gpuFailed = true;
     }
     Open();
-    for (const PacketPtr& packet : replay)
+    for (const PacketPtr& packet : packets)
     {
         Submit(packet.get());
     }
@@ -489,25 +490,26 @@ bool VideoDecoder::BringOver(FramePtr& frame) noexcept
 bool VideoDecoder::Receive()
 {
     // An error concerns one damaged frame; the ones after it may be fine.
-    for (int attempt = 0; attempt < 64; ++attempt)
+    for (int errors = 0; errors < 64;)
     {
         FramePtr frame = AllocateFrame();
         const int result = avcodec_receive_frame(m_context.get(), frame.get());
         if (result == 0)
         {
             frame->best_effort_timestamp = m_times.TimeOf(*frame, m_context->has_b_frames);
+            m_consecutiveErrors = 0;
+            if (m_history.IsRepeated(*frame))
+            {
+                m_history.Deliver(*frame);
+                continue;
+            }
             Crop(*frame);
             if (m_gpu && m_onOtherCard && !BringOver(frame))
             {
                 NoteError(kDriverError);
                 return false;
             }
-            m_consecutiveErrors = 0;
-            if (m_gpu && !m_gpuConfirmed)
-            {
-                m_gpuConfirmed = true;
-                m_replay.clear();
-            }
+            m_history.Deliver(*frame);
             m_frames.push_back(std::move(frame));
             return true;
         }
@@ -515,6 +517,7 @@ bool VideoDecoder::Receive()
         {
             return false;
         }
+        ++errors;
         NoteError(result);
         if (m_gpuRejected || m_driverRefused)
         {

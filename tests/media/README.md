@@ -17,7 +17,7 @@ Matrice dei confronti video con ingresso, riferimento, risoluzione, numero di im
 
 Qui convivono media sintetici, programmi che li producono e riferimenti per il confronto dei fotogrammi decodificati. Non sono tre copie equivalenti del contenuto. Per riprodurre una regressione conservare sia i parametri di generazione sia il flusso originale e il riferimento effettivamente usato dal test. Il nome del codec non basta: contenitore, profilo e formato d’uscita cambiano il tratto di codice attraversato.
 
-Il vettore `kVideoCases` di [decode_test](../decode_test.cpp) contiene **50 ingressi**, di cui 22 richiedono la sorgente interna. Per 34 è indicato `isExact`. Sono presenti 59 riferimenti con il relativo input. La differenza riguarda campioni esterni a questo vettore: non indica file mancanti né casi falliti.
+Il vettore `kVideoCases` di [decode_test](../decode_test.cpp) contiene **50 ingressi**, di cui 22 richiedono la sorgente interna. Per 34 è indicato `isExact`. Sono presenti 61 riferimenti con il relativo input. La differenza riguarda campioni esterni a questo vettore: non indica file mancanti né casi falliti.
 
 | Uscita MF | Formato prodotto dal generatore | Significato | Casi |
 | --- | --- | --- | --- |
@@ -34,7 +34,7 @@ Il vettore `kVideoCases` di [decode_test](../decode_test.cpp) contiene **50 ingr
 Gli estremi in pixel e le righe video provengono dai riferimenti salvati, non da una nuova decodifica. **Interna** significa che il test richiede la sorgente di questo progetto. **Percorso ordinario** non impone un particolare decoder. La colonna `isExact` è la scelta del codice per il caso, non il risultato del confronto né una misura di fedeltà visiva.
 
 <details>
-<summary>Apri le 59 coppie input–riferimento</summary>
+<summary>Apri le 61 coppie input–riferimento</summary>
 
 | Ingresso | Dati attesi | Pixel | Frame di riferimento | Uscita | Sorgente nel test | isExact |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -42,6 +42,7 @@ Gli estremi in pixel e le righe video provengono dai riferimenti salvati, non da
 | [av1-main.mkv](av1-main.mkv) | [riferimento](av1-main.mkv.framemd5) | 320 × 180 | 30 | NV12 | Percorso ordinario | Sì |
 | [av1-main.mp4](av1-main.mp4) | [riferimento](av1-main.mp4.framemd5) | 320 × 180 | 30 | NV12 | Percorso ordinario | Sì |
 | [av1-main10.mp4](av1-main10.mp4) | [riferimento](av1-main10.mp4.framemd5) | 320 × 180 | 30 | P010 | Percorso ordinario | Sì |
+| [av1-small.mp4](av1-small.mp4) | [riferimento](av1-small.mp4.framemd5) | 256 × 144 | 6 | — | Fuori da kVideoCases | — |
 | [cinepak.avi](cinepak.avi) | [riferimento](cinepak.avi.framemd5) | 320 × 180 | 6 | RGB32 | Percorso ordinario | Sì |
 | [dnxhr-hq.mov](dnxhr-hq.mov) | [riferimento](dnxhr-hq.mov.framemd5) | 320 × 180 | 6 | — | Fuori da kVideoCases | — |
 | [dnxhr-hq.mxf](dnxhr-hq.mxf) | [riferimento](dnxhr-hq.mxf.framemd5) | 320 × 180 | 6 | YUY2 | Interna | No |
@@ -64,6 +65,7 @@ Gli estremi in pixel e le righe video provengono dai riferimenti salvati, non da
 | [hevc-main.mp4](hevc-main.mp4) | [riferimento](hevc-main.mp4.framemd5) | 320 × 180 | 30 | NV12 | Percorso ordinario | Sì |
 | [hevc-main.ts](hevc-main.ts) | [riferimento](hevc-main.ts.framemd5) | 320 × 180 | 30 | NV12 | Percorso ordinario | Sì |
 | [hevc-main10-hdr.mp4](hevc-main10-hdr.mp4) | [riferimento](hevc-main10-hdr.mp4.framemd5) | 320 × 180 | 30 | P010 | Percorso ordinario | Sì |
+| [hevc-nine-references.mp4](hevc-nine-references.mp4) | [riferimento](hevc-nine-references.mp4.framemd5) | 320 × 180 | 30 | — | Fuori da kVideoCases | — |
 | [hevc-rotated.mp4](hevc-rotated.mp4) | [riferimento](hevc-rotated.mp4.framemd5) | 180 × 320 | 30 | — | Fuori da kVideoCases | — |
 | [hevc-small.hevc](hevc-small.hevc) | [riferimento](hevc-small.hevc.framemd5) | 192 × 108 | 10 | — | Fuori da kVideoCases | — |
 | [hevc-untimed.hevc](hevc-untimed.hevc) | [riferimento](hevc-untimed.hevc.framemd5) | 64 × 64 | 125 | — | Fuori da kVideoCases | — |

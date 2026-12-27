@@ -1,0 +1,20 @@
+Refuse pictures of HEVC with more than 8 references instead of decoding them wrongly. The standard does not allow them,
+and DXVA cannot describe them, so the last ones were left out without a word. But x265 makes such films without
+complaining, for example with "ref=9:bframes=0", and the decoder for the processor has no problem with them.
+
+diff --git a/libavcodec/dxva2_hevc.c b/libavcodec/dxva2_hevc.c
+--- a/libavcodec/dxva2_hevc.c
++++ b/libavcodec/dxva2_hevc.c
+@@ -104,6 +104,12 @@ int ff_dxva2_hevc_fill_picture_parameters(const AVCodecContext *avctx, AVDXVACon
+     const HEVCSPS *sps = pps->sps;
+     int i, j;
+ 
++    /* The standard allows 8, and there is no room for more in the lists below. */
++    if (h->rps[ST_CURR_BEF].nb_refs + h->rps[ST_CURR_AFT].nb_refs + h->rps[LT_CURR].nb_refs > 8) {
++        av_log((void *)avctx, AV_LOG_ERROR, "A picture refers to more than 8 others\n");
++        return AVERROR(ENOSYS);
++    }
++
+     memset(pp, 0, sizeof(*pp));
+ 
+     pp->PicWidthInMinCbsY  = sps->min_cb_width;

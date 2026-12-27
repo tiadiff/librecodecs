@@ -6,8 +6,8 @@
     Every file is synthetic (FFmpeg test patterns and tones), so the repository contains no third-party
     footage. The files are committed: running this script is only needed to add or change a sample.
     It needs an ffmpeg.exe with libx265, libaom, libvpx, libtheora, libopus and libvorbis.
-    Pictures, subtitles, Dolby Vision and VC-1 come from generate_pictures.py, generate_subtitles.py,
-    generate_dolby_vision.py and generate_vc1.py.
+    Pictures, subtitles, Dolby Vision, VC-1 and a special film in VP9 come from generate_pictures.py,
+    generate_subtitles.py, generate_dolby_vision.py, generate_vc1.py and generate_vp9.py.
 #>
 [CmdletBinding()]
 param(
@@ -52,11 +52,14 @@ $video = [ordered]@{
     'hevc-444.mp4'          = $x265 + @('-pix_fmt', 'yuv444p', '-tag:v', 'hvc1', '-frames:v', '8')
     'hevc-444-10.mp4'       = $x265 + @('-pix_fmt', 'yuv444p10le', '-tag:v', 'hvc1', '-frames:v', '8')
     'hevc-444-12.mp4'       = $x265 + @('-pix_fmt', 'yuv444p12le', '-tag:v', 'hvc1', '-frames:v', '8')
-    # With nine pictures in use at the same time, and with eleven, which graphics cards of NVIDIA do not manage.
+    # With nine pictures in use at the same time, which graphics cards of NVIDIA mix up if they do not get enough memory.
     'hevc-444-many.mp4'     = @('-c:v', 'libx265', '-preset', 'medium', '-pix_fmt', 'yuv444p', '-tag:v', 'hvc1', '-frames:v', '20', '-x265-params',
         'log-level=error:keyint=50:bframes=0:ref=8:pools=1:frame-threads=1')
-    'hevc-444-too-many.mp4' = @('-c:v', 'libx265', '-preset', 'medium', '-pix_fmt', 'yuv444p', '-tag:v', 'hvc1', '-frames:v', '20', '-x265-params',
-        'log-level=error:keyint=50:bframes=0:ref=10:pools=1:frame-threads=1')
+    # Pictures that refer to nine others, which is one more than allowed. No graphics card can decode them, and this only
+    # turns out in the middle of the film, after the second key frame.
+    'hevc-nine-references.mp4' = @('-c:v', 'libx265', '-preset', 'medium', '-pix_fmt', 'yuv420p', '-tag:v', 'hvc1',
+        '-force_key_frames', 'expr:eq(n,4)', '-forced-idr', '1', '-x265-params',
+        'log-level=error:keyint=50:open-gop=0:scenecut=0:bframes=1:b-adapt=0:ref=9:pools=1:frame-threads=1')
     # Larger than Full HD, so that another graphics card helps if that of the player cannot decode it.
     'hevc-422-10-large.mp4' = @('-vf', 'scale=2560:1440:flags=neighbor') + $x265 + @('-pix_fmt', 'yuv422p10le', '-tag:v', 'hvc1', '-frames:v', '12')
     # Without colour, and with a matrix that hardly anybody uses.
@@ -64,6 +67,7 @@ $video = [ordered]@{
         'log-level=error:keyint=15:bframes=3:pools=1:frame-threads=1:range=limited')
     'hevc-ycgco.mp4'        = @('-c:v', 'libx265', '-preset', 'medium', '-pix_fmt', 'yuv444p', '-tag:v', 'hvc1', '-frames:v', '4', '-x265-params',
         'log-level=error:keyint=15:bframes=3:pools=1:frame-threads=1:colormatrix=ycgco')
+    'av1-small.mp4'         = @('-vf', 'scale=256:144') + $aom + @('-pix_fmt', 'yuv420p', '-frames:v', '6')
     'av1-main.mp4'          = $aom + @('-pix_fmt', 'yuv420p')
     'av1-main.mkv'          = $aom + @('-pix_fmt', 'yuv420p')
     'av1-main10.mp4'        = $aom + @('-pix_fmt', 'yuv420p10le')

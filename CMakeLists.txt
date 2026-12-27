@@ -112,6 +112,8 @@ add_library(lc_core STATIC
     src/codecs/decoded_texture.h
     src/codecs/dolby_vision.cpp
     src/codecs/dolby_vision.h
+    src/codecs/packet_history.cpp
+    src/codecs/packet_history.h
     src/codecs/packet_reader.cpp
     src/codecs/packet_reader.h
     src/codecs/palette.cpp

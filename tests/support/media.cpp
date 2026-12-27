@@ -485,7 +485,12 @@ void ForEachFrame(const std::filesystem::path& path, ID3D11Device* device,
                   const std::function<void(const AVFrame&)>& visit)
 {
     constexpr auto kStream = static_cast<DWORD>(MF_SOURCE_READER_FIRST_VIDEO_STREAM);
-    const CompressedStream stream = ReadCompressed(OpenReader(path).get(), kStream);
+    ForEachFrame(ReadCompressed(OpenReader(path).get(), kStream), device, visit);
+}
+
+void ForEachFrame(const CompressedStream& stream, ID3D11Device* device,
+                  const std::function<void(const AVFrame&)>& visit)
+{
     lc::VideoDecoder decoder(lc::ReadStreamFormat(stream.type.get()));
     decoder.SetDevice(device);
     const auto visitAll = [&] {
