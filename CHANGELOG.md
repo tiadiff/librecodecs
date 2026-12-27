@@ -3,6 +3,38 @@
 The format follows [Keep a Changelog](https://keepachangelog.com), the versions
 [Semantic Versioning](https://semver.org).
 
+## [0.12.0] - 2026-12-27
+
+### Added
+
+- HEVC with 4:2:2, as cameras record it, with 4:4:4, as programs record the screen, and with 12 bits is decoded by the
+  graphics card if it can. `lcctl status` shows what each card knows.
+- If the card of the player does not know 4:2:2, as is common with NVIDIA and AMD, the one in an Intel processor decodes
+  films that are larger than Full HD. With an RTX 4070 and a Core i7-11700K, a film in 4K with 60 pictures per second and
+  215 Mbit/s could now have 110 of them instead of 63, and each is 8 ms of work for the processor instead of 186.
+
+### Changed
+
+- Films in HEVC take about half as much memory of the graphics card, or of the computer if the card is in the processor:
+  330 MB instead of 640 for 4K with 10 bits.
+- Films with 4:2:2 that the processor decodes, like ProRes, DNxHR and those of many cameras in H.264, are faster by a
+  quarter to a half in 4K.
+- The colours of films with 4:4:4 or RGB are where players expect them if they want them in a lower resolution: half a
+  pixel further to the left. That is closer to the original.
+
+### Fixed
+
+- Films that do not say anything about their colours look right. Windows takes the colours of HD for all with 10 bits,
+  also for small ones like many anime, and those of older television for films in HD without their black bars.
+- Some films had wrong pictures when a graphics card decoded them:
+  - HEVC whose pictures refer to nine or ten others. x265 can make that, although the standard only allows eight. No
+    graphics card can decode it, but they show something else instead of saying so.
+  - VP9 that changes its size without a key frame, as in recorded video calls.
+  - AV1 that goes on with larger pictures.
+- If the graphics card gives up in the middle of a film, the processor goes on with the next picture. It used to begin
+  with the next key frame, and until then the picture stood still.
+- HEVC with 12 bits and very low quality has the right brightness. This is one of the corrections of FFmpeg.
+
 ## [0.11.1] - 2026-12-26
 
 ### Changed
@@ -315,6 +347,7 @@ The first version.
 - A package that offers the decoders to Store apps.
 - `lcctl` to install and remove all of this, and to find out who decodes what.
 
+[0.12.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.12.0
 [0.11.1]: https://github.com/tiadiff/librecodecs/releases/tag/v0.11.1
 [0.11.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.11.0
 [0.10.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.10.0
