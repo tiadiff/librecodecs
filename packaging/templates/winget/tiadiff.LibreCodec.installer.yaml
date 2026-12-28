@@ -13,6 +13,7 @@ InstallerSwitches:
   SilentWithProgress: install --all-users
   Interactive: install --all-users
 UpgradeBehavior: install
+ProductCode: LibreCodecs
 ElevationRequirement: elevatesSelf
 UnsupportedOSArchitectures:
 - arm64

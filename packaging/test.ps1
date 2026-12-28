@@ -30,24 +30,32 @@ function Assert-Success([string]$step) {
 }
 
 # WinGet starts lcctl.exe through the shell, and nobody answers if Windows asks something on the way. So this waits a
-# few minutes at most, and then shows what is still running and what WinGet has written into its log.
+# few minutes at most, and then shows what is still running. If WinGet fails, it shows the end of its log.
 function Invoke-WinGet([string[]]$arguments, [int]$minutes = 5) {
     $process = Start-Process winget -ArgumentList $arguments -NoNewWindow -PassThru
     $null = $process.Handle # without it, the exit code is lost
-    if (-not $process.WaitForExit($minutes * 60 * 1000)) {
+    $finished = $process.WaitForExit($minutes * 60 * 1000)
+    if (-not $finished) {
         $names = 'winget.exe', 'WindowsPackageManagerServer.exe', 'lcctl.exe', 'consent.exe', 'smartscreen.exe'
         Get-CimInstance Win32_Process | Where-Object Name -in $names |
             Format-Table ProcessId, ParentProcessId, Name, CommandLine -AutoSize | Out-String -Width 400
         Get-Process | Where-Object MainWindowTitle |
             Format-Table Id, ProcessName, MainWindowTitle -AutoSize | Out-String -Width 400
+    }
+    if (-not $finished -or $process.ExitCode -ne 0) {
         $logs = Join-Path $env:LOCALAPPDATA 'Packages\Microsoft.DesktopAppInstaller_8wekyb3d8bbwe\LocalState\DiagOutputDir'
         Get-ChildItem $logs -Filter *.log -ErrorAction Ignore | Sort-Object LastWriteTime | Select-Object -Last 1 |
-            Get-Content -Tail 80
+            Get-Content -Tail 40
+    }
+    if (-not $finished) {
         $process | Stop-Process -Force
         throw "winget $($arguments[0]) has not finished within $minutes minutes."
     }
     $global:LASTEXITCODE = $process.ExitCode
 }
+
+# What WinGet answers when it does not find an installed package for a manifest.
+$noPackageFound = -1978335212
 
 $Packages = (Resolve-Path $Packages).Path
 $wingetManifest = Join-Path $Packages 'winget'
@@ -60,70 +68,85 @@ if (Test-Path $listEntry) {
     throw 'LibreCodec is installed already, so the test would prove nothing.'
 }
 
-switch ($Manager) {
-    'scoop' {
-        if (-not (Get-Command scoop -ErrorAction Ignore)) {
-            # Scoop refuses to be installed by an administrator unless it is asked to. On the computers of GitHub,
-            # everybody is one.
-            $installer = Join-Path ([IO.Path]::GetTempPath()) 'install-scoop.ps1'
-            Invoke-RestMethod 'https://get.scoop.sh' -OutFile $installer
-            & $installer -RunAsAdmin
-            $env:PATH = "$env:USERPROFILE\scoop\shims;$env:PATH"
+try {
+    switch ($Manager) {
+        'scoop' {
+            if (-not (Get-Command scoop -ErrorAction Ignore)) {
+                # Scoop refuses to be installed by an administrator unless it is asked to. On the computers of
+                # GitHub, everybody is one.
+                $installer = Join-Path ([IO.Path]::GetTempPath()) 'install-scoop.ps1'
+                Invoke-RestMethod 'https://get.scoop.sh' -OutFile $installer
+                & $installer -RunAsAdmin
+                $env:PATH = "$env:USERPROFILE\scoop\shims;$env:PATH"
+            }
+            scoop install (Join-Path $Packages 'scoop\librecodec.json')
+            Assert-Success 'scoop install'
         }
-        scoop install (Join-Path $Packages 'scoop\librecodec.json')
-        Assert-Success 'scoop install'
-    }
-    'chocolatey' {
-        $feed = Join-Path $Packages 'chocolatey-feed'
-        choco pack (Join-Path $Packages 'chocolatey\librecodec.nuspec') --output-directory $feed
-        Assert-Success 'choco pack'
-        $options = @('--source', $feed, '--yes', '--no-progress')
-        if ($Version.Contains('-')) {
-            $options += '--prerelease'
+        'chocolatey' {
+            $feed = Join-Path $Packages 'chocolatey-feed'
+            choco pack (Join-Path $Packages 'chocolatey\librecodec.nuspec') --output-directory $feed
+            Assert-Success 'choco pack'
+            $options = @('--source', $feed, '--yes', '--no-progress')
+            if ($Version.Contains('-')) {
+                $options += '--prerelease'
+            }
+            choco install librecodec @options
+            Assert-Success 'choco install'
         }
-        choco install librecodec @options
-        Assert-Success 'choco install'
+        'winget' {
+            winget validate --manifest $wingetManifest
+            Assert-Success 'winget validate'
+            winget settings --enable LocalManifestFiles
+            Assert-Success 'winget settings'
+            Invoke-WinGet 'install', '--manifest', "`"$wingetManifest`"", '--silent', '--disable-interactivity',
+                '--accept-package-agreements', '--accept-source-agreements', '--verbose-logs'
+            Assert-Success 'winget install'
+        }
     }
-    'winget' {
-        winget validate --manifest $wingetManifest
-        Assert-Success 'winget validate'
-        winget settings --enable LocalManifestFiles
-        Assert-Success 'winget settings'
-        Invoke-WinGet 'install', '--manifest', "`"$wingetManifest`"", '--silent', '--disable-interactivity',
-            '--accept-package-agreements', '--accept-source-agreements', '--verbose-logs'
-        Assert-Success 'winget install'
-    }
-}
 
-$entry = Get-ItemProperty $listEntry -ErrorAction Ignore
-if (-not $entry) {
-    throw "After the installation with $Manager, Settings do not list LibreCodec."
-}
-if ($entry.DisplayName -cne $product -or $entry.DisplayVersion -cne $Version) {
-    throw "Unexpected entry in Settings: $($entry.DisplayName) $($entry.DisplayVersion)"
-}
-& $tool status
-Assert-Success 'lcctl status'
-if ($Manager -eq 'chocolatey') {
-    # The command that Chocolatey adds for the installed tool.
-    lcctl version
-    Assert-Success 'lcctl version'
-}
+    $entry = Get-ItemProperty $listEntry -ErrorAction Ignore
+    if (-not $entry) {
+        throw "After the installation with $Manager, Settings do not list LibreCodec."
+    }
+    if ($entry.DisplayName -cne $product -or $entry.DisplayVersion -cne $Version) {
+        throw "Unexpected entry in Settings: $($entry.DisplayName) $($entry.DisplayVersion)"
+    }
+    & $tool status
+    Assert-Success 'lcctl status'
+    if ($Manager -eq 'chocolatey') {
+        # The command that Chocolatey adds for the installed tool.
+        lcctl version
+        Assert-Success 'lcctl version'
+    }
 
-switch ($Manager) {
-    'scoop' {
-        scoop uninstall librecodec
-        Assert-Success 'scoop uninstall'
+    switch ($Manager) {
+        'scoop' {
+            scoop uninstall librecodec
+            Assert-Success 'scoop uninstall'
+        }
+        'chocolatey' {
+            choco uninstall librecodec --yes --no-progress
+            Assert-Success 'choco uninstall'
+        }
+        'winget' {
+            $options = '--silent', '--disable-interactivity', '--accept-source-agreements', '--verbose-logs'
+            Invoke-WinGet (@('uninstall', '--manifest', "`"$wingetManifest`"") + $options)
+            if ($LASTEXITCODE -eq $noPackageFound) {
+                # If WinGet cannot match the manifest file with the installation, the product code still has to find
+                # it: users who install from the WinGet source rely on that.
+                $notice = 'WinGet found no installation for the manifest file, so the product code removes LibreCodec.'
+                Write-Output "::warning::$notice"
+                Invoke-WinGet (@('uninstall', '--product-code', 'LibreCodecs') + $options)
+            }
+            Assert-Success 'winget uninstall'
+        }
     }
-    'chocolatey' {
-        choco uninstall librecodec --yes --no-progress
-        Assert-Success 'choco uninstall'
+} catch {
+    # Leaves the computer as it was, so that the test of the next package manager starts from scratch.
+    if (Test-Path $tool) {
+        & $tool uninstall --all-users | Out-Null
     }
-    'winget' {
-        Invoke-WinGet 'uninstall', '--manifest', "`"$wingetManifest`"", '--silent', '--disable-interactivity',
-            '--accept-source-agreements', '--verbose-logs'
-        Assert-Success 'winget uninstall'
-    }
+    throw
 }
 
 if (Test-Path $listEntry) {
