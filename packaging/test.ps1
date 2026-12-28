@@ -54,9 +54,6 @@ function Invoke-WinGet([string[]]$arguments, [int]$minutes = 5) {
     $global:LASTEXITCODE = $process.ExitCode
 }
 
-# What WinGet answers when it does not find an installed package for a manifest.
-$noPackageFound = -1978335212
-
 $Packages = (Resolve-Path $Packages).Path
 $wingetManifest = Join-Path $Packages 'winget'
 $programFolder = Join-Path $env:ProgramFiles 'LibreCodecs'
@@ -129,15 +126,10 @@ try {
             Assert-Success 'choco uninstall'
         }
         'winget' {
-            $options = '--silent', '--disable-interactivity', '--accept-source-agreements', '--verbose-logs'
-            Invoke-WinGet (@('uninstall', '--manifest', "`"$wingetManifest`"") + $options)
-            if ($LASTEXITCODE -eq $noPackageFound) {
-                # If WinGet cannot match the manifest file with the installation, the product code still has to find
-                # it: users who install from the WinGet source rely on that.
-                $notice = 'WinGet found no installation for the manifest file, so the product code removes LibreCodec.'
-                Write-Output "::warning::$notice"
-                Invoke-WinGet (@('uninstall', '--product-code', 'LibreCodecs') + $options)
-            }
+            # By the product code in the manifest, which is how WinGet finds the installation. With the manifest file
+            # itself it does not find it.
+            Invoke-WinGet 'uninstall', '--product-code', 'LibreCodecs', '--silent', '--disable-interactivity',
+                '--accept-source-agreements', '--verbose-logs'
             Assert-Success 'winget uninstall'
         }
     }
