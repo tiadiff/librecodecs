@@ -106,12 +106,6 @@ jobs:
       - name: Install Media Foundation
         run: Install-WindowsFeature Server-Media-Foundation
 
-      - name: Scoop
-        run: .\packaging\test.ps1 -Manager scoop -Version $env:VERSION
-
-      - name: Chocolatey
-        run: .\packaging\test.ps1 -Manager chocolatey -Version $env:VERSION
-
       # Windows Server on GitHub comes without WinGet. This is how Microsoft puts it into Windows Sandbox.
       - name: Get WinGet
         id: winget
@@ -140,6 +134,14 @@ jobs:
             pipx run check-jsonschema --schemafile "https://aka.ms/winget-manifest.$type.$version.schema.json" $manifest
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
+
+      - name: Scoop
+        if: ${{ !cancelled() }}
+        run: .\packaging\test.ps1 -Manager scoop -Version $env:VERSION
+
+      - name: Chocolatey
+        if: ${{ !cancelled() }}
+        run: .\packaging\test.ps1 -Manager chocolatey -Version $env:VERSION
 
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}

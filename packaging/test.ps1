@@ -29,6 +29,26 @@ function Assert-Success([string]$step) {
     }
 }
 
+# WinGet starts lcctl.exe through the shell, and nobody answers if Windows asks something on the way. So this waits a
+# few minutes at most, and then shows what is still running and what WinGet has written into its log.
+function Invoke-WinGet([string[]]$arguments, [int]$minutes = 5) {
+    $process = Start-Process winget -ArgumentList $arguments -NoNewWindow -PassThru
+    $null = $process.Handle # without it, the exit code is lost
+    if (-not $process.WaitForExit($minutes * 60 * 1000)) {
+        $names = 'winget.exe', 'WindowsPackageManagerServer.exe', 'lcctl.exe', 'consent.exe', 'smartscreen.exe'
+        Get-CimInstance Win32_Process | Where-Object Name -in $names |
+            Format-Table ProcessId, ParentProcessId, Name, CommandLine -AutoSize | Out-String -Width 400
+        Get-Process | Where-Object MainWindowTitle |
+            Format-Table Id, ProcessName, MainWindowTitle -AutoSize | Out-String -Width 400
+        $logs = Join-Path $env:LOCALAPPDATA 'Packages\Microsoft.DesktopAppInstaller_8wekyb3d8bbwe\LocalState\DiagOutputDir'
+        Get-ChildItem $logs -Filter *.log -ErrorAction Ignore | Sort-Object LastWriteTime | Select-Object -Last 1 |
+            Get-Content -Tail 80
+        $process | Stop-Process -Force
+        throw "winget $($arguments[0]) has not finished within $minutes minutes."
+    }
+    $global:LASTEXITCODE = $process.ExitCode
+}
+
 $Packages = (Resolve-Path $Packages).Path
 $wingetManifest = Join-Path $Packages 'winget'
 $programFolder = Join-Path $env:ProgramFiles 'LibreCodecs'
@@ -69,8 +89,8 @@ switch ($Manager) {
         Assert-Success 'winget validate'
         winget settings --enable LocalManifestFiles
         Assert-Success 'winget settings'
-        winget install --manifest $wingetManifest --silent --disable-interactivity --accept-package-agreements `
-            --accept-source-agreements
+        Invoke-WinGet 'install', '--manifest', "`"$wingetManifest`"", '--silent', '--disable-interactivity',
+            '--accept-package-agreements', '--accept-source-agreements', '--verbose-logs'
         Assert-Success 'winget install'
     }
 }
@@ -100,7 +120,8 @@ switch ($Manager) {
         Assert-Success 'choco uninstall'
     }
     'winget' {
-        winget uninstall --manifest $wingetManifest --silent --disable-interactivity --accept-source-agreements
+        Invoke-WinGet 'uninstall', '--manifest', "`"$wingetManifest`"", '--silent', '--disable-interactivity',
+            '--accept-source-agreements', '--verbose-logs'
         Assert-Success 'winget uninstall'
     }
 }
