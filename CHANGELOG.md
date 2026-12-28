@@ -7,6 +7,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com), the versions
 
 ### Added
 
+- One command in PowerShell installs or updates LibreCodec:
+  `irm https://raw.githubusercontent.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/main/install.ps1 | iex`. It
+  downloads the latest release, checks its SHA-256 checksum and installs it for all users.
 - LibreCodec can be installed with [Scoop](https://scoop.sh):
   `scoop bucket add librecodec https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS`, then
   `scoop install librecodec/librecodec`. Like `install.cmd`, Scoop installs it for all users. Every release is

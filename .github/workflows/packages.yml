@@ -1,8 +1,8 @@
 name: Packages
 
-# Tries a published release with Scoop, and then puts it into the Scoop bucket of this repository. The release workflow
-# calls this for every tag. Pull requests that change the packaging try the latest release, and it can be started by
-# hand for any release.
+# Tries a published release with Scoop and with install.ps1, and then puts it into the Scoop bucket of this repository.
+# The release workflow calls this for every tag. Pull requests that change the packaging try the latest release, and it
+# can be started by hand for any release.
 on:
   workflow_call:
     inputs:
@@ -26,6 +26,7 @@ on:
         default: false
   pull_request:
     paths:
+      - install.ps1
       - packaging/**
       - bucket/**
       - .github/workflows/packages.yml
@@ -42,6 +43,7 @@ jobs:
       version: ${{ steps.release.outputs.version }}
       sha256: ${{ steps.release.outputs.sha256 }}
       stable: ${{ steps.release.outputs.stable }}
+      latest: ${{ steps.release.outputs.latest }}
     steps:
       - name: Find the archive and its checksum
         id: release
@@ -49,8 +51,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
         run: |
+          latest=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
           if [[ -z "$TAG" ]]; then
-            TAG=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+            TAG="$latest"
           fi
           if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
             echo "::error::$TAG is not the tag of a version."
@@ -69,6 +72,7 @@ jobs:
             echo "version=$version"
             echo "sha256=$sha256"
             echo "stable=$stable"
+            echo "latest=$latest"
           } >> "$GITHUB_OUTPUT"
           echo "$archive: \`$sha256\`" >> "$GITHUB_STEP_SUMMARY"
 
@@ -102,7 +106,12 @@ jobs:
         run: Install-WindowsFeature Server-Media-Foundation
 
       - name: Install and remove with Scoop
-        run: .\packaging\test.ps1 -Version $env:VERSION
+        run: .\packaging\test.ps1 -Method scoop -Version $env:VERSION
+
+      # install.ps1 always installs the latest release.
+      - name: Install and remove with install.ps1
+        if: ${{ !cancelled() && needs.find.outputs.tag == needs.find.outputs.latest }}
+        run: .\packaging\test.ps1 -Method script -Version $env:VERSION
 
   # Runs nothing of the release, and is the only job that may write.
   bucket:

@@ -43,6 +43,18 @@ the media player of Windows 11, Photos, Explorer, Firefox and other programs tha
 
 ## Installation
 
+The quickest way is one command in PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/main/install.ps1 | iex
+```
+
+[install.ps1](install.ps1) downloads the latest release from GitHub, checks its SHA-256 checksum and installs it for all
+users, as `install.cmd` does, so Windows asks for permission. Run it again to update. Then restart the programs that
+should use the new formats.
+
+Or by hand:
+
 1. Download `HEVC-HEIC-and-More-LibreCodec-….zip` from the [latest release](https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/releases/latest).
 2. Extract it, and start `install.cmd` in the new folder.
 3. Restart the programs that should use the new formats.
