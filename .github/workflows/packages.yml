@@ -1,8 +1,8 @@
 name: Packages
 
-# Tries a published release with Scoop, Chocolatey and WinGet, and then offers it to them. The release workflow calls
-# this for every tag. Pull requests that change the packaging try the latest release, and it can be started by hand for
-# any release.
+# Tries a published release with Scoop, and then puts it into the Scoop bucket of this repository. The release workflow
+# calls this for every tag. Pull requests that change the packaging try the latest release, and it can be started by
+# hand for any release.
 on:
   workflow_call:
     inputs:
@@ -11,14 +11,9 @@ on:
         type: string
         required: true
       publish:
-        description: Offer it to the package managers after the test
+        description: Put it into the bucket after the test
         type: boolean
         default: false
-    secrets:
-      WINGET_TOKEN:
-        required: false
-      CHOCOLATEY_API_KEY:
-        required: false
   workflow_dispatch:
     inputs:
       tag:
@@ -26,7 +21,7 @@ on:
         type: string
         required: false
       publish:
-        description: Offer it to the package managers after the test
+        description: Put it into the bucket after the test
         type: boolean
         default: false
   pull_request:
@@ -77,13 +72,13 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           echo "$archive: \`$sha256\`" >> "$GITHUB_STEP_SUMMARY"
 
-  # Installs and removes the release the way users do, with the manifests of this commit. It has no secrets and
-  # cannot write, because it runs the programs of the release.
+  # Installs and removes the release the way users do, with the manifest of this commit. It cannot write, because it
+  # runs the programs of the release.
   test:
     name: Install and remove
     needs: find
     runs-on: windows-2025
-    timeout-minutes: 60
+    timeout-minutes: 30
     env:
       VERSION: ${{ needs.find.outputs.version }}
       SHA256: ${{ needs.find.outputs.sha256 }}
@@ -99,126 +94,18 @@ jobs:
             throw 'bucket\librecodec.json does not match its template. Make it again with packaging\render.ps1.'
           }
 
-      - name: Fill in the manifests
+      - name: Fill in the manifest
         run: .\packaging\render.ps1 -Version $env:VERSION -Sha256 $env:SHA256
 
       # Windows Server does not have it by default.
       - name: Install Media Foundation
         run: Install-WindowsFeature Server-Media-Foundation
 
-      # Windows Server on GitHub comes without WinGet. This is how Microsoft puts it into Windows Sandbox.
-      - name: Get WinGet
-        id: winget
-        continue-on-error: true
-        run: |
-          Install-Module Microsoft.WinGet.Client -Repository PSGallery -Force
-          Repair-WinGetPackageManager -AllUsers
-          $folder = Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps'
-          $env:PATH = "$env:PATH;$folder"
-          Add-Content $env:GITHUB_PATH $folder
-          winget --version
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Install and remove with Scoop
+        run: .\packaging\test.ps1 -Version $env:VERSION
 
-      # WinGet marks the archive as downloaded from the internet and starts lcctl.exe through the shell. As long as
-      # lcctl.exe is not signed, SmartScreen asks before it runs, as it does for install.cmd, and here nobody can
-      # answer. This computer is thrown away afterwards, so it simply does not ask. Scoop and Chocolatey start the
-      # program directly, and Windows does not ask there.
-      - name: Let Windows start unsigned programs from the internet
-        if: steps.winget.outcome == 'success'
-        run: |
-          function Set-Value([string]$key, [string]$name, $value, [string]$type) {
-            if (-not (Test-Path $key)) { New-Item $key | Out-Null }
-            Set-ItemProperty $key $name $value -Type $type
-          }
-          Set-Value 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' EnableSmartScreen 0 DWord
-          Set-Value 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies\Associations' LowRiskFileTypes '.exe' String
-          Set-Value 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings\Zones\3' 1806 0 DWord
-          Stop-Process -Name smartscreen -Force -ErrorAction Ignore
-
-      - name: WinGet
-        if: steps.winget.outcome == 'success'
-        run: .\packaging\test.ps1 -Manager winget -Version $env:VERSION
-
-      - name: The WinGet manifests without WinGet
-        if: steps.winget.outcome != 'success'
-        run: |
-          echo '::warning::WinGet could not be installed, so its manifests are only checked against their schemas.'
-          foreach ($manifest in Get-ChildItem build\packages\winget\*.yaml) {
-            $text = Get-Content $manifest -Raw
-            $type = [regex]::Match($text, '(?m)^ManifestType: (\w+)').Groups[1].Value
-            $version = [regex]::Match($text, '(?m)^ManifestVersion: ([\d.]+)').Groups[1].Value
-            pipx run check-jsonschema --schemafile "https://aka.ms/winget-manifest.$type.$version.schema.json" $manifest
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          }
-
-      - name: Scoop
-        if: ${{ !cancelled() }}
-        run: .\packaging\test.ps1 -Manager scoop -Version $env:VERSION
-
-      - name: Chocolatey
-        if: ${{ !cancelled() }}
-        run: .\packaging\test.ps1 -Manager chocolatey -Version $env:VERSION
-
-      - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() }}
-        with:
-          name: packages
-          path: build/packages
-
-  # The jobs that offer the release run nothing of it. Each has only the secret or the permission it needs.
-  winget:
-    name: Offer it to WinGet
-    needs: [find, test]
-    if: inputs.publish && needs.find.outputs.stable == 'true'
-    runs-on: ubuntu-latest
-    env:
-      WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
-    steps:
-      - name: Without a token
-        if: env.WINGET_TOKEN == ''
-        run: >
-          echo '::notice::The secret WINGET_TOKEN is not set, so WinGet keeps the previous version.
-          packaging/README.md says how to set it up.'
-
-      # Proposes the version to microsoft/winget-pkgs, from the fork in the account of the owner of this repository.
-      - uses: vedantmgoyal9/winget-releaser@b7370d4d152efdce803a26cc6ca9eee58cb2ad54 # v2
-        if: env.WINGET_TOKEN != ''
-        with:
-          identifier: tiadiff.LibreCodec
-          installers-regex: 'HEVC-HEIC-and-More-LibreCodec-[0-9.]+\.zip$'
-          release-tag: ${{ needs.find.outputs.tag }}
-          token: ${{ secrets.WINGET_TOKEN }}
-
-  chocolatey:
-    name: Offer it to Chocolatey
-    needs: [find, test]
-    if: inputs.publish && needs.find.outputs.stable == 'true'
-    runs-on: windows-2025
-    env:
-      CHOCOLATEY_API_KEY: ${{ secrets.CHOCOLATEY_API_KEY }}
-      VERSION: ${{ needs.find.outputs.version }}
-      SHA256: ${{ needs.find.outputs.sha256 }}
-    steps:
-      - name: Without a key
-        if: env.CHOCOLATEY_API_KEY == ''
-        run: >
-          echo '::notice::The secret CHOCOLATEY_API_KEY is not set, so Chocolatey keeps the previous version.
-          packaging/README.md says how to set it up.'
-
-      - uses: actions/checkout@v7
-        if: env.CHOCOLATEY_API_KEY != ''
-
-      - name: Pack and push
-        if: env.CHOCOLATEY_API_KEY != ''
-        run: |
-          .\packaging\render.ps1 -Version $env:VERSION -Sha256 $env:SHA256
-          choco pack build\packages\chocolatey\librecodec.nuspec --output-directory build\packages
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $package = "build\packages\librecodec.$env:VERSION.nupkg"
-          choco push $package --source https://push.chocolatey.org/ --api-key $env:CHOCOLATEY_API_KEY
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-  scoop:
+  # Runs nothing of the release, and is the only job that may write.
+  bucket:
     name: Update the Scoop bucket
     needs: [find, test]
     if: inputs.publish && needs.find.outputs.stable == 'true'

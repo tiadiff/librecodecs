@@ -3,6 +3,24 @@
 The format follows [Keep a Changelog](https://keepachangelog.com), the versions
 [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+### Added
+
+- LibreCodec can be installed with [Scoop](https://scoop.sh):
+  `scoop bucket add librecodec https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS`, then
+  `scoop install librecodec/librecodec`. Like `install.cmd`, Scoop installs it for all users. Every release is
+  installed and removed with Scoop before the bucket offers it.
+- Every release lists the SHA-256 checksums of its files in `SHA256SUMS.txt`.
+
+### Changed
+
+- The command that verifies a download names the current repository,
+  `--repo tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS`. Versions up to 0.14.0-alpha.1 are verified with the old name,
+  `tiadiff/librecodecs`.
+- Versions with a hyphen, like 0.14.0-alpha.1, are published as pre-releases, so that the latest release stays the last
+  stable one.
+
 ## [0.13.0] - 2026-12-27
 
 ### New name, same installation
@@ -371,6 +389,7 @@ The first version.
 - A package that offers the decoders to Store apps.
 - `lcctl` to install and remove all of this, and to find out who decodes what.
 
+[Unreleased]: https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/compare/v0.13.0...HEAD
 [0.13.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.13.0
 [0.12.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.12.0
 [0.11.1]: https://github.com/tiadiff/librecodecs/releases/tag/v0.11.1

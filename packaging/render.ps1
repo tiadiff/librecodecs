@@ -1,11 +1,11 @@
 <#
 .SYNOPSIS
-    Fills in the manifests for WinGet, Scoop and Chocolatey for a release.
+    Fills in the package manifests for a release.
 
 .DESCRIPTION
     Takes the templates in packaging\templates, puts in the version and the SHA-256 checksum of the archive of the
     release, and writes the results into a folder, with one folder in it for each package manager. The workflow
-    packages.yml uses it, and so can a person, for example to submit a version to WinGet by hand.
+    packages.yml uses it to update bucket\librecodec.json, and so can a person.
 
 .EXAMPLE
     .\packaging\render.ps1 -Version 0.13.0 -Sha256 b1b979d45b98727c29713441bfd204312b41574d6cb3233eb17c0d26a5a3269f
