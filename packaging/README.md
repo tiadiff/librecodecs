@@ -42,6 +42,12 @@ Pull requests that change `packaging/` or `bucket/` run the test with the latest
 
 ## Once, for WinGet
 
+WinGet marks the archive as downloaded from the internet and starts `lcctl.exe` through the shell. As long as the
+programs are not signed, SmartScreen therefore asks before it runs, as it does for `install.cmd`: people choose
+*More info* and *Run anyway*, and a silent installation waits for that answer. The checks of microsoft/winget-pkgs may
+stop there too. Scoop and Chocolatey start the program directly, and Windows does not ask. The test in packages.yml
+lets the computer of GitHub start it without asking, so that it can try everything else.
+
 WinGet Releaser can only add versions to a package that is in winget-pkgs already. The first one is submitted by hand:
 
 1. Fill in the templates for the latest release: `.\packaging\render.ps1 -Version 0.13.0 -Sha256 <checksum>`. The
