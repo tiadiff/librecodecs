@@ -57,12 +57,29 @@ jobs:
           path: build/release
           if-no-files-found: error
 
+  # After the publication: tries the release with Scoop, Chocolatey and WinGet, then offers a version without a hyphen
+  # to them. The job in there that runs the programs has no secrets and cannot write.
+  packages:
+    name: Packages
+    needs: publish
+    if: github.ref_type == 'tag'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/packages.yml
+    with:
+      tag: ${{ github.ref_name }}
+      publish: ${{ !contains(github.ref_name, '-') }}
+    secrets:
+      WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+      CHOCOLATEY_API_KEY: ${{ secrets.CHOCOLATEY_API_KEY }}
+
   publish:
     name: Publish
     needs: build
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
-    # Only this job may change something, and it does not run anything that was downloaded.
+    # Only this job and the offers to the package managers may change something, and they do not run anything that was
+    # downloaded from the build.
     permissions:
       contents: write
       id-token: write

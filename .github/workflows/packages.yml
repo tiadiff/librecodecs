@@ -1,0 +1,239 @@
+name: Packages
+
+# Tries a published release with Scoop, Chocolatey and WinGet, and then offers it to them. The release workflow calls
+# this for every tag. Pull requests that change the packaging try the latest release, and it can be started by hand for
+# any release.
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: The tag of the release, like v0.13.0
+        type: string
+        required: true
+      publish:
+        description: Offer it to the package managers after the test
+        type: boolean
+        default: false
+    secrets:
+      WINGET_TOKEN:
+        required: false
+      CHOCOLATEY_API_KEY:
+        required: false
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The tag of the release, like v0.13.0. Empty for the latest release.
+        type: string
+        required: false
+      publish:
+        description: Offer it to the package managers after the test
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - packaging/**
+      - bucket/**
+      - .github/workflows/packages.yml
+
+permissions:
+  contents: read
+
+jobs:
+  find:
+    name: Find the release
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      version: ${{ steps.release.outputs.version }}
+      sha256: ${{ steps.release.outputs.sha256 }}
+      stable: ${{ steps.release.outputs.stable }}
+    steps:
+      - name: Find the archive and its checksum
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          if [[ -z "$TAG" ]]; then
+            TAG=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          fi
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::$TAG is not the tag of a version."
+            exit 1
+          fi
+          version="${TAG#v}"
+          archive="HEVC-HEIC-and-More-LibreCodec-$version.zip"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$archive"
+          sha256=$(sha256sum "$archive" | cut -d ' ' -f 1)
+          stable=true
+          if [[ "$TAG" == *-* ]]; then
+            stable=false
+          fi
+          {
+            echo "tag=$TAG"
+            echo "version=$version"
+            echo "sha256=$sha256"
+            echo "stable=$stable"
+          } >> "$GITHUB_OUTPUT"
+          echo "$archive: \`$sha256\`" >> "$GITHUB_STEP_SUMMARY"
+
+  # Installs and removes the release the way users do, with the manifests of this commit. It has no secrets and
+  # cannot write, because it runs the programs of the release.
+  test:
+    name: Install and remove
+    needs: find
+    runs-on: windows-2025
+    timeout-minutes: 60
+    env:
+      VERSION: ${{ needs.find.outputs.version }}
+      SHA256: ${{ needs.find.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Compare the bucket with its template
+        run: |
+          $bucket = Get-Content bucket\librecodec.json -Raw | ConvertFrom-Json
+          $hash = $bucket.architecture.'64bit'.hash
+          .\packaging\render.ps1 -Version $bucket.version -Sha256 $hash -OutDir build\bucket | Out-Null
+          if ((Get-Content build\bucket\scoop\librecodec.json -Raw) -cne (Get-Content bucket\librecodec.json -Raw)) {
+            throw 'bucket\librecodec.json does not match its template. Make it again with packaging\render.ps1.'
+          }
+
+      - name: Fill in the manifests
+        run: .\packaging\render.ps1 -Version $env:VERSION -Sha256 $env:SHA256
+
+      # Windows Server does not have it by default.
+      - name: Install Media Foundation
+        run: Install-WindowsFeature Server-Media-Foundation
+
+      - name: Scoop
+        run: .\packaging\test.ps1 -Manager scoop -Version $env:VERSION
+
+      - name: Chocolatey
+        run: .\packaging\test.ps1 -Manager chocolatey -Version $env:VERSION
+
+      # Windows Server on GitHub comes without WinGet. This is how Microsoft puts it into Windows Sandbox.
+      - name: Get WinGet
+        id: winget
+        continue-on-error: true
+        run: |
+          Install-Module Microsoft.WinGet.Client -Repository PSGallery -Force
+          Repair-WinGetPackageManager -AllUsers
+          $folder = Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps'
+          $env:PATH = "$env:PATH;$folder"
+          Add-Content $env:GITHUB_PATH $folder
+          winget --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: WinGet
+        if: steps.winget.outcome == 'success'
+        run: .\packaging\test.ps1 -Manager winget -Version $env:VERSION
+
+      - name: The WinGet manifests without WinGet
+        if: steps.winget.outcome != 'success'
+        run: |
+          echo '::warning::WinGet could not be installed, so its manifests are only checked against their schemas.'
+          foreach ($manifest in Get-ChildItem build\packages\winget\*.yaml) {
+            $text = Get-Content $manifest -Raw
+            $type = [regex]::Match($text, '(?m)^ManifestType: (\w+)').Groups[1].Value
+            $version = [regex]::Match($text, '(?m)^ManifestVersion: ([\d.]+)').Groups[1].Value
+            pipx run check-jsonschema --schemafile "https://aka.ms/winget-manifest.$type.$version.schema.json" $manifest
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: packages
+          path: build/packages
+
+  # The jobs that offer the release run nothing of it. Each has only the secret or the permission it needs.
+  winget:
+    name: Offer it to WinGet
+    needs: [find, test]
+    if: inputs.publish && needs.find.outputs.stable == 'true'
+    runs-on: ubuntu-latest
+    env:
+      WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+    steps:
+      - name: Without a token
+        if: env.WINGET_TOKEN == ''
+        run: >
+          echo '::notice::The secret WINGET_TOKEN is not set, so WinGet keeps the previous version.
+          packaging/README.md says how to set it up.'
+
+      # Proposes the version to microsoft/winget-pkgs, from the fork in the account of the owner of this repository.
+      - uses: vedantmgoyal9/winget-releaser@b7370d4d152efdce803a26cc6ca9eee58cb2ad54 # v2
+        if: env.WINGET_TOKEN != ''
+        with:
+          identifier: tiadiff.LibreCodec
+          installers-regex: 'HEVC-HEIC-and-More-LibreCodec-[0-9.]+\.zip$'
+          release-tag: ${{ needs.find.outputs.tag }}
+          token: ${{ secrets.WINGET_TOKEN }}
+
+  chocolatey:
+    name: Offer it to Chocolatey
+    needs: [find, test]
+    if: inputs.publish && needs.find.outputs.stable == 'true'
+    runs-on: windows-2025
+    env:
+      CHOCOLATEY_API_KEY: ${{ secrets.CHOCOLATEY_API_KEY }}
+      VERSION: ${{ needs.find.outputs.version }}
+      SHA256: ${{ needs.find.outputs.sha256 }}
+    steps:
+      - name: Without a key
+        if: env.CHOCOLATEY_API_KEY == ''
+        run: >
+          echo '::notice::The secret CHOCOLATEY_API_KEY is not set, so Chocolatey keeps the previous version.
+          packaging/README.md says how to set it up.'
+
+      - uses: actions/checkout@v7
+        if: env.CHOCOLATEY_API_KEY != ''
+
+      - name: Pack and push
+        if: env.CHOCOLATEY_API_KEY != ''
+        run: |
+          .\packaging\render.ps1 -Version $env:VERSION -Sha256 $env:SHA256
+          choco pack build\packages\chocolatey\librecodec.nuspec --output-directory build\packages
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $package = "build\packages\librecodec.$env:VERSION.nupkg"
+          choco push $package --source https://push.chocolatey.org/ --api-key $env:CHOCOLATEY_API_KEY
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  scoop:
+    name: Update the Scoop bucket
+    needs: [find, test]
+    if: inputs.publish && needs.find.outputs.stable == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.find.outputs.version }}
+      SHA256: ${{ needs.find.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Fill in the manifest
+        shell: pwsh
+        run: |
+          ./packaging/render.ps1 -Version $env:VERSION -Sha256 $env:SHA256
+          Copy-Item build/packages/scoop/librecodec.json bucket/librecodec.json
+
+      - name: Commit it to main
+        run: |
+          if git diff --quiet; then
+            echo "bucket/librecodec.json is at $VERSION already."
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit --all --message "Update the Scoop manifest to $VERSION"
+          for attempt in 1 2 3; do
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            git pull --rebase origin main
+          done
+          exit 1

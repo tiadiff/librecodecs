@@ -1,0 +1,117 @@
+<#
+.SYNOPSIS
+    Installs LibreCodec with a package manager, checks it and removes it again.
+
+.DESCRIPTION
+    For the computers that build the project, like tests\installation.ps1: it needs an administrator and changes the
+    system, and afterwards LibreCodec is not installed any more. It takes the manifests that render.ps1 has made, so
+    the package manager downloads the archive of the release from GitHub as it does for users.
+
+.EXAMPLE
+    .\packaging\test.ps1 -Manager scoop -Version 0.13.0
+#>
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)][ValidateSet('scoop', 'chocolatey', 'winget')][string]$Manager,
+
+    # The version the manifests are for.
+    [Parameter(Mandatory)][string]$Version,
+
+    # What render.ps1 has made.
+    [string]$Packages = (Join-Path (Split-Path $PSScriptRoot) 'build/packages')
+)
+
+$ErrorActionPreference = 'Stop'
+
+function Assert-Success([string]$step) {
+    if ($LASTEXITCODE -ne 0) {
+        throw "$step failed with exit code $LASTEXITCODE."
+    }
+}
+
+$Packages = (Resolve-Path $Packages).Path
+$wingetManifest = Join-Path $Packages 'winget'
+$programFolder = Join-Path $env:ProgramFiles 'LibreCodecs'
+$tool = Join-Path $programFolder 'lcctl.exe'
+$listEntry = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\LibreCodecs'
+$product = 'HEVC, HEIC, & More LibreCodec'
+
+if (Test-Path $listEntry) {
+    throw 'LibreCodec is installed already, so the test would prove nothing.'
+}
+
+switch ($Manager) {
+    'scoop' {
+        if (-not (Get-Command scoop -ErrorAction Ignore)) {
+            # Scoop refuses to be installed by an administrator unless it is asked to. On the computers of GitHub,
+            # everybody is one.
+            $installer = Join-Path ([IO.Path]::GetTempPath()) 'install-scoop.ps1'
+            Invoke-RestMethod 'https://get.scoop.sh' -OutFile $installer
+            & $installer -RunAsAdmin
+            $env:PATH = "$env:USERPROFILE\scoop\shims;$env:PATH"
+        }
+        scoop install (Join-Path $Packages 'scoop\librecodec.json')
+        Assert-Success 'scoop install'
+    }
+    'chocolatey' {
+        $feed = Join-Path $Packages 'chocolatey-feed'
+        choco pack (Join-Path $Packages 'chocolatey\librecodec.nuspec') --output-directory $feed
+        Assert-Success 'choco pack'
+        $options = @('--source', $feed, '--yes', '--no-progress')
+        if ($Version.Contains('-')) {
+            $options += '--prerelease'
+        }
+        choco install librecodec @options
+        Assert-Success 'choco install'
+    }
+    'winget' {
+        winget validate --manifest $wingetManifest
+        Assert-Success 'winget validate'
+        winget settings --enable LocalManifestFiles
+        Assert-Success 'winget settings'
+        winget install --manifest $wingetManifest --silent --disable-interactivity --accept-package-agreements `
+            --accept-source-agreements
+        Assert-Success 'winget install'
+    }
+}
+
+$entry = Get-ItemProperty $listEntry -ErrorAction Ignore
+if (-not $entry) {
+    throw "After the installation with $Manager, Settings do not list LibreCodec."
+}
+if ($entry.DisplayName -cne $product -or $entry.DisplayVersion -cne $Version) {
+    throw "Unexpected entry in Settings: $($entry.DisplayName) $($entry.DisplayVersion)"
+}
+& $tool status
+Assert-Success 'lcctl status'
+if ($Manager -eq 'chocolatey') {
+    # The command that Chocolatey adds for the installed tool.
+    lcctl version
+    Assert-Success 'lcctl version'
+}
+
+switch ($Manager) {
+    'scoop' {
+        scoop uninstall librecodec
+        Assert-Success 'scoop uninstall'
+    }
+    'chocolatey' {
+        choco uninstall librecodec --yes --no-progress
+        Assert-Success 'choco uninstall'
+    }
+    'winget' {
+        winget uninstall --manifest $wingetManifest --silent --disable-interactivity --accept-source-agreements
+        Assert-Success 'winget uninstall'
+    }
+}
+
+if (Test-Path $listEntry) {
+    throw "$Manager has left LibreCodec in Settings."
+}
+if (Test-Path $programFolder) {
+    throw "$Manager has left $programFolder behind."
+}
+if ($Manager -eq 'chocolatey' -and (Get-Command lcctl -ErrorAction Ignore)) {
+    throw 'Chocolatey has left the command lcctl behind.'
+}
+Write-Output "$Manager has installed and removed LibreCodec $Version."

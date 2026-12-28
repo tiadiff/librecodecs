@@ -1,0 +1,40 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.10.0.schema.json
+
+PackageIdentifier: tiadiff.LibreCodec
+PackageVersion: __VERSION__
+PackageLocale: en-US
+Publisher: The LibreCodecs contributors
+PublisherUrl: https://github.com/tiadiff
+PublisherSupportUrl: https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/issues
+PackageName: HEVC, HEIC, & More LibreCodec
+PackageUrl: https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS
+License: MIT
+LicenseUrl: https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/blob/main/LICENSE
+ShortDescription: Opens HEVC, HEIC, AV1, MPEG-2, ProRes, DTS and other formats in the Windows apps you already use.
+Description: >-
+  LibreCodec teaches Windows 10 and 11 to open HEVC and HEIC, AV1, MPEG-2, ProRes, DTS and many other formats. It is
+  not a player. It adds decoders to the places where Windows programs look for them, so that the media player of
+  Windows 11, Photos, Explorer, Firefox and other programs that rely on Windows simply work.
+Moniker: librecodec
+Tags:
+- av1
+- avif
+- codec
+- dts
+- heic
+- heif
+- hevc
+- jpeg-xl
+- media-foundation
+- mpeg-2
+- prores
+- wic
+ReleaseNotesUrl: https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/releases/tag/v__VERSION__
+InstallationNotes: >-
+  Restart the programs that should use the new formats. For Store apps and HEIC pictures, every other user of this
+  computer runs "C:\Program Files\LibreCodecs\lcctl.exe" install once.
+Documentations:
+- DocumentLabel: Troubleshooting
+  DocumentUrl: https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/blob/main/docs/troubleshooting.md
+ManifestType: defaultLocale
+ManifestVersion: 1.10.0
