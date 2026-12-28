@@ -43,7 +43,9 @@ the media player of Windows 11, Photos, Explorer, Firefox and other programs tha
 
 ## Installation
 
-The quickest way is one command in PowerShell:
+<img width="508" height="266" alt="image" src="https://github.com/user-attachments/assets/0fb4e28e-c525-4759-801f-3a0ce4774683" />
+
+<br>Alternatively, the quickest way to achieve the same result for free is to use a single command in PowerShell:
 
 ```powershell
 irm https://raw.githubusercontent.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/main/install.ps1 | iex
