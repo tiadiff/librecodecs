@@ -6,8 +6,8 @@ therefore taken seriously: crashes, hangs, memory errors and leaks of data.
 ## Reporting
 
 Please do not open a public issue. Use
-[a private report](https://github.com/tiadiff/librecodecs/security/advisories/new) and include a file that shows the
-problem if you can. You will get an answer within a week.
+[a private report](https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/security/advisories/new) and include
+a file that shows the problem if you can. You will get an answer within a week.
 
 Problems in FFmpeg or dav1d are best reported to their developers
 ([FFmpeg](https://ffmpeg.org/security.html), [dav1d](https://code.videolan.org/videolan/dav1d)). Tell us as well if the

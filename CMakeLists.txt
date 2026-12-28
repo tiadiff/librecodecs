@@ -22,7 +22,7 @@ string(JSON version GET "${manifest}" version)
 project(LibreCodecs
     VERSION ${version}
     DESCRIPTION "Open source codec pack for Windows"
-    HOMEPAGE_URL "https://github.com/tiadiff/librecodecs"
+    HOMEPAGE_URL "https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS"
     LANGUAGES CXX RC
 )
 

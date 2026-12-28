@@ -37,10 +37,18 @@ if ((Get-Content "$root\CHANGELOG.md" -Raw) -notmatch $section) { throw "CHANGEL
 # A release shows every line break, so there must be none within a sentence. Those before items of a list stay.
 $changes = $Matches[1].Trim() -replace '(?<=[^\r\n])\r?\n(?> *)(?!- |#|\r?\n)', ' '
 $installation = "Download **$archive.zip**, extract it and start ``install.cmd``. " +
-    'The [README](https://github.com/tiadiff/librecodecs#installation) says what to expect. ' +
-    'The programs are not signed yet: [here](https://github.com/tiadiff/librecodecs/blob/main/docs/code-signing.md) ' +
+    'The [README](https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS#installation) says what to expect. ' +
+    'The programs are not signed yet: ' +
+    '[here](https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/blob/main/docs/code-signing.md) ' +
     'is how to check where they come from. ' +
     'The symbols are only useful for debuggers, and the licence of FFmpeg asks for its source code.'
 Set-Content "$release\notes.md" "$changes`n`n### Installation`n`n$installation"
+
+# They show that a download is complete; where it comes from, the attestation shows. In the format of sha256sum, with
+# line feeds only, so that sha256sum --check reads it as well.
+$sums = Get-ChildItem $release -File | Where-Object Name -ne 'notes.md' | Sort-Object Name | ForEach-Object {
+    "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)`n"
+}
+[IO.File]::WriteAllText("$release\SHA256SUMS.txt", -join $sums, [Text.Encoding]::ASCII)
 
 Get-ChildItem $release | Select-Object Name, Length

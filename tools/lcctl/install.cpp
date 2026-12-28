@@ -189,7 +189,7 @@ void ListAsInstalledApp(Scope scope, const fs::path& folder)
         {L"DisplayIcon", tool},
         {L"InstallLocation", folder.wstring()},
         {L"UninstallString", L"\"" + tool + L"\" uninstall" + (scope == Scope::AllUsers ? L" --all-users" : L"")},
-        {L"URLInfoAbout", L"https://github.com/tiadiff/librecodecs"},
+        {L"URLInfoAbout", L"https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS"},
     };
     for (const auto& [name, value] : texts)
     {
