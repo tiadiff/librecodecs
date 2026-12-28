@@ -113,6 +113,15 @@ durata e titolo: li legge Windows, che non accetta nessun altro.
 non ne è capace, come succede spesso con NVIDIA e AMD, i filmati in 4K li decodifica quella integrata nei processori
 Intel. `lcctl status` elenca ciò che ogni scheda sa fare.
 
+Con `lcctl probe <file> --details` vedi il tempo di lavoro della CPU per fotogramma, sommato su tutti i thread,
+e su quali schede Windows ha misurato attività di decodifica video nel processo. Una scheda può ricevere le
+immagini decodificate da un’altra o dalla CPU. Se i contatori non sono disponibili o il filmato è molto breve,
+l’assenza di una misura non dimostra che abbia lavorato solo la CPU. Aggiungi `--cpu` per confrontare i risultati.
+
+Con `--p010` chiedi immagini a 10 bit invece di provare prima a 8 bit. Se il lettore non accetta P010,
+la prova lo segnala senza passare a un altro formato. Vale solo per questa prova, non modifica gli altri
+programmi o il file e non aggiunge dettaglio a un filmato a 8 bit.
+
 **Le foto HEIC e AVIF** vengono aperte dalle *Estensioni per immagini HEIF* di Microsoft, se sono installate, con i
 decoder di LibreCodec al posto di quelli a pagamento dello Store. Quelle estensioni ignorano la trasparenza: se ti
 serve, disinstallale da *Impostazioni > App* e le immagini le aprirà LibreCodec da solo.

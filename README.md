@@ -155,6 +155,15 @@ lcctl uninstall [--all-users]    Remove it
 lcctl probe <file> [--cpu]       Decode a file the way an application would, and time it
 ```
 
+`lcctl probe <file> --details` also shows the work of the CPU on all threads and where Windows saw a video decode
+engine at work in this process. This can be a different card from the one that receives the pictures. If the counters
+are missing or the film is very short, there may be no reading. That does not mean the CPU did everything.
+The counts of pictures in video and system memory describe the output only. Add `--cpu` for a comparison.
+
+`--p010` asks for 10-bit video output instead of trying 8-bit NV12 first. If the reader refuses P010, the probe
+fails rather than measuring a different format. This changes the request for this run only, not the file, other
+players or the preferred decoder. It does not give an 8-bit film more detail.
+
 An example, with a video in 4K with 10 bits, 60 frames per second and 63 Mbit/s on an RTX 4070 and a Core
 i7-11700K:
 
