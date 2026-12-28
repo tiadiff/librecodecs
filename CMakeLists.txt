@@ -132,6 +132,8 @@ add_library(lc_core STATIC
     src/codecs/picture_times.h
     src/codecs/stream_format.cpp
     src/codecs/stream_format.h
+    src/codecs/temporal_layer.cpp
+    src/codecs/temporal_layer.h
     src/codecs/video_decoder.cpp
     src/codecs/video_decoder.h
     src/common/ffmpeg.cpp
@@ -232,6 +234,8 @@ add_library(lc_core STATIC
     src/transforms/dolby_vision_shader.h
     src/transforms/frame_writer.cpp
     src/transforms/frame_writer.h
+    src/transforms/lateness.cpp
+    src/transforms/lateness.h
     src/transforms/texture_converter.cpp
     src/transforms/texture_converter.h
     src/transforms/video_transform.cpp

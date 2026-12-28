@@ -18,8 +18,9 @@ public:
     void Clear() noexcept;
 
     // Takes note of a packet that is about to be decoded, and returns the one to decode instead. If it has no time, it
-    // gets a number, which decoders with AV_CODEC_FLAG_COPY_OPAQUE pass on to its picture.
-    PacketPtr Add(const AVPacket& packet);
+    // gets a number, which decoders with AV_CODEC_FLAG_COPY_OPAQUE pass on to its picture. For a player that is late,
+    // the picture may be left out if no other refers to it.
+    PacketPtr Add(const AVPacket& packet, bool mayBeLeftOut = false);
 
     // Whether this picture has come out before, from the decoder that has given up.
     bool IsRepeated(const AVFrame& picture) const;
@@ -27,8 +28,17 @@ public:
     // Takes note of a picture that has come out.
     void Deliver(const AVFrame& picture);
 
+    // A packet for another decoder, which has to leave out the same pictures: they would come too late now. That one
+    // may be left out does not mean that it was. If others refer to it, it may still wait in the decoder that has given
+    // up.
+    struct Remembered
+    {
+        PacketPtr packet;
+        bool mayBeLeftOut;
+    };
+
     // Hands over the packets for another decoder.
-    std::deque<PacketPtr> Take();
+    std::deque<Remembered> Take();
 
 private:
     // What a packet and its picture have in common.
@@ -44,6 +54,7 @@ private:
     {
         PacketPtr packet;
         bool isDelivered;
+        bool mayBeLeftOut;
     };
 
     template <typename T>

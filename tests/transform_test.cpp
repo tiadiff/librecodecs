@@ -73,6 +73,21 @@ void SelectFirstOutputType(IMFTransform* transform)
 
 // --- Types ----------------------------------------------------------------------------------------------------------
 
+TEST(VideoTransform, BoundsAutomaticWorkersForWaveletCodecs)
+{
+    lc::VideoDecoderOptions options;
+    EXPECT_EQ(options.ThreadCountFor(AV_CODEC_ID_CFHD, 3840, 2160, 16), 4);
+    EXPECT_EQ(options.ThreadCountFor(AV_CODEC_ID_CFHD, 1920, 1080, 2), 2);
+    EXPECT_EQ(options.ThreadCountFor(AV_CODEC_ID_JPEG2000, 3840, 2160, 16), 8);
+    EXPECT_EQ(options.ThreadCountFor(AV_CODEC_ID_JPEG2000, 1280, 720, 16), 4);
+    EXPECT_EQ(options.ThreadCountFor(AV_CODEC_ID_HEVC, 3840, 2160, 16), 16);
+    EXPECT_EQ(options.ThreadCountFor(AV_CODEC_ID_HEVC, 1920, 1080, 16), 8);
+    EXPECT_EQ(options.ThreadCountFor(AV_CODEC_ID_HEVC, 3840, 2160, 0), 1);
+    options.threads = 11;
+    EXPECT_EQ(options.ThreadCountFor(AV_CODEC_ID_CFHD, 3840, 2160, 16), 11);
+    EXPECT_EQ(options.ThreadCountFor(AV_CODEC_ID_JPEG2000, 3840, 2160, 16), 11);
+}
+
 TEST(VideoTransform, AsksForTypesFirst)
 {
     const auto transform = CreateVideoDecoder();
@@ -252,6 +267,108 @@ TEST(VideoTransform, GoesOnAfterDrain)
     {
         ASSERT_EQ(Contents(runner.samples[i].get()), Contents(runner.samples[i + 60].get())) << "picture " << i;
     }
+}
+
+// What the quality manager of Windows says about every picture: how late it was, or how early. Returns the answer.
+DWORD ReportLag(IMFTransform* transform, LONGLONG lag)
+{
+    const PROPVARIANT value{.vt = VT_I8, .hVal = {.QuadPart = lag}};
+    wil::com_ptr<IMFMediaEvent> event;
+    THROW_IF_FAILED(MFCreateMediaEvent(MEQualityNotify, MF_QUALITY_NOTIFY_SAMPLE_LAG, S_OK, &value, &event));
+    DWORD flags = 0;
+    THROW_IF_FAILED(wil::com_query<IMFQualityAdvise2>(transform)->NotifyQualityEvent(event.get(), &flags));
+    return flags;
+}
+
+// For a player that is late, the decoder leaves out what no other picture needs. The rest has to stay exact, and to be
+// shown when it should. AVI files only know when pictures are decoded, so they keep all of them. So do films in which
+// not every picture says when it is shown, like h264.mpg, and those in the colours of Dolby Vision.
+TEST(VideoTransform, LeavesOutPicturesForALatePlayer)
+{
+    struct Case
+    {
+        const char* file;
+        bool ourSource;
+        bool canLeaveOut;
+    };
+    for (const auto& [file, ourSource, canLeaveOut] :
+         {Case{"hevc-main.mp4", false, true}, Case{"hevc-422-10.mp4", false, true}, Case{"hevc-main.ts", false, true},
+          Case{"h264.flv", true, true}, Case{"mpeg2.mpg", true, true}, Case{"h264.mpg", true, false},
+          Case{"h264.avi", true, false}, Case{"xvid.avi", false, false}, Case{"dolby-vision-5.mp4", false, false}})
+    {
+        SCOPED_TRACE(file);
+        const CompressedStream film =
+            ReadCompressed(OpenReader(MediaPath(file), {.ourSource = ourSource}).get(), kFirstVideo);
+        const auto transform = CreateVideoDecoder();
+        TransformRunner runner(transform, film.type.get(), MFVideoFormat_NV12);
+        const auto play = [&] {
+            runner.samples.clear();
+            for (const auto& sample : film.samples)
+            {
+                runner.Send(sample.get());
+            }
+            runner.Drain();
+            std::vector<std::pair<LONGLONG, std::vector<uint8_t>>> pictures;
+            for (const auto& sample : runner.samples)
+            {
+                LONGLONG time = -1;
+                EXPECT_HRESULT_SUCCEEDED(sample->GetSampleTime(&time));
+                pictures.emplace_back(time, Contents(sample.get()));
+            }
+            return pictures;
+        };
+        const auto all = play();
+        ASSERT_FALSE(all.empty());
+        const auto expectSome = [&](const auto& some) {
+            if (!canLeaveOut)
+            {
+                EXPECT_EQ(some, all);
+                return;
+            }
+            EXPECT_LT(some.size(), all.size());
+            EXPECT_GE(some.size(), all.size() / 4);
+            for (const auto& picture : some)
+            {
+                EXPECT_EQ(std::ranges::count(all, picture), 1) << "at " << picture.first;
+            }
+        };
+
+        ReportLag(transform.get(), -300'000);
+        EXPECT_EQ(play(), all);
+        ReportLag(transform.get(), 300'000);
+        const auto most = play();
+        expectSome(most);
+        ReportLag(transform.get(), 5'000'000);
+        const auto fewest = play();
+        expectSome(fewest);
+        EXPECT_TRUE(!canLeaveOut || fewest.size() < most.size());
+        ReportLag(transform.get(), -300'000);
+        EXPECT_EQ(play(), all);
+        ReportLag(transform.get(), 5'000'000);
+        runner.Flush(); // after a jump, nobody knows whether the film is still late
+        EXPECT_EQ(play(), all);
+
+        // Other players decide themselves.
+        const auto adviser = transform.query<IMFQualityAdvise>();
+        MF_QUALITY_DROP_MODE mode = MF_DROP_MODE_NONE;
+        EXPECT_HRESULT_SUCCEEDED(transform.query<IMFQualityAdviseLimits>()->GetMaximumDropMode(&mode));
+        EXPECT_EQ(adviser->SetDropMode(static_cast<MF_QUALITY_DROP_MODE>(mode + 1)), MF_E_NO_MORE_DROP_MODES);
+        EXPECT_HRESULT_SUCCEEDED(adviser->SetDropMode(mode));
+        EXPECT_EQ(play(), fewest);
+        EXPECT_HRESULT_SUCCEEDED(adviser->SetDropMode(MF_DROP_MODE_NONE));
+        EXPECT_EQ(play(), all);
+    }
+}
+
+// The player leaves out more itself then. How long it has been late is a matter of the clock.
+TEST(VideoTransform, SaysWhenItCannotKeepUp)
+{
+    const auto transform = CreateVideoDecoder();
+    EXPECT_EQ(ReportLag(transform.get(), 5'000'000), 0u);
+    Sleep(1100);
+    EXPECT_EQ(ReportLag(transform.get(), 5'000'000), DWORD{MF_QUALITY_CANNOT_KEEP_UP});
+    EXPECT_EQ(ReportLag(transform.get(), -300'000), 0u);
+    EXPECT_EQ(ReportLag(transform.get(), 5'000'000), 0u);
 }
 
 TEST(VideoTransform, ForgetsEverythingOnFlush)

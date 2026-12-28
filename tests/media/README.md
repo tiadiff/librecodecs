@@ -17,7 +17,7 @@ Matrice dei confronti video con ingresso, riferimento, risoluzione, numero di im
 
 Qui convivono media sintetici, programmi che li producono e riferimenti per il confronto dei fotogrammi decodificati. Non sono tre copie equivalenti del contenuto. Per riprodurre una regressione conservare sia i parametri di generazione sia il flusso originale e il riferimento effettivamente usato dal test. Il nome del codec non basta: contenitore, profilo e formato d’uscita cambiano il tratto di codice attraversato.
 
-Il vettore `kVideoCases` di [decode_test](../decode_test.cpp) contiene **50 ingressi**, di cui 22 richiedono la sorgente interna. Per 34 è indicato `isExact`. Sono presenti 61 riferimenti con il relativo input. La differenza riguarda campioni esterni a questo vettore: non indica file mancanti né casi falliti.
+Il vettore `kVideoCases` di [decode_test](../decode_test.cpp) contiene **50 ingressi**, di cui 22 richiedono la sorgente interna. Per 34 è indicato `isExact`. Sono presenti 62 riferimenti con il relativo input. La differenza riguarda campioni esterni a questo vettore: non indica file mancanti né casi falliti.
 
 | Uscita MF | Formato prodotto dal generatore | Significato | Casi |
 | --- | --- | --- | --- |
@@ -34,7 +34,7 @@ Il vettore `kVideoCases` di [decode_test](../decode_test.cpp) contiene **50 ingr
 Gli estremi in pixel e le righe video provengono dai riferimenti salvati, non da una nuova decodifica. **Interna** significa che il test richiede la sorgente di questo progetto. **Percorso ordinario** non impone un particolare decoder. La colonna `isExact` è la scelta del codice per il caso, non il risultato del confronto né una misura di fedeltà visiva.
 
 <details>
-<summary>Apri le 61 coppie input–riferimento</summary>
+<summary>Apri le 62 coppie input–riferimento</summary>
 
 | Ingresso | Dati attesi | Pixel | Frame di riferimento | Uscita | Sorgente nel test | isExact |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -60,6 +60,7 @@ Gli estremi in pixel e le righe video provengono dai riferimenti salvati, non da
 | [hevc-422-10.mp4](hevc-422-10.mp4) | [riferimento](hevc-422-10.mp4.framemd5) | 320 × 180 | 30 | Y210 | Percorso ordinario | Sì |
 | [hevc-422.mp4](hevc-422.mp4) | [riferimento](hevc-422.mp4.framemd5) | 320 × 180 | 8 | YUY2 | Percorso ordinario | Sì |
 | [hevc-cropped.hevc](hevc-cropped.hevc) | [riferimento](hevc-cropped.hevc.framemd5) | 176 × 104 | 10 | NV12 | Interna | Sì |
+| [hevc-layers.mp4](hevc-layers.mp4) | [riferimento](hevc-layers.mp4.framemd5) | 320 × 180 | 30 | — | Fuori da kVideoCases | — |
 | [hevc-main.hevc](hevc-main.hevc) | [riferimento](hevc-main.hevc.framemd5) | 320 × 180 | 30 | NV12 | Interna | Sì |
 | [hevc-main.mkv](hevc-main.mkv) | [riferimento](hevc-main.mkv.framemd5) | 320 × 180 | 30 | NV12 | Percorso ordinario | Sì |
 | [hevc-main.mp4](hevc-main.mp4) | [riferimento](hevc-main.mp4.framemd5) | 320 × 180 | 30 | NV12 | Percorso ordinario | Sì |
@@ -103,6 +104,8 @@ Gli estremi in pixel e le righe video provengono dai riferimenti salvati, non da
 </details>
 
 <a id="sezione-03"></a>
+
+Il campione aggiuntivo [HEVC Main 12 grande](hevc-420-12-large.mp4) (2560 × 1440, 12 fotogrammi) e il [controllo piccolo](hevc-420-12.mp4) sono usati da `GraphicsCard.GetsHelpWithLargeMain12`, fuori dalla matrice dei 50 ingressi. Il test confronta i valori dei tre piani a dodici bit e gli istanti di presentazione con il decoder software. Non confronta un’immagine già ridotta a 8 o 10 bit.
 
 ## Come interpretare una divergenza
 

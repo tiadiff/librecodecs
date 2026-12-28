@@ -14,8 +14,9 @@ struct VideoDecoderOptions
 {
     bool lowLatency = false;    // no frame threading: a frame comes out as soon as it can
     bool keyFramesOnly = false; // for thumbnails
-    int threads = 0;            // 0: choose by resolution
+    int threads = 0;            // 0: choose by codec and resolution
 
+    int ThreadCountFor(AVCodecID codec, int width, int height, int available) const noexcept;
     bool operator==(const VideoDecoderOptions&) const = default;
 };
 
@@ -29,10 +30,14 @@ public:
     VideoDecoder& operator=(const VideoDecoder&) = delete;
 
     // Selects the device for GPU decoding, or the CPU when it is null. Decoding restarts, so the next
-    // frames appear at the next key frame. Large films of cameras that the device cannot decode are left to another
-    // graphics card of the computer if there is one that can, but their frames come out in system memory.
+    // frames appear at the next key frame. Large 4:2:2 or HEVC Main 12 films that the device cannot decode are left to
+    // another graphics card of the computer if there is one that can, but their frames come out in system memory.
     void SetDevice(ID3D11Device* device);
     void SetOptions(const VideoDecoderOptions& options);
+
+    // Leaves out so many of the pictures that no other refers to, from 0 for none to 1 for all, beginning with the next
+    // packet. The others stay exact.
+    void LeaveOut(double share) noexcept;
 
     // The colours of the pictures from now on.
     void SetPalette(const Palette& palette) { m_reader.SetPalette(palette); }
@@ -77,12 +82,13 @@ public:
 private:
     void Open();
     void Close() noexcept;
-    void Submit(const AVPacket* packet);
+    void Submit(const AVPacket* packet, std::optional<bool> decision = std::nullopt);
     bool Receive();
+    bool MayBeLeftOut(const AVPacket& packet) noexcept;
     void NoteError(int error);
     void Crop(AVFrame& frame) const;
     bool BringOver(FramePtr& frame) noexcept;
-    void ContinueElsewhere(const AVPacket& last);
+    void ContinueElsewhere(const AVPacket& last, bool mayBeLeftOut);
     bool TakeAnotherCard();
     static AVPixelFormat ChooseFormat(AVCodecContext* context, const AVPixelFormat* formats);
 
@@ -105,6 +111,12 @@ private:
     bool m_isKeyFrame = false;    // the packet that is being decoded
     int m_consecutiveErrors = 0;
     PacketHistory m_history; // for somebody else if the GPU turns out not to work
+
+    double m_share = 0;            // of the pictures that no other refers to, to be left out
+    double m_due = 0;              // reaches 1 with the packet whose turn it is
+    bool m_hasUntimed = false;     // a picture that does not say when it is shown
+    int m_highestLayer = -1;       // of HEVC, see temporal_layer.h; -1 until the headers have told
+    bool m_isLateReported = false; // in the trace, since the beginning or the last jump
 
     std::deque<PacketPtr> m_packets; // scratch, empty between calls
     PictureTimes m_times;

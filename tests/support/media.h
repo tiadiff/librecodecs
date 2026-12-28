@@ -42,6 +42,10 @@ wil::com_ptr<IMFByteStream> StreamFromMemory(std::span<const uint8_t> data);
 // The same data from something that says more or less about what it can do, like the network.
 wil::com_ptr<IMFByteStream> ChangeCapabilities(IMFByteStream* stream, DWORD added, DWORD removed = 0);
 
+// Hides an installed LibreCodecs from this process, or shows it again. It has the same names and identifiers as the
+// library under test, and Windows takes it for some files although the other one is registered as well.
+void HideInstalledLibrary(bool hide);
+
 // Whether LibreCodecs takes a file from Windows.
 bool IsTaken(std::span<const uint8_t> file, const wchar_t* url, bool isNameFree = false);
 
@@ -146,9 +150,10 @@ struct CompressedStream
 };
 CompressedStream ReadCompressed(IMFSourceReader* reader, DWORD stream);
 
-// Shows the pictures of a film as they come from our decoder. Those of a graphics card are still there.
+// Shows the pictures of a film as they come from our decoder. Those of a graphics card are still there. For a player
+// that is late, a share of those that no other refers to is left out.
 void ForEachFrame(const CompressedStream& stream, ID3D11Device* device,
-                  const std::function<void(const AVFrame&)>& visit);
+                  const std::function<void(const AVFrame&)>& visit, double leftOut = 0);
 void ForEachFrame(const std::filesystem::path& path, ID3D11Device* device,
                   const std::function<void(const AVFrame&)>& visit);
 

@@ -6,14 +6,34 @@
 #include "transforms/decoder_transform.h"
 #include "transforms/dolby_vision_converter.h"
 #include "transforms/frame_writer.h"
+#include "transforms/lateness.h"
 
 namespace lc
 {
 
-class VideoTransform final : public Microsoft::WRL::RuntimeClass<TransformFlags, DecoderTransform, ICodecAPI>
+class VideoTransform final
+    : public Microsoft::WRL::RuntimeClass<TransformFlags, DecoderTransform, ICodecAPI,
+                                          Microsoft::WRL::ChainInterfaces<IMFQualityAdvise2, IMFQualityAdvise>,
+                                          IMFQualityAdviseLimits>
 {
 public:
     VideoTransform();
+
+    // IMFQualityAdvise2: the player tells how late each picture is, and the decoder does something about it. It leaves
+    // out some of the pictures that no other refers to, or all of them. Without others, those that follow would be
+    // wrong.
+    IFACEMETHODIMP NotifyQualityEvent(IMFMediaEvent* event, DWORD* flags) override;
+
+    // IMFQualityAdvise: the same for players that decide themselves
+    IFACEMETHODIMP SetDropMode(MF_QUALITY_DROP_MODE mode) override;
+    IFACEMETHODIMP SetQualityLevel(MF_QUALITY_LEVEL level) override;
+    IFACEMETHODIMP GetDropMode(MF_QUALITY_DROP_MODE* mode) override;
+    IFACEMETHODIMP GetQualityLevel(MF_QUALITY_LEVEL* level) override;
+    IFACEMETHODIMP DropTime(LONGLONG time) override;
+
+    // IMFQualityAdviseLimits
+    IFACEMETHODIMP GetMaximumDropMode(MF_QUALITY_DROP_MODE* mode) override;
+    IFACEMETHODIMP GetMinimumQualityLevel(MF_QUALITY_LEVEL* level) override;
 
     // ICodecAPI: the settings are the attributes of the transform with the same names.
     IFACEMETHODIMP IsSupported(const GUID* api) override;
@@ -83,6 +103,9 @@ private:
     std::optional<OutputFormat> m_selected; // what the caller chose
     int64_t m_nextTime = 0;                 // for frames without a timestamp
     bool m_discontinuity = false;
+
+    Lateness m_lateness;
+    std::atomic<MF_QUALITY_DROP_MODE> m_dropMode = MF_DROP_MODE_NONE; // what the player wants
 
     wil::com_ptr<IMFDXGIDeviceManager> m_manager;
     HANDLE m_deviceHandle = nullptr;

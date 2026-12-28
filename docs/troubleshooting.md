@@ -89,6 +89,11 @@ Intel contain one since the 11th generation, unless their name ends with *F*. If
 off, as in many computers that have another card. The setting for it in the firmware is often called *iGPU Multi-Monitor*
 or *Internal Graphics*.
 
+**A film looks less smooth when the computer is busy.** If the player reports a delay, LibreCodec can ask the decoder
+[to skip some pictures](architecture.md#when-the-computer-is-too-slow). In a [trace](#recording-a-trace), *the player is
+late* indicates a request, not how many pictures were actually skipped. The player itself may also skip pictures.
+Check whether the graphics card can decode this format as described above, or try playing the film under a lighter load.
+
 **Something is wrong and it might be LibreCodec.** `lcctl uninstall` removes everything it has added.
 
 ## Recording a trace

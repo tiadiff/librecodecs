@@ -28,6 +28,10 @@ const Setting* FindSetting(const GUID* api) noexcept
     return found == std::end(kSettings) ? nullptr : found;
 }
 
+// How a player that decides itself tells how many of the pictures that no other refers to it can do without: a third,
+// two thirds, or all of them.
+constexpr MF_QUALITY_DROP_MODE kMaxDropMode = MF_DROP_MODE_3;
+
 constexpr int EvenUp(int value) noexcept
 {
     return (value + 1) & ~1;
@@ -163,6 +167,7 @@ void VideoTransform::BeginStream(IMFMediaType* type)
     m_dolbyVision.Reset();
     m_nextTime = 0;
     m_discontinuity = false;
+    m_lateness.Reset();
 
     const VideoDecoder::Description description = m_decoder->Describe();
     m_announced = {
@@ -356,6 +361,11 @@ void VideoTransform::Decode(IMFSample* sample)
     {
         m_discontinuity = true;
     }
+    // In the colours of Dolby Vision, every picture brings instructions, and one without them follows those before it.
+    // It has not been tried whether the colours stay right when some of them are missing.
+    const bool needsAll = m_stream.hasDolbyVisionColors || m_dolbyVision.Instructions();
+    const double wanted = static_cast<double>(m_dropMode) / static_cast<double>(kMaxDropMode);
+    m_decoder->LeaveOut(needsAll ? 0 : std::max(m_lateness.Share(), wanted));
     m_decoder->Decode(sample);
 }
 
@@ -369,6 +379,7 @@ void VideoTransform::Flush()
     m_decoder->Flush();
     m_nextTime = 0;
     m_discontinuity = false;
+    m_lateness.Reset();
 }
 
 bool VideoTransform::HasOutput()
@@ -494,6 +505,71 @@ wil::com_ptr<IMFSample> VideoTransform::NextSample()
     }
     m_decoder->Pop();
     return sample;
+}
+
+// --- Players that are late ------------------------------------------------------------------------------------
+// The player calls these while others decode, so none of them waits for the lock.
+
+IFACEMETHODIMP VideoTransform::NotifyQualityEvent(IMFMediaEvent* event, DWORD* flags)
+{
+    RETURN_HR_IF(E_POINTER, !event || !flags);
+    *flags = 0;
+    GUID kind{};
+    wil::unique_prop_variant lag;
+    if (SUCCEEDED(event->GetExtendedType(&kind)) && kind == MF_QUALITY_NOTIFY_SAMPLE_LAG &&
+        SUCCEEDED(event->GetValue(&lag)) && lag.vt == VT_I8 && !m_lateness.Note(lag.hVal.QuadPart, MFGetSystemTime()))
+    {
+        *flags = MF_QUALITY_CANNOT_KEEP_UP; // so Windows asks the source or the renderer to leave out more
+    }
+    return S_OK;
+}
+
+IFACEMETHODIMP VideoTransform::SetDropMode(MF_QUALITY_DROP_MODE mode)
+{
+    if (static_cast<unsigned>(mode) > static_cast<unsigned>(kMaxDropMode))
+    {
+        return MF_E_NO_MORE_DROP_MODES;
+    }
+    m_dropMode = mode;
+    return S_OK;
+}
+
+IFACEMETHODIMP VideoTransform::SetQualityLevel(MF_QUALITY_LEVEL level)
+{
+    return level == MF_QUALITY_NORMAL ? S_OK : MF_E_NO_MORE_QUALITY_LEVELS;
+}
+
+IFACEMETHODIMP VideoTransform::GetDropMode(MF_QUALITY_DROP_MODE* mode)
+{
+    RETURN_HR_IF_NULL(E_POINTER, mode);
+    *mode = m_dropMode;
+    return S_OK;
+}
+
+IFACEMETHODIMP VideoTransform::GetQualityLevel(MF_QUALITY_LEVEL* level)
+{
+    RETURN_HR_IF_NULL(E_POINTER, level);
+    *level = MF_QUALITY_NORMAL;
+    return S_OK;
+}
+
+IFACEMETHODIMP VideoTransform::DropTime(LONGLONG)
+{
+    return MF_E_DROPTIME_NOT_SUPPORTED;
+}
+
+IFACEMETHODIMP VideoTransform::GetMaximumDropMode(MF_QUALITY_DROP_MODE* mode)
+{
+    RETURN_HR_IF_NULL(E_POINTER, mode);
+    *mode = kMaxDropMode;
+    return S_OK;
+}
+
+IFACEMETHODIMP VideoTransform::GetMinimumQualityLevel(MF_QUALITY_LEVEL* level)
+{
+    RETURN_HR_IF_NULL(E_POINTER, level);
+    *level = MF_QUALITY_NORMAL;
+    return S_OK;
 }
 
 // --- Direct3D ------------------------------------------------------------------------------------------------

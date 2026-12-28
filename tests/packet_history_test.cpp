@@ -57,7 +57,7 @@ TEST(PacketHistory, BeginsWithTheLastKeyFrameThatWasSeen)
     }
     const auto taken = later.Take();
     ASSERT_EQ(taken.size(), 2u);
-    EXPECT_EQ(taken[0]->opaque, others[3]->opaque);
+    EXPECT_EQ(taken[0].packet->opaque, others[3]->opaque);
     EXPECT_TRUE(later.Take().empty());
 }
 
@@ -84,9 +84,9 @@ TEST(PacketHistory, KnowsWhichPicturesAreOut)
     EXPECT_FALSE(history.IsRepeated(*PictureOf(packets[0]))) << "nobody decodes it again";
 
     // Another graphics card gets them, delivers the first picture again, and gives up as well.
-    for (const lc::PacketPtr& packet : history.Take())
+    for (const auto& [packet, mayBeLeftOut] : history.Take())
     {
-        EXPECT_EQ(history.Add(*packet)->opaque, packet->opaque);
+        EXPECT_EQ(history.Add(*packet, mayBeLeftOut)->opaque, packet->opaque);
     }
     EXPECT_TRUE(history.IsRepeated(*PictureOf(packets[0])));
     EXPECT_TRUE(history.IsRepeated(*PictureOf(packets[2])));
@@ -104,6 +104,33 @@ TEST(PacketHistory, KnowsWhichPicturesAreOut)
 
     history.Clear();
     EXPECT_FALSE(history.IsRepeated(*PictureOf(packets[2]))) << "after a jump";
+}
+
+// Every decoder has to leave out the same pictures. But nobody can tell from outside whether one that may be left out
+// really was, or still waits because others refer to it. So it only counts as shown when it has come out.
+TEST(PacketHistory, RemembersWhatMayBeLeftOut)
+{
+    lc::PacketHistory history;
+    const auto first = history.Add(*MakePacket(true));
+    const auto pending = history.Add(*MakePacket(false), true);
+    const auto last = history.Add(*MakePacket(false));
+    history.Deliver(*PictureOf(first));
+    for (int handover = 0; handover < 2; ++handover)
+    {
+        const auto packets = history.Take();
+        ASSERT_EQ(packets.size(), 3u);
+        EXPECT_FALSE(packets[0].mayBeLeftOut);
+        EXPECT_TRUE(packets[1].mayBeLeftOut);
+        EXPECT_FALSE(packets[2].mayBeLeftOut);
+        EXPECT_TRUE(history.IsRepeated(*PictureOf(first)));
+        EXPECT_FALSE(history.IsRepeated(*PictureOf(pending)));
+        EXPECT_FALSE(history.IsRepeated(*PictureOf(last)));
+        for (const auto& [packet, mayBeLeftOut] : packets)
+        {
+            history.Add(*packet, mayBeLeftOut);
+        }
+        history.Deliver(*PictureOf(first));
+    }
 }
 
 // Decoders for VP9 and AV1 have it from the packet with which they have decoded a picture, not from the one that shows

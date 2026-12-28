@@ -4,6 +4,8 @@
 
 #include <emmintrin.h>
 
+#include <execution>
+
 namespace lc
 {
 namespace
@@ -177,10 +179,307 @@ void SplitRows16(const uint16_t* first, const uint16_t* second, uint16_t* const 
     }
 }
 
+// The high-bit-depth route to NV12 is different from that to P010. Keep swscale's bicubic chroma and ordered
+// dithering rather than averaging two rows and truncating: that would move an edge or introduce banding.
+// The 8 by 8 Bayer pattern uses the same phase as the scaler, with V three samples to the right of U.
+constexpr int Threshold(int x, int y) noexcept
+{
+    int value = 0;
+    for (int bit = 0; bit < 3; ++bit)
+    {
+        const int column = (x >> bit) & 1;
+        const int row = (y >> bit) & 1;
+        value = 4 * value + 2 * (column ^ row) + column;
+    }
+    return value ^ 18;
+}
+
+// Ask for at most four workers, and only on large pictures. Running the jobs in order gives the same picture.
+constexpr int kJobs = 4;
+
+template <typename Convert>
+void ConvertInParts(const AVFrame& frame, int count, const Convert& convert) noexcept
+{
+    constexpr std::array<int, kJobs> jobs{0, 1, 2, 3};
+    if (count > 1 && int64_t{frame.width} * frame.height >= 1920 * 1080)
+    {
+        try
+        {
+            std::for_each(std::execution::par, jobs.begin(), jobs.begin() + count, convert);
+            return;
+        }
+        catch (const std::bad_alloc&)
+        {
+            // No room for the scheduler. The same jobs can also be done on this thread.
+        }
+    }
+    std::for_each(jobs.begin(), jobs.begin() + count, convert);
+}
+
+// Each threshold is the numerator of a fraction with denominator 64.
+// A 6-bit threshold contributes its upper two bits at depth 10 and its upper four bits at depth 12.
+// Each SIMD group starts on an 8-sample boundary; the V samples use a phase three columns ahead.
+template <int Depth, int Phase>
+constexpr auto kReductionBias = [] {
+    static_assert(Depth == 10 || Depth == 12);
+    std::array<std::array<uint16_t, 8>, 8> bias{};
+    for (int y = 0; y < 8; ++y)
+    {
+        for (int x = 0; x < 8; ++x)
+        {
+            bias[y][x] = static_cast<uint16_t>(Threshold(x + Phase, y) >> (14 - Depth));
+        }
+    }
+    return bias;
+}();
+
+template <int Depth, int Phase = 0>
+__m128i ReductionBias(int y) noexcept
+{
+    return Load(kReductionBias<Depth, Phase>[y & 7].data());
+}
+
+template <int Depth>
+__m128i Reduce(__m128i values, __m128i bias) noexcept
+{
+    return _mm_srli_epi16(_mm_add_epi16(values, bias), Depth - 8);
+}
+
+template <int Depth>
+uint8_t Reduce(uint16_t value, int x, int y) noexcept
+{
+    const int bias = Threshold(x, y) >> (14 - Depth);
+    return static_cast<uint8_t>(std::min(255, (value + bias) >> (Depth - 8)));
+}
+
+// 4:2:0 has the right number of colour samples already. Reduce and interleave in one pass; the dither is
+// indexed by the row in each plane, not the row on the screen. V is three samples ahead of U.
+template <int Depth>
+void Convert420ToNv12(const AVFrame& frame, uint8_t* const planes[], const int strides[]) noexcept
+{
+    const int pairs = frame.height / 2;
+    const int count = std::min(kJobs, pairs);
+    ConvertInParts(frame, count, [&](int job) noexcept {
+        const int first = static_cast<int>(int64_t{pairs} * job / count);
+        const int end = static_cast<int>(int64_t{pairs} * (job + 1) / count);
+        for (int row = first; row < end; ++row)
+        {
+            for (int y = 2 * row; y < 2 * row + 2; ++y)
+            {
+                const auto* source = RowOf<uint16_t>(frame, 0, y);
+                auto* luma = planes[0] + ptrdiff_t{strides[0]} * y;
+                const __m128i bias = ReductionBias<Depth>(y);
+                int x = 0;
+                for (; x + 16 <= frame.width; x += 16)
+                {
+                    const __m128i lo = Reduce<Depth>(Load(source + x), bias);
+                    const __m128i hi = Reduce<Depth>(Load(source + x + 8), bias);
+                    Store(luma + x, _mm_packus_epi16(lo, hi));
+                }
+                for (; x < frame.width; ++x)
+                {
+                    luma[x] = Reduce<Depth>(source[x], x, y);
+                }
+            }
+            const auto* u = RowOf<uint16_t>(frame, 1, row);
+            const auto* v = RowOf<uint16_t>(frame, 2, row);
+            auto* colors = planes[1] + ptrdiff_t{strides[1]} * row;
+            const __m128i blueBias = ReductionBias<Depth>(row);
+            const __m128i redBias = ReductionBias<Depth, 3>(row);
+            int x = 0;
+            for (; x + 8 <= frame.width / 2; x += 8)
+            {
+                const __m128i blue = Reduce<Depth>(Load(u + x), blueBias);
+                const __m128i red = Reduce<Depth>(Load(v + x), redBias);
+                Store(colors + 2 * x, _mm_packus_epi16(_mm_unpacklo_epi16(blue, red), _mm_unpackhi_epi16(blue, red)));
+            }
+            for (; x < frame.width / 2; ++x)
+            {
+                colors[2 * x] = Reduce<Depth>(u[x], x, row);
+                colors[2 * x + 1] = Reduce<Depth>(v[x], x + 3, row);
+            }
+        }
+    });
+}
+
+// The filter coefficients sum to 2^11. Accumulation and ordered dither share this precision.
+template <int Depth>
+constexpr int kFilterShift = 11 + (Depth - 8);
+
+template <int Depth>
+constexpr auto kChromaBias = [] {
+    std::array<std::array<int, 16>, 8> table{};
+    for (int y = 0; y < 8; ++y)
+    {
+        for (int i = 0; i < 16; ++i)
+        {
+            table[y][i] = Threshold(i / 2 + 3 * (i % 2), y) << (kFilterShift<Depth> - 6);
+        }
+    }
+    return table;
+}();
+
+// Read a row just once, also for the mapped texture of a second graphics card. Keep full precision for
+// the vertical filter. Y210 and Y212 store 4:2:2 samples in the high bits of Y U Y V words.
+template <int Depth, bool Packed>
+void Read422Row(const AVFrame& frame, int y, int left, int count, uint8_t* luma, uint16_t* colors) noexcept
+{
+    constexpr int shift = 16 - Depth;
+    const auto* source = RowOf<uint16_t>(frame, 0, y) + (Packed ? 2 : 1) * left;
+    const auto* u = Packed ? nullptr : RowOf<uint16_t>(frame, 1, y) + left / 2;
+    const auto* v = Packed ? nullptr : RowOf<uint16_t>(frame, 2, y) + left / 2;
+    const __m128i bias = ReductionBias<Depth>(y);
+    int x = 0;
+    for (; x + 16 <= count; x += 16)
+    {
+        __m128i lo;
+        __m128i hi;
+        if constexpr (Packed)
+        {
+            const auto split = [&](int start) {
+                const __m128i a = Load(source + 2 * start);
+                const __m128i b = Load(source + 2 * start + 8);
+                Store(colors + start, _mm_packs_epi32(_mm_srli_epi32(a, 16 + shift), _mm_srli_epi32(b, 16 + shift)));
+                return _mm_packs_epi32(_mm_srli_epi32(_mm_slli_epi32(a, 16), 16 + shift),
+                                       _mm_srli_epi32(_mm_slli_epi32(b, 16), 16 + shift));
+            };
+            lo = split(x);
+            hi = split(x + 8);
+        }
+        else
+        {
+            lo = Load(source + x);
+            hi = Load(source + x + 8);
+            const __m128i blue = Load(u + x / 2);
+            const __m128i red = Load(v + x / 2);
+            Store(colors + x, _mm_unpacklo_epi16(blue, red));
+            Store(colors + x + 8, _mm_unpackhi_epi16(blue, red));
+        }
+        Store(luma + x, _mm_packus_epi16(Reduce<Depth>(lo, bias), Reduce<Depth>(hi, bias)));
+    }
+    for (; x < count; ++x)
+    {
+        const uint16_t value = Packed ? static_cast<uint16_t>(source[2 * x] >> shift) : source[x];
+        luma[x] = Reduce<Depth>(value, x, y);
+        colors[x] = Packed ? source[2 * x + 1] >> shift : (x % 2 ? v : u)[x / 2];
+    }
+}
+
+// The symmetric taps at the half-row position for bicubic (B=0, C=0.6), scaled to sum to 2048.
+// Drop 11 coefficient bits and the excess sample bits only after summing all taps, even at the edges.
+template <int Depth>
+void FilterChroma(const uint16_t* const rows[8], uint8_t* target, int count, int y) noexcept
+{
+    const auto& bias = kChromaBias<Depth>[y & 7];
+    constexpr int a = -29, b = -86, c = 246, d = 893;
+    static_assert(2 * (a + b + c + d) == 2048);
+    // The sums of opposite taps fit into signed words, and the final products into signed dwords.
+    static_assert(Depth == 10 || Depth == 12);
+    static_assert(2 * ((1 << Depth) - 1) <= INT16_MAX);
+    static_assert(2 * ((1 << Depth) - 1) * (-a - b + c + d) + (1 << kFilterShift<Depth>) <= INT32_MAX);
+    const __m128i outer = _mm_setr_epi16(a, b, a, b, a, b, a, b);
+    const __m128i inner = _mm_setr_epi16(c, d, c, d, c, d, c, d);
+    const auto eight = [&](int x) {
+        const auto sum = [&](int i) { return _mm_add_epi16(Load(rows[i] + x), Load(rows[7 - i] + x)); };
+        const __m128i farRows = sum(0);
+        const __m128i next = sum(1);
+        const __m128i nearRows = sum(2);
+        const __m128i center = sum(3);
+        const auto finish = [](__m128i low, __m128i high, __m128i offset) {
+            return _mm_srai_epi32(_mm_add_epi32(_mm_add_epi32(low, high), offset), kFilterShift<Depth>);
+        };
+        const __m128i lo =
+            finish(_mm_madd_epi16(_mm_unpacklo_epi16(farRows, next), outer),
+                   _mm_madd_epi16(_mm_unpacklo_epi16(nearRows, center), inner), Load(bias.data() + (x & 15)));
+        const __m128i hi =
+            finish(_mm_madd_epi16(_mm_unpackhi_epi16(farRows, next), outer),
+                   _mm_madd_epi16(_mm_unpackhi_epi16(nearRows, center), inner), Load(bias.data() + (x & 15) + 4));
+        return _mm_packs_epi32(lo, hi);
+    };
+    int x = 0;
+    for (; x + 16 <= count; x += 16)
+    {
+        Store(target + x, _mm_packus_epi16(eight(x), eight(x + 8)));
+    }
+    for (; x < count; ++x)
+    {
+        const auto sum = [&](int i) { return rows[i][x] + rows[7 - i][x]; };
+        const int value = a * sum(0) + b * sum(1) + c * sum(2) + d * sum(3) + bias[x & 15];
+        target[x] = static_cast<uint8_t>(std::clamp(value >> kFilterShift<Depth>, 0, 255));
+    }
+}
+
+template <int Depth, bool Packed>
+void Convert422ToNv12(const AVFrame& frame, uint8_t* const planes[], const int strides[]) noexcept
+{
+    // Every strip starts on a full dither period. Each job writes a different range of columns.
+    // Keep only eight rows per job, including for pictures wider than all the strips together.
+    constexpr int kStrip = 1024;
+    static_assert(kStrip % 16 == 0);
+    const auto convert = [&](int job) noexcept {
+        alignas(16) uint16_t colors[8][kStrip];
+        for (int left = job * kStrip; left < frame.width; left += kJobs * kStrip)
+        {
+            const int count = std::min(kStrip, frame.width - left);
+            int next = 0;
+            for (int y = 0; y < frame.height; y += 2)
+            {
+                while (next < frame.height && next <= y + 4)
+                {
+                    auto* luma = planes[0] + ptrdiff_t{strides[0]} * next + left;
+                    Read422Row<Depth, Packed>(frame, next, left, count, luma, colors[next & 7]);
+                    ++next;
+                }
+                const uint16_t* rows[8];
+                for (int i = 0; i < 8; ++i)
+                {
+                    rows[i] = colors[std::clamp(y + i - 3, 0, frame.height - 1) & 7];
+                }
+                FilterChroma<Depth>(rows, planes[1] + ptrdiff_t{strides[1]} * (y / 2) + left, count, y / 2);
+            }
+        }
+    };
+    ConvertInParts(frame, std::min(kJobs, 1 + (frame.width - 1) / kStrip), convert);
+}
+
 } // namespace
 
 bool ConvertTo420(const AVFrame& frame, AVPixelFormat target, uint8_t* const planes[], const int strides[]) noexcept
 {
+    if (target == AV_PIX_FMT_NV12 && (frame.flags & AV_FRAME_FLAG_INTERLACED) == 0)
+    {
+        if (frame.format == AV_PIX_FMT_YUV420P10LE)
+        {
+            Convert420ToNv12<10>(frame, planes, strides);
+            return true;
+        }
+        if (frame.format == AV_PIX_FMT_YUV420P12LE)
+        {
+            Convert420ToNv12<12>(frame, planes, strides);
+            return true;
+        }
+        // Short pictures and unusual chroma locations need another filter. Leave those to the scaler.
+        if (frame.height >= 12 &&
+            (frame.chroma_location == AVCHROMA_LOC_UNSPECIFIED || frame.chroma_location == AVCHROMA_LOC_LEFT ||
+             frame.chroma_location == AVCHROMA_LOC_CENTER))
+        {
+            switch (frame.format)
+            {
+            case AV_PIX_FMT_Y210LE:
+                Convert422ToNv12<10, true>(frame, planes, strides);
+                return true;
+            case AV_PIX_FMT_Y212LE:
+                Convert422ToNv12<12, true>(frame, planes, strides);
+                return true;
+            case AV_PIX_FMT_YUV422P10LE:
+                Convert422ToNv12<10, false>(frame, planes, strides);
+                return true;
+            case AV_PIX_FMT_YUV422P12LE:
+                Convert422ToNv12<12, false>(frame, planes, strides);
+                return true;
+            }
+        }
+    }
     const std::optional<Layout> layout = LayoutOf(static_cast<AVPixelFormat>(frame.format));
     const bool isWide = target == AV_PIX_FMT_P010LE;
     if (!layout || (!isWide && target != AV_PIX_FMT_NV12) || isWide != (layout->depth > 8))

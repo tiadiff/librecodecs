@@ -218,12 +218,21 @@ pictures after its key frame, more than are kept.
 HEVC, because the standard allows a film to refer to 16. But every film says how many it needs, and in 4K these are
 rarely more than six. [Another patch](../ports/ffmpeg-decoders/hevc-surfaces.patch) looks at that.
 
-**A second card helps.** Cards of NVIDIA and AMD mostly do not know 4:2:2. But the processors of Intel contain another
-card, and since the 11th generation that one does. So if a film with 4:2:2 is larger than Full HD and the device of the
-player refuses it, `VideoDecoder` tries the other cards of the computer. Their pictures come through system memory, and
-`TextureReader` starts to copy each one while the next is decoded: therefore the decoder stays one picture behind. Other
-formats do not take this way. For them the processor is fast enough, and reading a picture with two planes takes the
-driver of Intel up to 14 ms, while one with 4:2:2, where everything is in a single plane, takes 3.5.
+**Choosing CPU workers.** The automatic caps are four up to 720p, eight up to 1920 by 1088 and sixteen above
+that, never more than the reported number of logical processors. Wavelet decoders can allocate large working sets
+per frame. Cap CineForm at four workers and JPEG 2000 at eight. An explicit positive worker count supplied by the
+application is not subject to these automatic caps. This does not change the number of threads of GPU decoders.
+
+**A second card helps.** If the player's device refuses large 4:2:2 pictures or HEVC Main 12 pictures in 4:2:0,
+`VideoDecoder` may find another card in the same computer. This is for pictures larger than 1920 by 1088 pixels
+in area, not thumbnails. A card may list HEVC Main 12 but lack a P016 surface for it. The second card must actually
+support the format; a rejected stream still goes to the CPU when there are no more cards to try.
+
+`TextureReader` copies through system memory while the next frame is decoded. The decoder can stay one picture
+behind outside low-latency mode. A mapped P016 surface for Main 12 carries twelve significant bits in each word,
+with U and V interleaved. `PlanarMain12` unpacks them to the exact 12-bit planes of the software path before
+output conversion. Sending these two layouts straight through the scaler can give different last bits on NV12.
+The player's own textures and the software-only path do not go through this transfer.
 
 | A film in 4K with 4:2:2, 10 bits and 215 Mbit/s | Pictures per second | Time of the processor for each |
 |---|---|---|
@@ -236,6 +245,45 @@ driver of Intel up to 14 ms, while one with 4:2:2, where everything is in a sing
 the card. The one of NVIDIA takes the mean of four pixels, the one of Intel every second column. Without a card it is the
 job of [`chroma.cpp`](../src/transforms/chroma.cpp) for the common formats, and of FFmpeg for all others. Both keep the
 colours where players expect them if nobody tells them anything else: where the left one of two pixels is.
+
+**A player may ask for eight bits from a ten- or twelve-bit film.** Progressive planar 4:2:0 already has one
+chroma pair per two columns and two rows. For NV12, reduce the luma and interleave the two chroma planes with the
+same ordered dither as the scaler. Count rows on each plane separately, with V three samples ahead of U. There is no
+resampling. For large pictures, up to four jobs each take a range of complete row pairs. Tests compare each visible
+byte with the scaler in both limited and full range, including narrow pictures and negative input and output pitches.
+
+For progressive 4:2:2 the conversion to NV12 reads planar 10- or 12-bit samples from the CPU or packed Y210
+or Y212 from another card. It writes the brightness and keeps
+eight rows of chroma in a strip of at most 1024 columns. Starting at the pixel count of Full HD, up to four jobs can
+work on separate strips at once (16 KiB of chroma per job). A strip starts on a full dither period; neither the filter
+nor its rounding depends on the number of jobs. The same sample is never fetched from the mapped texture twice.
+A symmetric bicubic filter and ordered dithering match the normal scaler. The result is checked against
+`swscale` for both layouts, down to a strip that ends with just two pixels, also with negative input and output strides.
+For 4:2:2, very short pictures and unusual chroma locations keep their previous paths. Both conversions leave
+interlaced material to the scaler. The P010 path and other bit depths are unchanged.
+
+### When the computer is too slow
+
+When a player reports a delay through `IMFQualityAdvise2`, the decoder can try to catch up by decoding fewer pictures.
+This is experimental. It can reduce the delay, but it can also make motion less smooth. It does not guarantee that
+sound and pictures stay together.
+
+[`Lateness`](../src/transforms/lateness.h) sets a fraction of eligible **packets**, not a number of pictures to drop.
+For a delay of 10 ms or less that fraction is zero. It rises linearly to one at 50 ms. A new report changes it at once.
+The player can also request a drop mode, from zero to three. The larger of the two requests applies. If reports stay at
+or above 100 ms for a second, the transform returns `MF_QUALITY_CANNOT_KEEP_UP` in the event flags. The quality manager
+can then ask other components for help.
+
+For each selected packet `VideoDecoder` sets `AVDISCARD_NONREF`. FFmpeg decides whether it can omit a picture; a
+reference picture may still be decoded and delivered. When decoding moves from a graphics card to another decoder,
+`PacketHistory` replays each packet with the same permission. It tracks output separately so a request cannot make an
+undelivered reference picture look as though it has already been seen.
+
+For HEVC, a picture that is not a reference in its own temporal layer may still be needed by a higher layer. Only a
+picture identified as belonging to the highest layer is eligible. [`TemporalLayer`](../src/codecs/temporal_layer.h)
+reads the stream headers and sequence parameter sets. Unknown layers are not eligible. Nor do we request omissions
+once we see a missing presentation time, or for AVI with B-frames and times in decoding order. The transform also
+protects streams with known Dolby Vision colours or active instructions. Thumbnail generation keeps its own policy.
 
 ### Jumping to another place
 
@@ -496,6 +544,10 @@ picture, even if the one before was right. `MediaPlayer`, the class for apps, re
 to show the film yet, because only the sound is of interest or the window comes later, it prepares its output at that
 moment, and waits forever if it does not come. So ours do the same. They add `MF_MT_GEOMETRIC_APERTURE` to the type,
 because the pipeline only passes it on when it is a different one.
+
+**Players ask for fewer pictures in two ways.** A player can set a drop mode through `IMFQualityAdvise`. With
+`IMFQualityAdvise2` it can also report how late a picture is. The decoder then [adjusts the request](#when-the-computer-is-too-slow)
+in smaller steps. Players need not use either interface and can also drop pictures themselves.
 
 **Subtitles need an end.** Pictures of Blu-ray Discs may have a duration of zero, and then stay until the next one comes.
 But that only works if it comes at the last moment. When a source delivers several of them in advance, as sources do, the

@@ -1,6 +1,7 @@
 #include "pch.h"
 
 #include "codecs/video_decoder.h"
+#include "codecs/temporal_layer.h"
 #include "common/log.h"
 
 #include <thread>
@@ -52,14 +53,6 @@ const AVCodec* FindDecoder(AVCodecID id, bool gpu) noexcept
     return avcodec_find_decoder(id);
 }
 
-int ChooseThreadCount(int width, int height) noexcept
-{
-    const int processors = std::max(1, static_cast<int>(std::thread::hardware_concurrency()));
-    const int64_t pixels = int64_t{width} * height;
-    const int useful = pixels <= 1280 * 720 ? 4 : pixels <= 1920 * 1088 ? 8 : 16;
-    return std::min(processors, useful);
-}
-
 BufferPtr CreateDeviceContext(ID3D11Device* device)
 {
     BufferPtr reference(av_hwdevice_ctx_alloc(AV_HWDEVICE_TYPE_D3D11VA));
@@ -85,13 +78,15 @@ BufferPtr CreateDeviceContext(ID3D11Device* device)
     return reference;
 }
 
-// Large films with colours in 4:2:2, as cameras record them, are too much for many CPUs. The graphics cards in the
-// processors of Intel decode them, while most others cannot. Nothing else is worth the way from one card to the other.
+// The display card may lack the precise decode surface even if it lists the profile. For example,
+// HEVC Main 12 needs P016, not just P010. A second card can have it as well as 4:2:2 support.
 bool DeservesAnotherCard(const AVCodecContext& context) noexcept
 {
     const AVPixFmtDescriptor* layout = av_pix_fmt_desc_get(context.sw_pix_fmt);
     const int64_t pixels = int64_t{context.coded_width} * context.coded_height;
-    return layout && layout->log2_chroma_w == 1 && layout->log2_chroma_h == 0 && pixels > kLargePicture;
+    const bool is422 = layout && layout->log2_chroma_w == 1 && layout->log2_chroma_h == 0;
+    const bool main12 = context.codec_id == AV_CODEC_ID_HEVC && context.sw_pix_fmt == AV_PIX_FMT_YUV420P12LE;
+    return (is422 || main12) && pixels > kLargePicture;
 }
 
 LUID CardOf(ID3D11Device* device)
@@ -105,11 +100,36 @@ LUID CardOf(ID3D11Device* device)
 
 } // namespace
 
+int VideoDecoderOptions::ThreadCountFor(AVCodecID codec, int width, int height, int available) const noexcept
+{
+    if (threads > 0)
+    {
+        return threads; // an explicit request by the application
+    }
+    const int64_t pixels = int64_t{width} * height;
+    int useful = pixels <= 1280 * 720 ? 4 : pixels <= 1920 * 1088 ? 8 : 16;
+    // Each frame worker keeps its own large wavelet buffers. On 4K footage the extra copies can
+    // cost more than the parallelism saves, especially while the first frames are still in flight.
+    if (codec == AV_CODEC_ID_CFHD)
+    {
+        useful = 4;
+    }
+    else if (codec == AV_CODEC_ID_JPEG2000)
+    {
+        useful = std::min(useful, 8);
+    }
+    return std::clamp(available, 1, useful);
+}
+
 VideoDecoder::VideoDecoder(StreamFormat format) : m_format(std::move(format)), m_reader(m_format)
 {
     RedirectFFmpegLog();
     THROW_HR_IF(MF_E_INVALIDMEDIATYPE, m_format.codec->kind != MediaKind::Video);
     THROW_HR_IF_NULL(MF_E_INVALIDMEDIATYPE, FindDecoder(m_format.codec->avCodecId, false));
+    if (m_format.codec->avCodecId == AV_CODEC_ID_HEVC)
+    {
+        m_highestLayer = HighestLayerIn(m_format.extradata);
+    }
 }
 
 VideoDecoder::~VideoDecoder() = default;
@@ -146,6 +166,15 @@ void VideoDecoder::SetOptions(const VideoDecoderOptions& options)
     {
         m_options = options;
         Close();
+    }
+}
+
+void VideoDecoder::LeaveOut(double share) noexcept
+{
+    m_share = share;
+    if (share > 0 && !std::exchange(m_isLateReported, true))
+    {
+        Log(LogLevel::Info, "the player is late, leaving out pictures that no other needs");
     }
 }
 
@@ -202,8 +231,8 @@ void VideoDecoder::Open()
     {
         const bool frameThreads = !m_options.lowLatency && !m_options.keyFramesOnly;
         context->thread_type = frameThreads ? FF_THREAD_FRAME | FF_THREAD_SLICE : FF_THREAD_SLICE;
-        context->thread_count =
-            m_options.threads > 0 ? m_options.threads : ChooseThreadCount(m_format.width, m_format.height);
+        context->thread_count = m_options.ThreadCountFor(codec->id, m_format.width, m_format.height,
+                                                         static_cast<int>(std::thread::hardware_concurrency()));
     }
 
     ThrowIfAvFailed(avcodec_open2(context.get(), codec, nullptr));
@@ -323,6 +352,8 @@ void VideoDecoder::Flush()
     m_times.Reset();
     m_frames.clear();
     m_draining = false;
+    m_due = 0;
+    m_isLateReported = false;
     if (RemembersAfterFlush(m_format.codec->avCodecId))
     {
         m_context.reset(); // the next packet opens it again
@@ -333,19 +364,26 @@ void VideoDecoder::Flush()
     }
 }
 
-void VideoDecoder::Submit(const AVPacket* packet)
+// Decodes a packet. If another decoder has had it before, this one leaves out the same pictures.
+void VideoDecoder::Submit(const AVPacket* packet, std::optional<bool> decision)
 {
     if (!m_context)
     {
         Open();
     }
-    const PacketPtr numbered = m_gpu ? m_history.Add(*packet) : nullptr;
+    m_times.Add(*packet);
+    m_isKeyFrame = (packet->flags & AV_PKT_FLAG_KEY) != 0;
+    const bool mayBeLeftOut = decision ? *decision : MayBeLeftOut(*packet);
+    const PacketPtr numbered = m_gpu ? m_history.Add(*packet, mayBeLeftOut) : nullptr;
     if (numbered)
     {
         packet = numbered.get();
     }
-    m_times.Add(*packet);
-    m_isKeyFrame = (packet->flags & AV_PKT_FLAG_KEY) != 0;
+    if (!m_options.keyFramesOnly)
+    {
+        // The threads of FFmpeg get this setting together with the packet.
+        m_context->skip_frame = mayBeLeftOut ? AVDISCARD_NONREF : AVDISCARD_DEFAULT;
+    }
 
     int result = avcodec_send_packet(m_context.get(), packet);
     if (result == AVERROR(EAGAIN))
@@ -365,8 +403,38 @@ void VideoDecoder::Submit(const AVPacket* packet)
 
     if (m_gpu && (m_gpuRejected || m_driverRefused || m_consecutiveErrors >= kMaxGpuErrors))
     {
-        ContinueElsewhere(*packet);
+        ContinueElsewhere(*packet, mayBeLeftOut);
     }
+}
+
+// Whether to do without the picture of a packet if no other refers to it. Only FFmpeg knows whether that is so, but it
+// does not matter here: as long as the player is late, it is the turn of more and more packets.
+bool VideoDecoder::MayBeLeftOut(const AVPacket& packet) noexcept
+{
+    // Pictures without a time follow the one before, so all of them count. In an AVI file with pictures that are shown
+    // in another order, all of them are needed to know when.
+    m_hasUntimed |= packet.pts == AV_NOPTS_VALUE;
+    bool isNeeded = m_hasUntimed || (m_times.IsDecodingOrder() && m_context->has_b_frames > 0);
+    if (m_format.codec->avCodecId == AV_CODEC_ID_HEVC)
+    {
+        // A picture of a lower temporal layer may be needed although it looks as if it was not. Only the headers tell
+        // which layer is the highest one.
+        const std::span<const uint8_t> data(packet.data, static_cast<size_t>(packet.size));
+        const TemporalLayers layers = ReadTemporalLayers(data, LengthSizeOf(m_format.extradata));
+        m_highestLayer = layers.highest >= 0 ? layers.highest : m_highestLayer;
+        isNeeded |= m_highestLayer < 0 || layers.ofPicture != m_highestLayer;
+    }
+    if (isNeeded || m_share <= 0 || m_options.keyFramesOnly)
+    {
+        return false;
+    }
+    m_due += m_share;
+    if (m_due < 1)
+    {
+        return false;
+    }
+    m_due -= 1;
+    return true;
 }
 
 void VideoDecoder::NoteError(int error)
@@ -384,12 +452,12 @@ void VideoDecoder::NoteError(int error)
 
 // The device cannot decode the stream, or not all of it. Goes on with another graphics card or with the CPU, from the
 // last key frame on.
-void VideoDecoder::ContinueElsewhere(const AVPacket& last)
+void VideoDecoder::ContinueElsewhere(const AVPacket& last, bool mayBeLeftOut)
 {
-    std::deque<PacketPtr> packets = m_history.Take();
+    std::deque<PacketHistory::Remembered> packets = m_history.Take();
     if (packets.empty())
     {
-        packets.push_back(ClonePacket(last)); // the ones before are gone, but it is often a key frame
+        packets.push_back({ClonePacket(last), mayBeLeftOut}); // the ones before are gone, but it is often a key frame
     }
     PacketHistory history = std::move(m_history);
     std::deque<FramePtr> frames = std::move(m_frames);
@@ -403,9 +471,9 @@ void VideoDecoder::ContinueElsewhere(const AVPacket& last)
         m_gpuFailed = true;
     }
     Open();
-    for (const PacketPtr& packet : packets)
+    for (const auto& [packet, decision] : packets)
     {
-        Submit(packet.get());
+        Submit(packet.get(), decision);
     }
 }
 
@@ -547,8 +615,12 @@ const AVFrame* VideoDecoder::Front()
             return nullptr;
         }
         TextureReader::Finish(frame);
+        if (frame.format == AV_PIX_FMT_P012LE)
+        {
+            m_frames.front() = PlanarMain12(frame);
+        }
     }
-    return &frame;
+    return m_frames.front().get();
 }
 
 void VideoDecoder::Pop()
