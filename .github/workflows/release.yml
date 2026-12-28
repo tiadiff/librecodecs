@@ -57,8 +57,8 @@ jobs:
           path: build/release
           if-no-files-found: error
 
-  # After the publication: tries the release with Scoop, then puts a version without a hyphen into the Scoop bucket of
-  # this repository. The job in there that runs the programs cannot write.
+  # After the publication: tries the release with Scoop and with install.ps1, then puts a version without a hyphen into
+  # the Scoop bucket of this repository. The job in there that runs the programs cannot write.
   packages:
     name: Packages
     needs: publish

@@ -24,6 +24,18 @@ immagini negli altri formati, prese da raccolte simili, se ne aprono 678.
 
 ## Installazione
 
+Il modo più rapido è un solo comando in PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/main/install.ps1 | iex
+```
+
+[install.ps1](install.ps1) scarica l'ultima versione da GitHub, ne controlla l'impronta SHA-256 e la installa per tutti
+gli utenti come `install.cmd`, perciò Windows chiede il permesso. Per aggiornare basta eseguirlo di nuovo. Poi riavvia i
+programmi che devono usare i nuovi formati.
+
+Oppure a mano:
+
 1. Scarica `HEVC-HEIC-and-More-LibreCodec-….zip` dall'[ultima versione](https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/releases/latest).
 2. Estrai l'archivio e avvia `install.cmd` nella nuova cartella.
 3. Riavvia i programmi che devono usare i nuovi formati.

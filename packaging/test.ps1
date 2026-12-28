@@ -1,22 +1,25 @@
 <#
 .SYNOPSIS
-    Installs LibreCodec with Scoop, checks it and removes it again.
+    Installs LibreCodec with Scoop or with install.ps1, checks it and removes it again.
 
 .DESCRIPTION
     For the computers that build the project, like tests\installation.ps1: it needs an administrator and changes the
-    system, and afterwards LibreCodec is not installed any more. It takes the manifest that render.ps1 has made, so
-    Scoop downloads the archive of the release from GitHub as it does for users. If Scoop is missing, it is installed
-    first.
+    system, and afterwards LibreCodec is not installed any more. Both ways download the archive of the release from
+    GitHub as they do for users. Scoop takes the manifest that render.ps1 has made, and is installed first if it is
+    missing. install.ps1 is run as the README shows it, but from this folder instead of from main, and installs the
+    latest release.
 
 .EXAMPLE
-    .\packaging\test.ps1 -Version 0.13.0
+    .\packaging\test.ps1 -Method scoop -Version 0.13.0
 #>
 [CmdletBinding()]
 param(
-    # The version the manifest is for.
+    [Parameter(Mandatory)][ValidateSet('scoop', 'script')][string]$Method,
+
+    # The version that should end up installed.
     [Parameter(Mandatory)][string]$Version,
 
-    # What render.ps1 has made.
+    # What render.ps1 has made, for Scoop.
     [string]$Packages = (Join-Path (Split-Path $PSScriptRoot) 'build/packages')
 )
 
@@ -28,7 +31,7 @@ function Assert-Success([string]$step) {
     }
 }
 
-$manifest = Join-Path (Resolve-Path $Packages).Path 'scoop\librecodec.json'
+$way = if ($Method -eq 'scoop') { 'Scoop' } else { 'install.ps1' }
 $programFolder = Join-Path $env:ProgramFiles 'LibreCodecs'
 $tool = Join-Path $programFolder 'lcctl.exe'
 $listEntry = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\LibreCodecs'
@@ -38,7 +41,7 @@ if (Test-Path $listEntry) {
     throw 'LibreCodec is installed already, so the test would prove nothing.'
 }
 
-if (-not (Get-Command scoop -ErrorAction Ignore)) {
+if ($Method -eq 'scoop' -and -not (Get-Command scoop -ErrorAction Ignore)) {
     # Scoop refuses to be installed by an administrator unless it is asked to. On the computers of GitHub, everybody
     # is one.
     $installer = Join-Path ([IO.Path]::GetTempPath()) 'install-scoop.ps1'
@@ -48,12 +51,19 @@ if (-not (Get-Command scoop -ErrorAction Ignore)) {
 }
 
 try {
-    scoop install $manifest
-    Assert-Success 'scoop install'
+    switch ($Method) {
+        'scoop' {
+            scoop install (Join-Path (Resolve-Path $Packages).Path 'scoop\librecodec.json')
+            Assert-Success 'scoop install'
+        }
+        'script' {
+            Get-Content (Join-Path (Split-Path $PSScriptRoot) 'install.ps1') -Raw | Invoke-Expression
+        }
+    }
 
     $entry = Get-ItemProperty $listEntry -ErrorAction Ignore
     if (-not $entry) {
-        throw 'After the installation with Scoop, Settings do not list LibreCodec.'
+        throw "After the installation with $way, Settings do not list LibreCodec."
     }
     if ($entry.DisplayName -cne $product -or $entry.DisplayVersion -cne $Version) {
         throw "Unexpected entry in Settings: $($entry.DisplayName) $($entry.DisplayVersion)"
@@ -61,10 +71,19 @@ try {
     & $tool status
     Assert-Success 'lcctl status'
 
-    scoop uninstall librecodec
-    Assert-Success 'scoop uninstall'
+    switch ($Method) {
+        'scoop' {
+            scoop uninstall librecodec
+            Assert-Success 'scoop uninstall'
+        }
+        'script' {
+            # What Settings > Apps runs.
+            & $tool uninstall --all-users
+            Assert-Success 'lcctl uninstall'
+        }
+    }
 } catch {
-    # Leaves the computer as it was.
+    # Leaves the computer as it was, so that the next test starts from scratch.
     if (Test-Path $tool) {
         & $tool uninstall --all-users | Out-Null
     }
@@ -72,9 +91,9 @@ try {
 }
 
 if (Test-Path $listEntry) {
-    throw 'Scoop has left LibreCodec in Settings.'
+    throw "$way has left LibreCodec in Settings."
 }
 if (Test-Path $programFolder) {
-    throw "Scoop has left $programFolder behind."
+    throw "$way has left $programFolder behind."
 }
-Write-Output "Scoop has installed and removed LibreCodec $Version."
+Write-Output "$way has installed and removed LibreCodec $Version."
