@@ -1,0 +1,42 @@
+{
+    "version": "0.13.0",
+    "description": "Opens HEVC, HEIC, AV1, MPEG-2, ProRes, DTS and other formats in the Windows apps you already use.",
+    "homepage": "https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS",
+    "license": "MIT",
+    "notes": [
+        "LibreCodec is installed for all users in C:\\Program Files\\LibreCodecs, which is why Windows asked for permission.",
+        "Restart the programs that should use the new formats."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/releases/download/v0.13.0/HEVC-HEIC-and-More-LibreCodec-0.13.0.zip",
+            "hash": "b1b979d45b98727c29713441bfd204312b41574d6cb3233eb17c0d26a5a3269f"
+        }
+    },
+    "installer": {
+        "script": [
+            "# For all users, like install.cmd, so that Store apps such as the media player of Windows 11 can use it.",
+            "& \"$dir\\lcctl.exe\" install --all-users",
+            "if ($LASTEXITCODE -ne 0) { throw \"lcctl.exe install failed with exit code $LASTEXITCODE.\" }"
+        ]
+    },
+    "uninstaller": {
+        "script": [
+            "# On an update the new version is installed over this one.",
+            "if ($cmd -eq 'uninstall') {",
+            "    & \"$dir\\lcctl.exe\" uninstall --all-users",
+            "    if ($LASTEXITCODE -ne 0) { throw \"lcctl.exe uninstall failed with exit code $LASTEXITCODE.\" }",
+            "}"
+        ]
+    },
+    "checkver": {
+        "github": "https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/releases/download/v$version/HEVC-HEIC-and-More-LibreCodec-$version.zip"
+            }
+        }
+    }
+}

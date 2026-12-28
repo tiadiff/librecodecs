@@ -55,6 +55,18 @@ Windows 11 e su Windows Server 2022 e 2025: chi lo prova su Windows 10 ci faccia
 Usi già **LibreCodecs**? Avvia il nuovo programma di installazione per aggiornarlo. La cartella resta la stessa.
 Per disinstallarlo, cerca **HEVC, HEIC, & More LibreCodec** in *Impostazioni > App*.
 
+### Con un gestore di pacchetti
+
+Con [Scoop](https://scoop.sh):
+
+```powershell
+scoop bucket add librecodec https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS
+scoop install librecodec/librecodec
+```
+
+Come `install.cmd`, Scoop installa LibreCodec per tutti gli utenti, perciò Windows chiede il permesso.
+`scoop update librecodec` porta le nuove versioni e `scoop uninstall librecodec` lo rimuove.
+
 ### Compilarlo da sé
 
 Servono Git e [Visual Studio](https://visualstudio.microsoft.com) 2022 o successivo con *Sviluppo di applicazioni

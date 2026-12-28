@@ -1,0 +1,144 @@
+name: Packages
+
+# Tries a published release with Scoop, and then puts it into the Scoop bucket of this repository. The release workflow
+# calls this for every tag. Pull requests that change the packaging try the latest release, and it can be started by
+# hand for any release.
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: The tag of the release, like v0.13.0
+        type: string
+        required: true
+      publish:
+        description: Put it into the bucket after the test
+        type: boolean
+        default: false
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The tag of the release, like v0.13.0. Empty for the latest release.
+        type: string
+        required: false
+      publish:
+        description: Put it into the bucket after the test
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - packaging/**
+      - bucket/**
+      - .github/workflows/packages.yml
+
+permissions:
+  contents: read
+
+jobs:
+  find:
+    name: Find the release
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      version: ${{ steps.release.outputs.version }}
+      sha256: ${{ steps.release.outputs.sha256 }}
+      stable: ${{ steps.release.outputs.stable }}
+    steps:
+      - name: Find the archive and its checksum
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          if [[ -z "$TAG" ]]; then
+            TAG=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          fi
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::$TAG is not the tag of a version."
+            exit 1
+          fi
+          version="${TAG#v}"
+          archive="HEVC-HEIC-and-More-LibreCodec-$version.zip"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$archive"
+          sha256=$(sha256sum "$archive" | cut -d ' ' -f 1)
+          stable=true
+          if [[ "$TAG" == *-* ]]; then
+            stable=false
+          fi
+          {
+            echo "tag=$TAG"
+            echo "version=$version"
+            echo "sha256=$sha256"
+            echo "stable=$stable"
+          } >> "$GITHUB_OUTPUT"
+          echo "$archive: \`$sha256\`" >> "$GITHUB_STEP_SUMMARY"
+
+  # Installs and removes the release the way users do, with the manifest of this commit. It cannot write, because it
+  # runs the programs of the release.
+  test:
+    name: Install and remove
+    needs: find
+    runs-on: windows-2025
+    timeout-minutes: 30
+    env:
+      VERSION: ${{ needs.find.outputs.version }}
+      SHA256: ${{ needs.find.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Compare the bucket with its template
+        run: |
+          $bucket = Get-Content bucket\librecodec.json -Raw | ConvertFrom-Json
+          $hash = $bucket.architecture.'64bit'.hash
+          .\packaging\render.ps1 -Version $bucket.version -Sha256 $hash -OutDir build\bucket | Out-Null
+          if ((Get-Content build\bucket\scoop\librecodec.json -Raw) -cne (Get-Content bucket\librecodec.json -Raw)) {
+            throw 'bucket\librecodec.json does not match its template. Make it again with packaging\render.ps1.'
+          }
+
+      - name: Fill in the manifest
+        run: .\packaging\render.ps1 -Version $env:VERSION -Sha256 $env:SHA256
+
+      # Windows Server does not have it by default.
+      - name: Install Media Foundation
+        run: Install-WindowsFeature Server-Media-Foundation
+
+      - name: Install and remove with Scoop
+        run: .\packaging\test.ps1 -Version $env:VERSION
+
+  # Runs nothing of the release, and is the only job that may write.
+  bucket:
+    name: Update the Scoop bucket
+    needs: [find, test]
+    if: inputs.publish && needs.find.outputs.stable == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.find.outputs.version }}
+      SHA256: ${{ needs.find.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Fill in the manifest
+        shell: pwsh
+        run: |
+          ./packaging/render.ps1 -Version $env:VERSION -Sha256 $env:SHA256
+          Copy-Item build/packages/scoop/librecodec.json bucket/librecodec.json
+
+      - name: Commit it to main
+        run: |
+          if git diff --quiet; then
+            echo "bucket/librecodec.json is at $VERSION already."
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit --all --message "Update the Scoop manifest to $VERSION"
+          for attempt in 1 2 3; do
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            git pull --rebase origin main
+          done
+          exit 1
