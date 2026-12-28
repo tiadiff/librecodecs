@@ -5,12 +5,14 @@
   <a href="https://github.com/tiadiff/librecodecs/actions/workflows/ci.yml"><img src="https://github.com/tiadiff/librecodecs/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://github.com/tiadiff/librecodecs/releases/latest"><img src="https://img.shields.io/github/v/release/tiadiff/librecodecs" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT License"></a>
-  <a href="README.it.md">Italiano</a>
 </p>
 
 LibreCodec teaches Windows 10 and 11 to open HEVC and HEIC, AV1, MPEG-2, ProRes, DTS and many other
 formats. It is not a player. It adds decoders to the places where Windows programs look for them, so that
 the media player of Windows 11, Photos, Explorer, Firefox and other programs that rely on Windows simply work.
+
+<img width="2572" height="1536" alt="Gemini_Generated_Image_67d89b05afc96c76" src="https://github.com/user-attachments/assets/9de7e773-e761-4c56-928f-f0ab17db5559" />
+
 
 | | Formats |
 |---|---|
