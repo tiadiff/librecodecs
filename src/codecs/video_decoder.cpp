@@ -108,15 +108,18 @@ int VideoDecoderOptions::ThreadCountFor(AVCodecID codec, int width, int height, 
     }
     const int64_t pixels = int64_t{width} * height;
     int useful = pixels <= 1280 * 720 ? 4 : pixels <= 1920 * 1088 ? 8 : 16;
-    // Each frame worker keeps its own large wavelet buffers. On 4K footage the extra copies can
-    // cost more than the parallelism saves, especially while the first frames are still in flight.
     if (codec == AV_CODEC_ID_CFHD)
     {
+        // Each frame worker keeps its own large wavelet buffers. On 4K footage the extra copies can
+        // cost more than the parallelism saves, especially while the first frames are still in flight.
         useful = 4;
     }
-    else if (codec == AV_CODEC_ID_JPEG2000)
+    else if (codec == AV_CODEC_ID_JPEG2000 && useful > 8)
     {
-        useful = std::min(useful, 8);
+        // The workers are busy with arithmetic all the time. With one for every logical processor nothing is left
+        // for the conversion of the pictures and for the player, and the film gets slower again. Each of them may
+        // need 140 MB for a film of the cinema in 4K, and a 32-bit program only has room for a few.
+        useful = sizeof(void*) == 4 ? 6 : 12;
     }
     return std::clamp(available, 1, useful);
 }

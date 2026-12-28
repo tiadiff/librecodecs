@@ -78,7 +78,10 @@ TEST(VideoTransform, BoundsAutomaticWorkersForWaveletCodecs)
     lc::VideoDecoderOptions options;
     EXPECT_EQ(options.ThreadCountFor(AV_CODEC_ID_CFHD, 3840, 2160, 16), 4);
     EXPECT_EQ(options.ThreadCountFor(AV_CODEC_ID_CFHD, 1920, 1080, 2), 2);
-    EXPECT_EQ(options.ThreadCountFor(AV_CODEC_ID_JPEG2000, 3840, 2160, 16), 8);
+    const bool is32Bit = sizeof(void*) == 4;
+    EXPECT_EQ(options.ThreadCountFor(AV_CODEC_ID_JPEG2000, 3840, 2160, 16), is32Bit ? 6 : 12);
+    EXPECT_EQ(options.ThreadCountFor(AV_CODEC_ID_JPEG2000, 3840, 2160, 8), is32Bit ? 6 : 8);
+    EXPECT_EQ(options.ThreadCountFor(AV_CODEC_ID_JPEG2000, 1920, 1080, 16), 8);
     EXPECT_EQ(options.ThreadCountFor(AV_CODEC_ID_JPEG2000, 1280, 720, 16), 4);
     EXPECT_EQ(options.ThreadCountFor(AV_CODEC_ID_HEVC, 3840, 2160, 16), 16);
     EXPECT_EQ(options.ThreadCountFor(AV_CODEC_ID_HEVC, 1920, 1080, 16), 8);

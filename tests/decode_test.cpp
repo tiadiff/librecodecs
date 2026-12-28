@@ -65,6 +65,8 @@ const VideoCase kVideoCases[] = {
     {"png.mov", MFVideoFormat_RGB32, false, true},
     {"smc.mov", MFVideoFormat_RGB32, false, true},
     {"msrle.avi", MFVideoFormat_RGB32, false, true},
+    {"jpeg2000.mov", MFVideoFormat_YUY2, false, true},
+    {"jpeg2000-10.mov", MFVideoFormat_Y210, false, true},
     {"ffv1.mkv", MFVideoFormat_NV12, true, true},
     {"theora.ogv", MFVideoFormat_NV12, true, true},
     {"sorenson.flv", MFVideoFormat_NV12, true, false},

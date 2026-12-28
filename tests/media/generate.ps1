@@ -98,6 +98,11 @@ $video = [ordered]@{
     'prores-4444.mov'       = @('-c:v', 'prores_ks', '-profile:v', '4', '-pix_fmt', 'yuva444p10le', '-frames:v', '4')
     'dnxhr-hq.mov'          = @('-c:v', 'dnxhd', '-profile:v', 'dnxhr_hq', '-pix_fmt', 'yuv422p', '-frames:v', '6')
     'dnxhr-hq.mxf'          = @('-c:v', 'dnxhd', '-profile:v', 'dnxhr_hq', '-pix_fmt', 'yuv422p', '-frames:v', '6')
+    # In two tiles. The second one is too narrow for the transform that goes row by row, and is decoded in FFmpeg's way.
+    'jpeg2000.mov'          = @('-c:v', 'jpeg2000', '-pred', '1', '-format', 'j2k', '-pix_fmt', 'yuv422p', '-frames:v', '4')
+    # With the other transform, which has losses.
+    'jpeg2000-10.mov'       = @('-c:v', 'jpeg2000', '-pred', '0', '-format', 'j2k', '-q:v', '4', '-tile_width', '320', '-tile_height', '180',
+        '-pix_fmt', 'yuv422p10le', '-frames:v', '4')
     'ffv1.mkv'              = @('-c:v', 'ffv1', '-level', '3', '-pix_fmt', 'yuv420p', '-frames:v', '6')
     'huffyuv.avi'           = @('-c:v', 'huffyuv', '-pix_fmt', 'yuv422p', '-frames:v', '4')
     'utvideo-rgb.avi'       = @('-c:v', 'utvideo', '-pix_fmt', 'gbrp', '-frames:v', '4')

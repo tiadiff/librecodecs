@@ -219,9 +219,19 @@ HEVC, because the standard allows a film to refer to 16. But every film says how
 rarely more than six. [Another patch](../ports/ffmpeg-decoders/hevc-surfaces.patch) looks at that.
 
 **Choosing CPU workers.** The automatic caps are four up to 720p, eight up to 1920 by 1088 and sixteen above
-that, never more than the reported number of logical processors. Wavelet decoders can allocate large working sets
-per frame. Cap CineForm at four workers and JPEG 2000 at eight. An explicit positive worker count supplied by the
-application is not subject to these automatic caps. This does not change the number of threads of GPU decoders.
+that, never more than the reported number of logical processors. CineForm allocates a large working set per frame,
+so cap it at four workers. JPEG 2000 above 1920 by 1088 gets twelve: with sixteen, nothing is left for the conversion
+of the pictures. In 32-bit programs it gets six, because a film of the cinema in 4K needs up to 140 MB for each. An
+explicit positive worker count supplied by the application is not subject to these automatic caps. This does not
+change the number of threads of GPU decoders.
+
+**JPEG 2000** leaves everything to the processor, and three quarters of the time go to its arithmetic decoder, in
+which each symbol depends on the one before. FFmpeg's decoder is written for all variants of the format at once.
+[A patch](../ports/ffmpeg-decoders/jpeg2000-films.patch) of ours adds another one for the variants that films use,
+and leaves the others to the code that was there. It keeps the state of four samples and their neighbours in one
+word, puts the picture together row by row, and holds in memory only the tile that a thread is working on. The
+pictures are the same bit by bit. That was compared for 647 files with all 64 styles of code-blocks, for 3000 damaged
+ones, and with the checksums that FFmpeg has for the conformance streams of ISO/IEC 15444-4.
 
 **A second card helps.** If the player's device refuses large 4:2:2 pictures or HEVC Main 12 pictures in 4:2:0,
 `VideoDecoder` may find another card in the same computer. This is for pictures larger than 1920 by 1088 pixels
