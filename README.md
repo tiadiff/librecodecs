@@ -2,8 +2,9 @@
 <h1 align="center">HEVC, HEIC, &amp; More LibreCodec</h1>
 <p align="center">Open more videos, photos and audio files in the Windows apps you already use.</p>
 <p align="center">
-  <a href="https://github.com/tiadiff/librecodecs/actions/workflows/ci.yml"><img src="https://github.com/tiadiff/librecodecs/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/tiadiff/librecodecs/releases/latest"><img src="https://img.shields.io/github/v/release/tiadiff/librecodecs" alt="Latest release"></a>
+  <a href="https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/actions/workflows/ci.yml"><img src="https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/actions/workflows/codeql.yml"><img src="https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/actions/workflows/codeql.yml/badge.svg" alt="Code analysis"></a>
+  <a href="https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/releases/latest"><img src="https://img.shields.io/github/v/release/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT License"></a>
 </p>
 
@@ -42,16 +43,26 @@ the media player of Windows 11, Photos, Explorer, Firefox and other programs tha
 
 ## Installation
 
-1. Download `HEVC-HEIC-and-More-LibreCodec-….zip` from the [latest release](https://github.com/tiadiff/librecodecs/releases/latest).
+1. Download `HEVC-HEIC-and-More-LibreCodec-….zip` from the [latest release](https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/releases/latest).
 2. Extract it, and start `install.cmd` in the new folder.
 3. Restart the programs that should use the new formats.
 
 LibreCodec is [not signed yet](docs/code-signing.md), so Windows asks whether you really want to start it: choose
 *Run*, or *More info* and then *Run anyway*. It does not ask if you tick *Unblock* in the properties of the archive
 before you extract it. *Smart App Control*, where it is on, blocks unsigned programs without asking. The archives are
-built by GitHub from the source code of their version. `gh attestation verify <archive> --repo tiadiff/librecodecs`
-proves it. Microsoft Defender checks every version before it is published. If a virus scanner objects all the same,
-[here](docs/code-signing.md#antivirus-programs) is what you can do.
+built by GitHub from the source code of their version, and GitHub
+[certifies it](https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/attestations). To check an archive you
+have downloaded:
+
+```powershell
+gh attestation verify <archive> --repo tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS
+```
+
+Versions up to 0.14.0-alpha.1 were built before the repository got its current name: for them, write
+`--repo tiadiff/librecodecs`. Newer releases also list the SHA-256 checksum of every file in `SHA256SUMS.txt`;
+`Get-FileHash <archive>` in PowerShell computes it for the file you have. Microsoft Defender checks every version
+before it is published. If a virus scanner objects all the same, [here](docs/code-signing.md#antivirus-programs) is
+what you can do.
 
 You need a 64-bit Windows 11, or Windows 10 from version 1809, on a processor from Intel or AMD. The tests run on
 Windows 11 and on Windows Server 2022 and 2025; reports from Windows 10 are welcome.
@@ -77,7 +88,7 @@ You need Git and [Visual Studio](https://visualstudio.microsoft.com) 2022 or lat
 In PowerShell, in a folder without spaces in its path:
 
 ```powershell
-git clone https://github.com/tiadiff/librecodecs
+git clone https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS librecodecs
 cd librecodecs
 .\build.ps1
 .\dist\lcctl.exe install --all-users

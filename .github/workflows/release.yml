@@ -89,17 +89,24 @@ jobs:
         with:
           name: release
 
-      # Proves that the files were built here: gh attestation verify <file> --repo tiadiff/librecodecs
+      # Proves that the files were built here:
+      #   gh attestation verify <file> --repo tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS
+      # Versions up to 0.14.0-alpha.1 were built under the old name, tiadiff/librecodecs.
       - uses: actions/attest@v4
         with:
           subject-path: HEVC-HEIC-and-More-LibreCodec-*.zip
 
+      # A version with a hyphen, like 0.14.0-alpha.1, is a test. As a pre-release it is not the latest release, which
+      # the badge in the README and the package managers follow.
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: >
-          gh release create "$GITHUB_REF_NAME" *.zip *.tar.gz
-          --repo "$GITHUB_REPOSITORY"
-          --verify-tag
-          --title "HEVC, HEIC, & More LibreCodec ${GITHUB_REF_NAME#v}"
-          --notes-file notes.md
+        run: |
+          prerelease=()
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then prerelease=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" *.zip *.tar.gz SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --title "HEVC, HEIC, & More LibreCodec ${GITHUB_REF_NAME#v}" \
+            --notes-file notes.md \
+            "${prerelease[@]}"

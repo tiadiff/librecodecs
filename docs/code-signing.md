@@ -19,8 +19,15 @@ decodes a few files, and removes it again. Only then is the archive published, w
 computer of anybody. GitHub certifies this. To check it for a file you have downloaded:
 
 ```powershell
-gh attestation verify HEVC-HEIC-and-More-LibreCodec-0.0.0.zip --repo tiadiff/librecodecs
+gh attestation verify HEVC-HEIC-and-More-LibreCodec-0.0.0.zip --repo tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS
 ```
+
+Versions up to 0.14.0-alpha.1 were built before the repository got its current name: verify them with
+`--repo tiadiff/librecodecs`. GitHub lists all
+[attestations of this repository](https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/attestations).
+
+Newer releases also contain `SHA256SUMS.txt` with the SHA-256 checksum of every file. It shows that a download is
+complete; where it comes from, only the attestation shows. In PowerShell, `Get-FileHash <file>` computes the checksum.
 
 ## Antivirus programs
 
@@ -35,8 +42,9 @@ If your scanner complains all the same:
 1. Find out whether the file comes from here, with `gh attestation verify` as above. If it does not, delete it.
 2. Look up what the scanner calls it. *Windows Security* tells that in *Virus & threat protection > Protection history*.
    A name that ends in `!ml` comes from machine learning, which means that it is a guess.
-3. Please [tell us](https://github.com/tiadiff/librecodecs/issues/new?template=something-else.yml) this name, the
-   file, and the version of LibreCodec. You can also tell
+3. Please
+   [tell us](https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/issues/new?template=something-else.yml)
+   this name, the file, and the version of LibreCodec. You can also tell
    [Microsoft](https://www.microsoft.com/wdsi/filesubmission) that Defender is wrong. They look at the file and correct
    that for everybody.
 
