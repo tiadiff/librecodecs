@@ -11,6 +11,9 @@ struct Container
     const wchar_t* mimeType;
     const wchar_t* displayName;
     bool isVideo;
+    // Other kinds of files have the same extension, too. Players can open ours, but Explorer does not take all of them
+    // for films or music.
+    bool isShared = false;
 };
 
 std::span<const Container> Containers() noexcept;

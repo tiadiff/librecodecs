@@ -7,6 +7,10 @@
 namespace lc
 {
 
+// What decoders have to know besides the data: that the colours have changed, for example. Our media source puts it
+// into attributes of the sample, where the reader finds it again.
+void WriteSideData(const AVPacket& packet, IMFSample* sample);
+
 class PacketReader
 {
 public:

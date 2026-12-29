@@ -4,6 +4,11 @@
 #include "codecs/dolby_vision.h"
 #include "common/guids.h"
 
+extern "C"
+{
+#include <libavutil/intreadwrite.h>
+}
+
 namespace lc
 {
 namespace
@@ -54,11 +59,14 @@ std::vector<uint8_t> ReadVideoExtradata(IMFMediaType* type, std::span<const uint
     {
         return header;
     }
-    if (auto userData = ReadBlob(type, MF_MT_USER_DATA); IsMeaningful(userData))
+    auto userData = ReadBlob(type, MF_MT_USER_DATA);
+    if (IsMeaningful(userData))
     {
         return userData;
     }
-    return ExtractSampleEntryBoxes(sampleEntry);
+    // The four bytes of a Bink video can all be zero, but its decoder does not start without them.
+    auto boxes = ExtractSampleEntryBoxes(sampleEntry);
+    return boxes.empty() ? userData : boxes;
 }
 
 // Every packet of PCM on a DVD starts with a description. The source of Windows removes it, after it has put what it
@@ -191,11 +199,17 @@ std::vector<uint8_t> ReadAudioExtradata(IMFMediaType* type, const Codec& codec, 
         constexpr size_t kHeaderSize = 12;
         userData.erase(userData.begin(), userData.begin() + std::min(kHeaderSize, userData.size()));
     }
-    if (codec.avCodecId == AV_CODEC_ID_ALAC && userData.size() == 24)
+    if (codec.avCodecId == AV_CODEC_ID_ALAC && userData.size() >= 24)
     {
-        // The sources of Windows deliver what is in the box of the MP4 file, but FFmpeg wants the whole box.
+        // The sources of Windows deliver what is in the box of the MP4 file, but FFmpeg wants the whole box. That
+        // begins with its size, and what is in it with the number of samples in a frame, which is far more. The name of
+        // the box tells less, because it is backwards in some old files. Programs of Apple add which loudspeakers there
+        // are.
         constexpr uint8_t kBoxHeader[] = {0, 0, 0, 36, 'a', 'l', 'a', 'c', 0, 0, 0, 0};
-        userData.insert(userData.begin(), std::begin(kBoxHeader), std::end(kBoxHeader));
+        if (AV_RB32(userData.data()) > userData.size())
+        {
+            userData.insert(userData.begin(), std::begin(kBoxHeader), std::end(kBoxHeader));
+        }
     }
     return userData;
 }
@@ -365,7 +379,10 @@ void ApplyStreamFormat(const StreamFormat& format, AVCodecContext& context)
 {
     context.codec_tag = format.codecTag;
     context.bits_per_coded_sample = format.bitsPerCodedSample;
-    context.pkt_timebase = kTimeBase;
+    // For one kind of surveillance camera, FFmpeg takes this for the time between two pictures. When they come slowly,
+    // each is complete, and otherwise only every other line of one.
+    const bool isCamera = format.codecTag == MKTAG('M', 'S', 'C', '2') && format.frameRate.num > 0;
+    context.pkt_timebase = isCamera ? av_inv_q(format.frameRate) : kTimeBase;
 
     if (!format.extradata.empty())
     {
@@ -383,6 +400,10 @@ void ApplyStreamFormat(const StreamFormat& format, AVCodecContext& context)
         context.framerate = format.frameRate;
         // Without this, a decoder that does not find the number in the stream loses pictures until it has learnt it.
         context.has_b_frames = format.videoDelay;
+        if (format.codec->avCodecId == AV_CODEC_ID_RAWVIDEO)
+        {
+            context.pix_fmt = format.pixelFormat; // nothing in the stream says what the bytes mean
+        }
     }
     else
     {

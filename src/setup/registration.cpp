@@ -540,12 +540,6 @@ bool HasProgram(const wchar_t* extension)
            });
 }
 
-// Most .mpp files are plans of Microsoft Project, not music.
-bool IsDocument(const Container& container)
-{
-    return IsSame(container.extension, L".mpp");
-}
-
 // Lets Explorer treat a file type Windows does not know as "video", "audio" or "image".
 void RegisterFileType(const View& view, const wchar_t* extension, const wchar_t* mimeType, const wchar_t* kind)
 {
@@ -727,8 +721,11 @@ void RegisterProperties(const View& view)
     }
     for (const Container& container : Containers())
     {
-        // Windows reads the properties of documents as long as nobody else says that he can.
-        if (!IsDocument(container) && takeIfFree(MediaProperties(), container.extension))
+        if (container.isShared)
+        {
+            continue; // Windows reads the properties of documents as long as nobody else says that he can
+        }
+        if (takeIfFree(MediaProperties(), container.extension))
         {
             RegisterPropertyLists(view, container);
         }
@@ -804,6 +801,17 @@ void PreferDecoders(const View& view, const View& windows, Scope scope, const st
     }
 }
 
+// The same for a source of Windows.
+std::wstring SpareName(const wchar_t* type)
+{
+    return std::wstring(L"LibreCodecs ") + type;
+}
+
+bool IsRescued(const std::wstring& type)
+{
+    return std::ranges::any_of(RescuedTypes(), [&](const wchar_t* name) { return _wcsicmp(name, type.c_str()) == 0; });
+}
+
 void PreferSources(const View& view, const View& windows)
 {
     const wil::unique_hkey list = view.Create(kPreferredSourcesKey);
@@ -818,14 +826,23 @@ void PreferSources(const View& view, const View& windows)
             }
         }
     }
-    // The sources of Windows for these stay approved by the names we leave to them, such as .mks and .3gp.
     const std::wstring handler = ToText(kRescueHandler.clsid, true);
+    const Values sourcesOfWindows = ValuesOf(listOfWindows.get());
     for (const wchar_t* name : RescuedTypes())
     {
         const std::wstring path = Join({kHandlersKey, name});
         view.SetText(path, handler.c_str(), kRescueHandler.name);
         AllowSandboxedProcesses(view.Open(path, KEY_READ | WRITE_DAC).get()); // unlike the lists, this is private
         Prefer(list.get(), name, handler);
+        // Most sources of Windows stay approved by the names we leave to them, such as .mks and .3gpp.
+        const auto displaced = FindText(listOfWindows.get(), name);
+        const auto isNameLeft = [&](const auto& source) {
+            return _wcsicmp(source.second.c_str(), displaced->c_str()) == 0 && !IsRescued(source.first);
+        };
+        if (displaced && std::ranges::none_of(sourcesOfWindows, isNameLeft))
+        {
+            Prefer(list.get(), SpareName(name), *displaced);
+        }
     }
 }
 
@@ -856,7 +873,7 @@ void OfferPlayer(const View& view)
     {
         const std::wstring& player = container.isVideo ? films : music;
         const bool hasChoice = view.Open(Join({kChoicesKey, container.extension, L"UserChoice"})) != nullptr;
-        if (!player.empty() && !hasChoice && !IsDocument(container) && !HasProgram(container.extension))
+        if (!player.empty() && !hasChoice && !container.isShared && !HasProgram(container.extension))
         {
             view.SetText(Join({kClassesKey, container.extension, kProgramsKey}), player.c_str(), kOurMark);
         }
@@ -954,6 +971,10 @@ void Register(Scope scope, const Registration& registration)
     }
     for (const Container& container : Containers())
     {
+        if (container.isShared)
+        {
+            continue;
+        }
         RegisterFileType(views[0], container.extension, container.mimeType, container.isVideo ? L"video" : L"audio");
         // Windows knows what .ivf files are, for example, but not what they look like.
         if (!HasOtherThumbnails(container.extension))
@@ -1068,7 +1089,14 @@ void WithdrawApproval()
     {
         ours.push_back(ToText(clsid, true));
     }
-    std::ranges::transform(Codecs(), std::back_inserter(ours), SpareName);
+    for (const Codec& codec : Codecs())
+    {
+        ours.push_back(SpareName(codec));
+    }
+    for (const wchar_t* type : RescuedTypes())
+    {
+        ours.push_back(SpareName(type));
+    }
     const auto isOurs = [&](const std::wstring& text) { return std::ranges::find(ours, text) != ours.end(); };
     for (const View& view : ViewsOf(Scope::CurrentUser))
     {

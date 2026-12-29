@@ -227,6 +227,9 @@ FormatContextPtr OpenContainer(InputStream& stream, const wchar_t* name)
     AVFormatContext* context = avformat_alloc_context();
     THROW_IF_NULL_ALLOC(context);
     context->pb = stream.Context();
+    // When a file is opened once more, its last reader may have left something here that goes on calculating a checksum
+    // of a buffer that is not there any more. The one for MP3 does.
+    context->pb->update_checksum = nullptr;
     context->flags |= AVFMT_FLAG_CUSTOM_IO;
     context->max_analyze_duration = kAnalyzeMicroseconds;
 

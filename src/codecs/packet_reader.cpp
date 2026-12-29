@@ -1,11 +1,55 @@
 #include "pch.h"
 
 #include "codecs/packet_reader.h"
+#include "common/guids.h"
 
 namespace lc
 {
 namespace
 {
+
+constexpr AVPacketSideDataType kSideData[] = {AV_PKT_DATA_PALETTE, AV_PKT_DATA_NEW_EXTRADATA, AV_PKT_DATA_PARAM_CHANGE};
+
+struct SideDataHeader
+{
+    uint32_t type = 0;
+    uint32_t size = 0;
+};
+
+void AddSideData(AVPacket& packet, AVPacketSideDataType type, std::span<const uint8_t> data)
+{
+    uint8_t* target = av_packet_new_side_data(&packet, type, data.size());
+    THROW_IF_NULL_ALLOC(target);
+    std::ranges::copy(data, target);
+}
+
+void ReadSideData(IMFSample* sample, AVPacket& packet)
+{
+    if (MFGetAttributeUINT32(sample, SAMPLE_IS_HIDDEN, FALSE))
+    {
+        packet.flags |= AV_PKT_FLAG_DISCARD;
+    }
+    wil::unique_cotaskmem_ptr<uint8_t[]> blob;
+    UINT32 size = 0;
+    if (FAILED(sample->GetAllocatedBlob(SAMPLE_SIDE_DATA, wil::out_param_ptr<UINT8**>(blob), &size)))
+    {
+        return;
+    }
+    std::span<const uint8_t> rest(blob.get(), size);
+    SideDataHeader header;
+    while (rest.size() > sizeof(header))
+    {
+        memcpy(&header, rest.data(), sizeof(header));
+        rest = rest.subspan(sizeof(header));
+        const auto type = static_cast<AVPacketSideDataType>(header.type);
+        if (header.size > rest.size() || std::ranges::find(kSideData, type) == std::end(kSideData))
+        {
+            return;
+        }
+        AddSideData(packet, type, rest.first(header.size));
+        rest = rest.subspan(header.size);
+    }
+}
 
 struct SampleTimes
 {
@@ -86,6 +130,30 @@ void CopySample(IMFSample* sample, uint8_t* target, DWORD capacity)
 
 } // namespace
 
+void WriteSideData(const AVPacket& packet, IMFSample* sample)
+{
+    std::vector<uint8_t> blob;
+    for (const AVPacketSideDataType type : kSideData)
+    {
+        size_t size = 0;
+        if (const uint8_t* data = av_packet_get_side_data(&packet, type, &size))
+        {
+            const SideDataHeader header{static_cast<uint32_t>(type), static_cast<uint32_t>(size)};
+            const auto* bytes = reinterpret_cast<const uint8_t*>(&header);
+            blob.insert(blob.end(), bytes, bytes + sizeof(header));
+            blob.insert(blob.end(), data, data + size);
+        }
+    }
+    if (!blob.empty())
+    {
+        THROW_IF_FAILED(sample->SetBlob(SAMPLE_SIDE_DATA, blob.data(), static_cast<UINT32>(blob.size())));
+    }
+    if ((packet.flags & AV_PKT_FLAG_DISCARD) != 0)
+    {
+        THROW_IF_FAILED(sample->SetUINT32(SAMPLE_IS_HIDDEN, TRUE));
+    }
+}
+
 PacketReader::PacketReader(const StreamFormat& format) : m_format(format)
 {
     if (format.framing == Framing::Stream)
@@ -152,11 +220,18 @@ void PacketReader::Read(IMFSample* sample, std::deque<PacketPtr>& packets)
         {
             packet->flags |= AV_PKT_FLAG_KEY;
         }
-        if (!m_format.palette.empty())
+        ReadSideData(sample, *packet);
+        size_t paletteSize = 0;
+        if (const uint8_t* palette = av_packet_get_side_data(packet.get(), AV_PKT_DATA_PALETTE, &paletteSize))
         {
-            uint8_t* palette = av_packet_new_side_data(packet.get(), AV_PKT_DATA_PALETTE, AVPALETTE_SIZE);
-            THROW_IF_NULL_ALLOC(palette);
-            memcpy(palette, m_format.palette.data(), AVPALETTE_SIZE);
+            // These colours are valid until there are others, whatever the type of the stream says.
+            m_format.palette.resize(AVPALETTE_COUNT);
+            memcpy(m_format.palette.data(), palette, std::min<size_t>(paletteSize, AVPALETTE_SIZE));
+        }
+        else if (!m_format.palette.empty())
+        {
+            AddSideData(*packet, AV_PKT_DATA_PALETTE,
+                        {reinterpret_cast<const uint8_t*>(m_format.palette.data()), AVPALETTE_SIZE});
         }
         packets.push_back(std::move(packet));
         return;

@@ -48,6 +48,7 @@ set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib")
 
 find_package(ffmpeg-decoders CONFIG REQUIRED)
 find_package(lcms2 CONFIG REQUIRED)
+find_package(lunasvg CONFIG REQUIRED)
 find_package(wil CONFIG REQUIRED)
 
 # libjxl does not come with a description for CMake. The libraries it needs follow those that need them.
@@ -172,6 +173,8 @@ add_library(lc_core STATIC
     src/image/picture_reader.h
     src/image/psd_reader.cpp
     src/image/psd_reader.h
+    src/image/svg_reader.cpp
+    src/image/svg_reader.h
     src/image/thumbnail_provider.cpp
     src/image/thumbnail_provider.h
     src/properties/file_properties.cpp
@@ -202,10 +205,14 @@ add_library(lc_core STATIC
     src/source/media_source.h
     src/source/program_map.cpp
     src/source/program_map.h
+    src/source/recording.cpp
+    src/source/recording.h
     src/source/rescue.cpp
     src/source/rescue.h
     src/source/stream_type.cpp
     src/source/stream_type.h
+    src/source/structure.cpp
+    src/source/structure.h
     src/source/timeline.cpp
     src/source/timeline.h
     src/source/work_queue.cpp
@@ -258,7 +265,7 @@ target_link_libraries(lc_core
     # Before FFmpeg: that has these identifiers too, in an object file that drags in all of its decoders.
     PRIVATE dxguid
     PUBLIC FFmpeg::decoders
-    PRIVATE lc_jxl lcms2::lcms2
+    PRIVATE lc_jxl lcms2::lcms2 lunasvg::lunasvg
     PRIVATE d3d11 dxgi mf mfplat mfuuid strmiids propsys shell32 shlwapi windowscodecs gdi32 advapi32 ole32 oleaut32
     PRIVATE runtimeobject # the class factories of WRL, and the runtime classes of Windows
 )

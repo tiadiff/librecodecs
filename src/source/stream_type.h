@@ -19,6 +19,13 @@ bool IsUnusualAac(const AVCodecParameters& parameters) noexcept;
 // Dolby Digital before.
 bool IsUnusualAacLayout(int layout) noexcept;
 
+// Whether a stream is only for those who have the key. Windows knows how to ask for it. Everybody else would show
+// nonsense.
+bool IsLocked(const AVStream& stream) noexcept;
+
+// The same for files that say it of everything in them.
+bool IsLocked(const AVFormatContext& context) noexcept;
+
 // The type of a stream after the filter, if there is one. Null when neither Windows nor LibreCodecs can decode it.
 wil::com_ptr<IMFMediaType> CreateStreamType(AVFormatContext& context, AVStream& stream, const AVBSFContext* filter);
 

@@ -68,6 +68,12 @@ bool IsOpacityUsed(const AVFrame& frame)
 CodecPictureReader::CodecPictureReader(std::unique_ptr<InputStream> input, AVCodecID codec)
     : m_codec(codec), m_input(std::move(input))
 {
+    if (codec == AV_CODEC_ID_IFF_ILBM || codec == AV_CODEC_ID_WEBP_ANIM || codec == AV_CODEC_ID_FITS)
+    {
+        Unpack();
+        Inspect();
+        return;
+    }
     // Explorer asks for the size of every picture in a folder. That is at the beginning of a file, and renderers write
     // files with hundreds of megabytes.
     constexpr int64_t kBeginning = 256 * 1024;
@@ -97,6 +103,26 @@ void CodecPictureReader::ReadRest()
     }
 }
 
+// Takes the picture out of a file that consists of pieces. In an animation, it is the first one.
+void CodecPictureReader::Unpack()
+{
+    const FormatContextPtr container = OpenContainer(*m_input, L"");
+    const std::span<AVStream* const> streams(container->streams, container->nb_streams);
+    const auto stream =
+        std::ranges::find(streams, m_codec, [](const AVStream* each) { return each->codecpar->codec_id; });
+    THROW_HR_IF(WINCODEC_ERR_BADIMAGE, stream == streams.end());
+    m_parameters.reset(avcodec_parameters_alloc());
+    THROW_IF_NULL_ALLOC(m_parameters.get());
+    ThrowIfAvFailed(avcodec_parameters_copy(m_parameters.get(), (*stream)->codecpar));
+    m_file = AllocatePacket();
+    do
+    {
+        av_packet_unref(m_file.get());
+        ThrowIfAvFailed(av_read_frame(container.get(), m_file.get()));
+    } while (m_file->stream_index != (*stream)->index);
+    ThrowIfAvFailed(av_packet_make_refcounted(m_file.get()));
+}
+
 // Finds out everything about the picture without decoding it, if the decoder can do that. Those for small pictures
 // cannot.
 void CodecPictureReader::Inspect()
@@ -115,7 +141,9 @@ void CodecPictureReader::Inspect()
         m_isNegative = transfer == kPrintingDensity || transfer == kLogarithmic;
     }
 
-    const CodecContextPtr context = Open(0, AVDISCARD_ALL);
+    // The decoder for WebP takes a picture that it has been told to skip for a broken one.
+    const bool canSkip = m_codec != AV_CODEC_ID_WEBP && m_codec != AV_CODEC_ID_WEBP_ANIM;
+    const CodecContextPtr context = Open(0, canSkip ? AVDISCARD_ALL : AVDISCARD_DEFAULT);
     m_frame = DecodeFrame(*context);
     const int format = m_frame ? m_frame->format : context->pix_fmt;
     m_width = m_frame ? m_frame->width : context->width;
@@ -210,6 +238,10 @@ CodecContextPtr CodecPictureReader::Open(int reduction, AVDiscard skipped) const
     context->thread_type = FF_THREAD_SLICE;
     context->skip_frame = skipped;
     context->lowres = reduction;
+    if (m_parameters)
+    {
+        ThrowIfAvFailed(avcodec_parameters_to_context(context.get(), m_parameters.get()));
+    }
     if (m_codec == AV_CODEC_ID_EXR)
     {
         ThrowIfAvFailed(av_opt_set(context->priv_data, "layer", m_exr.layer.c_str(), 0));

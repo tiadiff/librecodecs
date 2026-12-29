@@ -304,7 +304,7 @@ TEST_F(RegistrationTest, MakesThumbnailsWhenNobodyElseDoes)
             other = providerIn(HKEY_LOCAL_MACHINE, L"Software\\Classes\\SystemFileAssociations\\");
         }
         const bool hasOther = !other.empty() && other != ours; // LibreCodecs may be installed on this computer
-        EXPECT_EQ(providerIn(HKEY_CURRENT_USER, L"Software\\Classes\\"), hasOther ? L"" : ours)
+        EXPECT_EQ(providerIn(HKEY_CURRENT_USER, L"Software\\Classes\\"), hasOther || container.isShared ? L"" : ours)
             << std::filesystem::path(container.extension).string();
     }
     lc::Unregister(lc::Scope::CurrentUser);
@@ -539,7 +539,7 @@ TEST_F(RegistrationTest, SetsUpStoreAppsForTheUser)
     EXPECT_EQ(decoderFor(MFAudioFormat_Opus), nameOf(lc::CLSID_AudioDecoder)) << "Windows only knows stereo";
     EXPECT_EQ(preferred(kSources, L".flv"), nameOf(lc::CLSID_ByteStreamHandler));
     EXPECT_EQ(preferred(kSources, L"video/x-flv"), nameOf(lc::CLSID_ByteStreamHandler));
-    EXPECT_EQ(preferred(kSources, L".wmv"), L"") << "Windows opens this itself";
+    EXPECT_EQ(preferred(kSources, L".mp3"), L"") << "Windows opens this itself";
     // These too, but it cannot play all of them. For that we have to be named in a second place, where sandboxed
     // processes do not reach what is not meant for them.
     constexpr wchar_t kMatroska[] =

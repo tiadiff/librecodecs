@@ -6,6 +6,7 @@
 
 #include <gtest/gtest.h>
 #include <mfreadwrite.h>
+#include <propvarutil.h>
 
 #include <cmath>
 
@@ -63,6 +64,10 @@ const VideoCase kVideoCases[] = {
     {"cinepak.avi", MFVideoFormat_RGB32, false, true},
     {"qtrle.mov", MFVideoFormat_RGB32, false, true},
     {"png.mov", MFVideoFormat_RGB32, false, true},
+    {"gif.mov", MFVideoFormat_RGB32, true, true},
+    {"targa.mov", MFVideoFormat_RGB32, true, true},
+    {"yuyv.avi", MFVideoFormat_YUY2, true, true},
+    {"movie.rm", MFVideoFormat_NV12, true, false},
     {"smc.mov", MFVideoFormat_RGB32, false, true},
     {"msrle.avi", MFVideoFormat_RGB32, false, true},
     {"jpeg2000.mov", MFVideoFormat_YUY2, false, true},
@@ -71,12 +76,23 @@ const VideoCase kVideoCases[] = {
     {"theora.ogv", MFVideoFormat_NV12, true, true},
     {"sorenson.flv", MFVideoFormat_NV12, true, false},
     {"rv20.rm", MFVideoFormat_NV12, true, false},
+    {"asv2.avi", MFVideoFormat_NV12, true, false},
+    {"dirac.mkv", MFVideoFormat_YUY2, true, true},
+    {"snow.avi", MFVideoFormat_NV12, true, true},
+    {"zlib.avi", MFVideoFormat_RGB32, true, true},
+    {"jpegls.avi", MFVideoFormat_RGB32, true, true},
+    {"flashsv.flv", MFVideoFormat_RGB32, true, true},
+    {"speedhq.mov", MFVideoFormat_YUY2, true, false},
+    {"recording.webm", MFVideoFormat_NV12, true, true},
+    {"recording.mp4", MFVideoFormat_NV12, true, true},
     {"movie-hevc-eac3.mkv", MFVideoFormat_NV12, false, true},
     {"movie-av1-opus.webm", MFVideoFormat_NV12, false, true},
     {"movie-mpeg2-ac3.ts", MFVideoFormat_NV12, false, false},
     {"movie-mpeg1-mp2.mpg", MFVideoFormat_NV12, true, false},
     {"movie-flv.flv", MFVideoFormat_NV12, true, false},
     {"movie-amv.amv", MFVideoFormat_NV12, true, false},
+    {"movie.swf", MFVideoFormat_NV12, true, false},
+    {"movie.wtv", MFVideoFormat_NV12, true, false},
 };
 
 std::string CaseName(const ::testing::TestParamInfo<VideoCase>& info)
@@ -173,6 +189,36 @@ TEST_P(VideoFile, GpuMatchesCpu)
 }
 
 INSTANTIATE_TEST_SUITE_P(Media, VideoFile, ::testing::ValuesIn(kVideoCases), CaseName);
+
+// Files with 256 colours say what these are at the beginning, or when they change. The decoder has to hear of it.
+TEST(MediaSource, PassesTheColorsOn)
+{
+    const std::pair<const char*, bool> files[] = {
+        {"smc.mov", true}, {"msrle.avi", true}, {"msrle-palettes.avi", false}};
+    for (const auto& [file, isTheSameEverywhere] : files)
+    {
+        SCOPED_TRACE(file);
+        const auto expected = ReadChecksums(file);
+        const auto path = MediaPath(file);
+        const Video video = DecodeVideo(OpenReader(path, {.ourSource = true}).get(), MFVideoFormat_RGB32);
+        ASSERT_EQ(video.pictures.size(), expected.size());
+        for (size_t i = 0; i < expected.size(); ++i)
+        {
+            EXPECT_EQ(Md5(video.pictures[i].data), expected[i]) << "picture " << i;
+        }
+        if (isTheSameEverywhere)
+        {
+            // Nobody has seen the first picture yet when this one is wanted.
+            const auto reader = OpenReader(path, {.ourSource = true});
+            wil::unique_prop_variant position;
+            ASSERT_HRESULT_SUCCEEDED(InitPropVariantFromInt64(video.pictures.back().time, &position));
+            ASSERT_HRESULT_SUCCEEDED(reader->SetCurrentPosition(GUID_NULL, position));
+            const Video part = DecodeVideo(reader.get(), MFVideoFormat_RGB32);
+            ASSERT_FALSE(part.pictures.empty());
+            EXPECT_EQ(Md5(part.pictures.back().data), expected.back());
+        }
+    }
+}
 
 } // namespace
 } // namespace lctest

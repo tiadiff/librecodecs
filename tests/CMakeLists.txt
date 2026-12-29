@@ -5,6 +5,7 @@ add_executable(lc_tests
     audio_test.cpp
     decode_test.cpp
     dolby_vision_test.cpp
+    format_test.cpp
     frame_writer_test.cpp
     graphics_card_test.cpp
     heif_test.cpp
@@ -14,10 +15,13 @@ add_executable(lc_tests
     picture_times_test.cpp
     player_test.cpp
     property_test.cpp
+    recording_test.cpp
     setup_test.cpp
     source_test.cpp
     store_app_test.cpp
+    structure_test.cpp
     subtitle_test.cpp
+    svg_test.cpp
     teletext_test.cpp
     temporal_layer_test.cpp
     timeline_test.cpp

@@ -81,6 +81,10 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, void*)
     {
     case DLL_PROCESS_ATTACH:
         DisableThreadLibraryCalls(module);
+        // Some functions of the C runtime end the process if they get something impossible, like strftime() a month
+        // that does not exist. In a damaged file there may be one. The runtime is a part of this library, so this
+        // concerns nobody else, and the functions return an error instead.
+        _set_invalid_parameter_handler([](const wchar_t*, const wchar_t*, const wchar_t*, unsigned, uintptr_t) {});
         lc::StartLogging();
         break;
     case DLL_PROCESS_DETACH:

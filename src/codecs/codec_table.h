@@ -36,6 +36,7 @@ struct Codec
     AVCodecID avCodecId;
     bool canBeInterlaced;
     Rank rank;
+    bool isRare = false; // there are not many files with it, and Windows does not know it at all
 };
 
 struct Subtype

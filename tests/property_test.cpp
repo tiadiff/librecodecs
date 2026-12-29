@@ -208,10 +208,10 @@ TEST(FileProperties, DescribeFilms)
     EXPECT_NEAR(static_cast<double>(total), 8 * size, 0.05 * 8 * size);
     EXPECT_EQ(NumberOf(properties.get(), PKEY_Video_EncodingBitrate) + 128000, total);
 
-    // Nothing is known about how long a bare stream takes.
+    // How long a bare stream takes is only known when somebody has counted its pictures.
     const auto bare = lc::ReadFileProperties(OpenStream("hevc-main.hevc").get());
     EXPECT_EQ(NumberOf(bare.get(), PKEY_Video_FrameWidth), 320u);
-    EXPECT_EQ(ValueOf(bare.get(), PKEY_Media_Duration).vt, VT_EMPTY);
+    EXPECT_NEAR(static_cast<double>(NumberOf(bare.get(), PKEY_Media_Duration)), 1e7, 0.05e7);
     EXPECT_EQ(ValueOf(bare.get(), PKEY_Audio_ChannelCount).vt, VT_EMPTY);
 }
 

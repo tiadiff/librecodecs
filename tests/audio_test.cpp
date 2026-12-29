@@ -4,9 +4,11 @@
 
 #include "codecs/codec_table.h"
 #include "common/guids.h"
+#include "common/input_stream.h"
 #include "support/media.h"
 
 #include <gtest/gtest.h>
+#include <propvarutil.h>
 
 #include <cmath>
 #include <numbers>
@@ -35,6 +37,7 @@ constexpr UINT32 kMono = SPEAKER_FRONT_CENTER;
 constexpr double kSurroundTones[] = {220, 330, 440, 60, 550, 660};
 constexpr double kSurroundAmplitude = 0.2;
 constexpr double kTones[] = {440};
+constexpr LONGLONG kTicks = 10'000'000; // in a second
 constexpr double kAmplitude = 0.125;
 
 const SoundCase kSounds[] = {
@@ -60,6 +63,9 @@ const SoundCase kSounds[] = {
     {"aac-51-side.ts", true, kBack51},
     {"flac.flac", false, kMono},
     {"flac-32.flac", false, kMono},
+    {"adx.adx", false, kMono},
+    {"sbc.sbc", false, kMono},
+    {"mlp.mlp", false, kMono},
     {"alac.m4a", false, kMono, 0.2, false},
     {"adpcm.wav", false, kMono, 0.2, false},
 };
@@ -308,6 +314,141 @@ TEST(AudioDecoder, UnderstandsAacWithItsOwnHeaders)
     ASSERT_HRESULT_SUCCEEDED(runner.Transform()->GetOutputCurrentType(0, &type));
     EXPECT_EQ(MFGetAttributeUINT32(type.get(), MF_MT_AUDIO_NUM_CHANNELS, 0), 8u);
     EXPECT_NEAR(static_cast<double>(Join(runner.samples).size()) / 8 / 48000, 0.2, 0.05) << "seconds";
+}
+
+// Programs of Apple add which loudspeakers there are to the headers of their format. FFmpeg delivers these with the box
+// they are in, and the name of that is backwards in some old files.
+TEST(AudioDecoder, UnderstandsLosslessSoundMadeByApple)
+{
+    const auto reader = OpenReader(MediaPath("alac.m4a"));
+    const CompressedStream stream =
+        ReadCompressed(reader.get(), static_cast<DWORD>(MF_SOURCE_READER_FIRST_AUDIO_STREAM));
+    UINT32 size = 0;
+    ASSERT_HRESULT_SUCCEEDED(stream.type->GetBlobSize(MF_MT_USER_DATA, &size));
+    std::vector<uint8_t> headers(size);
+    ASSERT_HRESULT_SUCCEEDED(stream.type->GetBlob(MF_MT_USER_DATA, headers.data(), size, nullptr));
+    ASSERT_EQ(headers.size(), 24u);
+    std::vector<uint8_t> withLoudspeakers = headers;
+    withLoudspeakers.insert(withLoudspeakers.end(),
+                            {0, 0, 0, 24, 'c', 'h', 'a', 'n', 0, 0, 0, 0, 0, 0x64, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0});
+    std::vector<uint8_t> withBox{0, 0, 0, 36, 'a', 'l', 'a', 'c', 0, 0, 0, 0};
+    withBox.insert(withBox.end(), headers.begin(), headers.end());
+    std::vector<uint8_t> withNameBackwards = withBox;
+    std::reverse(withNameBackwards.begin() + 4, withNameBackwards.begin() + 8);
+    for (const auto& each : {headers, withLoudspeakers, withBox, withNameBackwards})
+    {
+        ASSERT_HRESULT_SUCCEEDED(stream.type->SetBlob(MF_MT_USER_DATA, each.data(), static_cast<UINT32>(each.size())));
+        TransformRunner runner(CreateComponent<IMFTransform>(lc::CLSID_AudioDecoder), stream.type.get(),
+                               MFAudioFormat_Float);
+        for (const auto& sample : stream.samples)
+        {
+            runner.Send(sample.get());
+        }
+        runner.Drain();
+        EXPECT_NEAR(static_cast<double>(Join(runner.samples).size()) / 48000, 1.0, 0.05) << each.size() << each[4];
+    }
+}
+
+// FTR records courts, with a frame of AAC for every microphone in each packet, so its decoder has one for AAC inside.
+// That one is still busy with what follows a damaged frame when the next one comes. FFmpeg took this for a reason to
+// end the whole program.
+TEST(AudioDecoder, GoesOnAfterDamagedRecordingsOfCourts)
+{
+    constexpr size_t kDamaged = 3;
+    constexpr size_t kMore = 40;
+    GUID subtype = MFAudioFormat_Base;
+    subtype.Data1 = 0x0180;
+    const auto type = MakeType(MFMediaType_Audio, subtype);
+    ASSERT_HRESULT_SUCCEEDED(type->SetUINT32(MF_MT_AUDIO_NUM_CHANNELS, 1));
+    ASSERT_HRESULT_SUCCEEDED(type->SetUINT32(MF_MT_AUDIO_SAMPLES_PER_SECOND, 48000));
+    TransformRunner runner(CreateComponent<IMFTransform>(lc::CLSID_AudioDecoder), type.get(), MFAudioFormat_Float);
+
+    const auto input = lc::InputStream::Create(OpenFile(MediaPath("aac.ts")).get());
+    const auto broadcast = lc::OpenContainer(*input, L"aac.ts");
+    ASSERT_GE(avformat_find_stream_info(broadcast.get(), nullptr), 0);
+    const lc::PacketPtr packet = lc::AllocatePacket();
+    size_t count = 0;
+    for (; av_read_frame(broadcast.get(), packet.get()) >= 0; ++count)
+    {
+        std::vector<uint8_t> frame(packet->data, packet->data + packet->size);
+        av_packet_unref(packet.get());
+        ASSERT_GT(frame.size(), 7u);
+        if (count == kDamaged)
+        {
+            frame.resize(frame.size() + kMore, 0x55);
+            // There are 13 bits in the header for the size.
+            frame[3] = static_cast<uint8_t>((frame[3] & 0xfc) | frame.size() >> 11);
+            frame[4] = static_cast<uint8_t>(frame.size() >> 3);
+            frame[5] = static_cast<uint8_t>((frame[5] & 0x1f) | (frame.size() & 7) << 5);
+        }
+        runner.Send(MakeSample(frame).get());
+    }
+    runner.Drain();
+    ASSERT_GT(count, kDamaged + 3);
+    EXPECT_GT(Join(runner.samples).size(), (count - 3) * 1024) << "in this many packets: " << count;
+}
+
+// A second of a file from a certain time on.
+Sound Listen(IMFSourceReader* reader, LONGLONG time)
+{
+    wil::unique_prop_variant position;
+    THROW_IF_FAILED(InitPropVariantFromInt64(time, &position));
+    THROW_IF_FAILED(reader->SetCurrentPosition(GUID_NULL, position));
+    constexpr auto kStream = static_cast<DWORD>(MF_SOURCE_READER_FIRST_AUDIO_STREAM);
+    THROW_IF_FAILED(
+        reader->SetCurrentMediaType(kStream, nullptr, MakeType(MFMediaType_Audio, MFAudioFormat_Float).get()));
+    wil::com_ptr<IMFMediaType> type;
+    THROW_IF_FAILED(reader->GetCurrentMediaType(kStream, &type));
+    Sound sound{.sampleRate = MFGetAttributeUINT32(type.get(), MF_MT_AUDIO_SAMPLES_PER_SECOND, 0),
+                .channels = MFGetAttributeUINT32(type.get(), MF_MT_AUDIO_NUM_CHANNELS, 0)};
+    std::vector<wil::com_ptr<IMFSample>> samples;
+    DWORD flags = 0;
+    for (LONGLONG now = time; now < time + kTicks && (flags & MF_SOURCE_READERF_ENDOFSTREAM) == 0;)
+    {
+        wil::com_ptr<IMFSample> sample;
+        THROW_IF_FAILED(reader->ReadSample(kStream, 0, nullptr, &flags, &now, &sample));
+        if (sample)
+        {
+            samples.push_back(std::move(sample));
+        }
+    }
+    sound.samples = Join(samples);
+    return sound;
+}
+
+// Notes and the sounds for them, and what the sound chips of consoles have played.
+TEST(Music, HasTheRightNotes)
+{
+    for (const char* file : {"music.mod", "music.vgz", "music.nsf"})
+    {
+        const Sound sound = Listen(OpenReader(MediaPath(file), {.ourSource = true}).get(), 0);
+        ASSERT_EQ(sound.channels, 2u) << file;
+        for (const size_t channel : {0, 1})
+        {
+            EXPECT_GT(Amplitude(sound.samples, channel, 2, 440, sound.sampleRate), 0.1) << file;
+            EXPECT_LT(Amplitude(sound.samples, channel, 2, 600, sound.sampleRate), 0.01) << file;
+        }
+    }
+}
+
+// Such a file has all the music of a game. As nobody knows how long the tracks are, each takes 150 seconds, and another
+// eight until it has faded out.
+TEST(Music, PlaysAllTracks)
+{
+    const auto reader = OpenReader(MediaPath("music.nsf"), {.ourSource = true});
+    wil::unique_prop_variant duration;
+    ASSERT_HRESULT_SUCCEEDED(
+        reader->GetPresentationAttribute(static_cast<DWORD>(MF_SOURCE_READER_MEDIASOURCE), MF_PD_DURATION, &duration));
+    EXPECT_EQ(duration.uhVal.QuadPart, 2u * 158 * kTicks);
+    const auto volume = [&](double seconds, double frequency) {
+        const Sound sound = Listen(reader.get(), static_cast<LONGLONG>(seconds * kTicks));
+        return Amplitude(sound.samples, 0, sound.channels, frequency, sound.sampleRate);
+    };
+    EXPECT_GT(volume(100, 440), 0.1);
+    EXPECT_LT(volume(156.5, 440), 0.02) << "almost silent";
+    EXPECT_GT(volume(159, 880), 0.1);
+    EXPECT_LT(volume(159, 440), 0.01);
+    EXPECT_GT(volume(1, 440), 0.1);
 }
 
 TEST(AudioDecoder, DeliversPcm)
