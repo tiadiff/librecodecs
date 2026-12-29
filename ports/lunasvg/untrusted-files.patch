@@ -1,0 +1,512 @@
+diff --git a/source/graphics.cpp b/source/graphics.cpp
+index 248c087..a4fd9fd 100644
+--- a/source/graphics.cpp
++++ b/source/graphics.cpp
+@@ -2,7 +2,10 @@
+ #include "lunasvg.h"
+ 
+ #include <cfloat>
++#include <chrono>
+ #include <cmath>
++#include <new>
++#include <stdexcept>
+ 
+ namespace lunasvg {
+ 
+@@ -488,6 +491,187 @@ float Font::measureText(const std::u32string_view& text) const
+     return 0;
+ }
+ 
++static thread_local size_t currentWork = 0;
++static thread_local size_t currentPixels = 0;
++static thread_local size_t picturePixels = 0;
++static thread_local std::chrono::steady_clock::time_point workBegin;
++
++void resetWork()
++{
++    currentWork = 0;
++    picturePixels = 0;
++    workBegin = std::chrono::steady_clock::now();
++}
++
++void countWork(size_t amount)
++{
++    constexpr size_t maxWork = 20'000'000; // about a microsecond each
++    constexpr std::chrono::seconds maxTime(20);
++    currentWork += amount;
++    if(currentWork > maxWork || std::chrono::steady_clock::now() - workBegin > maxTime) {
++        throw std::length_error("too much work");
++    }
++}
++
++void countPicture(size_t pixels)
++{
++    constexpr size_t maxPixels = 150'000'000;
++    picturePixels += pixels;
++    if(picturePixels > maxPixels) {
++        throw std::bad_alloc();
++    }
++}
++
++// Nobody sees what is this many pixels away. But the library calculates with 26 bits for the pixels, and divides curves that
++// are too long for that, or not a number at all, until there is no memory left.
++constexpr float kFarthest = 1 << 20;
++
++static bool isInReach(const Point& point)
++{
++    return std::abs(point.x) < kFarthest && std::abs(point.y) < kFarthest; // not if one is not a number
++}
++
++static Point mapPoint(const plutovg_matrix_t& matrix, const Point& point)
++{
++    Point result;
++    plutovg_matrix_map(&matrix, point.x, point.y, &result.x, &result.y);
++    return result;
++}
++
++static float widthOnCanvas(const plutovg_matrix_t& matrix, float width)
++{
++    return width * std::hypot(matrix.a, matrix.b, std::hypot(matrix.c, matrix.d));
++}
++
++// How many dashes a line has, or none if there would be more of them than there is memory for. Curves are divided into
++// pieces before.
++static size_t countDashes(const Path& path, const DashArray& dashes)
++{
++    constexpr double maxPieces = 100'000;
++    double period = 0;
++    for(const auto dash : dashes) {
++        if(!(dash >= 0.f))
++            return 0;
++        period += dash;
++    }
++
++    double length = 0;
++    double pieces = 0;
++    Point previous;
++    std::array<Point, 3> points;
++    for(PathIterator it(path); !it.isDone(); it.next()) {
++        const int count = it.currentSegment(points) == PathCommand::CubicTo ? 3 : 1;
++        double part = 0;
++        for(int i = 0; i < count; ++i) {
++            part += std::hypot(static_cast<double>(points[i].x) - previous.x, static_cast<double>(points[i].y) - previous.y);
++            previous = points[i];
++        }
++        length += part;
++        pieces += count == 3 ? 4 + 4 * std::sqrt(part) : 1;
++    }
++
++    pieces += length / period * dashes.size();
++    return pieces < maxPieces ? static_cast<size_t>(pieces) : 0; // also if it is not a number
++}
++
++// Moves what is too far outside closer to the canvas, and counts the work. Returns false if there is nothing to draw.
++bool Canvas::prepare(Path& path, float lineWidth, size_t dashes) const
++{
++    plutovg_matrix_t matrix;
++    plutovg_canvas_get_matrix(m_canvas, &matrix);
++    const auto border = widthOnCanvas(matrix, lineWidth);
++    if(path.isEmpty() || !(border < kFarthest))
++        return false;
++    const auto right = static_cast<float>(width());
++    const auto bottom = static_cast<float>(height());
++    bool isAllInReach = true;
++    double size = 0;
++    double steps = 0;
++    double crossings = 0; // of a line and a row
++    Point first(FLT_MAX, FLT_MAX);
++    Point last(-FLT_MAX, -FLT_MAX);
++    Point previous;
++    std::array<Point, 3> points;
++    for(PathIterator it(path); !it.isDone(); it.next()) {
++        const int count = it.currentSegment(points) == PathCommand::CubicTo ? 3 : 1;
++        for(int i = 0; i < count; ++i) {
++            const auto point = mapPoint(matrix, points[i]);
++            if(std::isnan(point.x) || std::isnan(point.y))
++                return false;
++            isAllInReach = isAllInReach && lunasvg::isInReach(point);
++            const Point near(std::clamp(point.x, -kFarthest, kFarthest), std::clamp(point.y, -kFarthest, kFarthest));
++            first = Point(std::min(first.x, near.x), std::min(first.y, near.y));
++            last = Point(std::max(last.x, near.x), std::max(last.y, near.y));
++            steps += std::abs(near.y - previous.y);
++            crossings += std::abs(std::clamp(near.y, 0.f, bottom) - std::clamp(previous.y, 0.f, bottom));
++            previous = near;
++            ++size;
++        }
++    }
++
++    const double columns = std::min(last.x + border, right) - std::max(first.x - border, 0.f);
++    const double rows = std::min(last.y + border, bottom) - std::max(first.y - border, 0.f);
++    if(!(columns > 0 && rows > 0))
++        return false;
++    if(lineWidth > 0.f) {
++        size += dashes;
++        steps = 2 * steps + size * border;
++        crossings = 2 * crossings + size * border;
++    }
++
++    // Whatever is in a row is kept in a list, from the left to the right.
++    const auto entries = std::min(crossings / std::max(rows, 1.0), std::max(columns, 1.0));
++    const auto work = size / 16 + steps / 256 + crossings * entries / 1000 + columns * rows / 2048;
++    countWork(1 + static_cast<size_t>(std::min(work, 1e15)));
++    if(isAllInReach)
++        return true;
++
++    plutovg_matrix_t inverse;
++    if(!plutovg_matrix_invert(&matrix, &inverse))
++        return false;
++    Path closer;
++    for(PathIterator it(path); !it.isDone(); it.next()) {
++        const auto command = it.currentSegment(points);
++        const int count = command == PathCommand::CubicTo ? 3 : 1;
++        for(int i = 0; i < count; ++i) {
++            const auto far = mapPoint(matrix, points[i]);
++            const Point near(std::clamp(far.x, -kFarthest, kFarthest), std::clamp(far.y, -kFarthest, kFarthest));
++            points[i] = mapPoint(inverse, near);
++            if(!std::isfinite(points[i].x) || !std::isfinite(points[i].y)) {
++                return false;
++            }
++        }
++        switch(command) {
++        case PathCommand::MoveTo:
++            closer.moveTo(points[0].x, points[0].y);
++            break;
++        case PathCommand::LineTo:
++            closer.lineTo(points[0].x, points[0].y);
++            break;
++        case PathCommand::CubicTo:
++            closer.cubicTo(points[0].x, points[0].y, points[1].x, points[1].y, points[2].x, points[2].y);
++            break;
++        case PathCommand::Close:
++            closer.close();
++            break;
++        }
++    }
++
++    path = std::move(closer);
++    return true;
++}
++
++bool Canvas::isInReach(const std::u32string_view& text, const Font& font, const Point& origin) const
++{
++    countWork(1 + 4 * text.length());
++    plutovg_matrix_t matrix;
++    plutovg_canvas_get_matrix(m_canvas, &matrix);
++    const auto length = font.size() * (text.length() + 1);
++    return lunasvg::isInReach(mapPoint(matrix, origin))
++        && lunasvg::isInReach(mapPoint(matrix, Point(origin.x + length, origin.y)))
++        && lunasvg::isInReach(mapPoint(matrix, Point(origin.x, origin.y + length)));
++}
++
+ std::shared_ptr<Canvas> Canvas::create(const Bitmap& bitmap)
+ {
+     return std::shared_ptr<Canvas>(new Canvas(bitmap));
+@@ -495,8 +679,11 @@ std::shared_ptr<Canvas> Canvas::create(const Bitmap& bitmap)
+ 
+ std::shared_ptr<Canvas> Canvas::create(float x, float y, float width, float height)
+ {
+-    constexpr int kMaxSize = 1 << 15;
+-    if(width <= 0 || height <= 0 || width >= kMaxSize || height >= kMaxSize)
++    constexpr int kMaxSize = (1 << 15) - 2; // one more pixel on both sides
++    constexpr float kFarthest = 1 << 20; // a float is exact enough up to there
++    const auto isPossible = width > 0 && height > 0 && width < kMaxSize && height < kMaxSize
++        && std::abs(x) < kFarthest && std::abs(y) < kFarthest; // not if one of them is not a number
++    if(!isPossible)
+         return std::shared_ptr<Canvas>(new Canvas(0, 0, 1, 1));
+     auto l = static_cast<int>(std::floor(x));
+     auto t = static_cast<int>(std::floor(y));
+@@ -541,21 +728,30 @@ void Canvas::fillPath(const Path& path, FillRule fillRule, const Transform& tran
+     plutovg_canvas_transform(m_canvas, &transform.matrix());
+     plutovg_canvas_set_fill_rule(m_canvas, static_cast<plutovg_fill_rule_t>(fillRule));
+     plutovg_canvas_set_operator(m_canvas, PLUTOVG_OPERATOR_SRC_OVER);
+-    plutovg_canvas_fill_path(m_canvas, path.data());
++    Path closer(path);
++    if(prepare(closer)) {
++        plutovg_canvas_fill_path(m_canvas, closer.data());
++    }
+ }
+ 
+ void Canvas::strokePath(const Path& path, const StrokeData& strokeData, const Transform& transform)
+ {
+     plutovg_canvas_set_matrix(m_canvas, &m_translation);
+     plutovg_canvas_transform(m_canvas, &transform.matrix());
++    Path closer(path);
++    const auto numDashes = countDashes(path, strokeData.dashArray());
++    if(!prepare(closer, strokeData.lineWidth(), numDashes))
++        return;
++    const auto dashes = numDashes > 0 ? strokeData.dashArray() : DashArray();
++    const auto miterLimit = strokeData.miterLimit();
+     plutovg_canvas_set_line_width(m_canvas, strokeData.lineWidth());
+-    plutovg_canvas_set_miter_limit(m_canvas, strokeData.miterLimit());
++    plutovg_canvas_set_miter_limit(m_canvas, miterLimit >= 1.f && miterLimit < 10000.f ? miterLimit : 4.f);
+     plutovg_canvas_set_line_cap(m_canvas, static_cast<plutovg_line_cap_t>(strokeData.lineCap()));
+     plutovg_canvas_set_line_join(m_canvas, static_cast<plutovg_line_join_t>(strokeData.lineJoin()));
+     plutovg_canvas_set_dash_offset(m_canvas, strokeData.dashOffset());
+-    plutovg_canvas_set_dash_array(m_canvas, strokeData.dashArray().data(), strokeData.dashArray().size());
++    plutovg_canvas_set_dash_array(m_canvas, dashes.data(), dashes.size());
+     plutovg_canvas_set_operator(m_canvas, PLUTOVG_OPERATOR_SRC_OVER);
+-    plutovg_canvas_stroke_path(m_canvas, path.data());
++    plutovg_canvas_stroke_path(m_canvas, closer.data());
+ }
+ 
+ void Canvas::fillText(const std::u32string_view& text, const Font& font, const Point& origin, const Transform& transform)
+@@ -565,7 +761,9 @@ void Canvas::fillText(const std::u32string_view& text, const Font& font, const P
+     plutovg_canvas_set_fill_rule(m_canvas, PLUTOVG_FILL_RULE_NON_ZERO);
+     plutovg_canvas_set_operator(m_canvas, PLUTOVG_OPERATOR_SRC_OVER);
+     plutovg_canvas_set_font(m_canvas, font.face().get(), font.size());
+-    plutovg_canvas_fill_text(m_canvas, text.data(), text.length(), PLUTOVG_TEXT_ENCODING_UTF32, origin.x, origin.y);
++    if(isInReach(text, font, origin)) {
++        plutovg_canvas_fill_text(m_canvas, text.data(), text.length(), PLUTOVG_TEXT_ENCODING_UTF32, origin.x, origin.y);
++    }
+ }
+ 
+ void Canvas::strokeText(const std::u32string_view& text, float strokeWidth, const Font& font, const Point& origin, const Transform& transform)
+@@ -580,7 +778,11 @@ void Canvas::strokeText(const std::u32string_view& text, float strokeWidth, cons
+     plutovg_canvas_set_dash_array(m_canvas, nullptr, 0);
+     plutovg_canvas_set_operator(m_canvas, PLUTOVG_OPERATOR_SRC_OVER);
+     plutovg_canvas_set_font(m_canvas, font.face().get(), font.size());
+-    plutovg_canvas_stroke_text(m_canvas, text.data(), text.length(), PLUTOVG_TEXT_ENCODING_UTF32, origin.x, origin.y);
++    plutovg_matrix_t matrix;
++    plutovg_canvas_get_matrix(m_canvas, &matrix);
++    if(isInReach(text, font, origin) && widthOnCanvas(matrix, strokeWidth) < kFarthest) {
++        plutovg_canvas_stroke_text(m_canvas, text.data(), text.length(), PLUTOVG_TEXT_ENCODING_UTF32, origin.x, origin.y);
++    }
+ }
+ 
+ void Canvas::clipPath(const Path& path, FillRule clipRule, const Transform& transform)
+@@ -588,15 +790,19 @@ void Canvas::clipPath(const Path& path, FillRule clipRule, const Transform& tran
+     plutovg_canvas_set_matrix(m_canvas, &m_translation);
+     plutovg_canvas_transform(m_canvas, &transform.matrix());
+     plutovg_canvas_set_fill_rule(m_canvas, static_cast<plutovg_fill_rule_t>(clipRule));
+-    plutovg_canvas_clip_path(m_canvas, path.data());
++    Path closer(path);
++    if(prepare(closer)) {
++        plutovg_canvas_clip_path(m_canvas, closer.data());
++    } else {
++        plutovg_canvas_clip_rect(m_canvas, 0, 0, 0, 0); // there is nothing inside
++    }
+ }
+ 
+ void Canvas::clipRect(const Rect& rect, FillRule clipRule, const Transform& transform)
+ {
+-    plutovg_canvas_set_matrix(m_canvas, &m_translation);
+-    plutovg_canvas_transform(m_canvas, &transform.matrix());
+-    plutovg_canvas_set_fill_rule(m_canvas, static_cast<plutovg_fill_rule_t>(clipRule));
+-    plutovg_canvas_clip_rect(m_canvas, rect.x, rect.y, rect.w, rect.h);
++    Path path;
++    path.addRect(rect);
++    clipPath(path, clipRule, transform);
+ }
+ 
+ void Canvas::drawImage(const Bitmap& image, const Rect& dstRect, const Rect& srcRect, const Transform& transform)
+@@ -610,7 +816,11 @@ void Canvas::drawImage(const Bitmap& image, const Rect& dstRect, const Rect& src
+     plutovg_canvas_set_fill_rule(m_canvas, PLUTOVG_FILL_RULE_NON_ZERO);
+     plutovg_canvas_set_operator(m_canvas, PLUTOVG_OPERATOR_SRC_OVER);
+     plutovg_canvas_set_texture(m_canvas, image.surface(), PLUTOVG_TEXTURE_TYPE_PLAIN, 1.f, &matrix);
+-    plutovg_canvas_fill_rect(m_canvas, 0, 0, dstRect.w, dstRect.h);
++    Path path;
++    path.addRect(0, 0, dstRect.w, dstRect.h);
++    if(prepare(path)) {
++        plutovg_canvas_fill_path(m_canvas, path.data());
++    }
+ }
+ 
+ void Canvas::blendCanvas(const Canvas& canvas, BlendMode blendMode, float opacity)
+@@ -670,6 +880,7 @@ void Canvas::convertToLuminanceMask()
+ 
+ Canvas::~Canvas()
+ {
++    currentPixels -= m_pixels;
+     plutovg_canvas_destroy(m_canvas);
+     plutovg_surface_destroy(m_surface);
+ }
+@@ -682,12 +893,24 @@ Canvas::Canvas(const Bitmap& bitmap)
+ {
+ }
+ 
++static plutovg_surface_t* createSurface(int width, int height)
++{
++    constexpr size_t maxPixels = 400'000'000; // each has four bytes, and every group in another one needs them as well
++    const auto isPossible = currentPixels + static_cast<size_t>(width) * height <= maxPixels;
++    auto surface = isPossible ? plutovg_surface_create(width, height) : nullptr;
++    if(surface == nullptr)
++        throw std::bad_alloc();
++    return surface;
++}
++
+ Canvas::Canvas(int x, int y, int width, int height)
+-    : m_surface(plutovg_surface_create(width, height))
++    : m_surface(createSurface(width, height))
+     , m_canvas(plutovg_canvas_create(m_surface))
+     , m_translation({1, 0, 0, 1, -static_cast<float>(x), -static_cast<float>(y)})
+     , m_x(x), m_y(y)
+ {
++    m_pixels = static_cast<size_t>(width) * height;
++    currentPixels += m_pixels;
+ }
+ 
+ } // namespace lunasvg
+diff --git a/source/graphics.h b/source/graphics.h
+index 7e6bc12..3f0fa68 100644
+--- a/source/graphics.h
++++ b/source/graphics.h
+@@ -506,6 +506,14 @@ using GradientStops = std::vector<GradientStop>;
+ 
+ class Bitmap;
+ 
++// A small file can ask for more work than anybody is willing to wait for: elements may refer to others that do the same,
++// and so on. countWork() throws std::length_error when it is too much, or takes too long, since resetWork().
++void resetWork();
++void countWork(size_t amount = 1);
++
++// The same for the pictures inside of a drawing, with std::bad_alloc.
++void countPicture(size_t pixels);
++
+ class Canvas {
+ public:
+     static std::shared_ptr<Canvas> create(const Bitmap& bitmap);
+@@ -550,6 +558,9 @@ public:
+ private:
+     Canvas(const Bitmap& bitmap);
+     Canvas(int x, int y, int width, int height);
++    bool prepare(Path& path, float lineWidth = 0.f, size_t dashes = 0) const;
++    bool isInReach(const std::u32string_view& text, const Font& font, const Point& origin) const;
++    size_t m_pixels = 0; // that were counted for it
+     plutovg_surface_t* m_surface;
+     plutovg_canvas_t* m_canvas;
+     plutovg_matrix_t m_translation;
+diff --git a/source/lunasvg.cpp b/source/lunasvg.cpp
+index 0a4399f..8e7fe71 100644
+--- a/source/lunasvg.cpp
++++ b/source/lunasvg.cpp
+@@ -440,6 +440,7 @@ std::unique_ptr<Document> Document::loadFromData(const char* data)
+ 
+ std::unique_ptr<Document> Document::loadFromData(const char* data, size_t length)
+ {
++    resetWork();
+     std::unique_ptr<Document> document(new Document);
+     if(!document->parse(data, length))
+         return nullptr;
+@@ -475,6 +476,7 @@ void Document::render(Bitmap& bitmap, const Matrix& matrix) const
+ {
+     if(bitmap.isNull())
+         return;
++    resetWork();
+     auto canvas = Canvas::create(bitmap);
+     SVGRenderState state(nullptr, nullptr, matrix, SVGRenderMode::Painting, canvas);
+     rootElement(true)->render(state);
+diff --git a/source/svgelement.cpp b/source/svgelement.cpp
+index 942ce97..33277a0 100644
+--- a/source/svgelement.cpp
++++ b/source/svgelement.cpp
+@@ -70,6 +70,7 @@ const std::string emptyString;
+ 
+ std::unique_ptr<SVGElement> SVGElement::create(Document* document, ElementID id)
+ {
++    countWork(20); // and about half a kilobyte
+     switch(id) {
+     case ElementID::Svg:
+         return std::make_unique<SVGSVGElement>(document);
+@@ -820,7 +821,10 @@ std::unique_ptr<SVGElement> SVGUseElement::cloneTargetElement(SVGElement* target
+         return nullptr;
+     const auto& idAttr = targetElement->getAttribute(PropertyID::Id);
+     auto parent = parentElement();
++    int depth = 0;
+     while(parent) {
++        if(++depth > kMaxElementDepth)
++            return nullptr;
+         auto attribute = parent->findAttribute(PropertyID::Id);
+         if(attribute && idAttr == attribute->value())
+             return nullptr;
+@@ -905,10 +909,14 @@ static Bitmap loadImageResource(const std::string& href)
+         if(index == std::string_view::npos)
+             return Bitmap();
+         input.remove_prefix(index + 1);
+-        return plutovg_surface_load_from_image_base64(input.data(), input.length());
++        Bitmap bitmap = plutovg_surface_load_from_image_base64(input.data(), input.length());
++        countPicture(static_cast<size_t>(bitmap.width()) * bitmap.height());
++        return bitmap;
+     }
+ 
+-    return plutovg_surface_load_from_image_file(href.data());
++    // Other files are not opened. They could be anywhere, and whoever looks at a picture does not want to tell another
++    // computer about it.
++    return Bitmap();
+ }
+ 
+ void SVGImageElement::parseAttribute(PropertyID id, const std::string& value)
+diff --git a/source/svgelement.h b/source/svgelement.h
+index 7a9c6b1..b37b6da 100644
+--- a/source/svgelement.h
++++ b/source/svgelement.h
+@@ -110,6 +110,8 @@ enum class ElementID : uint8_t {
+ 
+ ElementID elementid(const std::string_view& name);
+ 
++constexpr int kMaxElementDepth = 256; // everything here calls itself for the children of an element
++
+ using SVGNodeList = std::list<std::unique_ptr<SVGNode>>;
+ using SVGPropertyList = std::forward_list<SVGProperty*>;
+ 
+diff --git a/source/svgparser.cpp b/source/svgparser.cpp
+index 399fc9b..141b0b3 100644
+--- a/source/svgparser.cpp
++++ b/source/svgparser.cpp
+@@ -714,6 +714,7 @@ bool Document::parse(const char* data, size_t length)
+     std::string styleSheet;
+     SVGElement* currentElement = nullptr;
+     int ignoring = 0;
++    int depth = 0;
+     auto handleText = [&](const std::string_view& text, bool in_cdata) {
+         if(text.empty() || currentElement == nullptr || ignoring > 0)
+             return;
+@@ -813,6 +814,7 @@ bool Document::parse(const char* data, size_t length)
+                 if(id != currentElement->id())
+                     return false;
+                 currentElement = currentElement->parentElement();
++                --depth;
+             } else {
+                 --ignoring;
+             }
+@@ -881,8 +883,12 @@ bool Document::parse(const char* data, size_t length)
+         }
+ 
+         if(skipDelimiter(input, '>')) {
+-            if(element != nullptr)
++            if(element != nullptr) {
+                 currentElement = element;
++                if(++depth > kMaxElementDepth) {
++                    return false;
++                }
++            }
+             continue;
+         }
+ 
+diff --git a/source/svgrenderstate.cpp b/source/svgrenderstate.cpp
+index 550d389..014e240 100644
+--- a/source/svgrenderstate.cpp
++++ b/source/svgrenderstate.cpp
+@@ -31,6 +31,8 @@ void SVGRenderState::beginGroup(const SVGBlendInfo& blendInfo)
+     if(requiresCompositing) {
+         auto boundingBox = m_currentTransform.mapRect(m_element->paintBoundingBox());
+         boundingBox.intersect(m_canvas->extents());
++        if(boundingBox.w > 0.f && boundingBox.h > 0.f)
++            countWork(static_cast<size_t>(boundingBox.w * boundingBox.h / 512.f));
+         m_canvas = Canvas::create(boundingBox);
+     } else {
+         m_canvas->save();
+diff --git a/source/svgrenderstate.h b/source/svgrenderstate.h
+index 1e0d434..391973e 100644
+--- a/source/svgrenderstate.h
++++ b/source/svgrenderstate.h
+@@ -33,7 +33,9 @@ public:
+     SVGRenderState(const SVGElement* element, const SVGRenderState& parent, const Transform& localTransform)
+         : m_element(element), m_parent(&parent), m_currentTransform(parent.currentTransform() * localTransform)
+         , m_mode(parent.mode()), m_canvas(parent.canvas())
+-    {}
++    {
++        countWork();
++    }
+ 
+     SVGRenderState(const SVGElement* element, const SVGRenderState* parent, const Transform& currentTransform, SVGRenderMode mode, std::shared_ptr<Canvas> canvas)
+         : m_element(element), m_parent(parent), m_currentTransform(currentTransform), m_mode(mode), m_canvas(std::move(canvas))
