@@ -3,6 +3,12 @@
 <p align="center">Apri più formati video, audio e immagini nelle app di Windows che usi già.</p>
 <p align="center"><a href="README.md">English</a></p>
 
+> [!NOTE]
+> **Novità della 0.15.0: LibreCodec si aggiorna da solo.** Una volta al giorno Windows cerca su GitHub l'ultima
+> versione stabile, la controlla e la installa, senza finestre né domande. Se hai una versione precedente,
+> installaci sopra questa: è l'ultima volta che devi farlo a mano.
+> [Come funzionano gli aggiornamenti](#aggiornamenti)
+
 LibreCodec insegna a Windows 10 e 11 ad aprire HEVC e HEIC, AV1, MPEG-2, ProRes, DTS e molti altri formati. Non
 è un lettore: aggiunge i decoder nei punti in cui i programmi per Windows li cercano. Così il lettore
 multimediale di Windows 11, Foto, Esplora file, Firefox e gli altri programmi che si affidano a Windows funzionano e
@@ -60,8 +66,8 @@ Le versioni fino alla 0.14.0-alpha.1 sono state compilate prima che la repositor
 quelle scrivi `--repo tiadiff/librecodecs`. Le versioni più recenti elencano anche l'impronta SHA-256 di ogni file in
 `SHA256SUMS.txt`; `Get-FileHash <archivio>` in PowerShell la calcola per il file che hai.
 
-Prima di ogni pubblicazione Microsoft Defender controlla l'archivio e l'installazione. Un antivirus può però diffidare lo
-stesso di un programma nuovo e senza firma, cioè tirare a indovinare. In quel caso non disattivarlo: controlla la
+Prima di ogni pubblicazione Microsoft Defender controlla l'archivio e l'installazione. Un antivirus può però diffidare
+lo stesso di un programma nuovo e senza firma, cioè tirare a indovinare. In quel caso non disattivarlo: controlla la
 provenienza del file con il comando qui sopra, poi
 [scrivici](https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/issues) come lo chiama (in *Sicurezza di
 Windows > Protezione da virus e minacce > Cronologia protezione*) e di quale versione si tratta.
@@ -82,8 +88,8 @@ Nella cartella `C:\Program Files\LibreCodecs`, `lcctl update` installa subito la
 `lcctl update --automatic off` spegne gli aggiornamenti automatici, anche per le versioni successive. Come funzionano e
 di che cosa bisogna fidarsi è spiegato [in inglese](docs/architecture.md#updates).
 
-Le versioni fino alla 0.14.0, e quelle che si chiamavano **LibreCodecs**, non lo fanno ancora: installaci sopra una volta
-la nuova, in uno dei modi descritti qui. La cartella resta la stessa.
+Le versioni fino alla 0.14.0, e quelle che si chiamavano **LibreCodecs**, non lo fanno ancora: installaci sopra una
+volta la nuova, in uno dei modi descritti qui. La cartella resta la stessa.
 
 ### Con un gestore di pacchetti
 
@@ -94,9 +100,9 @@ scoop bucket add librecodec https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1
 scoop install librecodec/librecodec
 ```
 
-Come `install.cmd`, Scoop installa LibreCodec per tutti gli utenti, perciò Windows chiede il permesso. Si aggiorna da solo
-come ogni installazione, ma anche `scoop update librecodec` porta le nuove versioni; `scoop uninstall librecodec` lo
-rimuove.
+Come `install.cmd`, Scoop installa LibreCodec per tutti gli utenti, perciò Windows chiede il permesso. Si aggiorna da
+solo come ogni installazione, ma anche `scoop update librecodec` porta le nuove versioni; `scoop uninstall librecodec`
+lo rimuove.
 
 ### Compilarlo da sé
 

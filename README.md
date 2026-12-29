@@ -8,6 +8,11 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT License"></a>
 </p>
 
+> [!NOTE]
+> **New in 0.15.0: LibreCodec updates itself.** Once a day Windows looks for a new stable version on GitHub, checks
+> it and installs it, without windows or questions. If you have an older version, install this one over it: that
+> is the last time you have to do it by hand. [How updates work](#updates)
+
 LibreCodec teaches Windows 10 and 11 to open HEVC and HEIC, AV1, MPEG-2, ProRes, DTS and many other
 formats. It is not a player. It adds decoders to the places where Windows programs look for them, so that
 the media player of Windows 11, Photos, Explorer, Firefox and other programs that rely on Windows simply work.
@@ -37,7 +42,7 @@ the media player of Windows 11, Photos, Explorer, Firefox and other programs tha
 - **Self-contained.** One library with [FFmpeg](https://ffmpeg.org),
   [dav1d](https://code.videolan.org/videolan/dav1d), [libjxl](https://github.com/libjxl/libjxl) and
   [some smaller ones](THIRD-PARTY-NOTICES.txt) inside, reduced to decoding. It only runs while a program uses it and has
-  no code for the network.
+  no code for the network: only `lcctl`, which looks for new versions, goes online.
 - **Tested.** The test suite plays files in the important formats, also with the media engine that the media player of
   Windows 11 uses. It compares the pictures bit by bit with an independent decoder, the sound with the tones that went
   in, and tries hundreds of damaged files. LibreCodec has also been tried with 3912 films and sounds from the collection
@@ -91,12 +96,12 @@ To uninstall, look for **HEVC, HEIC, & More LibreCodec** under *Settings > Apps*
 
 **LibreCodec keeps itself up to date.** Once a day Windows looks for a new stable version on GitHub, checks its SHA-256
 checksum and installs it, without windows or questions. Test versions are left out, and nothing is downloaded over a
-connection with a data limit. Programs that are running notice the new version after a restart. `lcctl status` shows when
-the last check was.
+connection with a data limit. Programs that are running notice the new version after a restart. `lcctl status` shows
+when the last check was.
 
-In `C:\Program Files\LibreCodecs`, `lcctl update` installs a new version at once, and `lcctl update --automatic off` ends
-the automatic updates; new versions respect that. [Architecture](docs/architecture.md#updates) explains how it works, and
-what you have to trust.
+In `C:\Program Files\LibreCodecs`, `lcctl update` installs a new version at once, and `lcctl update --automatic off`
+ends the automatic updates; new versions respect that. [Architecture](docs/architecture.md#updates) explains how it
+works, and what you have to trust.
 
 Versions up to 0.14.0 and those named **LibreCodecs** do not do that yet. Install the new one over them once, in any of
 the ways above. The folder stays the same.

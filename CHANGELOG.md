@@ -3,13 +3,27 @@
 The format follows [Keep a Changelog](https://keepachangelog.com), the versions
 [Semantic Versioning](https://semver.org).
 
-## [0.15.0-alpha.1] - 2026-12-29
+## [0.15.0] - 2026-12-29
 
-More files open than ever, and from this version on LibreCodec updates itself.
+**From this version on, LibreCodec updates itself.** Install it once more over the version you have, and you get every
+new one without doing anything. It also opens more files than ever.
 
-![Which files play: Windows alone, with 0.14.0 and with 0.15.0](https://raw.githubusercontent.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/v0.15.0-alpha.1/docs/images/0.15.0-formats.png)
+### LibreCodec keeps itself up to date
+
+- **New versions are installed automatically.** Once a day Windows looks for a new stable version on GitHub, checks its
+  SHA-256 checksum and installs it, without windows or questions. Test versions are left out, and nothing is downloaded
+  over a connection with a data limit. `lcctl status` shows when the last check was.
+- In `C:\Program Files\LibreCodecs`, `lcctl update` installs a new version at once, and `lcctl update --check` only
+  shows whether there is one.
+- `lcctl update --automatic off` ends the automatic updates, and later versions respect that. For companies,
+  `lcctl install --all-users --no-updates` leaves them off from the start.
+- Other users of the computer do not have to run `lcctl install` any more: what Windows keeps for each of them, such as
+  the formats that Store apps accept, is set up when they log on.
+- If something goes wrong while a new version is being installed, such as a full disk, the old one stays complete.
 
 ### Many more files
+
+![Which files play: Windows alone, with 0.14.0 and with 0.15.0](https://raw.githubusercontent.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/v0.15.0/docs/images/0.15.0-formats.png)
 
 - **Of 3912 films and sounds from the collection of FFmpeg, the engine of the Windows 11 media player now plays 3875.**
   With 0.14.0 it plays 3094, and 985 without LibreCodec. Everything that played before still does. Some of them are for
@@ -87,18 +101,6 @@ More files open than ever, and from this version on LibreCodec updates itself.
   corrected here.
 - A drawing cannot open other files or tell another computer who is looking at it, and gives up when it asks for too
   much work.
-
-### LibreCodec keeps itself up to date
-
-- **New versions are installed automatically.** Once a day Windows looks for a new stable version on GitHub, checks its
-  SHA-256 checksum and installs it, without windows or questions. Test versions are left out, and nothing is downloaded
-  over a connection with a data limit. `lcctl status` shows when the last check was.
-- `lcctl update` installs a new version at once, and `lcctl update --check` only shows whether there is one.
-- `lcctl update --automatic off` ends the automatic updates, and later versions respect that. For companies,
-  `lcctl install --all-users --no-updates` leaves them off from the start.
-- Other users of the computer do not have to run `lcctl install` any more: what Windows keeps for each of them, such as
-  the formats that Store apps accept, is set up when they log on.
-- If something goes wrong while a new version is being installed, such as a full disk, the old one stays complete.
 
 ## [0.14.0] - 2026-12-29
 
@@ -523,7 +525,7 @@ The first version.
 - A package that offers the decoders to Store apps.
 - `lcctl` to install and remove all of this, and to find out who decodes what.
 
-[0.15.0-alpha.1]: https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/releases/tag/v0.15.0-alpha.1
+[0.15.0]: https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/releases/tag/v0.15.0
 [0.14.0]: https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/releases/tag/v0.14.0
 [0.13.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.13.0
 [0.12.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.12.0
