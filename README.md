@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/logo.svg" width="112" alt=""></p>
 <h1 align="center">HEVC, HEIC, &amp; More LibreCodec</h1>
-<p align="center">Open more videos, photos and audio files in the Windows apps you already use.</p>
+<p align="center">Free, open source HEVC, HEIC and AV1 codecs for Windows 11 and 10.<br>Open more videos, photos and audio files in the apps you already use.</p>
 <p align="center">
   <a href="https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/actions/workflows/ci.yml"><img src="https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/actions/workflows/codeql.yml"><img src="https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/actions/workflows/codeql.yml/badge.svg" alt="Code analysis"></a>
@@ -17,7 +17,7 @@ LibreCodec teaches Windows 10 and 11 to open HEVC and HEIC, AV1, MPEG-2, ProRes,
 formats. It is not a player. It adds decoders to the places where Windows programs look for them, so that
 the media player of Windows 11, Photos, Explorer, Firefox and other programs that rely on Windows simply work.
 
-<img width="2572" height="1536" alt="Gemini_Generated_Image_67d89b05afc96c76" src="https://github.com/user-attachments/assets/9de7e773-e761-4c56-928f-f0ab17db5559" />
+<img width="2572" height="1536" alt="LibreCodec 0.14.0 compared with 0.13.0 on 4K video in HEVC, H.264 Intra and ProRes 422 HQ: more frames per second and less processor time" src="https://github.com/user-attachments/assets/9de7e773-e761-4c56-928f-f0ab17db5559" />
 
 
 | | Formats |
@@ -53,7 +53,7 @@ the media player of Windows 11, Photos, Explorer, Firefox and other programs tha
 
 ## Installation
 
-<img width="508" height="266" alt="image" src="https://github.com/user-attachments/assets/0fb4e28e-c525-4759-801f-3a0ce4774683" />
+<img width="508" height="266" alt="The HEVC Video Extensions of Microsoft, sold in the Microsoft Store for 1.09 euros" src="https://github.com/user-attachments/assets/0fb4e28e-c525-4759-801f-3a0ce4774683" />
 
 <br>Alternatively, the quickest way to achieve the same result for free is to use a single command in PowerShell:
 
