@@ -13,14 +13,19 @@ di Rai e Mediaset, e immagini DVB), di Blu-ray e DVD, il testo degli `.mp4` e il
 anche SRT e ASS.
 
 Oltre a HEIC e AVIF si aprono, con le miniature in Esplora file, le immagini JPEG XL, JPEG 2000, Photoshop
-(`.psd`, `.psb`), OpenEXR, Radiance HDR, Targa, QOI, PCX, Netpbm, DPX, SGI e Sun raster.
+(`.psd`, `.psb`), OpenEXR, Radiance HDR, Targa, QOI, PCX, Netpbm, DPX, SGI, Sun raster, FITS, Photo CD, PICT, IFF e
+XPM, e i disegni SVG.
 
-L'elenco dei formati, i dettagli e le prestazioni misurate sono nel [README in inglese](README.md). LibreCodec è
-stato provato anche con 1682 filmati e suoni della raccolta con cui si collauda FFmpeg: la *media session* di Windows,
-usata da molti programmi, da sola ne riproduce 269, con LibreCodec 1475. Di 322 registrazioni vere da ricevitori TV,
-videocamere e DVD, mandate a FFmpeg da chi aveva problemi, ne riproduce 148 da sola e 304 con LibreCodec. Di 466 foto
-HEIC e AVIF da telefoni, fotocamere e raccolte di collaudo restano chiuse solo le sette rovinate apposta. Di 703
-immagini negli altri formati, prese da raccolte simili, se ne aprono 678.
+Si aprono anche le registrazioni interrotte a metà (OBS Studio, browser, videocamere), i filmati di telecamere di
+sorveglianza, GoPro e vecchi videogiochi, i messaggi dei dittafoni, la musica dei *tracker* (`.mod`, `.xm`, `.s3m`,
+`.it`) e quella delle console (`.nsf`, `.spc`, `.vgm`, `.gbs`): in tutto [oltre 280 tipi di
+file](src/setup/containers.cpp), più quelli che Windows apre già da sé.
+
+L'elenco dei formati, i dettagli e le prestazioni misurate sono nel [README in inglese](README.md). LibreCodec è stato
+provato anche con 3912 filmati e suoni della raccolta di FFmpeg, più di metà dei quali mandati agli sviluppatori dagli
+utenti, spesso per un problema: il motore del lettore multimediale di Windows 11 da solo ne riproduce 985, con
+LibreCodec 3875. Di 466 foto HEIC e AVIF da telefoni, fotocamere e raccolte di collaudo restano chiuse solo le sette
+rovinate apposta. Di 703 immagini negli altri formati, prese da raccolte simili, se ne aprono 678.
 
 ## Installazione
 
@@ -173,6 +178,7 @@ Store e le immagini HEIC, dopo un nuovo accesso: Windows lo gestisce separatamen
 - Le immagini alla fine hanno 8 bit per colore: OpenEXR, Radiance HDR e quelle ad alta gamma dinamica vengono adattate a
   uno schermo normale. Non si aprono gli OpenEXR con più valori di profondità per pixel o con i colori a risoluzione
   ridotta, né i file di Photoshop in modalità *Multicanale*.
+- I disegni (`.svg`) si vedono senza filtri, animazioni e script.
 - I contenuti protetti, come i Blu-ray e lo streaming, non si possono decodificare.
 - LibreCodec legge e basta: non salva e non converte.
 
@@ -183,7 +189,7 @@ Store e le immagini HEIC, dopo un nuovo accesso: Windows lo gestisce separatamen
 
 ## Licenza
 
-[MIT](LICENSE). Contiene FFmpeg (LGPL 2.1 o successiva) e altro software elencato in
+[MIT](LICENSE). Contiene FFmpeg, Game Music Emu e mpg123 (LGPL 2.1 o successiva) e altro software elencato in
 [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). In alcuni Paesi certi formati, soprattutto HEVC e VVC, sono
 coperti da brevetti. LibreCodec non comprende licenze su questi brevetti, né con il codice sorgente né con i programmi
 già compilati: chi li ridistribuisce o li usa in un prodotto deve verificare se gli serve una licenza.

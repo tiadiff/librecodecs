@@ -17,12 +17,14 @@ the media player of Windows 11, Photos, Explorer, Firefox and other programs tha
 
 | | Formats |
 |---|---|
-| **Video** | HEVC (H.265) and AV1, also with HDR10, HLG and Dolby Vision, VVC (H.266), H.264 with 10 bits, VP8, VP9, MPEG-1, MPEG-2, VC-1, Theora, VP3 to VP7, Flash, RealVideo, Cinepak, Indeo, … |
-| **Video production** | H.264, HEVC and MPEG-2 with 4:2:2 as cameras record them, ProRes, DNxHD and DNxHR, CineForm, DV and DVCPRO, FFV1, HuffYUV, Ut Video, MagicYUV, Lagarith, JPEG 2000, Hap, … |
-| **Pictures** | HEIC, HEIF, AVIF, JPEG XL, JPEG 2000, Photoshop (`.psd`, `.psb`), OpenEXR, Radiance HDR, Targa, QOI, PCX, Netpbm, DPX, SGI and Sun raster, with thumbnails in Explorer |
-| **Audio** | Dolby Digital, Dolby Digital Plus, TrueHD, DTS and DTS-HD, Opus and AAC with more channels than Windows supports, PCM in `.mkv` files, Vorbis, Monkey's Audio, WavPack, TTA, TAK, Musepack, DSD, … |
+| **Video** | HEVC (H.265) and AV1, also with HDR10, HLG and Dolby Vision, VVC (H.266), H.264 with 10 bits, VP8, VP9, MPEG-1, MPEG-2, VC-1, AVS+, Theora, VP3 to VP7, Flash, RealVideo, Cinepak, Indeo, … |
+| **Video production** | H.264, HEVC and MPEG-2 with 4:2:2 as cameras record them, ProRes, also RAW, DNxHD, DNxHR and DNxUncompressed, CineForm, DV and DVCPRO, FFV1, HuffYUV, Ut Video, MagicYUV, Lagarith, JPEG 2000, Hap, Dirac, APV, … |
+| **Pictures** | HEIC, HEIF, AVIF, JPEG XL, JPEG 2000, drawings (`.svg`), Photoshop (`.psd`, `.psb`), OpenEXR, Radiance HDR, Targa, QOI, PCX, Netpbm, DPX, SGI and Sun raster, FITS, Photo CD, PICT, IFF, XPM, …, with thumbnails in Explorer |
+| **Audio** | Dolby Digital, Dolby Digital Plus, AC-4, TrueHD, DTS and DTS-HD, Opus and AAC with more channels than Windows supports, PCM in `.mkv` files, Vorbis, Monkey's Audio, WavPack, TTA, TAK, Musepack, DSD, dictation machines, … |
+| **Music of notes** | From trackers (`.mod` `.xm` `.s3m` `.it` …) and from game consoles (`.nsf` `.spc` `.vgm` `.gbs` …) |
+| **Games and old computers** | Bink, Smacker, FLIC, RoQ, CRI, ATRAC, ADX and about a hundred others |
 | **Subtitles** | In recordings from television: teletext and the pictures of DVB. Those of Blu-ray Discs and DVDs, the text in `.mp4` files and WebVTT. SRT and ASS in the files LibreCodec opens |
-| **Files** | What Windows opens itself, like `.mp4`, `.mkv`, `.mpg` and `.m2ts`, and also `.flv` `.f4v` `.ogv` `.mxf` `.rm` `.rmvb` `.evo` `.trp` `.m2v` `.hevc` `.ivf` `.ogg` `.opus` `.ape` `.wv` `.dts` `.thd` … |
+| **Files** | What Windows opens itself, like `.mp4`, `.mkv`, `.mpg` and `.m2ts`, also if a recording was never finished, and [280 other kinds](src/setup/containers.cpp) like `.flv` `.ogv` `.mxf` `.rm` `.evo` `.trp` `.hevc` `.ivf` `.qt` `.dav` `.mlv` `.ogg` `.opus` `.ape` `.wv` `.dts` `.thd` |
 
 - **Fast.** HEVC, AV1, VP9, MPEG-2, VC-1 and H.264 are decoded by the graphics card if it can, by the processor
   otherwise. HEVC can have 4:2:2 like the films of cameras, 4:4:4 or 12 bits. If the card of the player does not know the
@@ -33,15 +35,16 @@ the media player of Windows 11, Photos, Explorer, Firefox and other programs tha
   over if Windows would fail with it or not see its subtitles. Where a format depends on an extension from the Store,
   LibreCodec steps in when that is gone. Removing LibreCodec leaves nothing behind.
 - **Self-contained.** One library with [FFmpeg](https://ffmpeg.org),
-  [dav1d](https://code.videolan.org/videolan/dav1d) and [libjxl](https://github.com/libjxl/libjxl) inside, reduced to
-  decoding. It only runs while a program uses it and has no code for the network.
+  [dav1d](https://code.videolan.org/videolan/dav1d), [libjxl](https://github.com/libjxl/libjxl) and
+  [some smaller ones](THIRD-PARTY-NOTICES.txt) inside, reduced to decoding. It only runs while a program uses it and has
+  no code for the network.
 - **Tested.** The test suite plays files in the important formats, also with the media engine that the media player of
   Windows 11 uses. It compares the pictures bit by bit with an independent decoder, the sound with the tones that went
-  in, and tries hundreds of damaged files. LibreCodec has also been tried with 1682 films and sounds from the
-  collection FFmpeg is tested with: the media session of Windows plays 269 of them alone, and 1475 with LibreCodec. Of
-  322 recordings of broadcasts, camcorders and DVDs that people have sent to FFmpeg, it plays 148 alone and 304 with
-  LibreCodec. Of 466 HEIC and AVIF pictures from phones, cameras and the collections for testing such programs, only
-  the seven that are broken on purpose stay closed. Of 703 pictures in the other formats from such collections, 678 open.
+  in, and tries hundreds of damaged files. LibreCodec has also been tried with 3912 films and sounds from the collection
+  of FFmpeg, more than half of which users have sent to its developers, often because something was wrong with them:
+  that engine plays 985 of them alone, and 3875 with LibreCodec. Of 466 HEIC and AVIF pictures from phones, cameras and
+  the collections for testing such programs, only the seven that are broken on purpose stay closed. Of 703 pictures in
+  the other formats from such collections, 678 open.
 
 ## Installation
 
@@ -203,6 +206,7 @@ Stream 0: video, HEVC (H.265), 3840x2160
 - Pictures have 8 bits per colour in the end. OpenEXR, Radiance HDR and pictures with high dynamic range are adapted to
   an ordinary screen. OpenEXR files with several values per pixel and depth, or with colours in a lower resolution, do
   not open. Neither do Photoshop files in the mode *Multichannel*.
+- Drawings (`.svg`) are shown without filters, animations and scripts.
 - Protected content, like films from a Blu-ray Disc or a streaming service, cannot be decoded.
 - LibreCodec reads. It cannot save or convert to any of these formats.
 
@@ -226,7 +230,7 @@ flowchart LR
     A -- Media Foundation --> S & T
     B -- Windows Imaging Component --> I
     C -- shell extension --> N
-    S & T & I & N --> F[FFmpeg, dav1d, libjxl] --> G[GPU or CPU]
+    S & T & I & N --> F[FFmpeg, dav1d, libjxl and others] --> G[GPU or CPU]
 ```
 
 [Architecture](docs/architecture.md) explains the parts, and what we had to find out about Windows.
@@ -238,8 +242,8 @@ Please report security problems [in private](SECURITY.md).
 
 ## Licence and patents
 
-LibreCodec is under the [MIT License](LICENSE). It contains FFmpeg, which is under the LGPL 2.1 or later,
-and other software listed in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
+LibreCodec is under the [MIT License](LICENSE). It contains FFmpeg, Game Music Emu and mpg123, which are under the LGPL
+2.1 or later, and other software listed in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
 
 Some formats, above all HEVC and VVC, are covered by patents in some countries. No patent licence comes with
 LibreCodec, neither with the source code nor with the programs in the releases. Find out whether you need one before
