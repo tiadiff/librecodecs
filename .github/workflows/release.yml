@@ -47,6 +47,11 @@ jobs:
       - name: Install, decode, uninstall
         run: .\tests\installation.ps1 build\package
 
+      - name: Install, update, uninstall
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: .\tests\updates.ps1 build\package
+
       # By now it has seen the programs at work, and Microsoft has had the time to look at them.
       - name: Ask Microsoft Defender again
         run: .\tests\defender.ps1 build\release, build\package -Minutes 5

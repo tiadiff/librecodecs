@@ -1,6 +1,8 @@
 #include "pch.h"
 
 #include "commands.h"
+#include "installation.h"
+#include "schedule.h"
 #include "setup/permissions.h"
 #include "setup/registration.h"
 #include "setup/support.h"
@@ -25,7 +27,6 @@ using lc::Scope;
 namespace fs = std::filesystem;
 
 constexpr wchar_t kLibrary[] = L"librecodecs.dll";
-constexpr wchar_t kTool[] = L"lcctl.exe";
 
 // Everything that belongs to LibreCodecs, relative to its folder.
 constexpr const wchar_t* kProgramFiles[] = {
@@ -54,14 +55,6 @@ const wchar_t* Describe(Scope scope)
 fs::path ToolPath()
 {
     return wil::GetModuleFileNameW<wil::unique_cotaskmem_string>(nullptr).get();
-}
-
-fs::path ProgramFolder(Scope scope)
-{
-    wil::unique_cotaskmem_string folder;
-    THROW_IF_FAILED(SHGetKnownFolderPath(scope == Scope::AllUsers ? FOLDERID_ProgramFiles : FOLDERID_UserProgramFiles,
-                                         KF_FLAG_CREATE, nullptr, &folder));
-    return fs::path(folder.get()) / L"LibreCodecs";
 }
 
 // Deletes a file. One that a program is using, such as this one, cannot be deleted but moved, so it goes to the
@@ -109,6 +102,8 @@ void DeleteProgram(const fs::path& folder)
     {
         DeleteOrMoveAway(folder / file);
     }
+    std::error_code error;
+    fs::remove_all(folder / kUpdateFolder, error); // there is one if an update was interrupted
     DeleteOldFiles(folder);
     DeleteFolderIfEmpty(folder / L"x86");
     DeleteFolderIfEmpty(folder);
@@ -125,17 +120,41 @@ void CopyContent(const fs::path& source, const fs::path& target)
                     source.c_str());
 }
 
+// Only replaces the files that are there when it has all of the new ones. An update that nobody is watching must not
+// leave half of a version behind because the disk is full, for example.
 void CopyProgram(const fs::path& source, const fs::path& target)
 {
+    std::vector<std::pair<fs::path, fs::path>> files; // the new ones, and their final names
+    const auto cleanUp = wil::scope_exit([&] {
+        for (const auto& [file, name] : files)
+        {
+            std::error_code error;
+            fs::remove(file, error);
+        }
+    });
     for (const wchar_t* file : kProgramFiles)
     {
         if (fs::exists(source / file))
         {
-            fs::create_directories((target / file).parent_path());
-            DeleteOrMoveAway(target / file);
-            CopyContent(source / file, target / file);
+            const fs::path name = target / file;
+            fs::create_directories(name.parent_path());
+            files.emplace_back(name.wstring() + L".new", name);
+            CopyContent(source / file, files.back().first);
         }
     }
+    for (const auto& [file, name] : files)
+    {
+        DeleteOrMoveAway(name);
+        fs::rename(file, name);
+    }
+}
+
+// Nothing is replaced by a library that this version of Windows cannot load.
+void CheckLibrary(const fs::path& library)
+{
+    const wil::unique_hmodule module(
+        LoadLibraryExW(library.c_str(), nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32));
+    THROW_LAST_ERROR_IF_NULL_MSG(module, "cannot load %ls", library.c_str());
 }
 
 bool HasLoaded(HANDLE process, const fs::path& library)
@@ -207,33 +226,31 @@ void ListAsInstalledApp(Scope scope, const fs::path& folder)
     wil::reg::set_value_dword(key.get(), L"NoRepair", 1);
 }
 
-bool IsElevated()
+// The Task Scheduler runs updates like this. Nobody is there who could use what belongs to a single user.
+bool IsWindowsItself()
 {
-    return wil::test_token_membership(nullptr, SECURITY_NT_AUTHORITY, SECURITY_BUILTIN_DOMAIN_RID,
-                                      DOMAIN_ALIAS_RID_ADMINS);
+    return wil::test_token_membership(nullptr, SECURITY_NT_AUTHORITY, SECURITY_LOCAL_SYSTEM_RID);
 }
 
-// Runs this command again as administrator, which Windows asks the user about.
-int RunElevated(const std::wstring& arguments)
+// Whoever has turned automatic updates off keeps that with a new version.
+void ScheduleUpdates(const fs::path& folder, bool isWanted)
 {
-    const std::wstring tool = ToolPath().wstring();
-    SHELLEXECUTEINFOW info{sizeof(info)};
-    info.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC;
-    info.lpVerb = L"runas";
-    info.lpFile = tool.c_str();
-    info.lpParameters = arguments.c_str();
-    info.nShow = SW_HIDE;
-    THROW_IF_WIN32_BOOL_FALSE(ShellExecuteExW(&info));
-    const wil::unique_handle process(info.hProcess);
-    THROW_LAST_ERROR_IF(WaitForSingleObject(process.get(), INFINITE) != WAIT_OBJECT_0);
-    DWORD exitCode = 1;
-    THROW_IF_WIN32_BOOL_FALSE(GetExitCodeProcess(process.get(), &exitCode));
-    return static_cast<int>(exitCode);
+    try
+    {
+        const auto previous = ReadUpdateSchedule();
+        Schedule(folder / kTool, isWanted && (!previous || previous->isActive));
+    }
+    catch (...)
+    {
+        LOG_CAUGHT_EXCEPTION(); // LibreCodecs works without them
+        fwprintf(stderr, L"The Task Scheduler of Windows does not work, so there are no automatic updates.\n");
+    }
 }
 
 // The part that needs the rights for the scope.
-void InstallProgram(Scope scope, const fs::path& source, const fs::path& folder)
+void InstallProgram(Scope scope, const fs::path& source, const fs::path& folder, bool withUpdates)
 {
+    CheckLibrary(source / kLibrary);
     if (folder != source)
     {
         CopyProgram(source, folder);
@@ -248,10 +265,22 @@ void InstallProgram(Scope scope, const fs::path& source, const fs::path& folder)
     lc::Register(scope, registration);
     ListAsInstalledApp(scope, folder);
     EndHelpers(registration.library);
+    if (scope == Scope::AllUsers)
+    {
+        ScheduleUpdates(folder, withUpdates);
+    }
 }
 
 void UninstallProgram(Scope scope)
 {
+    if (scope == Scope::AllUsers)
+    {
+        try
+        {
+            Unschedule();
+        }
+        CATCH_LOG();
+    }
     const auto library = lc::RegisteredLibrary(scope);
     lc::Unregister(scope);
     RegDeleteKeyExW(RootOf(scope), kUninstallKey, KEY_WOW64_64KEY, 0);
@@ -272,8 +301,13 @@ void SetUpForUser(Scope scope)
     lc::Approve(scope, lc::SubtypesToApprove());
     if (scope == Scope::AllUsers)
     {
-        wprintf(L"Store apps, like the media player of Windows 11, can use it too. For them and for HEIC\n"
-                L"pictures, every other user has to run \"lcctl install\" once.\n");
+        const auto updates = ReadUpdateSchedule();
+        wprintf(L"Store apps, like the media player of Windows 11, can use it too. Other users of this computer\n"
+                L"have to log on again for that.\n"
+                L"%ls\n",
+                updates && updates->isActive
+                    ? L"New versions are installed automatically. To turn that off: lcctl update --automatic off"
+                    : L"New versions are not installed automatically. To turn that on: lcctl update --automatic on");
     }
     else
     {
@@ -291,10 +325,42 @@ void CleanUpForUser()
 
 } // namespace
 
+fs::path ProgramFolder(Scope scope)
+{
+    wil::unique_cotaskmem_string folder;
+    THROW_IF_FAILED(SHGetKnownFolderPath(scope == Scope::AllUsers ? FOLDERID_ProgramFiles : FOLDERID_UserProgramFiles,
+                                         KF_FLAG_CREATE, nullptr, &folder));
+    return fs::path(folder.get()) / L"LibreCodecs";
+}
+
+bool IsElevated()
+{
+    return wil::test_token_membership(nullptr, SECURITY_NT_AUTHORITY, SECURITY_BUILTIN_DOMAIN_RID,
+                                      DOMAIN_ALIAS_RID_ADMINS);
+}
+
+int RunElevated(const std::wstring& arguments)
+{
+    const std::wstring tool = ToolPath().wstring();
+    SHELLEXECUTEINFOW info{sizeof(info)};
+    info.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC;
+    info.lpVerb = L"runas";
+    info.lpFile = tool.c_str();
+    info.lpParameters = arguments.c_str();
+    info.nShow = SW_HIDE;
+    THROW_IF_WIN32_BOOL_FALSE(ShellExecuteExW(&info));
+    const wil::unique_handle process(info.hProcess);
+    THROW_LAST_ERROR_IF(WaitForSingleObject(process.get(), INFINITE) != WAIT_OBJECT_0);
+    DWORD exitCode = 1;
+    THROW_IF_WIN32_BOOL_FALSE(GetExitCodeProcess(process.get(), &exitCode));
+    return static_cast<int>(exitCode);
+}
+
 int Install(Arguments arguments)
 {
     const Scope scope = TakeFlag(arguments, L"--all-users") ? Scope::AllUsers : Scope::CurrentUser;
     const bool inPlace = TakeFlag(arguments, L"--in-place");
+    const bool withUpdates = !TakeFlag(arguments, L"--no-updates");
     ExpectNoMore(arguments);
     if (inPlace && scope == Scope::AllUsers)
     {
@@ -302,7 +368,11 @@ int Install(Arguments arguments)
         throw UsageError{L"--in-place only works for the current user"};
     }
 
-    RemoveOldPackage();
+    const bool hasUser = !IsWindowsItself();
+    if (hasUser)
+    {
+        RemoveOldPackage();
+    }
     if (const auto library = lc::RegisteredLibrary(Scope::AllUsers); library && scope == Scope::CurrentUser)
     {
         wprintf(L"%ls is already installed for all users in %ls\n", kProductName, library->parent_path().c_str());
@@ -319,7 +389,7 @@ int Install(Arguments arguments)
     }
     if (scope == Scope::AllUsers && !IsElevated())
     {
-        if (RunElevated(L"install --all-users") != 0)
+        if (RunElevated(withUpdates ? L"install --all-users" : L"install --all-users --no-updates") != 0)
         {
             fwprintf(stderr, L"The installation for all users has failed.\n");
             return 1;
@@ -327,14 +397,25 @@ int Install(Arguments arguments)
     }
     else
     {
-        InstallProgram(scope, source, folder);
+        InstallProgram(scope, source, folder, withUpdates);
     }
     if (scope == Scope::AllUsers)
     {
         UninstallProgram(Scope::CurrentUser); // one is enough
     }
     wprintf(L"%ls is installed for %ls in %ls\n", kProductName, Describe(scope), folder.c_str());
-    SetUpForUser(scope);
+    if (hasUser)
+    {
+        SetUpForUser(scope);
+    }
+    else
+    {
+        try
+        {
+            StartUserSetup();
+        }
+        CATCH_LOG(); // it also starts when they log on again
+    }
     return 0;
 }
 
@@ -359,6 +440,7 @@ int Uninstall(Arguments arguments)
     wprintf(L"%ls has been removed for %ls.\n", kProductName, Describe(scope));
     if (scope == Scope::CurrentUser && lc::RegisteredLibrary(Scope::AllUsers))
     {
+        lc::RefuseApproval(); // otherwise it would be back after the next logon
         wprintf(L"It is still installed for all users. To remove that, run: lcctl uninstall --all-users\n");
     }
     return 0;

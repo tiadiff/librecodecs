@@ -6,6 +6,7 @@
 #include "common/ffmpeg.h"
 
 #include <conio.h>
+#include <winhttp.h>
 
 #include <cstdio>
 #include <filesystem>
@@ -19,8 +20,11 @@ constexpr const wchar_t* kUsage = LR"(Usage:
   lcctl status [--all]           Show which formats this computer can decode, and who does it
   lcctl install [options]        Add the codecs to Windows
       --all-users                For every user of the computer; needs an administrator
+      --no-updates               Do not install new versions automatically
       --in-place                 Use the files where they are instead of copying them
   lcctl uninstall [--all-users]  Remove the codecs from Windows
+  lcctl update [--check]         Install the latest version, or only show whether there is a newer one
+  lcctl update --automatic on    Install new versions automatically, or not any more with "off"
   lcctl probe <file> [--cpu]     Decode a file the way an application would, and time it
       --p010                     Request 10-bit video output instead of trying 8-bit first
       --details                  Show CPU work and observed video decode activity for each video stream
@@ -67,8 +71,8 @@ int Run(Arguments arguments)
         return 0;
     }
     const std::pair<std::wstring_view, int (*)(Arguments)> commands[] = {
-        {L"status", ShowStatus}, {L"install", Install},     {L"uninstall", Uninstall},
-        {L"probe", Probe},       {L"version", ShowVersion},
+        {L"status", ShowStatus}, {L"install", Install}, {L"uninstall", Uninstall},
+        {L"update", Update},     {L"probe", Probe},     {L"version", ShowVersion},
     };
     for (const auto& [name, function] : commands)
     {
@@ -107,6 +111,27 @@ void ExpectNoMore(const Arguments& arguments)
     }
 }
 
+std::wstring DescribeError(HRESULT code)
+{
+    wchar_t number[16] = {};
+    swprintf_s(number, L"0x%08lX", code);
+    // The library for the web has texts of its own, by a number without the rest of the code.
+    const DWORD error = HRESULT_CODE(code);
+    const bool isFromWeb =
+        HRESULT_FACILITY(code) == FACILITY_WIN32 && error > WINHTTP_ERROR_BASE && error <= WINHTTP_ERROR_LAST;
+    wil::unique_hlocal_string message;
+    FormatMessageW(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_IGNORE_INSERTS |
+                       (isFromWeb ? FORMAT_MESSAGE_FROM_HMODULE : FORMAT_MESSAGE_FROM_SYSTEM),
+                   isFromWeb ? GetModuleHandleW(L"winhttp.dll") : nullptr, isFromWeb ? error : static_cast<DWORD>(code),
+                   0, reinterpret_cast<LPWSTR>(message.put()), 0, nullptr);
+    std::wstring text = message ? std::wstring(L" ") + message.get() : std::wstring();
+    while (!text.empty() && iswspace(text.back()))
+    {
+        text.pop_back(); // a line break
+    }
+    return number + text;
+}
+
 } // namespace lcctl
 
 int wmain(int argc, wchar_t** argv)
@@ -125,11 +150,8 @@ int wmain(int argc, wchar_t** argv)
     }
     catch (...)
     {
-        const HRESULT code = wil::ResultFromCaughtException();
-        wil::unique_hlocal_string message;
-        FormatMessageW(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
-                       nullptr, static_cast<DWORD>(code), 0, reinterpret_cast<LPWSTR>(message.put()), 0, nullptr);
-        fwprintf(stderr, L"lcctl: error 0x%08lX %ls\n", code, message ? message.get() : L"");
+        const std::wstring error = lcctl::DescribeError(wil::ResultFromCaughtException());
+        fwprintf(stderr, L"lcctl: error %ls\n", error.c_str());
         return 1;
     }
 }

@@ -56,6 +56,11 @@ jobs:
       - name: Install, decode, uninstall
         run: .\tests\installation.ps1 dist
 
+      - name: Install, update, uninstall
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: .\tests\updates.ps1 dist
+
   format:
     name: Formatting
     runs-on: ubuntu-latest

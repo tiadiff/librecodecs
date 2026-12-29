@@ -178,14 +178,20 @@ add_library(lc_core STATIC
     src/properties/file_properties.h
     src/properties/property_handler.cpp
     src/properties/property_handler.h
+    src/setup/archive.cpp
+    src/setup/archive.h
     src/setup/containers.cpp
     src/setup/containers.h
     src/setup/permissions.cpp
     src/setup/permissions.h
     src/setup/registration.cpp
     src/setup/registration.h
+    src/setup/release.cpp
+    src/setup/release.h
     src/setup/support.cpp
     src/setup/support.h
+    src/setup/user_setup.cpp
+    src/setup/user_setup.h
     src/source/byte_stream_handler.cpp
     src/source/byte_stream_handler.h
     src/source/demuxer.cpp
@@ -271,18 +277,24 @@ add_executable(lcctl
     tools/lcctl/activity.cpp
     tools/lcctl/activity.h
     tools/lcctl/commands.h
+    tools/lcctl/download.cpp
+    tools/lcctl/download.h
     tools/lcctl/install.cpp
+    tools/lcctl/installation.h
     tools/lcctl/lcctl.rc
     tools/lcctl/main.cpp
     tools/lcctl/probe.cpp
+    tools/lcctl/schedule.cpp
+    tools/lcctl/schedule.h
     tools/lcctl/status.cpp
     tools/lcctl/store_apps.cpp
     tools/lcctl/store_apps.h
+    tools/lcctl/update.cpp
 )
 configure_file(tools/lcctl/product.h.in "${CMAKE_CURRENT_BINARY_DIR}/product.h" @ONLY)
 target_include_directories(lcctl PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 target_precompile_headers(lcctl PRIVATE src/pch.h)
-target_link_libraries(lcctl PRIVATE lc_core mfreadwrite pdh)
+target_link_libraries(lcctl PRIVATE lc_core bcrypt mfreadwrite pdh winhttp wtsapi32)
 target_link_options(lcctl PRIVATE /CETCOMPAT)
 lc_add_version_info(lcctl lcctl.exe VFT_APP "${LC_PRODUCT_NAME} control tool")
 

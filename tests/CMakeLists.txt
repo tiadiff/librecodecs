@@ -22,6 +22,7 @@ add_executable(lc_tests
     temporal_layer_test.cpp
     timeline_test.cpp
     transform_test.cpp
+    update_test.cpp
     support/app_player.cpp
     support/app_player.h
     support/media.cpp

@@ -28,6 +28,10 @@ constexpr wchar_t kPreferredSourcesKey[] = L"Software\\Classes\\MediaFoundation\
 constexpr wchar_t kPlatformKey[] = L"Software\\Microsoft\\Windows Media Foundation";
 constexpr wchar_t kHandlersKey[] = L"Software\\Microsoft\\Windows Media Foundation\\ByteStreamHandlers";
 constexpr wchar_t kProductKey[] = L"Software\\LibreCodecs";
+constexpr wchar_t kVersion[] = L"Version";
+// For users, the version that is on their lists, or that they do not want any.
+constexpr wchar_t kApproved[] = L"Approved";
+constexpr wchar_t kRefused[] = L"no";
 
 // IThumbnailProvider, the kind of shell extension that makes thumbnails.
 constexpr wchar_t kThumbnailInterface[] = L"{E357FCCD-A995-4576-B01F-234630154E96}";
@@ -78,11 +82,12 @@ const ComponentClass kRescueHandler{CLSID_RescueHandler, L"LibreCodecs Media Sou
 const ComponentClass kThumbnailProvider{CLSID_ThumbnailProvider, L"LibreCodecs Thumbnail Provider"};
 const ComponentClass kPropertyHandler{CLSID_PropertyHandler, L"LibreCodecs Property Handler"};
 const ComponentClass kPropertyReader{CLSID_PropertyReader, L"LibreCodecs Property Reader"};
+const ComponentClass kUserSetup{CLSID_UserSetup, L"LibreCodecs User Setup"};
 
 std::vector<ComponentClass> Classes()
 {
     std::vector<ComponentClass> classes = {kVideoDecoder,      kAudioDecoder,    kByteStreamHandler, kRescueHandler,
-                                           kThumbnailProvider, kPropertyHandler, kPropertyReader};
+                                           kThumbnailProvider, kPropertyHandler, kPropertyReader,    kUserSetup};
     for (const ImagingClass& type : ImagingClasses())
     {
         classes.push_back({type.clsid, type.name});
@@ -956,7 +961,7 @@ void Register(Scope scope, const Registration& registration)
         }
     }
     RegisterPictures(views[0]);
-    views[0].SetText(kProductKey, L"Version", _CRT_WIDE(LIBRECODECS_VERSION));
+    views[0].SetText(kProductKey, kVersion, _CRT_WIDE(LIBRECODECS_VERSION));
     SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
 }
 
@@ -1015,11 +1020,17 @@ std::optional<std::filesystem::path> RegisteredLibrary(Scope scope)
     return path ? std::optional<std::filesystem::path>(*path) : std::nullopt;
 }
 
+std::wstring RegisteredVersion(Scope scope)
+{
+    return ViewsOf(scope)[0].Text(kProductKey, kVersion);
+}
+
 void Approve(Scope scope, const std::vector<Subtype>& subtypes)
 {
     WithdrawApproval();
+    const auto views = ViewsOf(Scope::CurrentUser);
     const View windows(Scope::AllUsers, KEY_WOW64_64KEY);
-    for (const View& view : ViewsOf(Scope::CurrentUser))
+    for (const View& view : views)
     {
         PreferDecoders(view, windows, scope, subtypes);
         if (scope == Scope::AllUsers)
@@ -1028,7 +1039,22 @@ void Approve(Scope scope, const std::vector<Subtype>& subtypes)
             OfferPlayer(view);
         }
     }
+    if (scope == Scope::AllUsers)
+    {
+        views[0].SetText(kProductKey, kApproved, _CRT_WIDE(LIBRECODECS_VERSION));
+    }
     SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
+}
+
+bool NeedsApproval()
+{
+    const std::wstring approved = ViewsOf(Scope::CurrentUser)[0].Text(kProductKey, kApproved);
+    return approved != kRefused && approved != RegisteredVersion(Scope::AllUsers) && RegisteredLibrary(Scope::AllUsers);
+}
+
+void RefuseApproval()
+{
+    ViewsOf(Scope::CurrentUser)[0].SetText(kProductKey, kApproved, kRefused);
 }
 
 void WithdrawApproval()
@@ -1062,6 +1088,11 @@ void WithdrawApproval()
         }
         view.DeleteIfEmpty(kHandlersKey);
         view.DeleteIfEmpty(kPlatformKey);
+        if (const wil::unique_hkey product = view.Open(kProductKey, KEY_READ | KEY_WRITE))
+        {
+            RegDeleteValueW(product.get(), kApproved);
+        }
+        view.DeleteIfEmpty(kProductKey);
     }
 }
 

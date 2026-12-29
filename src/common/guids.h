@@ -42,6 +42,10 @@ inline constexpr GUID CLSID_PropertyHandler = {0xfa5e3311, 0x6a34, 0x45c9, 0x87,
 // {8865A1CD-102F-44DF-BB87-EB1FCB1BD362}
 inline constexpr GUID CLSID_PropertyReader = {0x8865a1cd, 0x102f, 0x44df, 0xbb, 0x87, 0xeb, 0x1f, 0xcb, 0x1b, 0xd3, 0x62};
 
+// What the Task Scheduler starts for everybody who logs on.
+// {5108C288-9CE2-443C-A2A3-A792325D36C1}
+inline constexpr GUID CLSID_UserSetup = {0x5108c288, 0x9ce2, 0x443c, 0xa2, 0xa3, 0xa7, 0x92, 0x32, 0x5d, 0x36, 0xc1};
+
 // The kinds of pictures. The one for JPEG XL comes from Microsoft, but older versions of the SDK do not have it.
 // {FEC14E3F-427A-4736-AAE6-27ED84F69322}
 inline constexpr GUID CONTAINER_JpegXl = {0xfec14e3f, 0x427a, 0x4736, 0xaa, 0xe6, 0x27, 0xed, 0x84, 0xf6, 0x93, 0x22};
