@@ -2,6 +2,8 @@
 
 #include "codecs/decoded_texture.h"
 
+#include <emmintrin.h>
+
 namespace lc
 {
 namespace
@@ -155,6 +157,62 @@ void TextureReader::Finish(AVFrame& picture)
         picture.data[1] = picture.data[0] + ptrdiff_t{pitch} * ((picture.height + 1) & ~1);
         picture.linesize[1] = pitch;
     }
+}
+
+// A Main 12 picture that arrives on a second card is in P012: 12 significant bits in the high end
+// of each word and one UV plane. Keep the exact planar samples the software decoder would return.
+// In particular, converting P012 straight through the scaler may change the dither by one level.
+FramePtr PlanarMain12(const AVFrame& picture)
+{
+    THROW_HR_IF(E_INVALIDARG, picture.format != AV_PIX_FMT_P012LE);
+    FramePtr planar = AllocateFrame();
+    planar->format = AV_PIX_FMT_YUV420P12LE;
+    planar->width = picture.width;
+    planar->height = picture.height;
+    ThrowIfAvFailed(av_frame_get_buffer(planar.get(), 0));
+    ThrowIfAvFailed(av_frame_copy_props(planar.get(), &picture));
+
+    const auto load = [](const uint16_t* p) { return _mm_loadu_si128(reinterpret_cast<const __m128i*>(p)); };
+    const auto store = [](uint16_t* p, __m128i value) { _mm_storeu_si128(reinterpret_cast<__m128i*>(p), value); };
+    const auto output = [&](int plane, int y) {
+        return reinterpret_cast<uint16_t*>(planar->data[plane] + ptrdiff_t{y} * planar->linesize[plane]);
+    };
+    for (int y = 0; y < picture.height; ++y)
+    {
+        const auto* source = reinterpret_cast<const uint16_t*>(picture.data[0] + ptrdiff_t{y} * picture.linesize[0]);
+        auto* luma = output(0, y);
+        int x = 0;
+        for (; x + 8 <= picture.width; x += 8)
+        {
+            store(luma + x, _mm_srli_epi16(load(source + x), 4));
+        }
+        for (; x < picture.width; ++x)
+        {
+            luma[x] = source[x] >> 4;
+        }
+    }
+    const int pairs = AV_CEIL_RSHIFT(picture.width, 1);
+    for (int y = 0; y < AV_CEIL_RSHIFT(picture.height, 1); ++y)
+    {
+        const auto* source = reinterpret_cast<const uint16_t*>(picture.data[1] + ptrdiff_t{y} * picture.linesize[1]);
+        auto* u = output(1, y);
+        auto* v = output(2, y);
+        int x = 0;
+        for (; x + 8 <= pairs; x += 8)
+        {
+            const __m128i a = load(source + 2 * x);
+            const __m128i b = load(source + 2 * x + 8);
+            const auto first = [](__m128i value) { return _mm_srli_epi32(_mm_slli_epi32(value, 16), 20); };
+            store(u + x, _mm_packs_epi32(first(a), first(b)));
+            store(v + x, _mm_packs_epi32(_mm_srli_epi32(a, 20), _mm_srli_epi32(b, 20)));
+        }
+        for (; x < pairs; ++x)
+        {
+            u[x] = source[2 * x] >> 4;
+            v[x] = source[2 * x + 1] >> 4;
+        }
+    }
+    return planar;
 }
 
 FramePtr TextureReader::Read(const AVFrame& frame)

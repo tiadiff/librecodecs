@@ -23,6 +23,10 @@ public:
     // Takes note of a packet that is about to be decoded.
     void Add(const AVPacket& packet);
 
+    // Whether no packet so far was to be shown before an earlier one. If there are pictures that are shown in another
+    // order all the same, their times only come out right when none of them is missing.
+    bool IsDecodingOrder() const noexcept { return m_isDecodingOrder; }
+
     // When to show the picture that has come out of the decoder. The other number is how many it holds back to sort
     // them. AV_NOPTS_VALUE when nobody knows.
     int64_t TimeOf(const AVFrame& frame, int heldBack);

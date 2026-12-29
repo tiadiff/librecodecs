@@ -22,6 +22,8 @@ vcpkg_from_github(
         hevc-surfaces.patch
         # Our own: the last columns of P010 pictures.
         swscale-last-columns.patch
+        # Our own: films in JPEG 2000 several times as fast.
+        jpeg2000-films.patch
 )
 
 if(SOURCE_PATH MATCHES " ")

@@ -10,6 +10,7 @@
 #include <bcrypt.h>
 #include <gtest/gtest.h>
 #include <mfreadwrite.h>
+#include <psapi.h>
 #include <shlwapi.h>
 
 #include <cmath>
@@ -43,6 +44,55 @@ void RegisterDecoder(const GUID& clsid, const GUID& category, lc::MediaKind kind
                                      static_cast<UINT32>(inputs.size()), inputs.data(), 0, nullptr));
 }
 
+// Another copy of the library in this process, such as an installed one, or nothing.
+std::filesystem::path OtherCopy()
+{
+    const std::filesystem::path tested = LC_TEST_LIBRARY;
+    std::vector<HMODULE> modules(4096);
+    DWORD size = 0;
+    const auto bytes = static_cast<DWORD>(modules.size() * sizeof(HMODULE));
+    if (!K32EnumProcessModules(GetCurrentProcess(), modules.data(), bytes, &size))
+    {
+        return {};
+    }
+    modules.resize(std::min<size_t>(modules.size(), size / sizeof(HMODULE)));
+    for (const HMODULE module : modules)
+    {
+        wchar_t name[MAX_PATH] = {};
+        if (GetModuleFileNameW(module, name, ARRAYSIZE(name)) == 0)
+        {
+            continue;
+        }
+        const std::filesystem::path path = name;
+        std::error_code error;
+        if (_wcsicmp(path.filename().c_str(), tested.filename().c_str()) == 0 && !equivalent(path, tested, error))
+        {
+            return path;
+        }
+    }
+    return {};
+}
+
+// Whoever asks Windows for a component by its identifier gets the installed one, with the same names as ours. A test
+// that does so says nothing about the library it was built for, so it fails. Only the test for Store apps wants that.
+class OneLibrary final : public ::testing::EmptyTestEventListener
+{
+    void OnTestEnd(const ::testing::TestInfo& test) override
+    {
+        if (m_isReported || std::string_view(test.test_suite_name()) == "StoreApp")
+        {
+            return;
+        }
+        if (const std::filesystem::path other = OtherCopy(); !other.empty())
+        {
+            m_isReported = true; // it stays loaded, and the tests that follow are not to blame
+            ADD_FAILURE() << "this test has loaded " << other << " instead of the library under test";
+        }
+    }
+
+    bool m_isReported = false;
+};
+
 // Media Foundation runs for the whole life of the test program.
 class Environment final : public ::testing::Environment
 {
@@ -51,6 +101,9 @@ public:
     {
         THROW_IF_FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED));
         THROW_IF_FAILED(MFStartup(MF_VERSION));
+        HideInstalledLibrary(true);
+        // The last listener hears of the end of a test first, so that the result is printed with what it finds.
+        ::testing::UnitTest::GetInstance()->listeners().Append(new OneLibrary);
         RegisterDecoder(lc::CLSID_VideoDecoder, MFT_CATEGORY_VIDEO_DECODER, lc::MediaKind::Video,
                         L"LibreCodecs (test)");
         RegisterDecoder(lc::CLSID_AudioDecoder, MFT_CATEGORY_AUDIO_DECODER, lc::MediaKind::Audio,
@@ -229,6 +282,20 @@ std::vector<std::string> ReadChecksums(const std::string& name)
         }
     }
     return checksums;
+}
+
+void HideInstalledLibrary(bool hide)
+{
+    wil::com_ptr<IMFPluginControl> control;
+    THROW_IF_FAILED(MFGetPluginControl(&control));
+    for (const GUID& clsid : {lc::CLSID_VideoDecoder, lc::CLSID_AudioDecoder})
+    {
+        THROW_IF_FAILED(control->SetDisabled(MF_Plugin_Type_MFT, clsid, hide));
+    }
+    for (const GUID& clsid : {lc::CLSID_ByteStreamHandler, lc::CLSID_RescueHandler})
+    {
+        THROW_IF_FAILED(control->SetDisabled(MF_Plugin_Type_MediaSource, clsid, hide));
+    }
 }
 
 wil::com_ptr<IClassFactory> GetFactory(const GUID& clsid)
@@ -489,10 +556,11 @@ void ForEachFrame(const std::filesystem::path& path, ID3D11Device* device,
 }
 
 void ForEachFrame(const CompressedStream& stream, ID3D11Device* device,
-                  const std::function<void(const AVFrame&)>& visit)
+                  const std::function<void(const AVFrame&)>& visit, double leftOut)
 {
     lc::VideoDecoder decoder(lc::ReadStreamFormat(stream.type.get()));
     decoder.SetDevice(device);
+    decoder.LeaveOut(leftOut);
     const auto visitAll = [&] {
         for (; const AVFrame* frame = decoder.Front(); decoder.Pop())
         {

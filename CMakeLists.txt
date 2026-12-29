@@ -17,10 +17,16 @@ endif()
 # The version is in one place only.
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS vcpkg.json)
 file(READ vcpkg.json manifest)
-string(JSON version GET "${manifest}" version)
+string(JSON LC_VERSION GET "${manifest}" version)
+# The text shown to users includes the pre-release label; CMake and WIC need numeric components only.
+string(REGEX REPLACE "-.*$" "" numeric_version "${LC_VERSION}")
+set(LC_FILE_FLAGS 0)
+if(NOT LC_VERSION STREQUAL numeric_version)
+    set(LC_FILE_FLAGS VS_FF_PRERELEASE)
+endif()
 
 project(LibreCodecs
-    VERSION ${version}
+    VERSION ${numeric_version}
     DESCRIPTION "Open source codec pack for Windows"
     HOMEPAGE_URL "https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS"
     LANGUAGES CXX RC
@@ -58,7 +64,8 @@ add_library(lc_options INTERFACE)
 target_compile_definitions(lc_options INTERFACE
     UNICODE _UNICODE
     WINVER=0x0A00 _WIN32_WINNT=0x0A00 NTDDI_VERSION=NTDDI_WIN10_RS5
-    LIBRECODECS_VERSION="${PROJECT_VERSION}"
+    LIBRECODECS_VERSION="${LC_VERSION}"
+    LIBRECODECS_NUMERIC_VERSION="${PROJECT_VERSION}"
     # The debug runtime is not used, see CMAKE_MSVC_RUNTIME_LIBRARY.
     $<$<CONFIG:Debug>:_ITERATOR_DEBUG_LEVEL=0>
 )
@@ -125,6 +132,8 @@ add_library(lc_core STATIC
     src/codecs/picture_times.h
     src/codecs/stream_format.cpp
     src/codecs/stream_format.h
+    src/codecs/temporal_layer.cpp
+    src/codecs/temporal_layer.h
     src/codecs/video_decoder.cpp
     src/codecs/video_decoder.h
     src/common/ffmpeg.cpp
@@ -225,6 +234,8 @@ add_library(lc_core STATIC
     src/transforms/dolby_vision_shader.h
     src/transforms/frame_writer.cpp
     src/transforms/frame_writer.h
+    src/transforms/lateness.cpp
+    src/transforms/lateness.h
     src/transforms/texture_converter.cpp
     src/transforms/texture_converter.h
     src/transforms/video_transform.cpp
@@ -257,6 +268,8 @@ lc_add_version_info(librecodecs librecodecs.dll VFT_DLL "${LC_PRODUCT_NAME} medi
 # --- The control tool -----------------------------------------------------------------------------------
 
 add_executable(lcctl
+    tools/lcctl/activity.cpp
+    tools/lcctl/activity.h
     tools/lcctl/commands.h
     tools/lcctl/install.cpp
     tools/lcctl/lcctl.rc
@@ -269,7 +282,7 @@ add_executable(lcctl
 configure_file(tools/lcctl/product.h.in "${CMAKE_CURRENT_BINARY_DIR}/product.h" @ONLY)
 target_include_directories(lcctl PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 target_precompile_headers(lcctl PRIVATE src/pch.h)
-target_link_libraries(lcctl PRIVATE lc_core mfreadwrite)
+target_link_libraries(lcctl PRIVATE lc_core mfreadwrite pdh)
 target_link_options(lcctl PRIVATE /CETCOMPAT)
 lc_add_version_info(lcctl lcctl.exe VFT_APP "${LC_PRODUCT_NAME} control tool")
 

@@ -26,7 +26,9 @@ the media player of Windows 11, Photos, Explorer, Firefox and other programs tha
 
 - **Fast.** HEVC, AV1, VP9, MPEG-2, VC-1 and H.264 are decoded by the graphics card if it can, by the processor
   otherwise. HEVC can have 4:2:2 like the films of cameras, 4:4:4 or 12 bits. If the card of the player does not know the
-  4:2:2 of a large film, as is common with NVIDIA and AMD, the one inside an Intel processor does the work.
+  4:2:2 or the 12 bits of a large film, as is common with NVIDIA and AMD, the one inside an Intel processor does the
+  work. If a computer is too slow for a film, it loses single pictures instead of standing still. This is
+  [how fast it is](docs/performance.md).
 - **Considerate.** What Windows does well stays with Windows. LibreCodec adds what is missing, and only takes a file
   over if Windows would fail with it or not see its subtitles. Where a format depends on an extension from the Store,
   LibreCodec steps in when that is gone. Removing LibreCodec leaves nothing behind.
@@ -154,6 +156,15 @@ lcctl install [--all-users]      Add the codecs to Windows
 lcctl uninstall [--all-users]    Remove it
 lcctl probe <file> [--cpu]       Decode a file the way an application would, and time it
 ```
+
+`lcctl probe <file> --details` also shows the work of the CPU on all threads and where Windows saw a video decode
+engine at work in this process. This can be a different card from the one that receives the pictures. If the counters
+are missing or the film is very short, there may be no reading. That does not mean the CPU did everything.
+The counts of pictures in video and system memory describe the output only. Add `--cpu` for a comparison.
+
+`--p010` asks for 10-bit video output instead of trying 8-bit NV12 first. If the reader refuses P010, the probe
+fails rather than measuring a different format. This changes the request for this run only, not the file, other
+players or the preferred decoder. It does not give an 8-bit film more detail.
 
 An example, with a video in 4K with 10 bits, 60 frames per second and 63 Mbit/s on an RTX 4070 and a Core
 i7-11700K:

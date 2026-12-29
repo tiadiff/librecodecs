@@ -61,7 +61,11 @@ $video = [ordered]@{
         '-force_key_frames', 'expr:eq(n,4)', '-forced-idr', '1', '-x265-params',
         'log-level=error:keyint=50:open-gop=0:scenecut=0:bframes=1:b-adapt=0:ref=9:pools=1:frame-threads=1')
     # Larger than Full HD, so that another graphics card helps if that of the player cannot decode it.
+    'hevc-420-12-large.mp4' = @('-vf', 'scale=2560:1440:flags=neighbor') + $x265 + @('-pix_fmt', 'yuv420p12le', '-tag:v', 'hvc1', '-frames:v', '12')
     'hevc-422-10-large.mp4' = @('-vf', 'scale=2560:1440:flags=neighbor') + $x265 + @('-pix_fmt', 'yuv422p10le', '-tag:v', 'hvc1', '-frames:v', '12')
+    # In layers for 7.5, 15 and 30 pictures per second.
+    'hevc-layers.mp4'       = @('-c:v', 'libx265', '-preset', 'medium', '-pix_fmt', 'yuv420p', '-tag:v', 'hvc1', '-x265-params',
+        'log-level=error:keyint=15:bframes=3:b-adapt=0:temporal-layers=3:pools=1:frame-threads=1')
     # Without colour, and with a matrix that hardly anybody uses.
     'hevc-grey.mp4'         = @('-c:v', 'libx265', '-preset', 'medium', '-pix_fmt', 'gray10le', '-tag:v', 'hvc1', '-frames:v', '10', '-x265-params',
         'log-level=error:keyint=15:bframes=3:pools=1:frame-threads=1:range=limited')
@@ -94,6 +98,11 @@ $video = [ordered]@{
     'prores-4444.mov'       = @('-c:v', 'prores_ks', '-profile:v', '4', '-pix_fmt', 'yuva444p10le', '-frames:v', '4')
     'dnxhr-hq.mov'          = @('-c:v', 'dnxhd', '-profile:v', 'dnxhr_hq', '-pix_fmt', 'yuv422p', '-frames:v', '6')
     'dnxhr-hq.mxf'          = @('-c:v', 'dnxhd', '-profile:v', 'dnxhr_hq', '-pix_fmt', 'yuv422p', '-frames:v', '6')
+    # In two tiles. The second one is too narrow for the transform that goes row by row, and is decoded in FFmpeg's way.
+    'jpeg2000.mov'          = @('-c:v', 'jpeg2000', '-pred', '1', '-format', 'j2k', '-pix_fmt', 'yuv422p', '-frames:v', '4')
+    # With the other transform, which has losses.
+    'jpeg2000-10.mov'       = @('-c:v', 'jpeg2000', '-pred', '0', '-format', 'j2k', '-q:v', '4', '-tile_width', '320', '-tile_height', '180',
+        '-pix_fmt', 'yuv422p10le', '-frames:v', '4')
     'ffv1.mkv'              = @('-c:v', 'ffv1', '-level', '3', '-pix_fmt', 'yuv420p', '-frames:v', '6')
     'huffyuv.avi'           = @('-c:v', 'huffyuv', '-pix_fmt', 'yuv422p', '-frames:v', '4')
     'utvideo-rgb.avi'       = @('-c:v', 'utvideo', '-pix_fmt', 'gbrp', '-frames:v', '4')

@@ -2,7 +2,9 @@
 
 #include "pch.h"
 
+#include "codecs/decoded_texture.h"
 #include "support/media.h"
+#include "transforms/chroma.h"
 #include "transforms/frame_writer.h"
 
 #include <gtest/gtest.h>
@@ -131,6 +133,7 @@ TEST(FrameWriter, ReadsNothingBeyondThePicture)
          {Case{AV_PIX_FMT_YUV420P, false}, Case{AV_PIX_FMT_NV12, false}, Case{AV_PIX_FMT_YUV422P, false},
           Case{AV_PIX_FMT_YUV444P, false}, Case{AV_PIX_FMT_YUYV422, false}, Case{AV_PIX_FMT_GRAY8, false},
           Case{AV_PIX_FMT_YUV420P10LE, false}, Case{AV_PIX_FMT_YUV422P10LE, false}, Case{AV_PIX_FMT_Y210LE, false},
+          Case{AV_PIX_FMT_YUV420P12LE, false}, Case{AV_PIX_FMT_YUV422P12LE, false}, Case{AV_PIX_FMT_Y212LE, false},
           Case{AV_PIX_FMT_BGRA, false}, Case{AV_PIX_FMT_BGRA, true}, Case{AV_PIX_FMT_BGR24, false},
           Case{AV_PIX_FMT_BGR24, true}, Case{AV_PIX_FMT_RGB555LE, true}})
     {
@@ -218,6 +221,246 @@ TEST(FrameWriter, MixesTheColorsOfTwoRows)
                            width, height);
             EXPECT_EQ(WriteTo420(*guarded.frame, subtype), expected)
                 << av_get_pix_fmt_name(pixelFormat) << " " << width << " x " << height << " in little memory";
+        }
+    }
+}
+
+// The high-precision paths must match the scaler, including the dither on flat colours.
+void CheckReduction(AVPixelFormat format, AVColorRange range = AVCOL_RANGE_MPEG)
+{
+    const AVPixFmtDescriptor& layout = *av_pix_fmt_desc_get(format);
+    const bool is420 = layout.log2_chroma_h == 1;
+    const bool planar = (layout.flags & AV_PIX_FMT_FLAG_PLANAR) != 0;
+    const int levels = 1 << layout.comp[0].depth;
+    std::mt19937 random(42);
+    for (const auto [width, height] : {std::pair{2, 2},
+                                       {14, 6},
+                                       {16, 8},
+                                       {32, 10},
+                                       {2, 12},
+                                       {16, 14},
+                                       {18, 32},
+                                       {34, 18},
+                                       {128, 72},
+                                       {510, 56},
+                                       {512, 90},
+                                       {514, 42},
+                                       {1042, 80},
+                                       {2048, 32},
+                                       {2050, 70},
+                                       {1920, 1080},
+                                       {3840, 2160},
+                                       {4098, 512},
+                                       {8192, 16}})
+    {
+        if (height < 12 && !is420)
+        {
+            continue;
+        }
+        SCOPED_TRACE(::testing::Message() << av_get_pix_fmt_name(format) << " " << width << "x" << height);
+        const auto value = [&](int component, int x, int y) {
+            if (y == 0 || y == height - 1)
+            {
+                return (x + component + y) % 2 ? levels - 1 : 0;
+            }
+            return static_cast<int>(random() % static_cast<unsigned>(levels));
+        };
+        auto picture = MakePicture(format, width, height, value);
+        picture->colorspace = AVCOL_SPC_BT709;
+        picture->color_range = range;
+        SCOPED_TRACE(av_color_range_name(range));
+        lc::ScalerPtr scaler(sws_alloc_context());
+        ASSERT_TRUE(scaler);
+        scaler->flags = SWS_BICUBIC | SWS_ACCURATE_RND | SWS_FULL_CHR_H_INT;
+        scaler->threads = 1;
+        auto reference = lc::AllocateFrame();
+        reference->format = AV_PIX_FMT_NV12;
+        reference->width = width;
+        reference->height = height;
+        reference->colorspace = picture->colorspace;
+        reference->color_range = picture->color_range;
+        lc::ThrowIfAvFailed(av_frame_get_buffer(reference.get(), 0));
+        for (const auto location :
+             {AVCHROMA_LOC_LEFT, AVCHROMA_LOC_CENTER, AVCHROMA_LOC_UNSPECIFIED, AVCHROMA_LOC_TOPLEFT, AVCHROMA_LOC_TOP,
+              AVCHROMA_LOC_BOTTOMLEFT, AVCHROMA_LOC_BOTTOM})
+        {
+            if (!is420 && location > AVCHROMA_LOC_CENTER)
+            {
+                continue; // 4:2:2 with other locations takes a different filter
+            }
+            SCOPED_TRACE(av_chroma_location_name(location));
+            picture->chroma_location = location == AVCHROMA_LOC_UNSPECIFIED ? AVCHROMA_LOC_LEFT : location;
+            reference->chroma_location = picture->chroma_location;
+            lc::ThrowIfAvFailed(sws_scale_frame(scaler.get(), reference.get(), picture.get()));
+            const GuardedPicture source(format, width, height, false);
+            const GuardedPicture target(AV_PIX_FMT_NV12, width, height, false);
+            if (location == AVCHROMA_LOC_UNSPECIFIED)
+            {
+                // The first row may be at the end. All calculations must retain the sign of the pitch.
+                const auto flip = [](AVFrame& frame, int plane, int rows) {
+                    frame.data[plane] += ptrdiff_t{frame.linesize[plane]} * (rows - 1);
+                    frame.linesize[plane] = -frame.linesize[plane];
+                };
+                flip(*source.frame, 0, height);
+                if (planar)
+                {
+                    const int colorRows = is420 ? height / 2 : height;
+                    flip(*source.frame, 1, colorRows);
+                    flip(*source.frame, 2, colorRows);
+                }
+                flip(*target.frame, 0, height);
+                flip(*target.frame, 1, height / 2);
+            }
+            av_image_copy2(source.frame->data, source.frame->linesize, picture->data, picture->linesize, format, width,
+                           height);
+            source.frame->chroma_location = location;
+            source.frame->color_range = range;
+            source.frame->colorspace = picture->colorspace;
+            ASSERT_TRUE(lc::ConvertTo420(*source.frame, AV_PIX_FMT_NV12, target.frame->data, target.frame->linesize));
+            for (int plane = 0; plane < 2; ++plane)
+            {
+                for (int row = 0; row < height >> plane; ++row)
+                {
+                    const auto* actual = target.frame->data[plane] + ptrdiff_t{row} * target.frame->linesize[plane];
+                    const auto* expected = reference->data[plane] + ptrdiff_t{row} * reference->linesize[plane];
+                    ASSERT_EQ(memcmp(actual, expected, static_cast<size_t>(width)), 0)
+                        << "plane " << plane << ", row " << row;
+                }
+            }
+        }
+    }
+}
+
+TEST(FrameWriter, ReducesTenBit422LikeTheScaler)
+{
+    CheckReduction(AV_PIX_FMT_Y210LE);
+    CheckReduction(AV_PIX_FMT_YUV422P10LE);
+}
+
+TEST(FrameWriter, ReducesTenBit420LikeTheScaler)
+{
+    CheckReduction(AV_PIX_FMT_YUV420P10LE);
+}
+
+TEST(FrameWriter, ReducesFullRangeTenBit420LikeTheScaler)
+{
+    CheckReduction(AV_PIX_FMT_YUV420P10LE, AVCOL_RANGE_JPEG);
+}
+
+TEST(FrameWriter, ReducesTwelveBit420LikeTheScaler)
+{
+    for (const auto range : {AVCOL_RANGE_MPEG, AVCOL_RANGE_JPEG})
+    {
+        CheckReduction(AV_PIX_FMT_YUV420P12LE, range);
+    }
+}
+
+TEST(FrameWriter, ReducesTwelveBit422LikeTheScaler)
+{
+    for (const auto range : {AVCOL_RANGE_MPEG, AVCOL_RANGE_JPEG})
+    {
+        CheckReduction(AV_PIX_FMT_YUV422P12LE, range);
+        CheckReduction(AV_PIX_FMT_Y212LE, range);
+    }
+}
+
+void CheckInterlaced420(AVPixelFormat format)
+{
+    const GuardedPicture field(format, 32, 24, false);
+    const GuardedPicture target(AV_PIX_FMT_NV12, 32, 24, false);
+    field.frame->flags |= AV_FRAME_FLAG_INTERLACED;
+    EXPECT_FALSE(lc::ConvertTo420(*field.frame, AV_PIX_FMT_NV12, target.frame->data, target.frame->linesize));
+}
+
+TEST(FrameWriter, LeavesInterlacedTenBit420ToTheScaler)
+{
+    CheckInterlaced420(AV_PIX_FMT_YUV420P10LE);
+}
+
+void CheckSpecial422(AVPixelFormat format)
+{
+    const GuardedPicture target(AV_PIX_FMT_NV12, 32, 24, false);
+    const auto converted = [&](const AVFrame& picture) {
+        return lc::ConvertTo420(picture, AV_PIX_FMT_NV12, target.frame->data, target.frame->linesize);
+    };
+    const GuardedPicture shortPicture(format, 32, 8, false);
+    EXPECT_FALSE(converted(*shortPicture.frame));
+    const GuardedPicture film(format, 32, 24, false);
+    film.frame->flags = AV_FRAME_FLAG_INTERLACED;
+    EXPECT_FALSE(converted(*film.frame));
+    film.frame->flags = 0;
+    for (const auto location : {AVCHROMA_LOC_TOPLEFT, AVCHROMA_LOC_TOP, AVCHROMA_LOC_BOTTOMLEFT, AVCHROMA_LOC_BOTTOM})
+    {
+        film.frame->chroma_location = location;
+        EXPECT_FALSE(converted(*film.frame));
+    }
+}
+
+TEST(FrameWriter, LeavesSpecialTenBit422ToTheScaler)
+{
+    CheckSpecial422(AV_PIX_FMT_Y210LE);
+    CheckSpecial422(AV_PIX_FMT_YUV422P10LE);
+}
+
+TEST(FrameWriter, LeavesSpecialTwelveBitPicturesToTheScaler)
+{
+    CheckInterlaced420(AV_PIX_FMT_YUV420P12LE);
+    CheckSpecial422(AV_PIX_FMT_Y212LE);
+    CheckSpecial422(AV_PIX_FMT_YUV422P12LE);
+}
+
+// A second card returns P012. Its padding bits are not part of the picture. Check full SIMD groups,
+// short rows, the last chroma pair of an odd size, signed pitches and presentation metadata.
+TEST(FrameWriter, KeepsAllTwelveBitsFromTheOtherCard)
+{
+    for (const auto [width, height] : {std::pair{2, 2}, {13, 7}, {16, 18}, {32, 16}, {65, 33}, {1920, 1080}})
+    {
+        const auto number = [](int component, int x, int y) { return (x * 217 + y * 43 + component * 1201) & 4095; };
+        const auto reference = MakePicture(AV_PIX_FMT_YUV420P12LE, width, height, number);
+        const auto packed = MakePicture(AV_PIX_FMT_P012LE, width, height, number);
+        for (const bool negative : {false, true})
+        {
+            const GuardedPicture mapped(AV_PIX_FMT_P012LE, width, height, false);
+            auto& frame = *mapped.frame;
+            frame.pts = 123456;
+            frame.best_effort_timestamp = 234567;
+            frame.color_range = AVCOL_RANGE_MPEG;
+            frame.colorspace = AVCOL_SPC_BT2020_NCL;
+            if (negative)
+            {
+                for (int plane = 0; plane < 2; ++plane)
+                {
+                    const int rows = AV_CEIL_RSHIFT(height, plane);
+                    frame.data[plane] += ptrdiff_t{frame.linesize[plane]} * (rows - 1);
+                    frame.linesize[plane] = -frame.linesize[plane];
+                }
+            }
+            av_image_copy2(frame.data, frame.linesize, packed->data, packed->linesize, AV_PIX_FMT_P012LE, width,
+                           height);
+            for (int plane = 0; plane < 2; ++plane)
+            {
+                const int length = av_image_get_linesize(AV_PIX_FMT_P012LE, width, plane);
+                for (int y = 0; y < AV_CEIL_RSHIFT(height, plane); ++y)
+                {
+                    auto* data = frame.data[plane] + ptrdiff_t{y} * frame.linesize[plane];
+                    for (int x = 0; x < length; x += 2)
+                    {
+                        data[x] |= 15;
+                    }
+                }
+            }
+            const lc::FramePtr restored = lc::PlanarMain12(frame);
+            ASSERT_EQ(restored->format, AV_PIX_FMT_YUV420P12LE);
+            ASSERT_EQ(restored->width, width);
+            ASSERT_EQ(restored->height, height);
+            EXPECT_EQ(restored->pts, frame.pts);
+            EXPECT_EQ(restored->best_effort_timestamp, frame.best_effort_timestamp);
+            EXPECT_EQ(restored->color_range, frame.color_range);
+            EXPECT_EQ(restored->colorspace, frame.colorspace);
+            for (int c = 0; c < 3; ++c)
+            {
+                EXPECT_EQ(NumbersOf(*restored, c), NumbersOf(*reference, c));
+            }
         }
     }
 }

@@ -55,6 +55,8 @@ untrusted files in other programs.
 ## Tests
 
 The tests use the library directly and register it only inside their own process, so nothing on the computer changes.
+An installed LibreCodecs has the same names, so it is hidden from that process: a test that loads it all the same
+fails, because it would say nothing about the library that was built.
 Tests for the graphics card are skipped when there is none. All samples are synthetic; please do not add footage of
 others.
 

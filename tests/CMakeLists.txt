@@ -9,6 +9,7 @@ add_executable(lc_tests
     graphics_card_test.cpp
     heif_test.cpp
     image_test.cpp
+    lateness_test.cpp
     packet_history_test.cpp
     picture_times_test.cpp
     player_test.cpp
@@ -18,6 +19,7 @@ add_executable(lc_tests
     store_app_test.cpp
     subtitle_test.cpp
     teletext_test.cpp
+    temporal_layer_test.cpp
     timeline_test.cpp
     transform_test.cpp
     support/app_player.cpp

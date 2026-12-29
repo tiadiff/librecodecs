@@ -1,0 +1,1731 @@
+Decode films in JPEG 2000 with a third of the work. The pictures are the same as before, bit by bit.
+
+The arithmetic decoder is a part of the coding passes now, and these look at four samples together with all of their
+neighbours at a time. Code-blocks in several segments, with raw bits or with contexts that stop at the stripe are rare,
+and left to the code that was there before.
+
+The wavelet transform keeps a few rows instead of going down one column after the other, and the last level writes the
+pixels right away. Tiles that begin with an odd row or column are left to the old code as well.
+
+The memory for the coefficients belongs to a thread instead of a picture. It has room for one tile, and only for one of
+its components unless their colors are mixed. In UHD with tiles of 256 by 256 that is a quarter of a MB. Before, it was
+66 MB, which Windows had to hand out and clear again for every picture.
+
+diff --git a/libavcodec/Makefile b/libavcodec/Makefile
+--- a/libavcodec/Makefile
++++ b/libavcodec/Makefile
+@@ -513,7 +513,8 @@ OBJS-$(CONFIG_JACOSUB_DECODER)         += jacosubdec.o ass.o
+ OBJS-$(CONFIG_JPEG2000_ENCODER)        += j2kenc.o mqcenc.o mqc.o jpeg2000.o \
+                                           jpeg2000dwt.o
+ OBJS-$(CONFIG_JPEG2000_DECODER)        += jpeg2000dec.o jpeg2000.o jpeg2000dsp.o \
+-                                          jpeg2000dwt.o mqcdec.o mqc.o jpeg2000htdec.o
++                                          jpeg2000dwt.o mqcdec.o mqc.o jpeg2000htdec.o \
++                                          jpeg2000rows.o jpeg2000t1.o
+ OBJS-$(CONFIG_JPEGLS_DECODER)          += jpeglsdec.o jpegls.o
+ OBJS-$(CONFIG_JPEGLS_ENCODER)          += jpeglsenc.o jpegls.o
+ OBJS-$(CONFIG_JV_DECODER)              += jvdec.o
+diff --git a/libavcodec/jpeg2000.c b/libavcodec/jpeg2000.c
+--- a/libavcodec/jpeg2000.c
++++ b/libavcodec/jpeg2000.c
+@@ -486,7 +486,11 @@ int ff_jpeg2000_init_component(Jpeg2000Component *comp,
+         return AVERROR_PATCHWELCOME;
+     }
+ 
+-    if (codsty->transform == FF_DWT97) {
++    if (av_codec_is_decoder(avctx->codec)) {
++        /* It only needs memory for the tiles that it is working on, and takes care of that. */
++        comp->i_data = NULL;
++        comp->f_data = NULL;
++    } else if (codsty->transform == FF_DWT97) {
+         csize += AV_INPUT_BUFFER_PADDING_SIZE / sizeof(*comp->f_data);
+         comp->i_data = NULL;
+         comp->f_data = av_calloc(csize, sizeof(*comp->f_data));
+diff --git a/libavcodec/jpeg2000dec.c b/libavcodec/jpeg2000dec.c
+--- a/libavcodec/jpeg2000dec.c
++++ b/libavcodec/jpeg2000dec.c
+@@ -46,6 +46,8 @@
+ #include "profiles.h"
+ #include "jpeg2000dec.h"
+ #include "jpeg2000htdec.h"
++#include "jpeg2000rows.h"
++#include "jpeg2000t1.h"
+ 
+ #define JP2_SIG_TYPE    0x6A502020
+ #define JP2_SIG_VALUE   0x0D0A870A
+@@ -1276,11 +1278,6 @@ static int jpeg2000_decode_packet(Jpeg2000DecoderContext *s, Jpeg2000Tile *tile,
+                 cblk->lengthinc = av_calloc(newpasses, sizeof(*cblk->lengthinc));
+                 if (!cblk->lengthinc)
+                     return AVERROR(ENOMEM);
+-                tmp = av_realloc_array(cblk->data_start, cblk->nb_terminations + newpasses + 1,
+-                                       sizeof(*cblk->data_start));
+-                if (!tmp)
+-                    return AVERROR(ENOMEM);
+-                cblk->data_start = tmp;
+                 cblk->lblock += llen;
+ 
+                 // Count number of necessary terminations for non HT code block
+@@ -1301,6 +1298,14 @@ static int jpeg2000_decode_packet(Jpeg2000DecoderContext *s, Jpeg2000Tile *tile,
+                         newpasses_copy -= newpasses1;
+                     } while (newpasses_copy);
+                 }
++                /* Most code-blocks are a single segment, and do not need to know where the others begin. */
++                if (cblk->nb_terminationsinc) {
++                    tmp = av_realloc_array(cblk->data_start, cblk->nb_terminations + newpasses + 1,
++                                           sizeof(*cblk->data_start));
++                    if (!tmp)
++                        return AVERROR(ENOMEM);
++                    cblk->data_start = tmp;
++                }
+ 
+                 if (cblk->ht_plhd) {
+                     href_passes = (cblk->npasses + newpasses - 1) % 3;
+@@ -1491,7 +1496,8 @@ static int jpeg2000_decode_packet(Jpeg2000DecoderContext *s, Jpeg2000Tile *tile,
+                     tmp_length = (tmp_length < cblk->lengthinc[i]) ? cblk->lengthinc[i] : tmp_length;
+ 
+                 if (tmp_length > cblk->data_allocated) {
+-                    size_t new_size = FFMAX(2 * cblk->data_allocated, tmp_length);
++                    /* With what is added to the data, so that it does not have to move again. */
++                    size_t new_size = FFMAX(2 * cblk->data_allocated, tmp_length + 4);
+                     void *new = av_realloc(cblk->data, new_size);
+                     if (new) {
+                         cblk->data = new;
+@@ -2046,6 +2052,28 @@ static void decode_clnpass(const Jpeg2000DecoderContext *s, Jpeg2000T1Context *t
+     }
+ }
+ 
++/* Coefficients that are not in the region of interest were moved out of its way. */
++static void undo_roi_shift(Jpeg2000T1Context *t1, int width, int height, uint8_t roi_shift, const int M_b)
++{
++    const uint32_t mask = (int64_t)UINT32_MAX >> (M_b + 1); // bit mask for ROI detection
++
++    if (!roi_shift)
++        return;
++    for (int y = 0; y < height; y++) {
++        for (int x = 0; x < width; x++) {
++            int32_t sign, n, val;
++
++            n = x + (y * t1->stride);
++            val = t1->data[n];
++            sign = val & INT32_MIN;
++            val &= INT32_MAX;
++            if (((uint32_t)val & ~mask) == 0)
++                val = (uint32_t)val << roi_shift;
++            t1->data[n] = val | sign; /* NOTE: Binary point for reconstruction value is located in 31 - M_b */
++        }
++    }
++}
++
+ static int decode_cblk(const Jpeg2000DecoderContext *s, Jpeg2000CodingStyle *codsty,
+                        Jpeg2000T1Context *t1, Jpeg2000Cblk *cblk,
+                        int width, int height, int bandpos, uint8_t roi_shift, const int M_b)
+@@ -2065,10 +2093,21 @@ static int decode_cblk(const Jpeg2000DecoderContext *s, Jpeg2000CodingStyle *cod
+     if (!cblk->length || !cblk->nonzerobits)
+         return 0;
+ 
+-    memset(t1->flags, 0, t1->stride * (height + 2) * sizeof(*t1->flags));
+-
+     cblk->data[cblk->length] = 0xff;
+     cblk->data[cblk->length+1] = 0xff;
++
++    if (ff_jpeg2000_t1_supports(codsty->cblk_style)) {
++        const int ret = ff_jpeg2000_t1_decode(t1, cblk->data, width, height, passno, bpno, bandpos,
++                                              codsty->cblk_style);
++        if (ret < 0) {
++            av_log(s->avctx, AV_LOG_ERROR, "code-block with more passes than bit-planes\n");
++            return ret;
++        }
++        undo_roi_shift(t1, width, height, roi_shift, M_b);
++        return 1;
++    }
++
++    memset(t1->flags, 0, t1->stride * (height + 2) * sizeof(*t1->flags));
+     ff_mqc_initdec(&t1->mqc, cblk->data, 0, 1);
+ 
+     while (passno--) {
+@@ -2125,22 +2164,7 @@ static int decode_cblk(const Jpeg2000DecoderContext *s, Jpeg2000CodingStyle *cod
+         av_log(s->avctx, AV_LOG_WARNING, "Synthetic End of Stream Marker Read.\n");
+     }
+ 
+-    /* Reconstruct the sample values */
+-    for (int y = 0; y < height; y++) {
+-        for (int x = 0; x < width; x++) {
+-            int32_t sign, n, val;
+-            const uint32_t mask  = (int64_t)UINT32_MAX >> (M_b + 1); // bit mask for ROI detection
+-
+-            n = x + (y * t1->stride);
+-            val = t1->data[n];
+-            sign = val & INT32_MIN;
+-            val &= INT32_MAX;
+-            /* ROI shift, if necessary */
+-            if (roi_shift && (((uint32_t)val & ~mask) == 0))
+-                val = (uint32_t)val << roi_shift;
+-            t1->data[n] = val | sign; /* NOTE: Binary point for reconstruction value is located in 31 - M_b */
+-        }
+-    }
++    undo_roi_shift(t1, width, height, roi_shift, M_b);
+     return 1;
+ }
+ 
+@@ -2155,21 +2179,13 @@ static void dequantization_float(int x, int y, Jpeg2000Cblk *cblk,
+                                  Jpeg2000Component *comp,
+                                  Jpeg2000T1Context *t1, Jpeg2000Band *band, const int M_b)
+ {
+-    int i, j;
+-    int w = cblk->coord[0][1] - cblk->coord[0][0];
++    const int stride = comp->coord[0][1] - comp->coord[0][0];
+     const int downshift = 31 - M_b;
+     float fscale = band->f_stepsize;
+     fscale /= (float)(1LL << downshift);
+-    for (j = 0; j < (cblk->coord[1][1] - cblk->coord[1][0]); ++j) {
+-        float *datap = &comp->f_data[(comp->coord[0][1] - comp->coord[0][0]) * (y + j) + x];
+-        int *src = t1->data + j*t1->stride;
+-        for (i = 0; i < w; ++i) {
+-            int val = src[i];
+-            if (val < 0) // Convert sign-magnitude to two's complement
+-                val = -(val & INT32_MAX);
+-            datap[i] = (float)val * fscale;
+-        }
+-    }
++    ff_jpeg2000_t1_to_float(comp->f_data + stride * y + x, stride, t1->data, t1->stride,
++                            cblk->coord[0][1] - cblk->coord[0][0],
++                            cblk->coord[1][1] - cblk->coord[1][0], fscale);
+ }
+ 
+ /* Integer dequantization of a codeblock.*/
+@@ -2179,29 +2195,24 @@ static void dequantization_int(int x, int y, Jpeg2000Cblk *cblk,
+ {
+     int i, j;
+     const int downshift = FFMIN(31 - M_b, 31);
++    const int stride = comp->coord[0][1] - comp->coord[0][0];
+     int w = cblk->coord[0][1] - cblk->coord[0][0];
++    if (band->i_stepsize == 32768) {
++        ff_jpeg2000_t1_to_int(comp->i_data + stride * y + x, stride, t1->data, t1->stride,
++                              w, cblk->coord[1][1] - cblk->coord[1][0], downshift);
++        return;
++    }
+     for (j = 0; j < (cblk->coord[1][1] - cblk->coord[1][0]); ++j) {
+-        int32_t *datap = &comp->i_data[(comp->coord[0][1] - comp->coord[0][0]) * (y + j) + x];
++        int32_t *datap = &comp->i_data[stride * (y + j) + x];
+         int *src = t1->data + j*t1->stride;
+-        if (band->i_stepsize == 32768) {
+-            for (i = 0; i < w; ++i) {
+-                int val = src[i];
+-                if (val < 0)  // Convert sign-magnitude to two's complement
+-                    val = -((val & INT32_MAX) >> downshift);
+-                else
+-                    val >>= downshift;
+-                datap[i] = val;
+-            }
+-        } else {
+-            // This should be VERY uncommon
+-            for (i = 0; i < w; ++i) {
+-                int val = src[i];
+-                if (val < 0)  // Convert sign-magnitude to two's complement
+-                    val = -((val & INT32_MAX) >> downshift);
+-                else
+-                    val >>= downshift;
+-                datap[i] = (val * (int64_t)band->i_stepsize) / 65536;
+-            }
++        // This should be VERY uncommon
++        for (i = 0; i < w; ++i) {
++            int val = src[i];
++            if (val < 0)  // Convert sign-magnitude to two's complement
++                val = -((val & INT32_MAX) >> downshift);
++            else
++                val >>= downshift;
++            datap[i] = (val * (int64_t)band->i_stepsize) / 65536;
+         }
+     }
+ }
+@@ -2265,14 +2276,61 @@ static inline void mct_decode(const Jpeg2000DecoderContext *s, Jpeg2000Tile *til
+ }
+ 
+ 
+-static inline int tile_codeblocks(const Jpeg2000DecoderContext *s, Jpeg2000Tile *tile)
++/* A code-block without data: the memory may still have the last picture. */
++static void clear_codeblock(Jpeg2000Component *comp, const Jpeg2000Cblk *cblk, int x, int y)
++{
++    const int stride = comp->coord[0][1] - comp->coord[0][0];
++    const size_t size = (cblk->coord[0][1] - cblk->coord[0][0]) * sizeof(int32_t);
++
++    for (int j = 0; j < cblk->coord[1][1] - cblk->coord[1][0]; j++) {
++        if (comp->f_data)
++            memset(comp->f_data + stride * (y + j) + x, 0, size);
++        else
++            memset(comp->i_data + stride * (y + j) + x, 0, size);
++    }
++}
++
++/* Memory of write_rows() for a tile: that of its largest component, or of three at the same time. */
++static size_t rows_size(const Jpeg2000DecoderContext *s, const Jpeg2000Tile *tile)
++{
++    size_t size = 0, row = 0;
++
++    for (int i = 0; i < s->ncomponents; i++) {
++        const Jpeg2000Component *comp = tile->comp + i;
++        const int width = comp->coord[0][1] - comp->coord[0][0];
++        size = FFMAX(size, ff_jpeg2000_rows_size(&comp->dwt, width));
++        row  = FFMAX(row, ff_jpeg2000_rows_stride(width) * sizeof(int32_t));
++    }
++    return tile->codsty[0].mct ? 3 * (size + row) : size;
++}
++
++/* Whether write_rows() can do this tile. The other way gives the same picture. */
++static int has_rows(const Jpeg2000DecoderContext *s, const Jpeg2000Tile *tile)
++{
++    for (int i = 0; i < s->ncomponents; i++)
++        if (!ff_jpeg2000_rows_supported(&tile->comp[i].dwt))
++            return 0;
++    /* Components that are mixed have to go hand in hand. mct_decode() says so when they do not. */
++    if (tile->codsty[0].mct) {
++        if (s->ncomponents < 3)
++            return 0;
++        for (int i = 1; i < 3; i++)
++            if (tile->codsty[0].transform != tile->codsty[i].transform ||
++                memcmp(tile->comp[0].coord, tile->comp[i].coord, sizeof(tile->comp[0].coord)))
++                return 0;
++    }
++    return rows_size(s, tile) <= INT_MAX / 2;
++}
++
++static inline int tile_codeblocks(const Jpeg2000DecoderContext *s, Jpeg2000Tile *tile, int by_rows,
++                                  int first, int count)
+ {
+     Jpeg2000T1Context t1;
+ 
+     int compno, reslevelno, bandno;
+ 
+     /* Loop on tile components */
+-    for (compno = 0; compno < s->ncomponents; compno++) {
++    for (compno = first; compno < first + count; compno++) {
+         Jpeg2000Component *comp      = tile->comp   + compno;
+         Jpeg2000CodingStyle *codsty  = tile->codsty + compno;
+         Jpeg2000QuantStyle *quantsty = tile->qntsty + compno;
+@@ -2328,12 +2386,13 @@ static inline int tile_codeblocks(const Jpeg2000DecoderContext *s, Jpeg2000Tile
+                                               cblk->coord[1][1] - cblk->coord[1][0],
+                                               bandpos, comp->roi_shift, M_b);
+ 
+-                        if (ret)
+-                            coded = 1;
+-                        else
+-                            continue;
+                         x = cblk->coord[0][0] - band->coord[0][0];
+                         y = cblk->coord[1][0] - band->coord[1][0];
++                        if (!ret) {
++                            clear_codeblock(comp, cblk, x, y);
++                            continue;
++                        }
++                        coded = 1;
+ 
+                         if (codsty->transform == FF_DWT97)
+                             dequantization_float(x, y, cblk, comp, &t1, band, M_b);
+@@ -2346,8 +2405,8 @@ static inline int tile_codeblocks(const Jpeg2000DecoderContext *s, Jpeg2000Tile
+             } /* end band */
+         } /* end reslevel */
+ 
+-        /* inverse DWT */
+-        if (coded)
++        /* inverse DWT, unless it is left to write_rows() */
++        if (coded && !by_rows)
+             ff_dwt_decode(&comp->dwt, codsty->transform == FF_DWT97 ? (void*)comp->f_data : (void*)comp->i_data);
+ 
+     } /*end comp */
+@@ -2424,6 +2483,108 @@ WRITE_FRAME(16, uint16_t)
+ 
+ #undef WRITE_FRAME
+ 
++/* How many components, beginning with this one, have to be decoded before the first row can be written. */
++static int components_at_once(const Jpeg2000DecoderContext *s, const Jpeg2000Tile *tile, int by_rows, int first)
++{
++    if (!by_rows)
++        return s->ncomponents;
++    return !first && tile->codsty[0].mct ? 3 : 1;
++}
++
++/* Memory for as many tiles as there are decoded at the same time. What it contains is of no interest:
++ * tile_codeblocks() writes every coefficient, also those that the file leaves out. */
++static int allocate_work(Jpeg2000DecoderContext *s)
++{
++    const int nb_tiles = s->numXtiles * s->numYtiles;
++    size_t coefficients[4] = { 0 }, rows = 0;
++
++    for (int tileno = 0; tileno < nb_tiles; tileno++) {
++        const Jpeg2000Tile *tile = s->tile + tileno;
++        const int by_rows = has_rows(s, tile);
++        for (int first = 0, count; first < s->ncomponents; first += count) {
++            count = components_at_once(s, tile, by_rows, first);
++            for (int i = 0; i < count; i++) {
++                const Jpeg2000Component *comp = tile->comp + first + i;
++                const size_t width  = comp->coord[0][1] - comp->coord[0][0];
++                const size_t height = comp->coord[1][1] - comp->coord[1][0];
++                coefficients[i] = FFMAX(coefficients[i],
++                                        width * height * sizeof(int32_t) + AV_INPUT_BUFFER_PADDING_SIZE);
++            }
++        }
++        if (by_rows)
++            rows = FFMAX(rows, rows_size(s, tile));
++    }
++
++    for (int i = 0; i < FFMIN(s->nb_work, nb_tiles); i++) {
++        Jpeg2000Work *work = s->work + i;
++        for (int j = 0; j < s->ncomponents && coefficients[j]; j++) {
++            av_fast_malloc(&work->coefficients[j], &work->coefficients_size[j], coefficients[j]);
++            if (!work->coefficients[j])
++                return AVERROR(ENOMEM);
++        }
++        if (!rows)
++            continue;
++        av_fast_malloc(&work->rows, &work->rows_size, rows);
++        if (!work->rows)
++            return AVERROR(ENOMEM);
++    }
++    return 0;
++}
++
++/* The wavelet transform, that of the colors and write_frame() in one, one row after the other. This is for a
++ * single component, or for the three whose colors are mixed. */
++static void write_rows(const Jpeg2000DecoderContext *s, Jpeg2000Tile *tile, AVFrame *picture,
++                       int precision, uint8_t *work, int first, int count)
++{
++    const AVPixFmtDescriptor *pixdesc = av_pix_fmt_desc_get(s->avctx->pix_fmt);
++    const int planar       = !!(pixdesc->flags & AV_PIX_FMT_FLAG_PLANAR);
++    const int pixelsize    = planar ? 1 : pixdesc->nb_components;
++    const int wide         = precision > 8;
++    const int transform    = tile->codsty[first].transform;
++    const int width        = tile->comp[first].coord[0][1] - tile->comp[first].coord[0][0];
++    const int height       = tile->comp[first].coord[1][1] - tile->comp[first].coord[1][0];
++    const ptrdiff_t stride = ff_jpeg2000_rows_stride(width) * sizeof(int32_t);
++    Jpeg2000Rows rows[3];
++    uint8_t *mixed[3];
++    uint8_t *dst[3];
++    ptrdiff_t linesize[3];
++
++    for (int i = 0; i < count; i++) {
++        const int compno              = first + i;
++        const Jpeg2000Component *comp = tile->comp + compno;
++        const int channel = s->cdef[compno] ? s->cdef[compno] - 1 : s->ncomponents - 1;
++        const int plane   = planar ? channel : 0;
++        const int x = comp->coord[0][0] - ff_jpeg2000_ceildiv(s->image_offset_x, s->cdx[compno]);
++        const int y = comp->coord[1][0] - ff_jpeg2000_ceildiv(s->image_offset_y, s->cdy[compno]);
++
++        linesize[i] = picture->linesize[plane];
++        dst[i]      = picture->data[plane] + y * linesize[i] +
++                      (x * pixelsize + (planar ? 0 : channel)) * (1 + wide);
++        ff_jpeg2000_rows_start(&rows[i], &comp->dwt, width, height,
++                               transform == FF_DWT97 ? (void *)comp->f_data : (void *)comp->i_data, work);
++        work += ff_jpeg2000_rows_size(&comp->dwt, width);
++    }
++    for (int i = 0; i < count; i++)
++        mixed[i] = work + i * stride;
++
++    for (int y = 0; y < height; y++) {
++        const void *src[3];
++        for (int i = 0; i < count; i++)
++            src[i] = ff_jpeg2000_rows_next(&rows[i]);
++        if (count == 3) {
++            for (int i = 0; i < count; i++)
++                src[i] = memcpy(mixed[i], src[i], width * sizeof(int32_t));
++            s->dsp.mct_decode[transform](mixed[0], mixed[1], mixed[2], width);
++        }
++        for (int i = 0; i < count; i++) {
++            const int cbps = s->cbps[first + i];
++            ff_jpeg2000_rows_write(dst[i], pixelsize, wide, src[i], transform == FF_DWT97,
++                                   width, cbps, precision - cbps);
++            dst[i] += linesize[i];
++        }
++    }
++}
++
+ static int jpeg2000_decode_tile(AVCodecContext *avctx, void *td,
+                                 int jobnr, int threadnr)
+ {
+@@ -2432,22 +2593,42 @@ static int jpeg2000_decode_tile(AVCodecContext *avctx, void *td,
+     const AVPixFmtDescriptor *desc = av_pix_fmt_desc_get(picture->format);
+     const int depth = desc->comp[0].depth + desc->comp[0].shift;
+     Jpeg2000Tile *tile = s->tile + jobnr;
++    const Jpeg2000Work *work = s->work + threadnr;
++    const int by_rows = has_rows(s, tile);
++    int ret = 0;
+ 
+-    int ret = tile_codeblocks(s, tile);
+-    if (ret < 0)
+-        return ret;
++    for (int first = 0, count; first < s->ncomponents && ret >= 0; first += count) {
++        count = components_at_once(s, tile, by_rows, first);
++        for (int i = 0; i < count; i++) {
++            Jpeg2000Component *comp = tile->comp + first + i;
++            if (tile->codsty[first + i].transform == FF_DWT97)
++                comp->f_data = (float *)work->coefficients[i];
++            else
++                comp->i_data = (int *)work->coefficients[i];
++        }
++        ret = tile_codeblocks(s, tile, by_rows, first, count);
++        if (ret >= 0 && by_rows)
++            write_rows(s, tile, picture, FFMAX(depth, 8), work->rows, first, count);
++    }
+ 
+-    /* inverse MCT transformation */
+-    if (tile->codsty[0].mct)
+-        mct_decode(s, tile);
++    if (ret >= 0 && !by_rows) {
++        /* inverse MCT transformation */
++        if (tile->codsty[0].mct)
++            mct_decode(s, tile);
+ 
+-    /* Align samples to the depth of the output format. */
+-    if (depth <= 8)
+-        write_frame_8(s, tile, picture, 8);
+-    else
+-        write_frame_16(s, tile, picture, depth);
++        /* Align samples to the depth of the output format. */
++        if (depth <= 8)
++            write_frame_8(s, tile, picture, 8);
++        else
++            write_frame_16(s, tile, picture, depth);
++    }
+ 
+-    return 0;
++    /* The memory is not that of the tile. */
++    for (int i = 0; i < s->ncomponents; i++) {
++        tile->comp[i].i_data = NULL;
++        tile->comp[i].f_data = NULL;
++    }
++    return FFMIN(ret, 0);
+ }
+ 
+ static void jpeg2000_dec_cleanup(Jpeg2000DecoderContext *s)
+@@ -2913,10 +3094,29 @@ static av_cold int jpeg2000_decode_init(AVCodecContext *avctx)
+ 
+     ff_jpeg2000dsp_init(&s->dsp);
+     ff_jpeg2000_init_tier1_luts();
++    ff_jpeg2000_t1_init();
++
++    s->nb_work = avctx->active_thread_type & FF_THREAD_SLICE ? FFMAX(avctx->thread_count, 1) : 1;
++    s->work    = av_calloc(s->nb_work, sizeof(*s->work));
++    if (!s->work)
++        return AVERROR(ENOMEM);
+ 
+     return 0;
+ }
+ 
++static av_cold int jpeg2000_decode_close(AVCodecContext *avctx)
++{
++    Jpeg2000DecoderContext *s = avctx->priv_data;
++
++    for (int i = 0; s->work && i < s->nb_work; i++) {
++        for (int j = 0; j < FF_ARRAY_ELEMS(s->work->coefficients); j++)
++            av_freep(&s->work[i].coefficients[j]);
++        av_freep(&s->work[i].rows);
++    }
++    av_freep(&s->work);
++    return 0;
++}
++
+ static int jpeg2000_decode_frame(AVCodecContext *avctx, AVFrame *picture,
+                                  const AVPacket *avpkt)
+ {
+@@ -2980,6 +3180,9 @@ static int jpeg2000_decode_frame(AVCodecContext *avctx, AVFrame *picture,
+     if (ret = jpeg2000_read_bitstream_packets(s))
+         goto end;
+ 
++    if (ret = allocate_work(s))
++        goto end;
++
+     for (int x = 0; x < s->ncomponents && s->codsty[x].transform == FF_DWT53;)
+         if (++x == s->ncomponents)
+             picture->flags |= AV_FRAME_FLAG_LOSSLESS;
+@@ -3048,6 +3251,7 @@ const FFCodec ff_jpeg2000_decoder = {
+     .p.capabilities   = AV_CODEC_CAP_SLICE_THREADS | AV_CODEC_CAP_FRAME_THREADS | AV_CODEC_CAP_DR1,
+     .priv_data_size   = sizeof(Jpeg2000DecoderContext),
+     .init             = jpeg2000_decode_init,
++    .close            = jpeg2000_decode_close,
+     FF_CODEC_RECEIVE_FRAME_CB(jpeg2000_receive_frame),
+     .p.priv_class     = &jpeg2000_class,
+     .p.max_lowres     = 5,
+diff --git a/libavcodec/jpeg2000dec.h b/libavcodec/jpeg2000dec.h
+--- a/libavcodec/jpeg2000dec.h
++++ b/libavcodec/jpeg2000dec.h
+@@ -70,6 +70,15 @@ typedef struct Jpeg2000Tile {
+     int coord[2][2];                    // border coordinates {{x0, x1}, {y0, y1}}
+ } Jpeg2000Tile;
+ 
++/* Memory in which a thread decodes one tile after the other. It stays from one picture to the next, because
++ * Windows needs longer to hand out and clear that much than the wavelet transform takes. */
++typedef struct Jpeg2000Work {
++    uint8_t  *coefficients[4];
++    unsigned coefficients_size[4];
++    uint8_t  *rows;                     // for ff_jpeg2000_rows_start()
++    unsigned rows_size;
++} Jpeg2000Work;
++
+ typedef struct Jpeg2000DecoderContext {
+     AVClass         *class;
+     AVCodecContext  *avctx;
+@@ -123,6 +132,9 @@ typedef struct Jpeg2000DecoderContext {
+ 
+     enum AVPixelFormat input_pix_fmt;
+     enum AVColorRange input_color_range;
++
++    Jpeg2000Work    *work;      // one for each thread that decodes tiles of the same picture
++    int             nb_work;
+ } Jpeg2000DecoderContext;
+ 
+ #endif //AVCODEC_JPEG2000DEC_H
+diff --git a/libavcodec/jpeg2000rows.c b/libavcodec/jpeg2000rows.c
+new file mode 100644
+--- /dev/null
++++ b/libavcodec/jpeg2000rows.c
+@@ -0,0 +1,482 @@
++/*
++ * Inverse wavelet transform of JPEG 2000, row by row
++ *
++ * This file is part of FFmpeg.
++ *
++ * FFmpeg is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU Lesser General Public
++ * License as published by the Free Software Foundation; either
++ * version 2.1 of the License, or (at your option) any later version.
++ *
++ * FFmpeg is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
++ * Lesser General Public License for more details.
++ *
++ * You should have received a copy of the GNU Lesser General Public
++ * License along with FFmpeg; if not, write to the Free Software
++ * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
++ */
++
++/**
++ * @file
++ * Inverse wavelet transform of JPEG 2000, row by row.
++ *
++ * ff_dwt_decode() goes down one column after the other. In a picture for UHD each step of that is 15 KB, and
++ * hardly anything is in the cache when it is needed again. Here the vertical transform only keeps the few rows
++ * that it still needs, and the last level never is in memory as a whole. The numbers are exactly the same, also
++ * those of the 9/7 transform: every sample sees the same operations in the same order.
++ *
++ * Vectors may go beyond the end of a row. All buffers of this file have room for that, and the array with the
++ * coefficients is followed by padding.
++ */
++
++#include <math.h>
++#include <string.h>
++
++#include "config.h"
++
++#if ARCH_X86 && HAVE_INTRINSICS_SSE2
++#include <emmintrin.h>
++#define ROWS_SSE2 1
++#else
++#define ROWS_SSE2 0
++#endif
++
++#include "libavutil/attributes.h"
++#include "libavutil/common.h"
++#include "libavutil/macros.h"
++
++#include "jpeg2000rows.h"
++
++/* The same as in jpeg2000dwt.c. */
++#define F_LFTG_ALPHA  1.586134342059924f
++#define F_LFTG_BETA   0.052980118572961f
++#define F_LFTG_GAMMA  0.882911075530934f
++#define F_LFTG_DELTA  0.443506852043971f
++
++#if ROWS_SSE2
++#define LOAD(p)       _mm_loadu_si128((const __m128i *)(p))
++#define STORE(p, v)   _mm_storeu_si128((__m128i *)(p), v)
++#endif
++
++ptrdiff_t ff_jpeg2000_rows_stride(int width)
++{
++    return FFALIGN(width + 16, JPEG2000_ROWS_ALIGN / 4);
++}
++
++int ff_jpeg2000_rows_supported(const DWTContext *dwt)
++{
++    if (dwt->type != FF_DWT53 && dwt->type != FF_DWT97)
++        return 0;
++    /* Tiles that begin with an odd row or column, and pictures of a few samples, are left to ff_dwt_decode(). */
++    for (int i = 0; i < dwt->ndeclevels; i++)
++        if (dwt->mod[i][0] || dwt->mod[i][1] || dwt->linelen[i][0] < 4 || dwt->linelen[i][1] < 4)
++            return 0;
++    return 1;
++}
++
++size_t ff_jpeg2000_rows_size(const DWTContext *dwt, int width)
++{
++    size_t samples = LINE_NB * ff_jpeg2000_rows_stride(width);
++    /* The pictures of the levels before the last one: they take turns in two buffers. */
++    for (int i = FFMAX(dwt->ndeclevels - 3, 0); i < dwt->ndeclevels - 1; i++)
++        samples += ff_jpeg2000_rows_stride(dwt->linelen[i][0]) * dwt->linelen[i][1];
++    return samples * sizeof(int32_t);
++}
++
++/* --- 5/3 ----------------------------------------------------------------------------------------------- */
++
++static void horizontal53(int32_t *restrict dst, const int32_t *low, const int32_t *high, int count,
++                         int32_t *restrict even)
++{
++    const int lows  = count + 1 >> 1;
++    const int highs = count >> 1;
++    int i;
++
++    /* The first sample, and the last of an odd number, have only one neighbour: they are corrected afterwards. */
++#if ROWS_SSE2
++    const __m128i two = _mm_set1_epi32(2);
++    for (i = 0; i < lows; i += 4) {
++        const __m128i sum = _mm_add_epi32(_mm_add_epi32(LOAD(high + i - 1), LOAD(high + i)), two);
++        STORE(even + i, _mm_sub_epi32(LOAD(low + i), _mm_srai_epi32(sum, 2)));
++    }
++#else
++    for (i = 1; i < highs; i++)
++        even[i] = low[i] - ((int32_t)((uint32_t)high[i - 1] + high[i] + 2) >> 2);
++#endif
++    even[0] = low[0] - ((int32_t)(2u * high[0] + 2) >> 2);
++    if (lows > highs)
++        even[highs] = low[highs] - ((int32_t)(2u * high[highs - 1] + 2) >> 2);
++    else
++        even[lows] = even[lows - 1];
++
++#if ROWS_SSE2
++    for (i = 0; i < highs; i += 4) {
++        const __m128i left = LOAD(even + i);
++        const __m128i sum  = _mm_add_epi32(left, LOAD(even + i + 1));
++        const __m128i odd  = _mm_add_epi32(LOAD(high + i), _mm_srai_epi32(sum, 1));
++        STORE(dst + 2 * i,     _mm_unpacklo_epi32(left, odd));
++        STORE(dst + 2 * i + 4, _mm_unpackhi_epi32(left, odd));
++    }
++#else
++    for (i = 0; i < highs; i++) {
++        dst[2 * i]     = even[i];
++        dst[2 * i + 1] = high[i] + ((int32_t)((uint32_t)even[i] + even[i + 1]) >> 1);
++    }
++#endif
++    if (lows > highs)
++        dst[2 * highs] = even[highs];
++}
++
++/* An even row and the odd one above it. */
++static void vertical53(int32_t *restrict odd, int32_t *restrict even, const int32_t *low,
++                       const int32_t *above, const int32_t *below, const int32_t *last_even, int count)
++{
++#if ROWS_SSE2
++    const __m128i two = _mm_set1_epi32(2);
++    for (int i = 0; i < count; i += 4) {
++        const __m128i high = LOAD(above + i);
++        const __m128i sum  = _mm_add_epi32(_mm_add_epi32(high, LOAD(below + i)), two);
++        const __m128i row  = _mm_sub_epi32(LOAD(low + i), _mm_srai_epi32(sum, 2));
++        STORE(even + i, row);
++        STORE(odd + i, _mm_add_epi32(high, _mm_srai_epi32(_mm_add_epi32(LOAD(last_even + i), row), 1)));
++    }
++#else
++    for (int i = 0; i < count; i++) {
++        even[i] = low[i] - ((int32_t)((uint32_t)above[i] + below[i] + 2) >> 2);
++        odd[i]  = above[i] + ((int32_t)((uint32_t)last_even[i] + even[i]) >> 1);
++    }
++#endif
++}
++
++/* Reads the pair of rows with number n, and makes the rows 2n - 1 and 2n of the result. */
++static void step53(Jpeg2000Rows *r, int n, int32_t *odd, int32_t *even)
++{
++    const int lows        = r->height + 1 >> 1;
++    const int highs       = r->height >> 1;
++    const int left        = r->width + 1 >> 1;
++    int32_t *scratch      = r->line[LINE_SCRATCH];
++    const int32_t *above  = r->high;
++    const int32_t *below  = above;
++
++    if (n == lows) {
++        /* The last row of an even number of rows has no other below it. */
++        for (int i = 0; i < r->width; i++)
++            odd[i] = above[i] + ((int32_t)(2u * r->even[i]) >> 1);
++        return;
++    }
++    if (n < highs) {
++        const int32_t *band = r->bands + (lows + n) * r->stride;
++        int32_t *line = r->line[LINE_HIGH + (n & 1)];
++        horizontal53(line, band, band + left, r->width, scratch);
++        below = line;
++    }
++    if (!n)
++        above = below;
++    horizontal53(r->line[LINE_LOW], r->low + n * r->low_stride, r->bands + n * r->stride + left, r->width, scratch);
++    vertical53(odd, even, r->line[LINE_LOW], above, below, n ? r->even : below, r->width);
++    r->high = below;
++    r->even = even;
++}
++
++/* --- 9/7 ----------------------------------------------------------------------------------------------- */
++
++/* dst = a - factor * (b + c), which is one lifting step. The factors of the last two steps are negative there. */
++static void lift(float *dst, const float *a, const float *b, const float *c, float factor, int count)
++{
++    int i = 0;
++#if ROWS_SSE2
++    const __m128 f = _mm_set1_ps(factor);
++    for (; i < count; i += 4)
++        _mm_storeu_ps(dst + i, _mm_sub_ps(_mm_loadu_ps(a + i),
++                                          _mm_mul_ps(f, _mm_add_ps(_mm_loadu_ps(b + i), _mm_loadu_ps(c + i)))));
++#else
++    for (; i < count; i++)
++        dst[i] = a[i] - factor * (b[i] + c[i]);
++#endif
++}
++
++static void horizontal97(float *restrict dst, const float *low, const float *high, int count,
++                         float *restrict even, float *restrict odd)
++{
++    const int lows  = count + 1 >> 1;
++    const int highs = count >> 1;
++    const int is_odd = lows - highs;
++    int i;
++
++    /* There is a sample before the beginning of both lines. */
++    even++;
++    odd++;
++
++    lift(even, low, high - 1, high, F_LFTG_DELTA, lows);
++    even[0] = low[0] - F_LFTG_DELTA * (high[0] + high[0]);
++    if (is_odd)
++        even[highs] = low[highs] - F_LFTG_DELTA * (high[highs - 1] + high[highs - 1]);
++    else
++        even[lows] = even[lows - 1];
++
++    lift(odd, high, even, even + 1, F_LFTG_GAMMA, highs);
++    odd[-1]    = odd[0];
++    odd[highs] = odd[highs - 1];
++
++    lift(even, even, odd - 1, odd, -F_LFTG_BETA, lows);
++    if (!is_odd)
++        even[lows] = even[lows - 1];
++
++#if ROWS_SSE2
++    const __m128 alpha = _mm_set1_ps(F_LFTG_ALPHA);
++    for (i = 0; i < highs; i += 4) {
++        const __m128 left = _mm_loadu_ps(even + i);
++        const __m128 sum  = _mm_add_ps(left, _mm_loadu_ps(even + i + 1));
++        const __m128 last = _mm_add_ps(_mm_loadu_ps(odd + i), _mm_mul_ps(alpha, sum));
++        _mm_storeu_ps(dst + 2 * i,     _mm_unpacklo_ps(left, last));
++        _mm_storeu_ps(dst + 2 * i + 4, _mm_unpackhi_ps(left, last));
++    }
++#else
++    for (i = 0; i < highs; i++) {
++        dst[2 * i]     = even[i];
++        dst[2 * i + 1] = odd[i] + F_LFTG_ALPHA * (even[i] + even[i + 1]);
++    }
++#endif
++    if (is_odd)
++        dst[2 * highs] = even[highs];
++}
++
++/* All four steps for the rows in the middle of a picture. Each step is one row behind the one before. */
++static void vertical97(float *restrict odd, float *restrict even, const float *low,
++                       const float *above, const float *below, float *restrict first, float *restrict second,
++                       const float *last_even, int count)
++{
++#if ROWS_SSE2
++    const __m128 alpha = _mm_set1_ps(F_LFTG_ALPHA), beta  = _mm_set1_ps(F_LFTG_BETA);
++    const __m128 gamma = _mm_set1_ps(F_LFTG_GAMMA), delta = _mm_set1_ps(F_LFTG_DELTA);
++    for (int i = 0; i < count; i += 4) {
++        const __m128 high = _mm_loadu_ps(above + i);
++        const __m128 s0   = _mm_loadu_ps(first + i);
++        const __m128 d0   = _mm_loadu_ps(second + i);
++        const __m128 s1   = _mm_sub_ps(_mm_loadu_ps(low + i),
++                                       _mm_mul_ps(delta, _mm_add_ps(high, _mm_loadu_ps(below + i))));
++        const __m128 d1   = _mm_sub_ps(high, _mm_mul_ps(gamma, _mm_add_ps(s0, s1)));
++        const __m128 row  = _mm_add_ps(s0, _mm_mul_ps(beta, _mm_add_ps(d0, d1)));
++        _mm_storeu_ps(odd + i, _mm_add_ps(d0, _mm_mul_ps(alpha, _mm_add_ps(_mm_loadu_ps(last_even + i), row))));
++        _mm_storeu_ps(even + i, row);
++        _mm_storeu_ps(first + i, s1);
++        _mm_storeu_ps(second + i, d1);
++    }
++#else
++    for (int i = 0; i < count; i++) {
++        const float s1  = low[i] - F_LFTG_DELTA * (above[i] + below[i]);
++        const float d1  = above[i] - F_LFTG_GAMMA * (first[i] + s1);
++        const float row = first[i] + F_LFTG_BETA * (second[i] + d1);
++        odd[i]    = second[i] + F_LFTG_ALPHA * (last_even[i] + row);
++        even[i]   = row;
++        first[i]  = s1;
++        second[i] = d1;
++    }
++#endif
++}
++
++/* Reads the pair of rows with number n, and makes the rows 2n - 3 and 2n - 2 of the result. */
++static void step97(Jpeg2000Rows *r, int n, float *odd, float *even)
++{
++    const int lows     = r->height + 1 >> 1;
++    const int highs    = r->height >> 1;
++    const int left     = r->width + 1 >> 1;
++    float *first       = (float *)r->line[LINE_FIRST];
++    float *second      = (float *)r->line[LINE_FIRST + 1];
++    float *scratch     = (float *)r->line[LINE_SCRATCH];
++    float *low         = (float *)r->line[LINE_LOW];
++    const float *above = (const float *)r->high;
++    const float *below = above;
++    const float *last  = (const float *)r->even;
++
++    if (n < lows) {
++        if (n < highs) {
++            const float *band = (const float *)(r->bands + (lows + n) * r->stride);
++            float *line = (float *)r->line[LINE_HIGH + (n & 1)];
++            horizontal97(line, band, band + left, r->width, scratch, (float *)r->line[LINE_SCRATCH + 1]);
++            below = line;
++        }
++        if (!n)
++            above = below;
++        horizontal97(low, (const float *)(r->low + n * r->low_stride),
++                     (const float *)(r->bands + n * r->stride + left), r->width,
++                     scratch, (float *)r->line[LINE_SCRATCH + 1]);
++
++        if (n >= 2) {
++            vertical97(odd, even, low, above, below, first, second, last, r->width);
++        } else if (n == 1) {
++            lift(low, low, above, below, F_LFTG_DELTA, r->width);
++            lift(second, above, first, low, F_LFTG_GAMMA, r->width);
++            lift(even, first, second, second, -F_LFTG_BETA, r->width);
++            memcpy(first, low, r->width * sizeof(*first));
++        } else {
++            lift(first, low, above, below, F_LFTG_DELTA, r->width);
++        }
++        r->high = (const int32_t *)below;
++    } else if (n == lows) {
++        /* What is behind the last row is its reflection. */
++        const float *next = second;
++        if (lows == highs) {
++            lift(scratch, above, first, first, F_LFTG_GAMMA, r->width);
++            next = scratch;
++        }
++        lift(even, first, second, next, -F_LFTG_BETA, r->width);
++        lift(odd, second, last, even, -F_LFTG_ALPHA, r->width);
++        if (lows == highs)
++            memcpy(second, scratch, r->width * sizeof(*second));
++    } else {
++        lift(odd, second, last, last, -F_LFTG_ALPHA, r->width);
++        return;
++    }
++    if (n)
++        r->even = (const int32_t *)even;
++}
++
++/* --- Levels ---------------------------------------------------------------------------------------------- */
++
++static void do_step(Jpeg2000Rows *r, int32_t *odd, int32_t *even)
++{
++    const int n = r->step++;
++    if (r->type == FF_DWT97)
++        step97(r, n, (float *)odd, (float *)even);
++    else
++        step53(r, n, odd, even);
++}
++
++/* The rows that a step makes come later with the 9/7 transform, by one pair. */
++static int delay(const Jpeg2000Rows *r)
++{
++    return r->type == FF_DWT97;
++}
++
++static void whole_level(Jpeg2000Rows *r, int32_t *dst, ptrdiff_t stride)
++{
++    for (int odd = -1 - 2 * delay(r); odd < r->height; odd += 2)
++        do_step(r, odd >= 0 ? dst + odd * stride : r->line[LINE_ODD],
++                odd + 1 >= 0 && odd + 1 < r->height ? dst + (odd + 1) * stride : r->line[LINE_EVEN]);
++}
++
++void ff_jpeg2000_rows_start(Jpeg2000Rows *r, const DWTContext *dwt, int width, int height,
++                            const void *bands, void *work)
++{
++    const int last = dwt->ndeclevels - 1;
++    int32_t *memory = work;
++    int32_t *picture[2];
++
++    memset(r, 0, sizeof(*r));
++    r->type       = dwt->type;
++    r->levels     = dwt->ndeclevels;
++    r->width      = width;
++    r->height     = height;
++    r->bands      = r->low = bands;
++    r->stride     = r->low_stride = width;
++
++    for (int i = 0; i < LINE_NB; i++, memory += ff_jpeg2000_rows_stride(width))
++        r->line[i] = memory;
++    picture[1] = memory;
++    picture[0] = memory;
++    if (last > 0)
++        picture[0] += ff_jpeg2000_rows_stride(dwt->linelen[last - 1][0]) * dwt->linelen[last - 1][1];
++
++    for (int level = 0; level <= last; level++) {
++        r->width  = dwt->linelen[level][0];
++        r->height = dwt->linelen[level][1];
++        r->step   = 0;
++        if (level < last) {
++            int32_t *dst           = picture[last - level & 1];
++            const ptrdiff_t stride = ff_jpeg2000_rows_stride(r->width);
++            whole_level(r, dst, stride);
++            r->low        = dst;
++            r->low_stride = stride;
++        }
++    }
++}
++
++const void *ff_jpeg2000_rows_next(Jpeg2000Rows *r)
++{
++    const int row = r->row++;
++
++    if (!r->levels)
++        return r->bands + row * r->stride;
++
++    while (r->step <= (row + 1 >> 1) + delay(r))
++        do_step(r, r->line[LINE_ODD], r->line[LINE_EVEN + (r->step & 1)]);
++    return row & 1 ? r->line[LINE_ODD] : r->even;
++}
++
++/* --- Pixels ---------------------------------------------------------------------------------------------- */
++
++#if ROWS_SSE2
++static av_always_inline __m128i load_integers(const void *src, int real, int i)
++{
++    /* Both this and lrintf() round to the nearest even number. */
++    return real ? _mm_cvtps_epi32(_mm_loadu_ps((const float *)src + i)) : LOAD((const int32_t *)src + i);
++}
++
++/* Returns how many samples it has written. The numbers in the vectors are signed and have 16 bits. That is
++ * enough for samples of 16 bits as long as their level has not been shifted: this comes last then. */
++static av_always_inline int write_vectors(uint8_t *dst, int step, int wide, const void *src, int real,
++                                          int count, int cbps, int shift)
++{
++    const int full        = cbps == 16;
++    const __m128i offset  = _mm_set1_epi32(full ? 0 : 1 << (cbps - 1));
++    const __m128i highest = _mm_set1_epi16(full ? INT16_MAX : (1 << cbps) - 1);
++    const __m128i level   = _mm_set1_epi16(INT16_MIN);
++    const __m128i bits    = _mm_cvtsi32_si128(shift);
++    const __m128i zero    = _mm_setzero_si128();
++    int i = 0;
++
++    for (; i + 16 <= count; i += 16) {
++        __m128i a = _mm_packs_epi32(_mm_add_epi32(load_integers(src, real, i), offset),
++                                    _mm_add_epi32(load_integers(src, real, i + 4), offset));
++        __m128i b = _mm_packs_epi32(_mm_add_epi32(load_integers(src, real, i + 8), offset),
++                                    _mm_add_epi32(load_integers(src, real, i + 12), offset));
++        if (full) {
++            a = _mm_xor_si128(a, level);
++            b = _mm_xor_si128(b, level);
++        } else if (wide || cbps < 8) {
++            a = _mm_sll_epi16(_mm_min_epi16(_mm_max_epi16(a, zero), highest), bits);
++            b = _mm_sll_epi16(_mm_min_epi16(_mm_max_epi16(b, zero), highest), bits);
++        }
++        if (step != 1) {
++            /* The components take turns in the picture. */
++            uint16_t samples[16];
++            STORE(samples,     wide ? a : _mm_packus_epi16(a, b));
++            STORE(samples + 8, b);
++            for (int j = 0; j < 16; j++) {
++                if (wide)
++                    ((uint16_t *)dst)[(i + j) * step] = samples[j];
++                else
++                    dst[(i + j) * step] = ((const uint8_t *)samples)[j];
++            }
++        } else if (wide) {
++            STORE(dst + 2 * i,      a);
++            STORE(dst + 2 * i + 16, b);
++        } else {
++            STORE(dst + i, _mm_packus_epi16(a, b));
++        }
++    }
++    return i;
++}
++#endif
++
++void ff_jpeg2000_rows_write(uint8_t *dst, int step, int wide, const void *src, int real,
++                            int count, int cbps, int shift)
++{
++    int i = 0;
++#if ROWS_SSE2
++    if (cbps <= 16)
++        i = real ? write_vectors(dst, step, wide, src, 1, count, cbps, shift)
++                 : write_vectors(dst, step, wide, src, 0, count, cbps, shift);
++#endif
++    for (; i < count; i++) {
++        const int sample = real ? (int)lrintf(((const float *)src)[i]) : ((const int32_t *)src)[i];
++        const int value  = av_clip((int)(sample + (1u << (cbps - 1))), 0, (1 << cbps) - 1) << shift;
++        if (wide)
++            ((uint16_t *)dst)[i * step] = value;
++        else
++            dst[i * step] = value;
++    }
++}
+diff --git a/libavcodec/jpeg2000rows.h b/libavcodec/jpeg2000rows.h
+new file mode 100644
+--- /dev/null
++++ b/libavcodec/jpeg2000rows.h
+@@ -0,0 +1,94 @@
++/*
++ * Inverse wavelet transform of JPEG 2000, row by row
++ *
++ * This file is part of FFmpeg.
++ *
++ * FFmpeg is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU Lesser General Public
++ * License as published by the Free Software Foundation; either
++ * version 2.1 of the License, or (at your option) any later version.
++ *
++ * FFmpeg is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
++ * Lesser General Public License for more details.
++ *
++ * You should have received a copy of the GNU Lesser General Public
++ * License along with FFmpeg; if not, write to the Free Software
++ * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
++ */
++
++#ifndef AVCODEC_JPEG2000ROWS_H
++#define AVCODEC_JPEG2000ROWS_H
++
++#include <stddef.h>
++#include <stdint.h>
++
++#include "jpeg2000dwt.h"
++
++/** What the memory for ff_jpeg2000_rows_start() has to be aligned to. */
++#define JPEG2000_ROWS_ALIGN 64
++
++enum Jpeg2000RowsLine {
++    LINE_LOW,       ///< the row of the low-pass half that has been read last
++    LINE_HIGH,      ///< the last two rows of the high-pass half
++    LINE_ODD   = LINE_HIGH + 2,
++    LINE_EVEN,      ///< the last two even rows of the result
++    LINE_FIRST = LINE_EVEN + 2, ///< results of the first two of the four steps of the 9/7 transform
++    LINE_SCRATCH = LINE_FIRST + 2,
++    LINE_NB    = LINE_SCRATCH + 2
++};
++
++/**
++ * The picture of a component, which is put together from its bands one row after the other. The samples have
++ * 32 bits: they are integers after the 5/3 transform and floating point numbers after the 9/7 transform.
++ */
++typedef struct Jpeg2000Rows {
++    int type;                   ///< FF_DWT53 or FF_DWT97
++    int levels;                 ///< 0 when the coefficients are the picture
++    int width, height;          ///< of the level that is being put together
++    const int32_t *low;         ///< its low-pass band: the picture of the level before
++    ptrdiff_t low_stride;
++    const int32_t *bands;       ///< the coefficients of all bands
++    ptrdiff_t stride;
++    int step;                   ///< the next pair of rows to be read
++    int row;                    ///< the next row to be returned
++    const int32_t *high;        ///< the last row of the high-pass half
++    const int32_t *even;        ///< the last even row of the result
++    int32_t *line[LINE_NB];
++} Jpeg2000Rows;
++
++/** Whether the inverse transform is one that this file knows. */
++int ff_jpeg2000_rows_supported(const DWTContext *dwt);
++
++/** Samples from one row of a buffer to the next, with room behind the end for what vectors write there. */
++ptrdiff_t ff_jpeg2000_rows_stride(int width);
++
++/** Bytes of memory that ff_jpeg2000_rows_start() needs for a component of this width. */
++size_t ff_jpeg2000_rows_size(const DWTContext *dwt, int width);
++
++/**
++ * Do all levels but the last, and prepare that one.
++ *
++ * @param bands the coefficients, as ff_dwt_decode() wants them. They are not changed
++ * @param work  memory that has to stay until the last row
++ */
++void ff_jpeg2000_rows_start(Jpeg2000Rows *r, const DWTContext *dwt, int width, int height,
++                            const void *bands, void *work);
++
++/** The next row, which must not be changed. It stays until the next call. */
++const void *ff_jpeg2000_rows_next(Jpeg2000Rows *r);
++
++/**
++ * Write samples to a picture: shift their level, and clip them.
++ *
++ * @param step  distance of the samples in the picture: 1 when it is planar
++ * @param wide  whether samples of the picture have 16 bits, and not 8
++ * @param real  whether src has floating point numbers
++ * @param cbps  bits per sample
++ * @param shift how far the samples have to be moved to the left
++ */
++void ff_jpeg2000_rows_write(uint8_t *dst, int step, int wide, const void *src, int real,
++                            int count, int cbps, int shift);
++
++#endif /* AVCODEC_JPEG2000ROWS_H */
+diff --git a/libavcodec/jpeg2000t1.c b/libavcodec/jpeg2000t1.c
+new file mode 100644
+--- /dev/null
++++ b/libavcodec/jpeg2000t1.c
+@@ -0,0 +1,498 @@
++/*
++ * Tier-1 decoding of JPEG 2000 for films
++ *
++ * This file is part of FFmpeg.
++ *
++ * FFmpeg is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU Lesser General Public
++ * License as published by the Free Software Foundation; either
++ * version 2.1 of the License, or (at your option) any later version.
++ *
++ * FFmpeg is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
++ * Lesser General Public License for more details.
++ *
++ * You should have received a copy of the GNU Lesser General Public
++ * License along with FFmpeg; if not, write to the Free Software
++ * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
++ */
++
++/**
++ * @file
++ * Tier-1 decoding of JPEG 2000 for films.
++ *
++ * The result is that of decode_cblk() in jpeg2000dec.c, bit by bit. Two things make it faster. The state of
++ * the four samples in a column of a stripe, together with that of all their neighbours, is in one word: most
++ * columns are done with one look at it. And the arithmetic decoder is part of the loops, with its state in
++ * registers and without branches that no processor can predict.
++ */
++
++#include <string.h>
++
++#include "config.h"
++
++#if ARCH_X86 && HAVE_INTRINSICS_SSE2
++#include <emmintrin.h>
++#define T1_SSE2 1
++#else
++#define T1_SSE2 0
++#endif
++
++#include "libavutil/attributes.h"
++#include "libavutil/avassert.h"
++#include "libavutil/common.h"
++#include "libavutil/error.h"
++#include "libavutil/intmath.h"
++#include "libavutil/thread.h"
++
++#include "jpeg2000.h"
++#include "jpeg2000t1.h"
++#include "mqc.h"
++
++/* The state of a column of four samples:
++ *   bits 0 to 17    which samples are significant, in a window of three columns and six rows. Its middle column
++ *                   is this one, and its rows begin with the one above the stripe
++ *   bit 18          the sign of the sample above the stripe
++ *   bits 19 to 30   for each of the four samples its sign, whether it has been refined before, and whether it
++ *                   has had its turn in this bit-plane already
++ *   bit 31          the sign of the sample below the stripe
++ * The flags below are those of the first sample; those of the next ones are three bits further to the left. */
++#define T1_SIG_W        (1u <<  3)
++#define T1_SIG          (1u <<  4)
++#define T1_SIG_E        (1u <<  5)
++#define T1_SIGN         (1u << 19)
++#define T1_REFINED      (1u << 20)
++#define T1_VISITED      (1u << 21)
++#define T1_NEIGHBOURS   0x1efu
++#define T1_ALL_ROWS     0x249u  ///< times a flag of the first sample: that of all four
++
++/* A code-block has at most 4096 samples and 1024 columns. There is one more column on each side and one more
++ * stripe above and below. */
++#define T1_MAX_FLAGS    ((1024 + 2) * (1 + 2))
++
++#define CX_REFINEMENT   14
++
++/* The code register of the arithmetic decoder. Its highest 16 bits are compared with the interval. */
++typedef uintptr_t MqCode;
++#define MQ_ACTIVE       (8 * (int)sizeof(MqCode) - 16)
++
++typedef struct T1Decoder {
++    const uint8_t *bp;      ///< the last byte that is in the code register
++    MqCode   code;          ///< code register, inverted as in mqcdec.c
++    int      bits;          ///< how many bits below the highest 16 have been loaded
++    uint32_t interval;      ///< 0x8000 to 0xffff, between two symbols
++    uint32_t cx[19];        ///< entries of mq_states
++    uint32_t flags[T1_MAX_FLAGS];
++} T1Decoder;
++
++/* For each state: probability (16 bits), more probable symbol (1), next state after that (7) and after the other (7). */
++static uint32_t mq_states[2 * 47];
++static uint8_t  significance_cx[4][512];    ///< by band and T1_NEIGHBOURS
++static uint8_t  sign_cx[256];               ///< context and, in the lowest bit, whether the sign is inverted
++
++static av_cold void init_tables(void)
++{
++    for (int i = 0; i < FF_ARRAY_ELEMS(mq_states); i++)
++        mq_states[i] = ff_mqc_qe[i] | (i & 1) << 16 | ff_mqc_nmps[i] << 17 | (uint32_t)ff_mqc_nlps[i] << 24;
++
++    for (int i = 0; i < 512; i++) {
++        const int flags = (i & 1 << 0 ? JPEG2000_T1_SIG_NW : 0) | (i & 1 << 1 ? JPEG2000_T1_SIG_N : 0) |
++                          (i & 1 << 2 ? JPEG2000_T1_SIG_NE : 0) | (i & 1 << 3 ? JPEG2000_T1_SIG_W : 0) |
++                          (i & 1 << 5 ? JPEG2000_T1_SIG_E  : 0) | (i & 1 << 6 ? JPEG2000_T1_SIG_SW : 0) |
++                          (i & 1 << 7 ? JPEG2000_T1_SIG_S  : 0) | (i & 1 << 8 ? JPEG2000_T1_SIG_SE : 0);
++        for (int band = 0; band < 4; band++)
++            significance_cx[band][i] = ff_jpeg2000_getsigctxno(flags, band);
++    }
++
++    /* The index is put together in DECODE_SIGN(). */
++    for (int i = 0; i < 256; i++) {
++        const int flags = (i & 1 << 0 ? JPEG2000_T1_SGN_W : 0) | (i & 1 << 1 ? JPEG2000_T1_SIG_N : 0) |
++                          (i & 1 << 2 ? JPEG2000_T1_SGN_E : 0) | (i & 1 << 3 ? JPEG2000_T1_SIG_W : 0) |
++                          (i & 1 << 4 ? JPEG2000_T1_SGN_N : 0) | (i & 1 << 5 ? JPEG2000_T1_SIG_E : 0) |
++                          (i & 1 << 6 ? JPEG2000_T1_SGN_S : 0) | (i & 1 << 7 ? JPEG2000_T1_SIG_S : 0);
++        int inverted;
++        const int cx = ff_jpeg2000_getsgnctxno(flags, &inverted);
++        sign_cx[i] = cx << 1 | inverted;
++    }
++}
++
++av_cold void ff_jpeg2000_t1_init(void)
++{
++    static AVOnce once = AV_ONCE_INIT;
++    ff_jpeg2000_init_tier1_luts();
++    ff_thread_once(&once, init_tables);
++}
++
++/* The state of the arithmetic decoder is in local variables while a coding pass runs. */
++#define MQ_BEGIN(t)                                                                                     \
++    const uint8_t *bp  = (t)->bp;                                                                       \
++    MqCode code        = (t)->code;                                                                     \
++    int bits           = (t)->bits;                                                                     \
++    uint32_t interval  = (t)->interval;                                                                 \
++    uint32_t *const cx = (t)->cx
++
++#define MQ_END(t)                                                                                       \
++    (t)->bp       = bp;                                                                                 \
++    (t)->code     = code;                                                                               \
++    (t)->bits     = bits;                                                                               \
++    (t)->interval = interval
++
++/* Load as many bytes as there is room for. After 0xFF a byte has seven new bits, and its highest bit is a carry
++ * to those before it: such a byte is not added before all of them have been used, as if there was no reserve.
++ * A marker, which is also what the end of the data looks like, stands for an endless number of ones. */
++#define MQ_LOAD()                                                                                       \
++    do {                                                                                                \
++        if (*bp != 0xff) {                                                                              \
++            bp++;                                                                                       \
++            code += (MqCode)(0xff - *bp) << (MQ_ACTIVE - 8 - bits);                                     \
++            bits += 8;                                                                                  \
++        } else if (bp[1] > 0x8f) {                                                                      \
++            bits = MQ_ACTIVE;                                                                           \
++        } else {                                                                                        \
++            if (bits && bp[1] > 0x7f)                                                                   \
++                break;                                                                                  \
++            bp++;                                                                                       \
++            code += ((MqCode)0x7f - *bp) << (MQ_ACTIVE - 7 - bits);                                     \
++            bits += 7;                                                                                  \
++        }                                                                                               \
++    } while (bits <= MQ_ACTIVE - 8)
++
++#define MQ_SHIFT(count)                                                                                 \
++    do {                                                                                                \
++        while (count > bits) {                                                                          \
++            code <<= bits;                                                                              \
++            count -= bits;                                                                              \
++            bits   = 0;                                                                                 \
++            MQ_LOAD();                                                                                  \
++        }                                                                                               \
++        code <<= count;                                                                                 \
++        bits  -= count;                                                                                 \
++    } while (0)
++
++/* Decode a symbol. Which one it is, and whether the interval becomes too small, is close to random: a wrong guess
++ * of the processor costs more than all of this. So everything is done every time, and only when more data is
++ * needed there is a branch. Without a change the count is 0, and the state of the context remains. */
++#define MQ_DECODE(symbol, context)                                                                      \
++    do {                                                                                                \
++        uint32_t *const cx_   = &cx[context];                                                           \
++        const uint32_t state_ = *cx_;                                                                   \
++        const uint32_t qe_    = state_ & 0xffff;                                                        \
++        uint32_t upper_, other_, changed_;                                                              \
++        int count_;                                                                                     \
++        interval -= qe_;                                                                                \
++        upper_    = (uint32_t)(code >> MQ_ACTIVE) >= interval;                                          \
++        other_    = (interval < qe_) ^ upper_;                                                          \
++        changed_  = 0 - (upper_ | (interval >> 15 ^ 1));                                                \
++        upper_    = 0 - upper_;                                                                         \
++        symbol    = (state_ >> 16 & 1) ^ other_;                                                        \
++        *cx_      = state_ ^ ((state_ ^ mq_states[state_ >> (17 + 7 * other_) & 127]) & changed_);      \
++        code     -= (MqCode)(interval & upper_) << MQ_ACTIVE;                                           \
++        interval ^= (interval ^ qe_) & upper_;                                                          \
++        count_    = 15 - ff_log2(interval);                                                             \
++        interval <<= count_;                                                                            \
++        MQ_SHIFT(count_);                                                                               \
++    } while (0)
++
++/* The cleanup pass is different. Three of four symbols are the more probable one, and the interval stays large
++ * enough. As long as nothing else happens the code does not change, so that one comparison is enough to know. */
++#define MQ_SET_LIMIT()                                                                                  \
++    do {                                                                                                \
++        const uint32_t active_ = (uint32_t)(code >> MQ_ACTIVE) + 1;                                     \
++        limit = FFMAX(active_, 0x8000);                                                                 \
++        room  = interval - limit;                                                                       \
++    } while (0)
++
++#define MQ_DECODE_LIKELY(symbol, context)                                                               \
++    do {                                                                                                \
++        const uint32_t likely_ = cx[context];                                                           \
++        room -= likely_ & 0xffff;                                                                       \
++        if (room >= 0) {                                                                                \
++            symbol = likely_ >> 16 & 1;                                                                 \
++        } else {                                                                                        \
++            interval = room + limit + (likely_ & 0xffff);                                               \
++            MQ_DECODE(symbol, context);                                                                 \
++            MQ_SET_LIMIT();                                                                             \
++        }                                                                                               \
++    } while (0)
++
++static void reset_contexts(T1Decoder *t)
++{
++    for (int i = 0; i < FF_ARRAY_ELEMS(t->cx); i++)
++        t->cx[i] = mq_states[0];
++    t->cx[MQC_CX_UNI] = mq_states[2 * 46];
++    t->cx[MQC_CX_RL]  = mq_states[2 * 3];
++    t->cx[0]          = mq_states[2 * 4];
++}
++
++static void begin_code(T1Decoder *t, const uint8_t *bytes)
++{
++    const uint8_t *bp = bytes;
++    MqCode code       = (MqCode)(0xff - *bp) << MQ_ACTIVE;
++    int bits          = 0;
++    int count         = 7;
++
++    MQ_LOAD();
++    MQ_SHIFT(count);
++
++    t->bp       = bp;
++    t->code     = code;
++    t->bits     = bits;
++    t->interval = 0x8000;
++}
++
++/* The sample in this row becomes significant: decode its sign, and tell the neighbours. */
++#define DECODE_SIGN(row, decode)                                                                        \
++    do {                                                                                                \
++        const int shift_ = 3 * (row);                                                                   \
++        uint32_t sign_;                                                                                 \
++        const unsigned lut_ = sign_cx[((f >> shift_) & 0xaa)                                 |          \
++                                      ((flags[-1] >> (19 + shift_)) & 0x01)                  |          \
++                                      ((flags[ 1] >> (17 + shift_)) & 0x04)                  |          \
++                                      (((row) ? f >> (12 + shift_) : f >> 14) & 0x10)        |          \
++                                      ((f >> (16 + shift_)) & 0x40)];                                   \
++        decode(sign_, lut_ >> 1);                                                                       \
++        sign_ ^= lut_ & 1;                                                                              \
++        data[(row) * stride] = sign_ << 31 | value;                                                     \
++        f         |= (T1_SIG | sign_ * T1_SIGN) << shift_;                                              \
++        flags[-1] |= T1_SIG_E << shift_;                                                                \
++        flags[ 1] |= T1_SIG_W << shift_;                                                                \
++        if ((row) == 0) {                                                                               \
++            flags[-flags_stride - 1] |= 1u << 17;                                                       \
++            flags[-flags_stride    ] |= 1u << 16 | sign_ << 31;                                         \
++            flags[-flags_stride + 1] |= 1u << 15;                                                       \
++        }                                                                                               \
++        if ((row) == 3) {                                                                               \
++            flags[flags_stride - 1] |= 1u << 2;                                                         \
++            flags[flags_stride    ] |= 1u << 1 | sign_ << 18;                                           \
++            flags[flags_stride + 1] |= 1u << 0;                                                         \
++        }                                                                                               \
++    } while (0)
++
++#define SIGNIFICANCE_STEP(row)                                                                          \
++    if (!(f & T1_SIG << 3 * (row)) && (f & T1_NEIGHBOURS << 3 * (row))) {                               \
++        uint32_t symbol;                                                                                \
++        MQ_DECODE(symbol, zero_cx[(f >> 3 * (row)) & T1_NEIGHBOURS]);                                   \
++        if (symbol)                                                                                     \
++            DECODE_SIGN(row, MQ_DECODE);                                                                \
++        f |= T1_VISITED << 3 * (row);                                                                   \
++    }
++
++static void significance_pass(T1Decoder *t, uint32_t *data, ptrdiff_t stride, int width, int height,
++                              uint32_t value, const uint8_t *zero_cx)
++{
++    const ptrdiff_t flags_stride = width + 2;
++    uint32_t *flags = t->flags + flags_stride + 1;
++    MQ_BEGIN(t);
++
++    for (int y = height >> 2; y > 0; y--) {
++        for (int x = 0; x < width; x++, flags++, data++) {
++            uint32_t f = *flags;
++            if (!f)
++                continue;
++            SIGNIFICANCE_STEP(0)
++            SIGNIFICANCE_STEP(1)
++            SIGNIFICANCE_STEP(2)
++            SIGNIFICANCE_STEP(3)
++            *flags = f;
++        }
++        flags += 2;
++        data  += 4 * stride - width;
++    }
++    if (height & 3) {
++        for (int x = 0; x < width; x++, flags++, data++) {
++            uint32_t f = *flags;
++            if (!f)
++                continue;
++            for (int row = 0; row < (height & 3); row++)
++                SIGNIFICANCE_STEP(row)
++            *flags = f;
++        }
++    }
++    MQ_END(t);
++}
++
++static void refinement_pass(T1Decoder *t, uint32_t *data, ptrdiff_t stride, int width, int height, int plane)
++{
++    const ptrdiff_t flags_stride = width + 2;
++    const ptrdiff_t rows[10]     = { [3] = stride, [6] = 2 * stride, [9] = 3 * stride };
++    const uint32_t half          = (1u << plane) >> 1;
++    uint32_t *flags = t->flags + flags_stride + 1;
++    MQ_BEGIN(t);
++
++    /* There is nothing to refine in the rows behind the end of the last stripe, they never become significant. */
++    for (int y = height + 3 >> 2; y > 0; y--) {
++        for (int x = 0; x < width; x++, flags++, data++) {
++            uint32_t f = *flags;
++            /* One bit for each sample that is significant, but not since this bit-plane. */
++            uint32_t todo = f / T1_SIG & ~(f / T1_VISITED) & T1_ALL_ROWS;
++            if (!todo)
++                continue;
++            do {
++                const int shift        = ff_ctz(todo);
++                const uint32_t own     = f >> shift;
++                const uint32_t again   = own / T1_REFINED & 1;
++                const uint32_t around  = !!(own & T1_NEIGHBOURS);
++                uint32_t *const sample = data + rows[shift];
++                uint32_t symbol;
++                MQ_DECODE(symbol, CX_REFINEMENT + (again | around) + again);
++                *sample = (*sample & ~(1u << plane)) | half | symbol << plane;
++                f      |= T1_REFINED << shift;
++                todo   &= todo - 1;
++            } while (todo);
++            *flags = f;
++        }
++        flags += 2;
++        data  += 4 * stride - width;
++    }
++    MQ_END(t);
++}
++
++#define CLEANUP_STEP(row, label)                                                                        \
++    if (!(f & (T1_SIG | T1_VISITED) << 3 * (row))) {                                                    \
++        MQ_DECODE_LIKELY(symbol, zero_cx[(f >> 3 * (row)) & T1_NEIGHBOURS]);                            \
++        if (symbol) {                                                                                   \
++            label                                                                                       \
++            DECODE_SIGN(row, MQ_DECODE_LIKELY);                                                         \
++        }                                                                                               \
++    }
++
++static void cleanup_pass(T1Decoder *t, uint32_t *data, ptrdiff_t stride, int width, int height,
++                         uint32_t value, const uint8_t *zero_cx, int check_symbols)
++{
++    const ptrdiff_t flags_stride = width + 2;
++    uint32_t *flags = t->flags + flags_stride + 1;
++    uint32_t symbol, limit;
++    int room;
++    MQ_BEGIN(t);
++    MQ_SET_LIMIT();
++
++    for (int y = height >> 2; y > 0; y--) {
++        for (int x = 0; x < width; x++, flags++, data++) {
++            uint32_t f = *flags;
++            if (!f) {
++                /* Nothing here and nothing around: a single symbol says whether that remains so. */
++                uint32_t low;
++                MQ_DECODE_LIKELY(symbol, MQC_CX_RL);
++                if (!symbol)
++                    continue;
++                MQ_DECODE_LIKELY(symbol, MQC_CX_UNI);
++                MQ_DECODE_LIKELY(low, MQC_CX_UNI);
++                switch (symbol << 1 | low) {
++                case 0:  goto first;
++                case 1:  goto second;
++                case 2:  goto third;
++                default: goto fourth;
++                }
++            }
++            CLEANUP_STEP(0, first:)
++            CLEANUP_STEP(1, second:)
++            CLEANUP_STEP(2, third:)
++            CLEANUP_STEP(3, fourth:)
++            *flags = f & ~(T1_VISITED * T1_ALL_ROWS);
++        }
++        flags += 2;
++        data  += 4 * stride - width;
++    }
++    if (height & 3) {
++        for (int x = 0; x < width; x++, flags++, data++) {
++            uint32_t f = *flags;
++            for (int row = 0; row < (height & 3); row++)
++                CLEANUP_STEP(row, )
++            *flags = f & ~(T1_VISITED * T1_ALL_ROWS);
++        }
++    }
++    /* Four symbols that only show whether the data is damaged. */
++    if (check_symbols)
++        for (int i = 0; i < 4; i++)
++            MQ_DECODE_LIKELY(symbol, MQC_CX_UNI);
++    interval = room + limit;
++    MQ_END(t);
++}
++
++int ff_jpeg2000_t1_decode(Jpeg2000T1Context *t1, const uint8_t *bytes, int width, int height,
++                          int npasses, int bpno, int bandpos, int style)
++{
++    uint32_t *const data   = (uint32_t *)t1->data;
++    const ptrdiff_t stride = t1->stride;
++    const uint8_t *zero_cx = significance_cx[bandpos];
++    T1Decoder t;
++
++    av_assert0(width <= 1024 && height <= 1024 && width * height <= 4096);
++    memset(t.flags, 0, (width + 2) * ((height + 3 >> 2) + 2) * sizeof(*t.flags));
++    reset_contexts(&t);
++    begin_code(&t, bytes);
++
++    /* The first bit-plane has a cleanup pass only. */
++    for (int pass = 2; npasses > 0; npasses--) {
++        const int plane      = bpno + 1;
++        const uint32_t value = (3u << FFMAX(plane, 0)) >> 1; // this bit and, for the middle of the interval, the next
++
++        if (bpno < -1 || bpno > 29)
++            return AVERROR_INVALIDDATA;
++
++        switch (pass) {
++        case 0:
++            significance_pass(&t, data, stride, width, height, value, zero_cx);
++            break;
++        case 1:
++            refinement_pass(&t, data, stride, width, height, plane);
++            break;
++        case 2:
++            cleanup_pass(&t, data, stride, width, height, value, zero_cx, style & JPEG2000_CBLK_SEGSYM);
++            break;
++        }
++        if (style & JPEG2000_CBLK_RESET)
++            reset_contexts(&t);
++
++        if (++pass == 3) {
++            pass = 0;
++            bpno--;
++        }
++    }
++    return 0;
++}
++
++void ff_jpeg2000_t1_to_int(int32_t *dst, ptrdiff_t dst_stride, const int *src, ptrdiff_t src_stride,
++                           int width, int height, int downshift)
++{
++    for (int y = 0; y < height; y++, dst += dst_stride, src += src_stride) {
++        int x = 0;
++#if T1_SSE2
++        const __m128i magnitude = _mm_set1_epi32(INT32_MAX);
++        const __m128i count     = _mm_cvtsi32_si128(downshift);
++        for (; x + 4 <= width; x += 4) {
++            const __m128i value = _mm_loadu_si128((const __m128i *)(src + x));
++            const __m128i sign  = _mm_srai_epi32(value, 31);
++            const __m128i whole = _mm_srl_epi32(_mm_and_si128(value, magnitude), count);
++            _mm_storeu_si128((__m128i *)(dst + x), _mm_sub_epi32(_mm_xor_si128(whole, sign), sign));
++        }
++#endif
++        for (; x < width; x++) {
++            const int whole = (src[x] & INT32_MAX) >> downshift;
++            dst[x] = src[x] < 0 ? -whole : whole;
++        }
++    }
++}
++
++void ff_jpeg2000_t1_to_float(float *dst, ptrdiff_t dst_stride, const int *src, ptrdiff_t src_stride,
++                             int width, int height, float scale)
++{
++    for (int y = 0; y < height; y++, dst += dst_stride, src += src_stride) {
++        int x = 0;
++#if T1_SSE2
++        const __m128i magnitude = _mm_set1_epi32(INT32_MAX);
++        const __m128 factor     = _mm_set1_ps(scale);
++        for (; x + 4 <= width; x += 4) {
++            const __m128i value = _mm_loadu_si128((const __m128i *)(src + x));
++            const __m128i sign  = _mm_srai_epi32(value, 31);
++            const __m128i whole = _mm_sub_epi32(_mm_xor_si128(_mm_and_si128(value, magnitude), sign), sign);
++            _mm_storeu_ps(dst + x, _mm_mul_ps(_mm_cvtepi32_ps(whole), factor));
++        }
++#endif
++        for (; x < width; x++) {
++            const int whole = src[x] < 0 ? -(src[x] & INT32_MAX) : src[x];
++            dst[x] = (float)whole * scale;
++        }
++    }
++}
+diff --git a/libavcodec/jpeg2000t1.h b/libavcodec/jpeg2000t1.h
+new file mode 100644
+--- /dev/null
++++ b/libavcodec/jpeg2000t1.h
+@@ -0,0 +1,64 @@
++/*
++ * Tier-1 decoding of JPEG 2000 for films
++ *
++ * This file is part of FFmpeg.
++ *
++ * FFmpeg is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU Lesser General Public
++ * License as published by the Free Software Foundation; either
++ * version 2.1 of the License, or (at your option) any later version.
++ *
++ * FFmpeg is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
++ * Lesser General Public License for more details.
++ *
++ * You should have received a copy of the GNU Lesser General Public
++ * License along with FFmpeg; if not, write to the Free Software
++ * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
++ */
++
++#ifndef AVCODEC_JPEG2000T1_H
++#define AVCODEC_JPEG2000T1_H
++
++#include <stddef.h>
++#include <stdint.h>
++
++#include "jpeg2000.h"
++
++/** Set up the tables, from those of ff_jpeg2000_init_tier1_luts(). */
++void ff_jpeg2000_t1_init(void);
++
++/**
++ * Whether ff_jpeg2000_t1_decode() knows a code-block style. Code-blocks in several segments, with raw bits
++ * or with contexts that stop at the stripe are rare, and left to the general decoder.
++ */
++static inline int ff_jpeg2000_t1_supports(int cblk_style)
++{
++    return !(cblk_style & (JPEG2000_CBLK_BYPASS | JPEG2000_CBLK_TERMALL | JPEG2000_CBLK_VSC));
++}
++
++/**
++ * Decode the coding passes of a code-block.
++ *
++ * @param t1      receives the coefficients in data, as sign and magnitude; stride has to be set
++ * @param bytes   compressed data, followed by two bytes 0xFF
++ * @param npasses number of coding passes
++ * @param bpno    the most significant bit-plane, counted like in jpeg2000dec.c
++ * @param bandpos 0 to 3 for LL, HL, LH and HH
++ * @param style   a code-block style for which ff_jpeg2000_t1_supports() is true
++ * @return 0, or AVERROR_INVALIDDATA when there are more passes than bit-planes. What has been decoded
++ *         until then is in data.
++ */
++int ff_jpeg2000_t1_decode(Jpeg2000T1Context *t1, const uint8_t *bytes, int width, int height,
++                          int npasses, int bpno, int bandpos, int style);
++
++/** Convert coefficients from sign and magnitude, without the bits below the binary point. */
++void ff_jpeg2000_t1_to_int(int32_t *dst, ptrdiff_t dst_stride, const int *src, ptrdiff_t src_stride,
++                           int width, int height, int downshift);
++
++/** Convert coefficients from sign and magnitude, and multiply them by the size of the quantization step. */
++void ff_jpeg2000_t1_to_float(float *dst, ptrdiff_t dst_stride, const int *src, ptrdiff_t src_stride,
++                             int width, int height, float scale);
++
++#endif /* AVCODEC_JPEG2000T1_H */

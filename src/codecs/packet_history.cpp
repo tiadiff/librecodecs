@@ -44,7 +44,7 @@ void PacketHistory::Forget(size_t count)
     }
 }
 
-PacketPtr PacketHistory::Add(const AVPacket& packet)
+PacketPtr PacketHistory::Add(const AVPacket& packet, bool mayBeLeftOut)
 {
     PacketPtr numbered = ClonePacket(packet);
     if (numbered->pts == AV_NOPTS_VALUE && !numbered->opaque)
@@ -56,7 +56,7 @@ PacketPtr PacketHistory::Add(const AVPacket& packet)
         return numbered;
     }
     m_waitsForKeyFrame = false;
-    m_entries.push_back({ClonePacket(*numbered), false});
+    m_entries.push_back({ClonePacket(*numbered), false, mayBeLeftOut});
     m_size += static_cast<size_t>(packet.size);
     if (m_entries.size() > kMaxPackets || m_size > kMaxSize)
     {
@@ -92,16 +92,16 @@ void PacketHistory::Deliver(const AVFrame& picture)
     }
 }
 
-std::deque<PacketPtr> PacketHistory::Take()
+std::deque<PacketHistory::Remembered> PacketHistory::Take()
 {
-    std::deque<PacketPtr> packets;
+    std::deque<Remembered> packets;
     for (Entry& entry : m_entries)
     {
         if (entry.isDelivered)
         {
             m_deliveries.insert(IdentityOf(*entry.packet));
         }
-        packets.push_back(std::move(entry.packet));
+        packets.push_back({std::move(entry.packet), entry.mayBeLeftOut});
     }
     m_entries.clear();
     m_size = 0;

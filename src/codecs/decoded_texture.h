@@ -23,6 +23,9 @@ struct DecodedTexture
     UINT top = 0;
 };
 
+// Unpacks a mapped 12-bit 4:2:0 surface to the CPU decoder's layout, preserving all twelve bits.
+FramePtr PlanarMain12(const AVFrame& picture);
+
 // Brings pictures to system memory. The graphics card does that, and the CPU can go on with something else meanwhile.
 class TextureReader
 {
