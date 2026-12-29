@@ -55,7 +55,8 @@ if ("$reported" -cnotlike "$product $version with FFmpeg *") { throw "Unexpected
 & $tool status | Tee-Object -Variable status
 Assert-Success 'lcctl status'
 if ("$status" -notmatch 'Store apps +supported') { throw 'Store apps are not supported.' }
-foreach ($file in 'hevc-main.mp4', 'av1-main.mkv', 'mpeg2.mpg', 'movie-flv.flv', 'dts-51.dts', 'h264-422-10.mp4') {
+foreach ($file in 'hevc-main.mp4', 'av1-main.mkv', 'av2-main10.mp4', 'mpeg2.mpg', 'movie-flv.flv', 'dts-51.dts',
+    'h264-422-10.mp4') {
     & $tool probe (Join-Path $PSScriptRoot "media\$file")
     Assert-Success "Decoding $file"
 }
@@ -80,6 +81,7 @@ $expected = [ordered]@{
     'tagged.aiff'    = @{ 'System.Music.AlbumTitle' = 'The Album'; 'System.Media.Duration' = 2000000; 'System.Kind' = 'music' }
     'movie-flv.flv'  = @{ 'System.Video.FrameWidth' = 320; 'System.Audio.ChannelCount' = 2; 'System.Kind' = 'video' }
     'hevc-main.hevc' = @{ 'System.Video.FrameHeight' = 180; 'System.Kind' = 'video' }
+    'av2-stereo.obu' = @{ 'System.Video.FrameWidth' = 320; 'System.Media.Duration' = 12000000; 'System.Kind' = 'video' }
 }
 foreach ($file in $expected.Keys) {
     foreach ($property in $expected[$file].Keys) {

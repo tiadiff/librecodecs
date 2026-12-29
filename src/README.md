@@ -144,6 +144,8 @@ I lettori di Windows non leggono la matrice con cui sono stati prodotti i colori
 
 Un file AVI non dice quando mostrare le immagini: la sorgente di Windows consegna l’istante in cui vanno decodificate, che con i B-frame è un altro. [PictureTimes](codecs/picture_times.cpp) se ne accorge perché quei tempi non tornano mai indietro, e li riassegna nell’ordine di uscita dal decoder. `PictureTimes.SurviveLostPictures` verifica che un pacchetto perso non sposti tutto ciò che segue. Dove la sorgente conosce i tempi giusti nulla cambia.
 
+L’AV2 mostra metà delle immagini senza che il file dica quando: il decoder lo ricava dal loro numero, come spiega la [guida all’architettura](../docs/architecture.md). In un flusso senza contenitore mancano anche gli altri tempi; la sorgente lo dichiara con `MT_HAS_DECODING_TIMES`, e `PictureTimes` li assegna nell’ordine in cui le immagini escono.
+
 ### Sottotitoli
 
 [SubtitleConverter](subtitles/subtitle_converter.cpp) riconduce ogni traccia a SRT, ASS, immagini di Blu-ray o immagini di DVD, le quattro forme che Windows sa mostrare. Il testo degli MP4 e il WebVTT diventano SRT con grassetto, corsivo e sottolineato; il televideo diventa ASS; le immagini DVB, e quelle dei DVD quando il file non ne indica i colori, passano per il decoder di FFmpeg e diventano [immagini di Blu-ray](subtitles/disc_pictures.cpp). [SubtitleFeed](subtitles/subtitle_feed.cpp) le passa a Windows tramite `MediaStreamSource`, disponibile per questo scopo da Windows 10 versione 2004. Se Windows non accetta una traccia restano le altre.
