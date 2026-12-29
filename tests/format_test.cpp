@@ -213,8 +213,8 @@ TEST(ShortenFile, MayBeIncomplete)
     }
 }
 
-// The films of the first PlayStation follow the disc, of which it reads 150 sectors in a second. FFmpeg believed that all
-// of them have 15 pictures in a second. Others took half as long as their sound.
+// The films of the first PlayStation follow the disc, of which it reads 150 sectors in a second. FFmpeg believed that
+// all of them have 15 pictures in a second. Those with 30 were half as fast as their sound.
 TEST(PlayStationFilm, IsAsFastAsTheDisc)
 {
     constexpr size_t kSector = 2352;
@@ -233,7 +233,8 @@ TEST(PlayStationFilm, IsAsFastAsTheDisc)
             Append(file, 0x02000000, 4); // where it is on the disc, and that it is of the second kind
             for (int i = 0; i < 2; ++i)
             {
-                file.insert(file.end(), {1, 0, static_cast<uint8_t>(isSound ? 0x64 : 0x48), static_cast<uint8_t>(isSound ? 1 : 0)});
+                file.insert(file.end(),
+                            {1, 0, static_cast<uint8_t>(isSound ? 0x64 : 0x48), static_cast<uint8_t>(isSound ? 1 : 0)});
             }
             if (!isSound)
             {
