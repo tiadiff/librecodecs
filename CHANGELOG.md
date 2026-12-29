@@ -3,6 +3,22 @@
 The format follows [Keep a Changelog](https://keepachangelog.com), the versions
 [Semantic Versioning](https://semver.org).
 
+## [0.16.0-alpha.1] - 2026-12-29
+
+### Music from MIDI files
+
+- **MIDI files play in the media player of Windows 11** (`.mid`, `.midi`, `.rmi`), with the instruments that every
+  Windows has. That player does not open them by itself, and the old one that does is not on new computers any more.
+- **Karaoke files** (`.kar`), and all other MIDI files with words, show them as subtitles: what is sung in bold, and the
+  next line below it.
+- Everything else works as with other music. It is possible to jump to any place at once, and Explorer shows the title,
+  the artist and the length.
+- They sound like in the old player of Windows, only better: high tones are clear, nothing is distorted when many
+  instruments play at the same time, and all of them are in the same room.
+- Many of these files are thirty years old and have been damaged on their way through the network. LibreCodec plays what
+  is left of them. Of 17,256 songs from a [public collection](https://colinraffel.com/projects/lmd/), seven do not play,
+  and those are no MIDI files.
+
 ## [0.15.0] - 2026-12-29
 
 **From this version on, LibreCodec updates itself.** Install it once more over the version you have, and you get every
@@ -525,6 +541,7 @@ The first version.
 - A package that offers the decoders to Store apps.
 - `lcctl` to install and remove all of this, and to find out who decodes what.
 
+[0.16.0-alpha.1]: https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/releases/tag/v0.16.0-alpha.1
 [0.15.0]: https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/releases/tag/v0.15.0
 [0.14.0]: https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/releases/tag/v0.14.0
 [0.13.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.13.0

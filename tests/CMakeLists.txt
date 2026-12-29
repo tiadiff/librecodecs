@@ -11,6 +11,7 @@ add_executable(lc_tests
     heif_test.cpp
     image_test.cpp
     lateness_test.cpp
+    midi_test.cpp
     packet_history_test.cpp
     picture_times_test.cpp
     player_test.cpp

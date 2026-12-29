@@ -4,6 +4,7 @@
 #include "codecs/dolby_vision.h"
 #include "common/log.h"
 #include "common/text.h"
+#include "midi/performance.h"
 #include "source/language.h"
 #include "source/program_map.h"
 #include "source/stream_type.h"
@@ -393,7 +394,7 @@ constexpr auto kPatience = std::chrono::milliseconds(50); // the player is waiti
 } // namespace
 
 Demuxer::Demuxer(std::unique_ptr<InputStream> input, const wchar_t* url, Purpose purpose)
-    : m_purpose(purpose), m_input(std::move(input)), m_url(url ? url : L""),
+    : m_purpose(purpose), m_input(PerformNotes(std::move(input))), m_url(url ? url : L""),
       m_context(Open(*m_input, m_url.c_str(), purpose))
 {
     THROW_HR_IF_MSG(MF_E_UNSUPPORTED_BYTESTREAM_TYPE, IsLocked(*m_context), "the file is protected");
@@ -734,6 +735,11 @@ void Demuxer::AddSubtitles(AVStream& stream)
         track.subtitles = std::move(language.converter);
         m_tracks.push_back(std::move(track));
     }
+}
+
+bool Demuxer::HasOnlyNotes() const noexcept
+{
+    return IsPerformance(*m_input);
 }
 
 const char* Demuxer::FormatName() const noexcept

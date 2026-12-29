@@ -177,6 +177,18 @@ add_library(lc_core STATIC
     src/image/svg_reader.h
     src/image/thumbnail_provider.cpp
     src/image/thumbnail_provider.h
+    src/midi/midi_file.cpp
+    src/midi/midi_file.h
+    src/midi/performance.cpp
+    src/midi/performance.h
+    src/midi/performer.cpp
+    src/midi/performer.h
+    src/midi/sound_bank.cpp
+    src/midi/sound_bank.h
+    src/midi/synthesizer.cpp
+    src/midi/synthesizer.h
+    src/midi/words.cpp
+    src/midi/words.h
     src/properties/file_properties.cpp
     src/properties/file_properties.h
     src/properties/property_handler.cpp

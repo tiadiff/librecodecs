@@ -462,6 +462,33 @@ Then the next one starts at once. There is no way to jump in such a file but to 
 is why the sound chip of the Sega Genesis is not the most exact one that the library has, but the one that is 30 times
 as fast.
 
+**MIDI files only have the notes**, and nothing that sounds. [`ReadMidi`](../src/midi/midi_file.cpp) finds out which keys
+are pressed when, and [`Synthesizer`](../src/midi/synthesizer.cpp) plays them with the instruments in
+`C:\Windows\System32\drivers\gm.dls`. Roland made these in 1996, and they are still in Windows, where Store apps can read
+them as well. LibreCodec only reads them there and does not contain any. If an administrator has named another file for
+DirectMusic in the registry, it takes that one.
+
+The synthesizer of DirectMusic is still in Windows, in `dmsynth.dll`. Nobody has said what it does with these
+instruments, so we let it play into memory and measured it, first with an instrument that has nothing but a constant
+sound, and then with all of the real ones. Ours does the same, with four differences that can be heard. It finds what is
+between two samples with eight of them instead of two, so high tones are not dull and low ones not out of tune. It has a
+room with an echo, as the standard asks for. The pedal is only down from half of its way on, also as the standard says,
+while a touch is enough for the one of Windows. And if many instruments play at the same time, everything gets quieter
+for a moment
+([`Performer`](../src/midi/performer.cpp)). The one of Windows cuts off the peaks, which are more than two percent of all
+samples in some songs. In 160 songs from the [Lakh MIDI Dataset](https://colinraffel.com/projects/lmd/), we compared how
+loud eight octaves are in every quarter of a second: usually, the difference is less than one decibel.
+
+What comes out of this looks like a Matroska file ([`Performance`](../src/midi/performance.cpp)), with the sound without
+compression and the words as subtitles. A second of it comes into being when somebody reads it, which takes about a
+hundredth of a second. So nothing else has to know anything about MIDI: neither the source nor the subtitles. To jump,
+the synthesizer goes through all that is before the place, but calculates no sound, and takes large steps where nothing
+changes. For a whole song, that is a few hundredths of a second. It only plays the last two seconds, because of the echo.
+
+Most of these files are old. Some were sent as a text, so that every line feed became two bytes; that can be undone. Others
+have lost bytes, and a track does not begin where the one before it ends. In some, nothing happens for hours. All of these
+play. Seven of the 17,256 files in that collection do not, and they are no MIDI files at all.
+
 ### Photos
 
 HEIC and AVIF are the same kind of file, HEIF, which consists of boxes like an MP4 file.

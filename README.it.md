@@ -23,9 +23,12 @@ Oltre a HEIC e AVIF si aprono, con le miniature in Esplora file, le immagini JPE
 XPM, e i disegni SVG.
 
 Si aprono anche le registrazioni interrotte a metà (OBS Studio, browser, videocamere), i filmati di telecamere di
-sorveglianza, GoPro e vecchi videogiochi, i messaggi dei dittafoni, la musica dei *tracker* (`.mod`, `.xm`, `.s3m`,
-`.it`) e quella delle console (`.nsf`, `.spc`, `.vgm`, `.gbs`): in tutto [oltre 280 tipi di
-file](src/setup/containers.cpp), più quelli che Windows apre già da sé.
+sorveglianza, GoPro e vecchi videogiochi, i messaggi dei dittafoni, i file MIDI e le basi per il karaoke (`.mid`,
+`.kar`, `.rmi`), la musica dei *tracker* (`.mod`, `.xm`, `.s3m`, `.it`) e quella delle console (`.nsf`, `.spc`, `.vgm`,
+`.gbs`): in tutto [oltre 280 tipi di file](src/setup/containers.cpp), più quelli che Windows apre già da sé.
+
+I MIDI li suona il lettore multimediale di Windows 11, che da solo non li apre, con gli strumenti che ogni Windows ha già.
+Se contengono le parole, si possono scegliere come sottotitoli: in grassetto quello che si canta, sotto il verso dopo.
 
 L'elenco dei formati, i dettagli e le prestazioni misurate sono nel [README in inglese](README.md). LibreCodec è stato
 provato anche con 3912 filmati e suoni della raccolta di FFmpeg, più di metà dei quali mandati agli sviluppatori dagli
@@ -185,6 +188,8 @@ Store e le immagini HEIC, dopo un nuovo accesso: Windows lo gestisce separatamen
   uno schermo normale. Non si aprono gli OpenEXR con più valori di profondità per pixel o con i colori a risoluzione
   ridotta, né i file di Photoshop in modalità *Multicanale*.
 - I disegni (`.svg`) si vedono senza filtri, animazioni e script.
+- I MIDI usano gli strumenti di Windows: niente altri banchi di suoni, come gli `.sf2`, né le regolazioni che conosce solo
+  il sintetizzatore di una marca.
 - I contenuti protetti, come i Blu-ray e lo streaming, non si possono decodificare.
 - LibreCodec legge e basta: non salva e non converte.
 

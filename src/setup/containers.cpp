@@ -264,6 +264,11 @@ constexpr Container kContainers[] = {
     {L".aud", L"audio/x-westwood", L"Westwood audio", false, true},
     {L".xa", L"audio/x-maxis-xa", L"Maxis audio", false, true},
     {L".acm", L"audio/x-interplay-acm", L"Interplay audio", false, true},
+    // Music that only consists of notes. The sounds for them are in Windows.
+    {L".mid", L"audio/mid", L"MIDI music", false},
+    {L".midi", L"audio/midi", L"MIDI music", false},
+    {L".rmi", L"audio/mid", L"MIDI music", false},
+    {L".kar", L"audio/x-karaoke", L"Karaoke music", false},
     // Music that consists of notes and of the sounds for them. The first kind, .mod, is in the list below: Windows
     // takes it for the video of a camcorder.
     {L".xm", L"audio/x-xm", L"FastTracker music", false},

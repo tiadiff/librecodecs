@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Generates music that consists of notes: a tracker module, and what the sound chips of two consoles played.
+"""Generates music that consists of notes: a tracker module, what the sound chips of two consoles played, and a song in
+MIDI with its words.
 
 All of it is made here, byte by byte, so the repository contains no music of anybody else. Usage:
 
@@ -112,12 +113,58 @@ def master_system() -> bytes:
     return gzip.compress(bytes(header) + commands, mtime=0)
 
 
+def karaoke() -> bytes:
+    """The beginning of a song that everybody knows, with a bass and the words. The sounds for it are in Windows."""
+    quarter = 480
+    lines = [
+        ([60, 62, 64, 60], [1, 1, 1, 1], ["\\Fra", " Mar", "ti", "no"]),
+        ([60, 62, 64, 60], [1, 1, 1, 1], ["/cam", "pa", "na", "ro"]),
+        ([64, 65, 67], [1, 1, 2], ["/dor", "mi", " tu?"]),
+    ]
+
+    def number(value: int) -> bytes:
+        result = [value & 0x7F]
+        while value := value >> 7:
+            result.insert(0, value & 0x7F | 0x80)
+        return bytes(result)
+
+    def track(messages: list[tuple[int, bytes]]) -> bytes:
+        body = b""
+        last = 0
+        for time, message in sorted(messages, key=lambda item: item[0]):
+            body += number(time - last) + message
+            last = time
+        body += bytes([0, 0xFF, 0x2F, 0])
+        return b"MTrk" + struct.pack(">I", len(body)) + body
+
+    def text(kind: int, content: str) -> bytes:
+        return bytes([0xFF, kind, len(content)]) + content.encode("ascii")
+
+    tempo = bytes([0xFF, 0x51, 3]) + (250_000).to_bytes(3, "big")  # microseconds for a quarter note
+    melody = [(0, bytes([0xC0, 73]))]  # a flute
+    bass = [(0, bytes([0xC1, 33]))]
+    words = [(0, text(1, "@KMIDI KARAOKE FILE")), (0, text(1, "@TFra Martino")), (0, text(1, "@TTraditional"))]
+    time = 0
+    for keys, lengths, syllables in lines:
+        for key, length, syllable in zip(keys, lengths, syllables):
+            words.append((time, text(1, syllable)))
+            melody.append((time, bytes([0x90, key + 12, 100])))
+            melody.append((time + length * quarter - 60, bytes([0x80, key + 12, 0])))
+            time += length * quarter
+    for beat in range(time // quarter):
+        bass.append((beat * quarter, bytes([0x91, 36 if beat % 2 == 0 else 43, 90])))
+        bass.append((beat * quarter + 200, bytes([0x81, 36 if beat % 2 == 0 else 43, 0])))
+    tracks = [track([(0, tempo)]), track(melody), track(bass), track(words)]
+    return b"MThd" + struct.pack(">IHHH", 6, 1, len(tracks), quarter) + b"".join(tracks)
+
+
 def main() -> None:
     folder = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).parent)
     for name, data in {
         "music.mod": module(),
         "music.nsf": nintendo(),
         "music.vgz": master_system(),
+        "song.kar": karaoke(),
     }.items():
         (folder / name).write_bytes(data)
         print(f"{name:<24} {len(data):8,} bytes")

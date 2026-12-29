@@ -23,4 +23,13 @@ std::wstring ToWide(const char* text)
     return result;
 }
 
+std::string ToUtf8(std::wstring_view text)
+{
+    const int length = static_cast<int>(text.size());
+    std::string result(3 * text.size(), '\0');
+    result.resize(static_cast<size_t>(WideCharToMultiByte(CP_UTF8, 0, text.data(), length, result.data(),
+                                                          static_cast<int>(result.size()), nullptr, nullptr)));
+    return result;
+}
+
 } // namespace lc
