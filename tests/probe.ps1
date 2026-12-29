@@ -12,8 +12,15 @@ foreach ($mode in 'auto', 'cpu') {
     $options = @('--details', '--p010')
     if ($mode -eq 'cpu') { $options += '--cpu' }
     $lines = & $Tool probe $film @options
-    if ($LASTEXITCODE -or "$lines" -notmatch '12 frames in' -or "$lines" -notmatch 'final output format: P010') {
-        throw "No P010 video in $mode mode."
+    $failed = $LASTEXITCODE -ne 0
+    # A graphics card may have no textures for 10 bits. Then the probe has to say so instead of measuring another
+    # format. In system memory, P010 is always possible.
+    if ($mode -eq 'auto' -and $failed -and "$lines" -match 'cannot request P010' -and "$lines" -notmatch 'frames in') {
+        Write-Host "The graphics card does not take P010: $lines"
+        continue
+    }
+    if ($failed -or "$lines" -notmatch '12 frames in' -or "$lines" -notmatch 'final output format: P010') {
+        throw "No P010 video in $mode mode: $lines"
     }
     if ("$lines" -notmatch 'output frames: (\d+) video memory, (\d+) system memory') {
         throw 'The output counts are missing.'
