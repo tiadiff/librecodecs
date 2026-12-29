@@ -447,6 +447,43 @@ Windows starts it right away. The choices of the user and other programs come fi
 to open Flash and RealMedia, but it is an editor. The text beside the name says that it comes from us, so that the
 removal takes away nothing else.
 
+## Updates
+
+An installation for all users has two tasks in the folder `LibreCodecs` of the Task Scheduler. `lcctl install` creates them
+in [`schedule.cpp`](../tools/lcctl/schedule.cpp), and replaces them with every version.
+
+**Update** runs `lcctl update --scheduled` once a day with the rights of Windows itself, some time after noon, or soon
+after the computer is there again. [`update.cpp`](../tools/lcctl/update.cpp) does this:
+
+1. It asks where `releases/latest` of the repository leads. GitHub leaves out tests there, because the workflow publishes
+   them as pre-releases, and a version with a hyphen is not accepted anyway. This does not need the API of GitHub, which
+   only answers 60 questions an hour from one address, however many computers share it.
+2. It goes on if that version is newer than the one in `HKEY_LOCAL_MACHINE\Software\LibreCodecs`. So there is never a way
+   back to an older one. It waits if the connection has a data limit.
+3. It downloads `SHA256SUMS.txt` and the archive into `C:\Program Files\LibreCodecs\Update`, where only administrators can
+   write. Otherwise another program could replace the files before they run. The checksum has to match.
+4. It unpacks the archive and runs `lcctl install --all-users` from it. Every version installs itself, because it knows
+   best what it needs. That loads the new library first to see whether it can, and copies all files before it replaces
+   one. Files that are in use are moved away, so nobody has to close a program.
+5. The task ends with the code of the error if there is one, and `lcctl status` shows it.
+
+**User setup** does what Windows keeps for every user separately, such as the list of decoders that Store apps accept. It
+runs when somebody logs on, and the update starts it for everybody who is logged on already, with the rights of that user.
+The list says for which version it was made, so most of the time there is nothing to do. The task creates an
+[object of the library](../src/setup/user_setup.h) instead of starting a program, because a program with a console would
+show its window for a moment. Whoever has removed LibreCodec only for himself with `lcctl uninstall` is left alone.
+
+An update is as trustworthy as the releases of the repository. The connection is encrypted, its other end has to prove that
+it is GitHub, and the address is a part of the program. But whoever can publish a release there can run a program on
+every computer with LibreCodec. The checksums only show that a download is complete.
+
+Installed versions find the next one by its names. These have to stay as they are, or computers with old versions stay
+behind: the address of the repository (GitHub redirects if it gets a new name, unless somebody else takes the old one),
+tags like `v0.15.0`, `HEVC-HEIC-and-More-LibreCodec-0.15.0.zip` and `SHA256SUMS.txt` in the release, and
+`lcctl.exe install --all-users` in the archive. [tests/updates.ps1](../tests/updates.ps1) lets a computer of GitHub update
+itself from releases made up for that, from damaged ones, and from the real one. After every release, another one starts
+with the version before it.
+
 ## What we had to find out about Windows
 
 Some of this is not documented, and some of it contradicts what can be read elsewhere. It was observed on
@@ -696,7 +733,7 @@ source tells the decoder what to expect.
 The library parses files from anywhere inside the processes of others. Therefore:
 
 - FFmpeg is configured from a list of what we need. Encoders, muxers, filters, protocols and network code do not
-  exist in the library.
+  exist in the library. Only the control tool makes a connection, for [updates](#updates).
 - Because of the rescue, the headers of MP4, Matroska and AVI files and the beginning of broadcasts, AAC and FLAC are read
   in every program that opens them with Media Foundation. FFmpeg's code for that is tested continuously by
   [OSS-Fuzz](https://google.github.io/oss-fuzz/).

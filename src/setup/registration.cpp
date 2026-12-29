@@ -933,6 +933,7 @@ void Register(Scope scope, const Registration& registration)
             RegisterClass(view, component, library);
         }
         RegisterProcess(view, kPropertyReader);
+        RegisterProcess(view, kUserSetup); // the Task Scheduler does not load libraries of others
         // Files that are still being written may be looked at too.
         const std::wstring handler = Join({kClassesKey, L"CLSID", ToText(kPropertyHandler.clsid, true)});
         wil::reg::set_value_dword(view.Create(handler).get(), L"EnableShareDenyNone", 1);
@@ -994,7 +995,10 @@ void Unregister(Scope scope)
         {
             view.DeleteTree(Join({kClassesKey, L"CLSID", ToText(component.clsid, true)}));
         }
-        view.DeleteTree(Join({kClassesKey, L"AppID", ToText(kPropertyReader.clsid, true)}));
+        for (const ComponentClass& component : {kPropertyReader, kUserSetup})
+        {
+            view.DeleteTree(Join({kClassesKey, L"AppID", ToText(component.clsid, true)}));
+        }
         view.DeleteIfEmpty(Join({kClassesKey, L"AppID"}));
         for (const Container& container : Containers())
         {

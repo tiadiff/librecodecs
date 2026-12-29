@@ -167,6 +167,8 @@ try {
     while ((Get-ItemProperty $userKey -ErrorAction Ignore).Approved -cne $newVersion -and (Get-Date) -lt $limit) {
         Start-Sleep 2
     }
+    $result = '0x{0:X8}' -f (Get-ScheduledTaskInfo @tasks -TaskName 'User setup').LastTaskResult
+    Write-Host "Result of the setup: $result"
     Assert-Equal (Get-ItemProperty $userKey -ErrorAction Ignore).Approved $newVersion 'The version for this user'
 
     # What is damaged or not there does not change anything.

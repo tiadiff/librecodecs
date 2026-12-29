@@ -15,7 +15,8 @@ scoop install librecodec/librecodec
 Both download the archive of the release from GitHub and run `lcctl.exe install --all-users` from it, as
 `install.cmd` does. So LibreCodec ends up in `C:\Program Files\LibreCodecs` for all users, Store apps can use it, and
 Windows asks for permission. Both start the program directly, so SmartScreen does not ask about it first, as it does
-for `install.cmd`. Running the command again, or `scoop update librecodec`, installs a new version over the old one.
+for `install.cmd`. From then on it [keeps itself up to date](../docs/architecture.md#updates). Running the command
+again, or `scoop update librecodec`, installs a new version over the old one as well.
 Settings > Apps, or `scoop uninstall librecodec`, runs `lcctl.exe uninstall --all-users`.
 
 ## install.ps1
@@ -37,14 +38,18 @@ runs it keeps its settings and stays open, also after an error. It reaches users
 ## The test and the workflow
 
 [test.ps1](test.ps1) installs LibreCodec with Scoop or with install.ps1, checks the entry in Settings and
-`lcctl status`, and removes it again. Like `tests\installation.ps1` it needs an administrator and changes the system:
-it is meant for the computers of GitHub, not for one you work with.
+`lcctl status`, and removes it again. Or it installs the version before the latest one, and starts the task that updates
+it. Like `tests\installation.ps1` it needs an administrator and changes the system: it is meant for the computers of
+GitHub, not for one you work with.
 
 [packages.yml](../.github/workflows/packages.yml) runs after the release workflow has published a tag. It fills in the
 template with the checksum of the published archive, then installs and removes LibreCodec on a fresh Windows Server
-2025: with Scoop, and with install.ps1 if the tag is the latest release, which is what install.ps1 installs. Only if
-that works, and only for a version without a hyphen, it commits the new manifest to `bucket/librecodec.json` on main.
-Nothing has to be set up for that.
+2025: with Scoop, and if the tag is the latest release, with install.ps1 and by updating the version before it, because
+those two always install the latest one. Only if that works, and only for a version without a hyphen, it commits the new
+manifest to `bucket/librecodec.json` on main. Nothing has to be set up for that.
+
+If the update of the version before it fails, computers with that version have the same problem. Then publish a release
+that they can install; until then, they keep what they have.
 
 Pull requests that change `install.ps1`, `packaging/` or `bucket/` run the test with the latest release. Started by
 hand, in *Actions > Packages > Run workflow*, it tests any release, and updates the bucket only if *publish* is ticked.

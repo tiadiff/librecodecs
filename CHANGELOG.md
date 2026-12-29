@@ -3,6 +3,20 @@
 The format follows [Keep a Changelog](https://keepachangelog.com), the versions
 [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+### LibreCodec keeps itself up to date
+
+- **New versions are installed automatically.** Once a day Windows looks for a new stable version on GitHub, checks its
+  SHA-256 checksum and installs it, without windows or questions. Test versions are left out, and nothing is downloaded
+  over a connection with a data limit. `lcctl status` shows when the last check was.
+- `lcctl update` installs a new version at once, and `lcctl update --check` only shows whether there is one.
+- `lcctl update --automatic off` ends the automatic updates, and later versions respect that. For companies,
+  `lcctl install --all-users --no-updates` leaves them off from the start.
+- Other users of the computer do not have to run `lcctl install` any more: what Windows keeps for each of them, such as
+  the formats that Store apps accept, is set up when they log on.
+- If something goes wrong while a new version is being installed, such as a full disk, the old one stays complete.
+
 ## [0.14.0] - 2026-12-29
 
 Films that used to stutter in 4K play smoothly, and installing LibreCodec takes one command. Nothing changes in how you

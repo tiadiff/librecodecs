@@ -54,8 +54,7 @@ irm https://raw.githubusercontent.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DT
 ```
 
 [install.ps1](install.ps1) downloads the latest release from GitHub, checks its SHA-256 checksum and installs it for all
-users, as `install.cmd` does, so Windows asks for permission. Run it again to update. Then restart the programs that
-should use the new formats.
+users, as `install.cmd` does, so Windows asks for permission. Then restart the programs that should use the new formats.
 
 Or by hand:
 
@@ -83,8 +82,21 @@ what you can do.
 You need a 64-bit Windows 11, or Windows 10 from version 1809, on a processor from Intel or AMD. The tests run on
 Windows 11 and on Windows Server 2022 and 2025; reports from Windows 10 are welcome.
 
-Already using **LibreCodecs**? Run the new installer to update it. The installation folder stays the same.
 To uninstall, look for **HEVC, HEIC, & More LibreCodec** under *Settings > Apps*.
+
+### Updates
+
+**LibreCodec keeps itself up to date.** Once a day Windows looks for a new stable version on GitHub, checks its SHA-256
+checksum and installs it, without windows or questions. Test versions are left out, and nothing is downloaded over a
+connection with a data limit. Programs that are running notice the new version after a restart. `lcctl status` shows when
+the last check was.
+
+In `C:\Program Files\LibreCodecs`, `lcctl update` installs a new version at once, and `lcctl update --automatic off` ends
+the automatic updates; new versions respect that. [Architecture](docs/architecture.md#updates) explains how it works, and
+what you have to trust.
+
+Versions up to 0.14.0 and those named **LibreCodecs** do not do that yet. Install the new one over them once, in any of
+the ways above. The folder stays the same.
 
 ### With a package manager
 
@@ -95,8 +107,9 @@ scoop bucket add librecodec https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1
 scoop install librecodec/librecodec
 ```
 
-Like `install.cmd`, Scoop installs LibreCodec for all users, so Windows asks for permission. `scoop update librecodec`
-brings new versions, and `scoop uninstall librecodec` removes it.
+Like `install.cmd`, Scoop installs LibreCodec for all users, so Windows asks for permission. It keeps itself up to date
+like every installation, `scoop update librecodec` brings new versions as well, and `scoop uninstall librecodec` removes
+it.
 
 ### Building it yourself
 
@@ -134,9 +147,8 @@ stands for those that are made for the deaf.
 | Chrome, Opera | always, if the graphics card can decode it. They do not ask Windows |
 | Edge | only with the *HEVC Video Extensions* from the Store. It finds LibreCodec, but does not use anything else |
 
-**Other users of the computer** can use the decoders in desktop programs at once. For everything else, such as Store
-apps and HEIC pictures, everyone has to run `lcctl install` in `C:\Program Files\LibreCodecs` once: Windows keeps that
-separately for every user.
+**Other users of the computer** can use the decoders in desktop programs at once, and everything else, such as Store apps
+and HEIC pictures, after they have logged on again: Windows keeps that separately for every user.
 
 **HEIC and AVIF pictures** are opened by the *HEIF Image Extensions* of Microsoft if those are installed, with the
 decoders of LibreCodec instead of paid ones from the Store. They ignore transparency. If you need it, uninstall
@@ -154,6 +166,7 @@ the time. Other programs that use the imaging component of Windows can open them
 lcctl status [--all]             Show which formats this computer can decode, and who does it
 lcctl install [--all-users]      Add the codecs to Windows
 lcctl uninstall [--all-users]    Remove it
+lcctl update [--check]           Install the latest version, or only show whether there is a newer one
 lcctl probe <file> [--cpu]       Decode a file the way an application would, and time it
 ```
 

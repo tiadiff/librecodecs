@@ -104,6 +104,8 @@ $left = @(
     Get-ChildItem 'HKLM:\SOFTWARE\Classes' | Where-Object { $_.GetValue('') -like 'LibreCodecs*' }
     Get-Item 'HKLM:\SOFTWARE\Classes\.qoi', 'HKLM:\SOFTWARE\Classes\LibreCodecs.Picture' -ErrorAction Ignore
     Get-Item "HKLM:\SOFTWARE\Classes\AppID\$reader", 'HKLM:\SOFTWARE\Classes\SystemFileAssociations\.flv' -ErrorAction Ignore
+    Get-Item 'HKLM:\SOFTWARE\Classes\AppID\{5108C288-9CE2-443C-A2A3-A792325D36C1}' -ErrorAction Ignore
+    Get-ScheduledTask -TaskPath '\LibreCodecs\' -ErrorAction Ignore
     Get-Item 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\PropertySystem\PropertyHandlers\.flv' -ErrorAction Ignore
     (Get-Item 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\KindMap').GetValue('.flv')
 )

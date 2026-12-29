@@ -31,8 +31,8 @@ irm https://raw.githubusercontent.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DT
 ```
 
 [install.ps1](install.ps1) scarica l'ultima versione da GitHub, ne controlla l'impronta SHA-256 e la installa per tutti
-gli utenti come `install.cmd`, perciò Windows chiede il permesso. Per aggiornare basta eseguirlo di nuovo. Poi riavvia i
-programmi che devono usare i nuovi formati.
+gli utenti come `install.cmd`, perciò Windows chiede il permesso. Poi riavvia i programmi che devono usare i nuovi
+formati.
 
 Oppure a mano:
 
@@ -64,8 +64,21 @@ Windows > Protezione da virus e minacce > Cronologia protezione*) e di quale ver
 Servono Windows 11 a 64 bit, oppure Windows 10 dalla versione 1809, e un processore Intel o AMD. I test girano su
 Windows 11 e su Windows Server 2022 e 2025: chi lo prova su Windows 10 ci faccia sapere com'è andata.
 
-Usi già **LibreCodecs**? Avvia il nuovo programma di installazione per aggiornarlo. La cartella resta la stessa.
 Per disinstallarlo, cerca **HEVC, HEIC, & More LibreCodec** in *Impostazioni > App*.
+
+### Aggiornamenti
+
+**LibreCodec si aggiorna da solo.** Una volta al giorno Windows cerca su GitHub una nuova versione stabile, ne controlla
+l'impronta SHA-256 e la installa, senza finestre né domande. Le versioni di prova sono escluse, e con una connessione a
+consumo non scarica nulla. I programmi aperti si accorgono della nuova versione quando li riavvii. `lcctl status` dice
+quando è stato fatto l'ultimo controllo.
+
+Nella cartella `C:\Program Files\LibreCodecs`, `lcctl update` installa subito la nuova versione e
+`lcctl update --automatic off` spegne gli aggiornamenti automatici, anche per le versioni successive. Come funzionano e
+di che cosa bisogna fidarsi è spiegato [in inglese](docs/architecture.md#updates).
+
+Le versioni fino alla 0.14.0, e quelle che si chiamavano **LibreCodecs**, non lo fanno ancora: installaci sopra una volta
+la nuova, in uno dei modi descritti qui. La cartella resta la stessa.
 
 ### Con un gestore di pacchetti
 
@@ -76,8 +89,9 @@ scoop bucket add librecodec https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1
 scoop install librecodec/librecodec
 ```
 
-Come `install.cmd`, Scoop installa LibreCodec per tutti gli utenti, perciò Windows chiede il permesso.
-`scoop update librecodec` porta le nuove versioni e `scoop uninstall librecodec` lo rimuove.
+Come `install.cmd`, Scoop installa LibreCodec per tutti gli utenti, perciò Windows chiede il permesso. Si aggiorna da solo
+come ogni installazione, ma anche `scoop update librecodec` porta le nuove versioni; `scoop uninstall librecodec` lo
+rimuove.
 
 ### Compilarlo da sé
 
@@ -143,9 +157,8 @@ stato. Possono aprirli anche gli altri programmi che usano il componente di Wind
 | Chrome, Opera | sempre, se la scheda grafica lo sa decodificare: non chiedono nulla a Windows |
 | Edge | solo con le *Estensioni video HEVC* dello Store: trova LibreCodec, ma non accetta altro |
 
-**Gli altri utenti del computer** possono usare subito i decoder nei programmi desktop. Per tutto il resto, come le app
-dello Store e le immagini HEIC, ognuno deve eseguire una volta `lcctl install` nella cartella
-`C:\Program Files\LibreCodecs`: Windows lo gestisce separatamente per ogni utente.
+**Gli altri utenti del computer** possono usare subito i decoder nei programmi desktop, e tutto il resto, come le app dello
+Store e le immagini HEIC, dopo un nuovo accesso: Windows lo gestisce separatamente per ogni utente.
 
 ## Cosa non funziona
 

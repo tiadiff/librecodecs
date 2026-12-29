@@ -59,7 +59,8 @@ constexpr wchar_t kUpdateDefinition[] = LR"(<?xml version="1.0"?>
 </Task>
 )";
 
-// It is a class in our library, because a program with a console would show its window for a moment.
+// It is a class in our library, because a program with a console would show its window for a moment. Windows creates it
+// in a process of its own.
 constexpr wchar_t kUserDefinition[] = LR"(<?xml version="1.0"?>
 <Task version="1.3" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
@@ -203,8 +204,8 @@ void StartUserSetup()
     THROW_IF_WIN32_BOOL_FALSE(WTSEnumerateSessionsW(WTS_CURRENT_SERVER_HANDLE, 0, 1, wil::out_param(sessions), &count));
     for (const WTS_SESSION_INFOW& session : std::span(sessions.get(), count))
     {
-        // Somebody may be logged on although another person is using the computer now.
-        if (session.State == WTSActive || session.State == WTSDisconnected)
+        // Somebody may be logged on although another person is using the computer now. The first one is for services.
+        if (session.SessionId != 0 && (session.State == WTSActive || session.State == WTSDisconnected))
         {
             const wil::unique_variant none;
             wil::com_ptr<IRunningTask> running;

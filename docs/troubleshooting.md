@@ -36,8 +36,13 @@ Information*. It does not decode more than eight films at once, and does not ope
 says *HEVC installed: true*, because it has found LibreCodec, but also *HEVC version: Not Installed*.
 
 **It works everywhere but in the media player of Windows 11 or other Store apps.** `lcctl status` says what is missing.
-Store apps need an installation for all users, with `install.cmd` or `lcctl install --all-users`. And every user of the
-computer has to run `lcctl install` once, in `C:\Program Files\LibreCodecs`.
+Store apps need an installation for all users, with `install.cmd` or `lcctl install --all-users`. Other users of the
+computer have to log on again after that. If this does not help, they can run `lcctl install` themselves, in
+`C:\Program Files\LibreCodecs`.
+
+**LibreCodec does not update itself.** `lcctl status` says whether it should, and what went wrong the last time. With a
+connection that has a data limit, it waits. `lcctl update` tries it at once. Behind some company networks, Windows itself
+cannot reach GitHub although the users can; then `lcctl update` works, and the automatic updates do not.
 
 **`.flac` files end too soon, or have gaps.** That was a defect of version 0.1.0. Install the current one.
 
@@ -72,8 +77,8 @@ last. With a right click, *Open with > Choose another app* also offers the media
 the music that had no program before, and *Windows Photo Viewer* for the pictures. *Always* keeps the choice.
 
 **Windows asks for a program when somebody opens a film.** Either there are several, and it wants to know which one, or
-LibreCodec has not been set up for this user yet: run `lcctl install` in `C:\Program Files\LibreCodecs`. The latter is
-also the reason when the media player does not play the file.
+LibreCodec has not been set up for this user yet: log on again, or run `lcctl install` in
+`C:\Program Files\LibreCodecs`. The latter is also the reason when the media player does not play the file.
 
 **Explorer does not show how large the pictures of an `.mkv` file are.** Windows reads the properties of Matroska and WebM
 files itself, and only knows their length and their title. It protects that from other programs. `lcctl probe` tells more
