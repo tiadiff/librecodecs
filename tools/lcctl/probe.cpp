@@ -185,10 +185,12 @@ bool ProbeStream(IMFSourceReader* reader, DWORD stream, IMFMediaType* type, bool
 {
     GUID major{};
     THROW_IF_FAILED(type->GetMajorType(&major));
+    const bool wantsP010 = p010 && major == MFMediaType_Video;
+    constexpr const wchar_t* kNoP010 =
+        L"  cannot request P010: 0x%08lX. The graphics card may not have it: try --cpu\n";
     if (const HRESULT result = SelectDecoder(reader, stream, major, p010); FAILED(result))
     {
-        wprintf(p010 && major == MFMediaType_Video ? L"  cannot request P010: 0x%08lX\n" : L"  no decoder: 0x%08lX\n",
-                result);
+        wprintf(wantsP010 ? kNoP010 : L"  no decoder: 0x%08lX\n", result);
         return false;
     }
     const bool measure = details && major == MFMediaType_Video;
@@ -196,6 +198,13 @@ bool ProbeStream(IMFSourceReader* reader, DWORD stream, IMFMediaType* type, bool
     const auto cpuBefore = measure ? CpuTime() : std::nullopt;
     const Decoded decoded = DecodeAll(reader, stream);
     const auto cpuAfter = measure ? CpuTime() : std::nullopt;
+    if (wantsP010 && decoded.samples == 0 && decoded.result == MF_E_INVALIDMEDIATYPE)
+    {
+        // The reader only introduces the decoder to the graphics card now. The one in software of Windows Server 2022,
+        // for example, has no textures with 10 bits.
+        wprintf(kNoP010, decoded.result);
+        return false;
+    }
     if (FAILED(decoded.result) || decoded.samples == 0)
     {
         wprintf(L"  decoding failed after %zu samples: 0x%08lX\n", decoded.samples, decoded.result);

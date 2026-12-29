@@ -13,8 +13,8 @@ foreach ($mode in 'auto', 'cpu') {
     if ($mode -eq 'cpu') { $options += '--cpu' }
     $lines = & $Tool probe $film @options
     $failed = $LASTEXITCODE -ne 0
-    # A graphics card may have no textures for 10 bits. Then the probe has to say so instead of measuring another
-    # format. In system memory, P010 is always possible.
+    # A graphics card may have no textures with 10 bits, like the one in software of Windows Server 2022. Then the probe
+    # has to say so instead of measuring another format. In system memory, P010 is always possible.
     if ($mode -eq 'auto' -and $failed -and "$lines" -match 'cannot request P010' -and "$lines" -notmatch 'frames in') {
         Write-Host "The graphics card does not take P010: $lines"
         continue
