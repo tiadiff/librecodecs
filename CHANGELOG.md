@@ -3,45 +3,60 @@
 The format follows [Keep a Changelog](https://keepachangelog.com), the versions
 [Semantic Versioning](https://semver.org).
 
-## [Unreleased]
+## [0.14.0] - 2026-12-29
 
-### Added
+Films that used to stutter in 4K play smoothly, and installing LibreCodec takes one command. Nothing changes in how you
+use it: install it over the version you have.
+
+![How three films in 4K play with 0.13.0 and with 0.14.0](https://raw.githubusercontent.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/v0.14.0/docs/images/0.14.0-playback.png)
+
+### Smoother films
+
+- **Motion JPEG 2000 in 4K**, as cameras and archives use it, shows all of its pictures instead of less than half. It
+  starts in half a second instead of almost two, and goes on half a second after a jump instead of almost three. The
+  pictures are the same as before, to the last bit.
+- **HEVC with 12 bits in 4K** shows all of its pictures as well. If the graphics card of the player cannot decode it in
+  Windows, as is the case with an RTX 4070, the one inside an Intel processor does the work.
+- **Computers that are too slow for a film** drop some of its pictures early, instead of falling behind and then standing
+  still. With only two processors at work, a film in HEVC with 60 pictures per second in 4K shows twice as many as
+  before, and its longest pause is 0.16 seconds instead of 1.25.
+- **GoPro CineForm in 4K** starts in about a third of the time and needs 0.9 GB of memory instead of 2.2.
+- **Films with 10 bits**, like ProRes and those of many cameras in H.264 and HEVC, are less work for the processor in
+  programs that want 8 bits: up to half with ProRes, and up to four fifths if the graphics card decodes them.
+
+![How fast the decoders are, 0.13.0 and 0.14.0](https://raw.githubusercontent.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/v0.14.0/docs/images/0.14.0-speed.png)
+
+The [measurements](https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/blob/v0.14.0/docs/performance.md) of
+all formats, and how they were made, are on a page of their own.
+
+### Easier to install and to check
 
 - One command in PowerShell installs or updates LibreCodec:
   `irm https://raw.githubusercontent.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/main/install.ps1 | iex`. It
   downloads the latest release, checks its SHA-256 checksum and installs it for all users.
-- LibreCodec can be installed with [Scoop](https://scoop.sh):
+- [Scoop](https://scoop.sh) can install it as well:
   `scoop bucket add librecodec https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS`, then
-  `scoop install librecodec/librecodec`. Like `install.cmd`, Scoop installs it for all users. Every release is
-  installed and removed with Scoop before the bucket offers it.
+  `scoop install librecodec/librecodec`. Every release is installed and removed with Scoop before the bucket offers it.
 - Every release lists the SHA-256 checksums of its files in `SHA256SUMS.txt`.
-
-### Changed
-
 - The command that verifies a download names the current repository,
   `--repo tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS`. Versions up to 0.14.0-alpha.1 are verified with the old name,
   `tiadiff/librecodecs`.
-- Versions with a hyphen, like 0.14.0-alpha.1, are published as pre-releases, so that the latest release stays the last
-  stable one.
+- Test versions, like 0.14.0-alpha.1, are published as pre-releases, so that the latest release is always a stable one.
 
-## [0.14.0-alpha.1] - 2026-12-27
+### For those who want to know more
 
-### Alpha test
+- `lcctl probe <file> --details` also shows the work of the processor for every picture, the format of the pictures and
+  which graphics card was at work.
+- `lcctl probe <file> --p010` asks for pictures with 10 bits, and says so if the graphics card has none.
 
-**For testers only.** For everyday use, keep the [latest stable release](https://github.com/tiadiff/librecodecs/releases/latest).
-This preview is based on 0.13.0. It adds diagnostics, not a new decoding algorithm. You can try the extracted
-`lcctl.exe` with your existing installation without starting `install.cmd`. Installing this preview replaces the
-installed codecs; it does not create a separate installation.
+### What is not good enough yet
 
-### What to test
-
-- `lcctl probe clip.mp4 --details` reports the final output format, the number of frames in system and video memory,
-  CPU time per frame across all threads and video decode engines with activity in this process. A card receiving a
-  frame is not necessarily the card that decoded it. Unavailable or quiet counters do not prove CPU-only decoding.
-- `lcctl probe clip.mp4 --details --p010` requests 10-bit P010 instead of trying 8-bit NV12 first. If the reader
-  refuses P010, the probe reports the failure rather than measuring another format. Use `--cpu` for comparison.
-- Please [report differences](https://github.com/tiadiff/librecodecs/issues) with the Windows build, graphics cards,
-  driver versions and probe output. No personal footage is needed.
+- Films for the cinema, JPEG 2000 in 4K with 12 bits, start four times as fast and pause for 0.3 seconds instead of 3,
+  but still lose pictures. They need 24 per second, and a Core i7-11700K decodes 17 to 23, depending on what else is
+  running.
+- FFV1 and CineForm in 4K have little to spare: 44 and 31 pictures per second.
+- All of this was measured on one computer. Reports from others are
+  [welcome](https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/issues).
 
 ## [0.13.0] - 2026-12-27
 
@@ -411,8 +426,7 @@ The first version.
 - A package that offers the decoders to Store apps.
 - `lcctl` to install and remove all of this, and to find out who decodes what.
 
-[Unreleased]: https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/compare/v0.13.0...HEAD
-[0.14.0-alpha.1]: https://github.com/tiadiff/librecodecs/releases/tag/v0.14.0-alpha.1
+[0.14.0]: https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/releases/tag/v0.14.0
 [0.13.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.13.0
 [0.12.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.12.0
 [0.11.1]: https://github.com/tiadiff/librecodecs/releases/tag/v0.11.1

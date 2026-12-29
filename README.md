@@ -26,7 +26,9 @@ the media player of Windows 11, Photos, Explorer, Firefox and other programs tha
 
 - **Fast.** HEVC, AV1, VP9, MPEG-2, VC-1 and H.264 are decoded by the graphics card if it can, by the processor
   otherwise. HEVC can have 4:2:2 like the films of cameras, 4:4:4 or 12 bits. If the card of the player does not know the
-  4:2:2 of a large film, as is common with NVIDIA and AMD, the one inside an Intel processor does the work.
+  4:2:2 or the 12 bits of a large film, as is common with NVIDIA and AMD, the one inside an Intel processor does the
+  work. If a computer is too slow for a film, it loses single pictures instead of standing still. This is
+  [how fast it is](docs/performance.md).
 - **Considerate.** What Windows does well stays with Windows. LibreCodec adds what is missing, and only takes a file
   over if Windows would fail with it or not see its subtitles. Where a format depends on an extension from the Store,
   LibreCodec steps in when that is gone. Removing LibreCodec leaves nothing behind.

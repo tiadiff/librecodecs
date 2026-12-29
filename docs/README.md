@@ -2,7 +2,7 @@
 
 Guida tecnica italiana al progetto C++20. LibreCodec integra lettori e decodificatori in componenti già usati dalle applicazioni Windows: non è un player, un transcoder o una suite di conversione.
 
-*In English: [Architecture](architecture.md) · [Troubleshooting](troubleshooting.md)*
+*In English: [Architecture](architecture.md) · [Performance](performance.md) · [Troubleshooting](troubleshooting.md)*
 
 **In questa pagina**  
 [Progetti e varianti](#sezione-01) · [Dove inizia una riproduzione](#sezione-02) · [Organizzazione del codice](#sezione-03) · [Contratto di flusso e dispositivi grafici](#sezione-04) · [Un’unica mappa dei formati](#sezione-05) · [Build riproducibile dalla radice del progetto](#sezione-06) · [Diagnosi senza alterare la configurazione](#sezione-07) · [Limiti e pubblicazione](#sezione-08)

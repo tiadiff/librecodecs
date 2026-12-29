@@ -113,6 +113,11 @@ durata e titolo: li legge Windows, che non accetta nessun altro.
 non ne è capace, come succede spesso con NVIDIA e AMD, i filmati in 4K li decodifica quella integrata nei processori
 Intel. `lcctl status` elenca ciò che ogni scheda sa fare.
 
+**Se il computer è troppo lento** per un filmato, LibreCodec salta qualche immagine invece di lasciarlo fermo. Quanto è
+veloce la versione 0.14.0 rispetto alla 0.13.0 lo mostrano queste figure: [riproduzione](docs/images/0.14.0-playback.it.png)
+e [velocità dei decoder](docs/images/0.14.0-speed.it.png). Come sono state fatte le prove è spiegato
+[in inglese](docs/performance.md).
+
 Con `lcctl probe <file> --details` vedi il tempo di lavoro della CPU per fotogramma, sommato su tutti i thread,
 e su quali schede Windows ha misurato attività di decodifica video nel processo. Una scheda può ricevere le
 immagini decodificate da un’altra o dalla CPU. Se i contatori non sono disponibili o il filmato è molto breve,
