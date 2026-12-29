@@ -1,5 +1,5 @@
 {
-    "version": "0.13.0",
+    "version": "0.14.0",
     "description": "Opens HEVC, HEIC, AV1, MPEG-2, ProRes, DTS and other formats in the Windows apps you already use.",
     "homepage": "https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS",
     "license": "MIT",
@@ -9,8 +9,8 @@
     ],
     "architecture": {
         "64bit": {
-            "url": "https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/releases/download/v0.13.0/HEVC-HEIC-and-More-LibreCodec-0.13.0.zip",
-            "hash": "b1b979d45b98727c29713441bfd204312b41574d6cb3233eb17c0d26a5a3269f"
+            "url": "https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/releases/download/v0.14.0/HEVC-HEIC-and-More-LibreCodec-0.14.0.zip",
+            "hash": "1d72aea1f8fb6381b96d9ae7037d95fff0f4d79e639bdf4d7f2bfb19f03d5dbe"
         }
     },
     "installer": {
