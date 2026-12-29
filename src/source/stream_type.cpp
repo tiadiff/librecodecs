@@ -424,9 +424,11 @@ BitstreamFilterPtr CreateBitstreamFilter(const AVStream& stream)
     default:
         return nullptr;
     }
-    // Headers with start codes begin with zeros, the configuration records of MP4 files do not.
+    // Headers with start codes begin with zeros, the configuration records of MP4 files with a version. One of the
+    // first programs for H.264 has its own name in front of the start codes.
     const auto extradata = ExtradataOf(parameters);
-    if (extradata.size() < 4 || (extradata[0] == 0 && extradata[1] == 0))
+    const bool isH264 = parameters.codec_id == AV_CODEC_ID_H264;
+    if (extradata.size() < 4 || (extradata[0] == 0 && extradata[1] == 0) || (isH264 && extradata[0] != 1))
     {
         return nullptr;
     }
@@ -460,8 +462,27 @@ bool IsUnusualAac(const AVCodecParameters& parameters) noexcept
                                                      header.hasShortFrames || IsUnusualAacLayout(header.layout));
 }
 
+bool IsLocked(const AVStream& stream) noexcept
+{
+    const uint32_t name = stream.codecpar->codec_tag;
+    return name == MKTAG('e', 'n', 'c', 'v') || name == MKTAG('e', 'n', 'c', 'a') ||
+           av_dict_get(stream.metadata, "enc_key_id", nullptr, 0); // in WebM files
+}
+
+bool IsLocked(const AVFormatContext& context) noexcept
+{
+    const auto find = [&](const char* name) { return av_dict_get(context.metadata, name, nullptr, 0); };
+    // Windows Media Center notes in every recording how much of it is protected, mostly nothing.
+    const AVDictionaryEntry* share = find("WM/WMRVContentProtectedPercent");
+    return find("ASF_Protection_Type") || find("encryption") || (share && std::string_view(share->value) != "0");
+}
+
 wil::com_ptr<IMFMediaType> CreateStreamType(AVFormatContext& context, AVStream& stream, const AVBSFContext* filter)
 {
+    if (IsLocked(stream))
+    {
+        return nullptr;
+    }
     if (stream.codecpar->codec_id == AV_CODEC_ID_AAC && stream.codecpar->profile == AV_PROFILE_UNKNOWN)
     {
         // FFmpeg has not looked at the stream. In FLV files with surround sound, 44100 Hz are only its guess.

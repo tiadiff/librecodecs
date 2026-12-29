@@ -10,6 +10,7 @@
 #include "subtitles/subtitle_search.h"
 
 #include <chrono>
+#include <set>
 
 namespace lc
 {
@@ -32,15 +33,173 @@ bool IsDvd(const AVFormatContext& context) noexcept
     return std::string_view(context.iformat->name) == "mpeg";
 }
 
+bool IsRealMedia(const AVFormatContext& context) noexcept
+{
+    return std::string_view(context.iformat->name) == "rm";
+}
+
+// Whether the times may start over or jump in the middle. FFmpeg does not say that of RealMedia.
+bool HasUncertainTimes(const AVFormatContext& context) noexcept
+{
+    return (context.iformat->flags & AVFMT_TS_DISCONT) != 0 || IsRealMedia(context);
+}
+
+// Where to begin with a recording, if not at its beginning.
+int64_t FindFilm(const AVFormatContext& context)
+{
+    if (const int64_t beginning = FindBeginning(context))
+    {
+        return beginning;
+    }
+    // FFmpeg knows about pictures that were announced too late, but not what is in them.
+    const auto isFilm = [](const AVStream* stream) {
+        return stream->codecpar->codec_type == AVMEDIA_TYPE_VIDEO && stream->codecpar->width > 0;
+    };
+    const bool isBroadcast = std::string_view(context.iformat->name) == "mpegts";
+    const bool hasFilm = std::ranges::any_of(std::span(context.streams, context.nb_streams), isFilm);
+    return isBroadcast && !hasFilm ? FindTableChanges(context).pictures : 0;
+}
+
+// A Flash file is a program with drawings, and only a film if there is one in it. FFmpeg gives the number of the file
+// to films and to noises, and negative ones to everything else: -1 to the sound that goes with the film. A film that
+// nobody can show is none.
+std::vector<AVStream*> FindFilmInFlash(const AVFormatContext& context)
+{
+    std::vector<AVStream*> streams;
+    bool hasFilm = false;
+    for (AVStream* stream : std::span(context.streams, context.nb_streams))
+    {
+        const bool isFilm = stream->codecpar->codec_type == AVMEDIA_TYPE_VIDEO && stream->id >= 0 &&
+                            FindCodec(stream->codecpar->codec_id) != nullptr;
+        const bool isItsSound = stream->codecpar->codec_type == AVMEDIA_TYPE_AUDIO && stream->id == -1;
+        if (isFilm || isItsSound)
+        {
+            streams.push_back(stream);
+        }
+        hasFilm = hasFilm || isFilm;
+    }
+    return hasFilm ? streams : std::vector<AVStream*>();
+}
+
+// RealMedia files for slow and for fast connections have the film once for each of them. What people have downloaded
+// with one of these still lists the others, but there is nothing in them. The best one that is there is enough.
+std::vector<AVStream*> FindBestFilm(const AVFormatContext& context, const std::set<int>& filled)
+{
+    std::vector<AVStream*> streams;
+    for (const AVMediaType kind : {AVMEDIA_TYPE_VIDEO, AVMEDIA_TYPE_AUDIO})
+    {
+        AVStream* best = nullptr;
+        for (AVStream* stream : std::span(context.streams, context.nb_streams))
+        {
+            const AVCodecParameters& parameters = *stream->codecpar;
+            const bool isBetter = !best || parameters.bit_rate > best->codecpar->bit_rate;
+            if (parameters.codec_type == kind && isBetter && filled.contains(stream->index))
+            {
+                best = stream;
+            }
+        }
+        if (best)
+        {
+            streams.push_back(best);
+        }
+    }
+    return streams;
+}
+
+// Whether a RealMedia file has more than one film or sound.
+bool HasChoice(const AVFormatContext& context) noexcept
+{
+    const auto count = [&](AVMediaType kind) {
+        const auto isSuch = [&](const AVStream* stream) { return stream->codecpar->codec_type == kind; };
+        return std::ranges::count_if(std::span(context.streams, context.nb_streams), isSuch);
+    };
+    return IsRealMedia(context) && (count(AVMEDIA_TYPE_VIDEO) > 1 || count(AVMEDIA_TYPE_AUDIO) > 1);
+}
+
+// The streams with something at the beginning. This reads on.
+std::set<int> FindFilledStreams(AVFormatContext& context)
+{
+    constexpr int kMostPackets = 1000; // the sound comes in large pieces, and each is split into many
+    std::set<int> streams;
+    const PacketPtr packet = AllocatePacket();
+    for (int i = 0; i < kMostPackets && av_read_frame(&context, packet.get()) >= 0; ++i)
+    {
+        streams.insert(packet->stream_index);
+        av_packet_unref(packet.get());
+    }
+    return streams;
+}
+
+// Whether a picture needs others. An AVI file without an index does not say that, and FFmpeg only finds it out for
+// MPEG-4. In what Microsoft has made of it, and in H.264, it is not hard to see.
+bool NeedsOthers(AVCodecID codec, std::span<const uint8_t> picture) noexcept
+{
+    constexpr std::array<uint8_t, 3> kStart = {0, 0, 1};
+    constexpr int kIndependent = 5;
+    if (picture.empty())
+    {
+        return true;
+    }
+    switch (codec)
+    {
+    case AV_CODEC_ID_MSMPEG4V2:
+    case AV_CODEC_ID_MSMPEG4V3:
+    case AV_CODEC_ID_WMV1:
+        return picture[0] >> 6 != 0;
+    case AV_CODEC_ID_WMV2:
+        return picture[0] >> 7 != 0;
+    case AV_CODEC_ID_H264:
+        for (auto rest = std::span(std::ranges::search(picture, kStart).end(), picture.end()); !rest.empty();
+             rest = std::span(std::ranges::search(rest, kStart).end(), rest.end()))
+        {
+            const int kind = rest[0] & 0x1f;
+            if (kind >= 1 && kind <= kIndependent)
+            {
+                return kind != kIndependent;
+            }
+        }
+        return true;
+    default:
+        return false;
+    }
+}
+
+// Whether a decoder accepts the headers of a stream. Players show nothing at all of a film whose sound cannot be
+// decoded. FFmpeg has already looked into those with pictures, unless there was something wrong.
+bool CanBeDecoded(const AVCodecParameters& parameters)
+{
+    const AVCodec* decoder = avcodec_find_decoder(parameters.codec_id);
+    const bool wasSeen = parameters.codec_type == AVMEDIA_TYPE_VIDEO && parameters.format != -1;
+    if (wasSeen || !decoder)
+    {
+        return true;
+    }
+    const CodecContextPtr context(avcodec_alloc_context3(decoder));
+    THROW_IF_NULL_ALLOC(context.get());
+    context->thread_count = 1;
+    return avcodec_parameters_to_context(context.get(), &parameters) >= 0 &&
+           avcodec_open2(context.get(), decoder, nullptr) >= 0;
+}
+
+// Uncompressed sound that can be put together byte by byte.
+bool IsPlainSound(const AVCodecParameters& parameters) noexcept
+{
+    const bool isPcm = parameters.codec_id >= AV_CODEC_ID_FIRST_AUDIO && parameters.codec_id < AV_CODEC_ID_ADPCM_IMA_QT;
+    return isPcm && av_get_bits_per_sample(parameters.codec_id) > 0 &&
+           !av_sample_fmt_is_planar(static_cast<AVSampleFormat>(parameters.format));
+}
+
 // The sounds and the subtitles of a DVD have numbers, in the order in which its menu has them. FFmpeg has the one in
-// which it came across them. The kind of sound is in the other bits of the identifier.
+// which it came across them. The kind of sound is in the other bits of the identifier. The film comes first. A Video CD
+// also has photos, which are pictures with higher numbers.
 int NumberOnDvd(const AVStream* stream) noexcept
 {
     constexpr int kMostSounds = 8;
+    constexpr int kBehindAllPictures = 0x200;
     switch (stream->codecpar->codec_type)
     {
     case AVMEDIA_TYPE_VIDEO:
-        return -1; // there is only one
+        return stream->id - kBehindAllPictures;
     case AVMEDIA_TYPE_AUDIO:
         return stream->id % kMostSounds;
     default:
@@ -74,7 +233,7 @@ void FindSubtitlesOfDvd(AVFormatContext& context)
     THROW_HR_IF(E_FAIL, hasMoved && av_seek_frame(&context, -1, 0, AVSEEK_FLAG_BYTE) < 0);
 }
 
-// What two formats say about their length, and FFmpeg does not understand.
+// What some formats say about their length, and FFmpeg does not understand.
 void CorrectDuration(AVFormatContext& context)
 {
     if (context.nb_streams == 0)
@@ -82,12 +241,45 @@ void CorrectDuration(AVFormatContext& context)
         return;
     }
     AVStream& stream = *context.streams[0];
+    const int64_t size = avio_size(context.pb);
+    const bool isSizeKnown = size > 0;
+    if (isSizeKnown && std::string_view(context.iformat->name) == "avi")
+    {
+        // Programs write a number that is far too large, and the right one when a recording is finished.
+        constexpr int64_t kFrameHeader = 8;
+        const auto isImpossible = [&](const AVStream* each) {
+            return each->codecpar->codec_type == AVMEDIA_TYPE_VIDEO && each->nb_frames > size / kFrameHeader;
+        };
+        if (std::ranges::any_of(std::span(context.streams, context.nb_streams), isImpossible))
+        {
+            context.duration = AV_NOPTS_VALUE;
+        }
+    }
+    if (isSizeKnown && std::string_view(context.iformat->name) == "rm")
+    {
+        // Who has recorded something live may have got a moment from the beginning and the rest from hours later.
+        int64_t bitsPerSecond = 0;
+        for (const AVStream* each : std::span(context.streams, context.nb_streams))
+        {
+            bitsPerSecond = std::max(bitsPerSecond, each->codecpar->bit_rate);
+        }
+        constexpr int64_t kImpossible = 10;
+        const int64_t longest = bitsPerSecond > 0 ? kImpossible * 8 * size / bitsPerSecond : INT64_MAX;
+        if (context.duration != AV_NOPTS_VALUE && context.duration / AV_TIME_BASE > longest)
+        {
+            context.duration = AV_NOPTS_VALUE;
+        }
+    }
+    if (std::string_view(context.iformat->name) == "asf" && context.duration < AV_TIME_BASE / 10)
+    {
+        context.duration = AV_NOPTS_VALUE; // the header was written before the film
+    }
     if (std::string_view(context.iformat->name) == "ivf")
     {
         // It counts the pictures, and FFmpeg takes that for units of time. Often they are the same, but not always. If
         // nobody has written the number, it is far too large.
         constexpr int64_t kFrameHeader = 12;
-        const bool isCounted = stream.nb_frames > 0 && stream.nb_frames < avio_size(context.pb) / kFrameHeader;
+        const bool isCounted = stream.nb_frames > 0 && stream.nb_frames < size / kFrameHeader;
         const bool isMeasured = stream.avg_frame_rate.num > 0 && stream.avg_frame_rate.den > 0;
         const AVRational rate = isMeasured ? stream.avg_frame_rate : av_guess_frame_rate(&context, &stream, nullptr);
         const bool isKnown = isCounted && rate.num > 0 && rate.den > 0;
@@ -150,6 +342,12 @@ void Shift(AVPacket& packet, int64_t time) noexcept
     packet.dts += packet.dts != AV_NOPTS_VALUE ? time : 0;
 }
 
+// The pictures of Dirac have numbers, and FFmpeg takes them for times.
+bool HasOnlyNumbers(const AVStream& stream) noexcept
+{
+    return stream.codecpar->codec_id == AV_CODEC_ID_DIRAC;
+}
+
 // Whether the pictures that come after a key frame of MPEG-1 or MPEG-2, and are shown before it, need no others.
 bool IsClosedGroup(std::span<const uint8_t> keyFrame) noexcept
 {
@@ -158,6 +356,33 @@ bool IsClosedGroup(std::span<const uint8_t> keyFrame) noexcept
     constexpr uint8_t kIsClosed = 0x40;
     const auto group = std::ranges::search(keyFrame, kGroup).begin();
     return keyFrame.end() - group > kFlags && (group[kFlags] & kIsClosed) != 0;
+}
+
+// Some pictures of MPEG-2 are seen for three fields instead of two.
+AVRational FieldOf(AVRational rate) noexcept
+{
+    return av_inv_q(av_mul_q(rate, {2, 1}));
+}
+
+// Formats in which every picture begins with something that is nowhere else. In others, whoever starts to read in the
+// middle does not find the next one.
+bool CanBeginAnywhere(AVCodecID codec) noexcept
+{
+    switch (codec)
+    {
+    case AV_CODEC_ID_H264:
+    case AV_CODEC_ID_HEVC:
+    case AV_CODEC_ID_VVC:
+    case AV_CODEC_ID_MPEG1VIDEO:
+    case AV_CODEC_ID_MPEG2VIDEO:
+    case AV_CODEC_ID_MPEG4:
+    case AV_CODEC_ID_VC1:
+    case AV_CODEC_ID_CAVS:
+    case AV_CODEC_ID_MJPEG:
+        return true;
+    default:
+        return false;
+    }
 }
 
 constexpr int64_t kLongestStep = 5 * kTicksPerSecond; // how far to read ahead for the end of a subtitle
@@ -171,17 +396,27 @@ Demuxer::Demuxer(std::unique_ptr<InputStream> input, const wchar_t* url, Purpose
     : m_purpose(purpose), m_input(std::move(input)), m_url(url ? url : L""),
       m_context(Open(*m_input, m_url.c_str(), purpose))
 {
-    if (const int64_t beginning = FindBeginning(*m_context))
+    THROW_HR_IF_MSG(MF_E_UNSUPPORTED_BYTESTREAM_TYPE, IsLocked(*m_context), "the file is protected");
+    if (const int64_t beginning = FindFilm(*m_context))
     {
         m_context.reset();
         m_input->StartAt(beginning);
         m_context = Open(*m_input, m_url.c_str(), purpose);
     }
+    std::set<int> filled;
+    if (m_input->IsSeekable() && HasChoice(*m_context))
+    {
+        filled = FindFilledStreams(*m_context);
+        StartOver();
+    }
     for (AVStream* stream : std::span(m_context->streams, m_context->nb_streams))
     {
         stream->discard = AVDISCARD_ALL;
     }
-    std::vector<AVStream*> streams = PlayedStreams(*m_context);
+    const bool isFlash = std::string_view(m_context->iformat->name) == "swf";
+    std::vector<AVStream*> streams = isFlash           ? FindFilmInFlash(*m_context)
+                                     : !filled.empty() ? FindBestFilm(*m_context, filled)
+                                                       : PlayedStreams(*m_context);
     if (IsDvd(*m_context))
     {
         std::ranges::stable_sort(streams, {}, NumberOnDvd);
@@ -199,6 +434,20 @@ Demuxer::Demuxer(std::unique_ptr<InputStream> input, const wchar_t* url, Purpose
         }
     }
     MeasureTime();
+    const bool canLookAround = m_input->IsSeekable() && !m_input->IsSlow();
+    const bool isPiece = std::string_view(FormatName()) == "asf" && m_startTime > kTicksPerSecond;
+    if (canLookAround && (isPiece || WasLive(*m_context)))
+    {
+        MeasureByTheEnd();
+    }
+    else if (canLookAround && (IsLengthGuessed() || LacksIndex()))
+    {
+        MeasureByReading();
+    }
+    else if (m_tracks.front().rate.num > 0 && IsLengthGuessed())
+    {
+        m_duration = 0; // A film without a container often says how much data it needs, but that is only a limit.
+    }
     Log(LogLevel::Info, "opened a %s file with %zu streams and %zu subtitles", FormatName(), m_streams.size(),
         m_subtitles.size());
 }
@@ -215,6 +464,18 @@ void Demuxer::MeasureTime()
     if (m_context->duration != AV_NOPTS_VALUE && m_context->duration > 0)
     {
         end += av_rescale_q(m_context->duration, AV_TIME_BASE_Q, kTimeBase);
+    }
+    // What was cut out of a film may still have the length of all of it.
+    const bool isPiece = start > kTicksPerSecond;
+    if ((end == start || isPiece) && m_input->IsSeekable() && !m_input->IsSlow())
+    {
+        if (auto clusters = ClusterFinder::Create(*m_context, isPiece))
+        {
+            const bool hasLength = end > start; // and with that an index
+            const AVRational unit = m_context->streams[m_tracks.front().index]->time_base;
+            end = std::max(start, av_rescale_q(clusters->End(), unit, kTimeBase));
+            m_clusters = hasLength ? std::nullopt : std::move(clusters);
+        }
     }
     if (FindProgram(*m_context))
     {
@@ -255,6 +516,152 @@ void Demuxer::MeasureTime()
     }
 }
 
+// Whoever records a broadcast writes the header before he knows how long it takes. But the last packets have times.
+void Demuxer::MeasureByTheEnd()
+{
+    constexpr int64_t kEnd = 1024 * 1024;
+    const int64_t place = std::max<int64_t>(avio_size(m_context->pb) - kEnd, 0);
+    const PacketPtr packet = AllocatePacket();
+    int64_t end = 0;
+    SkipAll(false);
+    if (av_seek_frame(m_context.get(), -1, place, AVSEEK_FLAG_BYTE) >= 0)
+    {
+        while (av_read_frame(m_context.get(), packet.get()) >= 0)
+        {
+            const auto unref = wil::scope_exit([&] { av_packet_unref(packet.get()); });
+            const auto track = std::ranges::find(m_tracks, packet->stream_index, &Track::index);
+            if (track != m_tracks.end())
+            {
+                SetTimes(*track, *packet);
+                const int64_t time = TimeOf(*packet);
+                end = std::max(end, time != AV_NOPTS_VALUE ? time + packet->duration : 0);
+            }
+        }
+    }
+    SkipAll(true);
+    StartOver();
+    m_duration = end > 0 ? end : m_duration;
+}
+
+// Whether the file does not say how long it takes. FFmpeg then calculates that from the data that the first seconds
+// need, and is often wrong.
+bool Demuxer::IsLengthGuessed() const noexcept
+{
+    return m_duration == 0 || m_context->duration_estimation_method == AVFMT_DURATION_FROM_BITRATE;
+}
+
+// Whether nobody has finished an AVI file, or its end is missing. There would be the index. That of FFmpeg ends where
+// it has stopped to look at the beginning.
+bool Demuxer::LacksIndex() const
+{
+    const auto film = std::ranges::find(m_streams, MediaKind::Video, &Stream::kind);
+    if (std::string_view(FormatName()) != "avi" || film == m_streams.end())
+    {
+        return false;
+    }
+    AVStream* stream = m_context->streams[m_tracks[static_cast<size_t>(film - m_streams.begin())].index];
+    const int count = avformat_index_get_entries_count(stream);
+    const int64_t last = count > 0 ? avformat_index_get_entry(stream, count - 1)->timestamp : 0;
+    return av_rescale_q(last, stream->time_base, kTimeBase) < m_duration / 2;
+}
+
+// For some files there is no other way to know how long they are, or where something is in them. FFmpeg makes an index
+// of what it comes across, which helps to find the way later. If it takes too long, the length stays what the file
+// says, or is calculated from the part that was read.
+void Demuxer::MeasureByReading()
+{
+    constexpr int64_t kPartHeader = 8; // the packets of an AVI file begin behind it
+    constexpr int64_t kLongestGap = 3600 * kTicksPerSecond;
+    using Clock = std::chrono::steady_clock;
+    const bool isGuessed = IsLengthGuessed();
+    const bool isOnlyFilm = m_tracks.size() == 1 && m_tracks.front().rate.num > 0;
+    const auto patience = std::chrono::milliseconds(m_purpose != Purpose::Playback ? 100 : isGuessed ? 500 : 1000);
+    const auto limit = Clock::now() + patience;
+    SkipAll(false);
+    const PacketPtr packet = AllocatePacket();
+    const bool isAvi = std::string_view(FormatName()) == "avi";
+    std::set<int64_t> dependent; // the places of pictures that need others
+    std::vector<KeyFrame> keyFrames;
+    int64_t end = 0;
+    int64_t place = 0;
+    bool isComplete = false; // or as far as a damaged file can be read
+    while (!isComplete && Clock::now() < limit)
+    {
+        const int result = av_read_frame(m_context.get(), packet.get());
+        const auto unref = wil::scope_exit([&] { av_packet_unref(packet.get()); });
+        isComplete = result < 0 && result != AVERROR(EAGAIN);
+        const auto track = std::ranges::find(m_tracks, packet->stream_index, &Track::index);
+        if (result < 0 || track == m_tracks.end())
+        {
+            continue;
+        }
+        SetTimes(*track, *packet);
+        const int64_t time = TimeOf(*packet);
+        if (isAvi && NeedsOthers(m_context->streams[track->index]->codecpar->codec_id,
+                                 {packet->data, static_cast<size_t>(packet->size)}))
+        {
+            dependent.insert(packet->pos - kPartHeader);
+        }
+        const bool isDamaged = time == AV_NOPTS_VALUE || time > end + kLongestGap;
+        end = std::max(end, isDamaged ? 0 : time + packet->duration);
+        place = std::max(place, packet->pos + packet->size);
+        if (isOnlyFilm && (packet->flags & AV_PKT_FLAG_KEY) != 0 && time != AV_NOPTS_VALUE && packet->pos >= 0)
+        {
+            keyFrames.push_back({time, packet->pos});
+        }
+    }
+    SkipAll(true);
+    const FormatContextPtr read = StartOver();
+    if (isComplete && end > 0)
+    {
+        m_duration = end;
+    }
+    else if (isGuessed && end > 0 && place > 0)
+    {
+        m_duration = av_rescale(end, avio_size(m_context->pb), place);
+    }
+    if (isOnlyFilm)
+    {
+        m_keyFrames = std::move(keyFrames);
+        m_knownTime = isComplete ? INT64_MAX : end;
+    }
+    for (const Track& track : m_tracks)
+    {
+        AVStream* stream = read->streams[track.index];
+        for (int i = 0; i < avformat_index_get_entries_count(stream); ++i)
+        {
+            const AVIndexEntry& entry = *avformat_index_get_entry(stream, i);
+            const int flags = dependent.contains(entry.pos) ? entry.flags & ~AVINDEX_KEYFRAME : entry.flags;
+            av_add_index_entry(m_context->streams[track.index], entry.pos, entry.timestamp, entry.size,
+                               entry.min_distance, flags);
+        }
+    }
+}
+
+// Whether FFmpeg leaves out the packets of all streams.
+void Demuxer::SkipAll(bool skipped) noexcept
+{
+    for (const Track& track : m_tracks)
+    {
+        m_context->streams[track.index]->discard = skipped ? AVDISCARD_ALL : AVDISCARD_DEFAULT;
+    }
+}
+
+Demuxer::Stream Demuxer::Describe(const AVStream& stream)
+{
+    // In the United Kingdom, "NAR" is not a language, but the voice of a narrator.
+    const std::wstring language = TagOf(stream, "language");
+    const bool isNarrator = language == L"NAR";
+    constexpr int kDescribed = AV_DISPOSITION_VISUAL_IMPAIRED | AV_DISPOSITION_DESCRIPTIONS;
+    return {
+        .kind = stream.codecpar->codec_type == AVMEDIA_TYPE_VIDEO ? MediaKind::Video : MediaKind::Audio,
+        .language = isNarrator ? std::wstring() : LanguageTag(language),
+        .title = TagOf(stream, "title"),
+        .isDefault = (stream.disposition & AV_DISPOSITION_DEFAULT) != 0,
+        .describesPictures = isNarrator || (stream.disposition & kDescribed) != 0,
+    };
+}
+
 void Demuxer::AddTrack(AVStream& stream)
 {
     const AVMediaType kind = stream.codecpar->codec_type;
@@ -267,9 +674,22 @@ void Demuxer::AddTrack(AVStream& stream)
 
     Track track;
     track.index = stream.index;
-    track.filter = CreateBitstreamFilter(stream);
+    try
+    {
+        track.filter = CreateBitstreamFilter(stream);
+    }
+    catch (const wil::ResultException&) // The headers are damaged. Perhaps the other streams are not.
+    {
+        Log(LogLevel::Info, "skipping a stream with damaged headers");
+        return;
+    }
+    if (kind == AVMEDIA_TYPE_VIDEO && (m_context->iformat->flags & AVFMT_NOTIMESTAMPS) != 0)
+    {
+        track.rate = stream.r_frame_rate.den > 0 ? stream.r_frame_rate : AVRational{};
+        track.isCounted = HasOnlyNumbers(stream);
+    }
     wil::com_ptr<IMFMediaType> type = CreateStreamType(*m_context, stream, track.filter.get());
-    if (!type)
+    if (!type || !CanBeDecoded(*stream.codecpar))
     {
         Log(LogLevel::Info, "skipping a stream with the codec %s", avcodec_get_name(stream.codecpar->codec_id));
         return;
@@ -278,18 +698,8 @@ void Demuxer::AddTrack(AVStream& stream)
     {
         m_film = {stream.codecpar->width, stream.codecpar->height};
     }
-    // In the United Kingdom, "NAR" is not a language, but the voice of a narrator.
-    const std::wstring language = TagOf(stream, "language");
-    const bool isNarrator = language == L"NAR";
-    constexpr int kDescribed = AV_DISPOSITION_VISUAL_IMPAIRED | AV_DISPOSITION_DESCRIPTIONS;
-    m_streams.push_back({
-        .kind = kind == AVMEDIA_TYPE_VIDEO ? MediaKind::Video : MediaKind::Audio,
-        .type = std::move(type),
-        .language = isNarrator ? std::wstring() : LanguageTag(language),
-        .title = TagOf(stream, "title"),
-        .isDefault = (stream.disposition & AV_DISPOSITION_DEFAULT) != 0,
-        .describesPictures = isNarrator || (stream.disposition & kDescribed) != 0,
-    });
+    m_streams.push_back(Describe(stream));
+    m_streams.back().type = std::move(type);
     m_tracks.push_back(std::move(track));
 }
 
@@ -381,6 +791,14 @@ void Demuxer::Seek(int64_t position)
         return;
     }
     position = std::clamp<int64_t>(position, 0, m_duration);
+    const bool hasPalette = m_context->streams[m_tracks[*guide].index]->codecpar->format == AV_PIX_FMT_PAL8;
+    if (hasPalette && m_tracks[*guide].palette.empty())
+    {
+        // It comes with the first picture, so somebody has to see that one before it is skipped.
+        for (auto unit = ReadUnit(); unit && unit->stream != *guide; unit = ReadUnit())
+        {
+        }
+    }
     SeekWith(*guide, position);
 
     const std::vector<Place> places = FindEarlierSubtitles(position);
@@ -465,6 +883,15 @@ void Demuxer::SeekWith(size_t guide, int64_t position)
     // Sound often starts before zero, with something that only prepares the decoder.
     const int64_t beginning = std::min<int64_t>(m_tracks[guide].firstTime.value_or(0), 0);
 
+    if (JumpToKeyFrame(guide, position))
+    {
+        return;
+    }
+    if (m_tracks[guide].fields > 0)
+    {
+        SkipTo(guide, position); // FFmpeg does not know the times that we have counted
+        return;
+    }
     // Broadcast formats have no index: in them FFmpeg finds the time, but not the key frame before it.
     // Then it takes some attempts further back. They also help at the very end, where the index of some
     // files knows nothing.
@@ -509,6 +936,12 @@ bool Demuxer::MoveTo(size_t guide, int64_t position)
     const int index = m_tracks[guide].index;
     const int64_t target =
         av_rescale_q_rnd(position + m_startTime + 1, kTimeBase, m_context->streams[index]->time_base, AV_ROUND_DOWN);
+    if (m_clusters)
+    {
+        // As if there were an index, with an entry for this place. FFmpeg looks for the key frame from there on.
+        const ClusterFinder::Cluster cluster = m_clusters->Find(target);
+        av_add_index_entry(m_context->streams[index], cluster.place, cluster.time, 0, 0, AVINDEX_KEYFRAME);
+    }
     int result = avformat_seek_file(m_context.get(), index, INT64_MIN, target, target, 0);
     if (result < 0)
     {
@@ -519,12 +952,86 @@ bool Demuxer::MoveTo(size_t guide, int64_t position)
     return result >= 0;
 }
 
+// A film without a container has no index but the one that was made while it was opened. What comes later is looked for
+// where it should be if there were as much data for every second.
+bool Demuxer::JumpToKeyFrame(size_t guide, int64_t position)
+{
+    const auto next = std::ranges::upper_bound(m_keyFrames, position, {}, &KeyFrame::time);
+    if (next == m_keyFrames.begin())
+    {
+        return false;
+    }
+    const KeyFrame known = *std::prev(next);
+    if (position < m_knownTime)
+    {
+        return MoveTo(guide, known) && FindKeyFrame(guide);
+    }
+    if (CanBeginAnywhere(Source(guide).codecpar->codec_id))
+    {
+        constexpr int64_t kSecondsBack[] = {0, 1, 4, 16, 64}; // near the end there may be no key frame any more
+        for (const int64_t seconds : kSecondsBack)
+        {
+            const int64_t time = std::max<int64_t>(position - seconds * kTicksPerSecond, 0);
+            const KeyFrame guess{time, av_rescale(time, avio_size(m_context->pb), m_duration)};
+            if (guess.place <= known.place || !MoveTo(guide, guess))
+            {
+                break;
+            }
+            if (FindKeyFrame(guide))
+            {
+                return true;
+            }
+        }
+    }
+    if (!MoveTo(guide, known))
+    {
+        return false;
+    }
+    ReadTo(guide, position);
+    return true;
+}
+
+// Goes on at a place in the file. From there, the pictures are counted.
+bool Demuxer::MoveTo(size_t guide, const KeyFrame& frame)
+{
+    const bool hasMoved = av_seek_frame(m_context.get(), -1, frame.place, AVSEEK_FLAG_BYTE) >= 0;
+    Forget();
+    m_isAtBeginning = false;
+    Track& track = m_tracks[guide];
+    track.fields = av_rescale_q(frame.time, kTimeBase, FieldOf(track.rate));
+    track.isCounted = true;
+    return hasMoved;
+}
+
+// Leaves out what cannot be decoded, without counting it.
+bool Demuxer::FindKeyFrame(size_t guide)
+{
+    constexpr int kMostPictures = 1000;
+    const int64_t fields = m_tracks[guide].fields;
+    for (int i = 0; i < kMostPictures; ++i)
+    {
+        m_tracks[guide].fields = fields;
+        std::optional<Unit> unit = ReadUnit();
+        if (!unit)
+        {
+            return false;
+        }
+        if ((unit->packet->flags & AV_PKT_FLAG_KEY) != 0)
+        {
+            m_readAhead.push_back(std::move(*unit));
+            return true;
+        }
+    }
+    return false;
+}
+
 // What was read before a jump does not matter any more.
 void Demuxer::Forget()
 {
     m_endReached = false;
     m_readAhead.clear();
     m_converted.clear();
+    m_next.reset();
     m_read.Clear();
     m_delivered.Clear();
     m_latestShift = 0;
@@ -533,6 +1040,7 @@ void Demuxer::Forget()
     {
         track.keyTime.reset();
         track.continuation = {};
+        track.hasJumped = true;
         if (track.filter)
         {
             av_bsf_flush(track.filter.get());
@@ -545,8 +1053,9 @@ void Demuxer::Forget()
     }
 }
 
-// Opens the container once more, as if nothing had been read. Unlike jumping, this works with every format.
-void Demuxer::StartOver()
+// Opens the container once more, as if nothing had been read. Unlike jumping, this works with every format. Returns the
+// one before.
+FormatContextPtr Demuxer::StartOver()
 {
     THROW_HR_IF(E_FAIL, avio_seek(m_input->Context(), 0, SEEK_SET) < 0);
     FormatContextPtr context = Open(*m_input, m_url.c_str(), m_purpose);
@@ -562,16 +1071,28 @@ void Demuxer::StartOver()
         THROW_HR_IF(MF_E_INVALID_FILE_FORMAT, stream.codecpar->codec_id != before.codecpar->codec_id);
         stream.discard = before.discard;
     }
-    m_context = std::move(context);
+    std::swap(m_context, context);
     Forget();
+    for (Track& track : m_tracks)
+    {
+        track.fields = 0;
+        track.isCounted = track.rate.num > 0 && HasOnlyNumbers(*m_context->streams[track.index]);
+    }
     m_isAtBeginning = true;
     m_jumpTime = 0;
+    return context;
 }
 
-// Reads everything from the beginning, and keeps what follows the last key frame before the position.
+// Reads everything from the beginning.
 void Demuxer::SkipTo(size_t guide, int64_t position)
 {
     StartOver();
+    ReadTo(guide, position);
+}
+
+// Keeps what follows the last key frame before the position.
+void Demuxer::ReadTo(size_t guide, int64_t position)
+{
     while (std::optional<Unit> unit = ReadUnit())
     {
         const int64_t time = TimeOf(*unit->packet);
@@ -617,12 +1138,58 @@ bool Demuxer::FindStart(size_t guide, int64_t position)
     return false;
 }
 
+void Demuxer::SetTimes(Track& track, AVPacket& packet) noexcept
+{
+    ConvertTimes(packet, *m_context->streams[track.index]);
+    CountTime(track, packet);
+    if (HasUncertainTimes(*m_context))
+    {
+        ContinueTimes(track, packet);
+    }
+}
+
 void Demuxer::ConvertTimes(AVPacket& packet, const AVStream& stream) const noexcept
 {
     av_packet_rescale_ts(&packet, stream.time_base, kTimeBase);
     const int64_t time = packet.dts != AV_NOPTS_VALUE ? packet.dts : packet.pts;
     const bool isOnClock = m_timeline && time != AV_NOPTS_VALUE;
     Shift(packet, (isOnClock ? Timeline::OnTheClock(time) - time : 0) - m_startTime);
+}
+
+// In a film without a container the pictures just follow each other in the order in which they are decoded. As in an
+// AVI file, that is all that is known about when they are shown, unless they never change places.
+void Demuxer::CountTime(Track& track, AVPacket& packet) const noexcept
+{
+    if (track.rate.num <= 0 || (TimeOf(packet) != AV_NOPTS_VALUE && !track.isCounted))
+    {
+        return;
+    }
+    const AVCodecParameters& parameters = *m_context->streams[track.index]->codecpar;
+    const AVRational field = FieldOf(track.rate);
+    const bool isMpeg2 = parameters.codec_id == AV_CODEC_ID_MPEG2VIDEO && packet.duration > 0;
+    const int64_t fields = isMpeg2 ? std::clamp<int64_t>(av_rescale_q(packet.duration, kTimeBase, field), 1, 6) : 2;
+    packet.dts = av_rescale_q(track.fields, field, kTimeBase);
+    track.fields += fields;
+    packet.duration = av_rescale_q(track.fields, field, kTimeBase) - packet.dts;
+    packet.pts = parameters.video_delay == 0 ? packet.dts : AV_NOPTS_VALUE;
+}
+
+// A file with pictures of 256 colours says what these are when it begins, and when they change. After a jump the
+// decoder has to be told again, because it may be a new one.
+void Demuxer::KeepPalette(Track& track, AVPacket& packet) const
+{
+    size_t size = 0;
+    if (const uint8_t* palette = av_packet_get_side_data(&packet, AV_PKT_DATA_PALETTE, &size))
+    {
+        track.palette.assign(palette, palette + size);
+    }
+    else if (track.hasJumped && !track.palette.empty())
+    {
+        uint8_t* copy = av_packet_new_side_data(&packet, AV_PKT_DATA_PALETTE, track.palette.size());
+        THROW_IF_NULL_ALLOC(copy);
+        std::ranges::copy(track.palette, copy);
+    }
+    track.hasJumped = false;
 }
 
 // How far the presentation has come. Nothing when that is not known after a jump.
@@ -675,7 +1242,8 @@ std::optional<int64_t> Demuxer::FindShift(const Continuation& continuation, int6
 
 // The times of a broadcast may start over in the middle: when somebody has put two recordings together, or when a
 // station switches to another studio. Players take that for something from long ago, and wait forever. So here they go
-// on as if nothing had happened, also where they jump ahead by hours. A few minutes are no problem for players.
+// on as if nothing had happened, also where they jump ahead by hours. In a broadcast there may have been nothing for a
+// few minutes, but a recording of web radio does not wait.
 void Demuxer::ContinueTimes(Track& track, AVPacket& packet) noexcept
 {
     Continuation& continuation = track.continuation;
@@ -707,10 +1275,11 @@ void Demuxer::ContinueTimes(Track& track, AVPacket& packet) noexcept
     }
     if (!shift)
     {
+        const bool isBroadcast = IsDvd(*m_context) || std::string_view(FormatName()) == "mpegts";
         // Perhaps this one is just damaged. The next will tell.
         const int64_t now = Now().value_or(0);
         const int64_t step = time + continuation.shift - now;
-        const bool isPause = continuation.lastTime && step >= 0 && step < Timeline::kLongestPause;
+        const bool isPause = isBroadcast && continuation.lastTime && step >= 0 && step < Timeline::kLongestPause;
         const int64_t next = continuation.lastTime.value_or(now) + packet.duration;
         continuation.doubt = {time, isPause ? continuation.shift : next - time};
         Shift(packet, continuation.doubt->shift);
@@ -935,7 +1504,39 @@ bool Demuxer::EndWith(const SubtitleConverter& converter, AVPacket& subtitle, AV
     return true;
 }
 
+// Some old QuickTime files have a frame for every single sample of uncompressed sound. Nobody could deliver so many in
+// time, so they are put together here.
 std::optional<Demuxer::Unit> Demuxer::ReadUnit()
+{
+    constexpr int64_t kShort = kTicksPerSecond / 1000;
+    constexpr int64_t kLong = kTicksPerSecond / 20;
+    constexpr int64_t kRounding = 10;
+    std::optional<Unit> unit = m_next ? std::exchange(m_next, std::nullopt) : ReadPacket();
+    if (!unit || unit->packet->duration >= kShort || unit->packet->pts == AV_NOPTS_VALUE ||
+        !IsPlainSound(*m_context->streams[m_tracks[unit->stream].index]->codecpar))
+    {
+        return unit;
+    }
+    AVPacket& sound = *unit->packet;
+    while (sound.duration < kLong)
+    {
+        m_next = ReadPacket();
+        if (!m_next || m_next->stream != unit->stream ||
+            std::abs(m_next->packet->pts - sound.pts - sound.duration) > kRounding)
+        {
+            break;
+        }
+        const AVPacket& more = *m_next->packet;
+        const int size = sound.size;
+        ThrowIfAvFailed(av_grow_packet(&sound, more.size));
+        std::copy_n(more.data, more.size, sound.data + size);
+        sound.duration = more.pts + more.duration - sound.pts;
+        m_next.reset();
+    }
+    return unit;
+}
+
+std::optional<Demuxer::Unit> Demuxer::ReadPacket()
 {
     if (!m_converted.empty())
     {
@@ -973,19 +1574,17 @@ std::optional<Demuxer::Unit> Demuxer::ReadUnit()
                 av_packet_unref(packet.get());
                 continue;
             }
+            // It has put new headers into the stream. In the other place, they would only confuse the decoder.
+            av_packet_side_data_remove(packet->side_data, &packet->side_data_elems, AV_PKT_DATA_NEW_EXTRADATA);
         }
-        ConvertTimes(*packet, stream);
-        if ((m_context->iformat->flags & AVFMT_TS_DISCONT) != 0)
-        {
-            ContinueTimes(*track, *packet);
-        }
+        SetTimes(*track, *packet);
         if (track->subtitles)
         {
             ConvertSubtitles(*packet);
             av_packet_unref(packet.get());
             if (!m_converted.empty())
             {
-                return ReadUnit();
+                return ReadPacket();
             }
             continue;
         }
@@ -993,6 +1592,7 @@ std::optional<Demuxer::Unit> Demuxer::ReadUnit()
         {
             track->firstTime = TimeOf(*packet);
         }
+        KeepPalette(*track, *packet);
         Unit unit{trackIndex, std::move(packet)};
         m_read.Add(unit);
         return unit;

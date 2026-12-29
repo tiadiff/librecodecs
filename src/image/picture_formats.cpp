@@ -46,6 +46,23 @@ std::vector<FilePattern> TargaPatterns()
     };
 }
 
+// Files that consist of pieces begin with "RIFF" or "FORM", a length, and what they are.
+FilePattern Chunks(const std::string& beginning, const std::string& kind)
+{
+    return {0, beginning + std::string(4, '\0') + kind,
+            "\xff\xff\xff\xff"s + std::string(4, '\0') + "\xff\xff\xff\xff"};
+}
+
+// One of the bits at the beginning of the first piece says that there are several pictures.
+FilePattern AnimatedWebp()
+{
+    FilePattern pattern = Chunks("RIFF", "WEBPVP8X");
+    pattern.mask.resize(pattern.bytes.size(), '\xff');
+    pattern.bytes += "\0\0\0\0\x02"s;
+    pattern.mask += "\0\0\0\0\x02"s;
+    return pattern;
+}
+
 // The letter P, a digit or letter for the kind, and white space.
 std::vector<FilePattern> PortableMapPatterns()
 {
@@ -64,74 +81,126 @@ std::vector<FilePattern> PortableMapPatterns()
 
 const std::vector<ImagingClass>& ImagingClasses()
 {
-    static const std::vector<ImagingClass> classes = {
+    static const std::vector<ImagingClass> classes =
         {
-            .clsid = CLSID_ImageDecoder,
-            .container = GUID_ContainerFormatHeif,
-            .name = L"LibreCodecs HEIC and AVIF Decoder",
-            .formats =
-                {
-                    // There are two names for every way to code the picture, for photos and for films, and more
-                    // for HEVC.
-                    {{L".heic", L".heif", L".hif"},
-                     {L"image/heic", L"image/heif"},
-                     HeifPatterns({"mif1", "mif2", "msf1", "heic", "heix", "heim", "heis", "hevc", "hevx", "hevm",
-                                   "hevs", "avci", "avcs", "vvic", "vvis", "jpeg", "jpgs", "j2ki", "j2is"}),
-                     AV_CODEC_ID_NONE},
-                    {{L".avif"}, {L"image/avif"}, HeifPatterns({"avif", "avis"}), AV_CODEC_ID_NONE},
-                },
-        },
-        {
-            .clsid = CLSID_JpegXlDecoder,
-            .container = CONTAINER_JpegXl,
-            .name = L"LibreCodecs JPEG XL Decoder",
-            .formats =
-                {
-                    {{L".jxl"},
-                     {L"image/jxl"},
-                     {Exactly("\xff\x0a"), Exactly("\0\0\0\x0cJXL \r\n\x87\n"s)},
-                     AV_CODEC_ID_JPEGXL},
-                },
-        },
-        {
-            .clsid = CLSID_PictureDecoder,
-            .container = CONTAINER_Picture,
-            .name = L"LibreCodecs Picture Decoder",
-            .formats =
-                {
-                    {{L".psd", L".psb"},
-                     {L"image/vnd.adobe.photoshop"},
-                     {{0, "8BPS\0\0"s, "\xff\xff\xff\xff\xff\xfc"}},
-                     AV_CODEC_ID_PSD},
-                    {{L".jp2", L".j2k", L".j2c", L".jpc", L".jpx", L".jpf"},
-                     {L"image/jp2"},
-                     {Exactly("\0\0\0\x0cjP  \r\n\x87\n"s), Exactly("\xff\x4f\xff\x51")},
-                     AV_CODEC_ID_JPEG2000},
-                    {{L".exr"}, {L"image/x-exr"}, {Exactly("\x76\x2f\x31\x01")}, AV_CODEC_ID_EXR},
-                    {{L".hdr"},
-                     {L"image/vnd.radiance"},
-                     {Exactly("#?RADIANCE\n"), Exactly("#?RGBE\n")},
-                     AV_CODEC_ID_RADIANCE_HDR},
-                    {{L".qoi"}, {L"image/qoi"}, {Exactly("qoif")}, AV_CODEC_ID_QOI},
-                    {{L".pcx"},
-                     {L"image/vnd.zbrush.pcx"},
-                     {{0, "\x0a\x00\x01\x00"s, "\xff\xf8\xff\xf0"}},
-                     AV_CODEC_ID_PCX},
-                    // The ones for light are not listed: .pfm files usually are fonts.
-                    {{L".ppm", L".pgm", L".pbm", L".pnm", L".pam"},
-                     {L"image/x-portable-anymap"},
-                     PortableMapPatterns(),
-                     AV_CODEC_ID_PPM},
-                    {{L".dpx"}, {L"image/dpx"}, {Exactly("SDPX"), Exactly("XPDS")}, AV_CODEC_ID_DPX},
-                    {{L".sgi", L".rgb", L".rgba", L".bw"},
-                     {L"image/sgi"},
-                     {{0, "\x01\xda\x00\x00\x00\x00"s, "\xff\xff\xfe\xfc\xff\xfc"}},
-                     AV_CODEC_ID_SGI},
-                    {{L".ras", L".sun"}, {L"image/x-sun-raster"}, {Exactly("\x59\xa6\x6a\x95")}, AV_CODEC_ID_SUNRAST},
-                    {{L".tga"}, {L"image/x-tga"}, TargaPatterns(), AV_CODEC_ID_TARGA},
-                },
-        },
-    };
+            {
+                .clsid = CLSID_ImageDecoder,
+                .container = GUID_ContainerFormatHeif,
+                .name = L"LibreCodecs HEIC and AVIF Decoder",
+                .formats =
+                    {
+                        // There are two names for every way to code the picture, for photos and for films, and more
+                        // for HEVC.
+                        {{L".heic", L".heif", L".hif", L".heics", L".heifs", L".avci", L".avcs"},
+                         {L"image/heic", L"image/heif"},
+                         HeifPatterns({"mif1", "mif2", "msf1", "heic", "heix", "heim", "heis", "hevc", "hevx", "hevm",
+                                       "hevs", "avci", "avcs", "vvic", "vvis", "jpeg", "jpgs", "j2ki", "j2is"}),
+                         AV_CODEC_ID_NONE},
+                        {{L".avif", L".avifs"}, {L"image/avif"}, HeifPatterns({"avif", "avis"}), AV_CODEC_ID_NONE},
+                    },
+            },
+            {
+                .clsid = CLSID_JpegXlDecoder,
+                .container = CONTAINER_JpegXl,
+                .name = L"LibreCodecs JPEG XL Decoder",
+                .formats =
+                    {
+                        {{L".jxl"},
+                         {L"image/jxl"},
+                         {Exactly("\xff\x0a"), Exactly("\0\0\0\x0cJXL \r\n\x87\n"s)},
+                         AV_CODEC_ID_JPEGXL},
+                    },
+            },
+            {
+                .clsid = CLSID_PictureDecoder,
+                .container = CONTAINER_Picture,
+                .name = L"LibreCodecs Picture Decoder",
+                .formats =
+                    {
+                        {{L".psd", L".psb"},
+                         {L"image/vnd.adobe.photoshop"},
+                         {{0, "8BPS\0\0"s, "\xff\xff\xff\xff\xff\xfc"}},
+                         AV_CODEC_ID_PSD},
+                        {{L".jp2", L".j2k", L".j2c", L".jpc", L".jpx", L".jpf", L".jph", L".jhc"},
+                         {L"image/jp2"},
+                         {Exactly("\0\0\0\x0cjP  \r\n\x87\n"s), Exactly("\xff\x4f\xff\x51")},
+                         AV_CODEC_ID_JPEG2000},
+                        {{L".exr"}, {L"image/x-exr"}, {Exactly("\x76\x2f\x31\x01")}, AV_CODEC_ID_EXR},
+                        {{L".hdr", L".rgbe"},
+                         {L"image/vnd.radiance"},
+                         {Exactly("#?RADIANCE\n"), Exactly("#?RGBE\n")},
+                         AV_CODEC_ID_RADIANCE_HDR},
+                        {{L".qoi"}, {L"image/qoi"}, {Exactly("qoif")}, AV_CODEC_ID_QOI},
+                        {{L".pcx", L".pcc"},
+                         {L"image/vnd.zbrush.pcx"},
+                         {{0, "\x0a\x00\x01\x00"s, "\xff\xf8\xff\xf0"}},
+                         AV_CODEC_ID_PCX},
+                        // The ones for light are not listed: .pfm files usually are fonts.
+                        {{L".ppm", L".pgm", L".pbm", L".pnm", L".pam"},
+                         {L"image/x-portable-anymap"},
+                         PortableMapPatterns(),
+                         AV_CODEC_ID_PPM},
+                        {{L".dpx"}, {L"image/dpx"}, {Exactly("SDPX"), Exactly("XPDS")}, AV_CODEC_ID_DPX},
+                        {{L".sgi", L".rgb", L".rgba", L".bw"},
+                         {L"image/sgi"},
+                         {{0, "\x01\xda\x00\x00\x00\x00"s, "\xff\xff\xfe\xfc\xff\xfc"}},
+                         AV_CODEC_ID_SGI},
+                        {{L".ras", L".sun"},
+                         {L"image/x-sun-raster"},
+                         {Exactly("\x59\xa6\x6a\x95")},
+                         AV_CODEC_ID_SUNRAST},
+                        // Windows 11 has a decoder for these. Older versions get it from the Store, and servers do not.
+                        // Of an animation, the first picture is shown.
+                        {{}, {}, {AnimatedWebp()}, AV_CODEC_ID_WEBP_ANIM},
+                        {{L".webp"}, {L"image/webp"}, {Chunks("RIFF", "WEBP")}, AV_CODEC_ID_WEBP},
+                        {{L".jls"}, {L"image/jls"}, {Exactly("\xff\xd8\xff\xf7")}, AV_CODEC_ID_JPEGLS},
+                        {{L".fits", L".fit", L".fts"}, {L"image/fits"}, {Exactly("SIMPLE  =")}, AV_CODEC_ID_FITS},
+                        {{L".pcd"},
+                         {L"image/x-photo-cd"},
+                         {Exactly("PCD_IPI", 2048), Exactly("PCD_OPA")},
+                         AV_CODEC_ID_PHOTOCD},
+                        // Macintosh. The first 512 bytes were for the program that had made the picture.
+                        {{L".pct", L".pict"},
+                         {L"image/x-pict"},
+                         {Exactly("\x00\x11\x02\xff\x0c\x00"s, 522), Exactly("\x00\x11\x02\xff\x0c\x00"s, 10)},
+                         AV_CODEC_ID_QDRAW},
+                        // Amiga
+                        {{L".iff", L".lbm", L".ilbm"},
+                         {L"image/x-ilbm"},
+                         {Chunks("FORM", "ILBM"), Chunks("FORM", "PBM "), Chunks("FORM", "ACBM"),
+                          Chunks("FORM", "DEEP"), Chunks("FORM", "RGB8"), Chunks("FORM", "RGBN")},
+                         AV_CODEC_ID_IFF_ILBM},
+                        {{L".pic"},
+                         {L"image/x-pictor"},
+                         {{0, "\x34\x12\0\0\0\0\0\0\0\0\0\xff"s, "\xff\xff\0\0\0\0\0\0\0\0\0\xff"s}},
+                         AV_CODEC_ID_PICTOR},
+                        // Unix
+                        {{L".xpm"}, {L"image/x-xpixmap"}, {Exactly("/* XPM */")}, AV_CODEC_ID_XPM},
+                        {{L".xbm"}, {L"image/x-xbitmap"}, {Exactly("#define "), Exactly("/* ")}, AV_CODEC_ID_XBM},
+                        {{L".xwd"},
+                         {L"image/x-xwindowdump"},
+                         {{0, "\0\0\0\0\0\0\0\x07\0\0\0\x02"s, "\xff\xff\xff\0\xff\xff\xff\xff\xff\xff\xff\xff"s}},
+                         AV_CODEC_ID_XWD},
+                        // Text that describes shapes, often compressed. Other files begin like this as well, but
+                        // nobody would ask what picture is in them.
+                        {{L".svg", L".svgz"},
+                         {L"image/svg+xml"},
+                         {Exactly("<svg"), Exactly("<?xml"), Exactly("<!DOCTYPE svg"), Exactly("<!--"),
+                          Exactly("\xef\xbb\xbf<svg"), Exactly("\xef\xbb\xbf<?xml"), Exactly("\x1f\x8b\x08")},
+                         AV_CODEC_ID_SVG},
+                        // Programs for modelling
+                        {{L".pix"},
+                         {L"image/x-pix"},
+                         {Exactly("\0\0\0\x12\0\0\0\x08\0\0\0\x02\0\0\0\x02"s)},
+                         AV_CODEC_ID_BRENDER_PIX},
+                        {{L".als"},
+                         {L"image/x-alias-pix"},
+                         {Exactly("\0\0\0\0\0\x18"s, 4), Exactly("\0\0\0\0\0\x08"s, 4)},
+                         AV_CODEC_ID_ALIAS_PIX},
+                        {{L".tga", L".icb", L".vda", L".vst"}, {L"image/x-tga"}, TargaPatterns(), AV_CODEC_ID_TARGA},
+                    },
+            },
+        };
     return classes;
 }
 

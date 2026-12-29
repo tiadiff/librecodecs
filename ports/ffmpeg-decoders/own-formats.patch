@@ -1,0 +1,1328 @@
+diff --git a/libavcodec/Makefile b/libavcodec/Makefile
+index 6e2621cb72bfbbc6caaa7733d64b3e23b180bd89..243f44303f276a8e91915092c7d99bb5608fb717 100644
+--- a/libavcodec/Makefile
++++ b/libavcodec/Makefile
+@@ -342,6 +342,7 @@ OBJS-$(CONFIG_DFA_DECODER)             += dfa.o
+ OBJS-$(CONFIG_DFPWM_DECODER)           += dfpwmdec.o
+ OBJS-$(CONFIG_DFPWM_ENCODER)           += dfpwmenc.o
+ OBJS-$(CONFIG_DNXHD_DECODER)           += dnxhddec.o dnxhddata.o
++OBJS-$(CONFIG_DNXUC_DECODER)           += dnxucdec.o
+ OBJS-$(CONFIG_DNXHD_ENCODER)           += dnxhdenc.o dnxhddata.o
+ OBJS-$(CONFIG_DOLBY_E_DECODER)         += dolby_e.o dolby_e_parse.o kbdwin.o
+ OBJS-$(CONFIG_DPX_DECODER)             += dpx.o
+diff --git a/libavcodec/adpcm.c b/libavcodec/adpcm.c
+index 3c294d9120af2f39bdd6c1720f0287b35e89d9d7..643636fbd34637869886af2ce5dd225fbc701d9f 100644
+--- a/libavcodec/adpcm.c
++++ b/libavcodec/adpcm.c
+@@ -478,6 +478,19 @@ static inline int16_t adpcm_ima_escape_expand_nibble(ADPCMChannelStatus *c, int8
+     return (int16_t)c->predictor;
+ }
+ 
++/* LibreCodecs: the sound of the films of Eidos, in Replay files. A nibble is a
++ * multiple of a quarter of the step, and nothing is added to it. */
++#define REPLAY_AUDIO_FORMAT 101
++
++static int16_t expand_replay_nibble(ADPCMChannelStatus *c, unsigned nibble)
++{
++    const int difference = (int)(nibble & 7) * ff_adpcm_step_table[c->step_index] / 4;
++
++    c->predictor  = av_clip_int16(c->predictor + (nibble & 8 ? -difference : difference));
++    c->step_index = av_clip(c->step_index + ff_adpcm_index_table[nibble], 0, 88);
++    return c->predictor;
++}
++
+ static inline int16_t adpcm_ima_expand_nibble(ADPCMChannelStatus *c, int8_t nibble, int shift)
+ {
+     int step_index;
+@@ -2163,8 +2176,14 @@ static int adpcm_decode_frame(AVCodecContext *avctx, AVFrame *frame,
+         }
+         ) /* End of CASE */
+     CASE(ADPCM_IMA_EA_SEAD,
++        const int is_replay = avctx->codec_tag == REPLAY_AUDIO_FORMAT;
+         for (int n = nb_samples >> (1 - st); n > 0; n--) {
+             int byte = bytestream2_get_byteu(&gb);
++            if (is_replay) {
++                *samples++ = expand_replay_nibble(&c->status[0],  byte >> 4);
++                *samples++ = expand_replay_nibble(&c->status[st], byte & 0x0F);
++                continue;
++            }
+             *samples++ = adpcm_ima_expand_nibble(&c->status[0],  byte >> 4,   6);
+             *samples++ = adpcm_ima_expand_nibble(&c->status[st], byte & 0x0F, 6);
+         }
+diff --git a/libavcodec/allcodecs.c b/libavcodec/allcodecs.c
+index 1bc81c19b83ca51512839d3027938fff7476c139..c70a794e908028bb9bf571b448a592e999642299 100644
+--- a/libavcodec/allcodecs.c
++++ b/libavcodec/allcodecs.c
+@@ -94,6 +94,7 @@ extern const FFCodec ff_dfa_decoder;
+ extern const FFCodec ff_dirac_decoder;
+ extern const FFCodec ff_dnxhd_encoder;
+ extern const FFCodec ff_dnxhd_decoder;
++extern const FFCodec ff_dnxuc_decoder;
+ extern const FFCodec ff_dpx_encoder;
+ extern const FFCodec ff_dpx_decoder;
+ extern const FFCodec ff_dsicinvideo_decoder;
+diff --git a/libavcodec/decode.c b/libavcodec/decode.c
+index 9bdc64d872960048bc7db82901e040a645a55324..a96d60f6e62567b3adc621764e83db529e7ab253 100644
+--- a/libavcodec/decode.c
++++ b/libavcodec/decode.c
+@@ -481,16 +481,19 @@ static inline int decode_simple_internal(AVCodecContext *avctx, AVFrame *frame,
+         av_frame_unref(frame);
+ 
+     // FF_CODEC_CB_TYPE_DECODE decoders must not return AVERROR EAGAIN
+-    // or AVERROR_EOF.
+-    // code later will add AVERROR(EAGAIN) to a pointer
+-    av_assert0(consumed != AVERROR(EAGAIN) && consumed != AVERROR_EOF);
++    // or AVERROR_EOF. Some have another decoder inside, and pass on what that
++    // one says about a damaged packet. No reason to end the whole program.
++    if (consumed == AVERROR(EAGAIN) || consumed == AVERROR_EOF)
++        consumed = AVERROR_INVALIDDATA;
+     if (consumed < 0)
+         ret = consumed;
+     if (consumed >= 0 && avctx->codec->type == AVMEDIA_TYPE_VIDEO)
+         consumed = pkt->size;
+ 
+-    if (!ret)
+-        av_assert0(frame->buf[0]);
++    if (!ret && !frame->buf[0]) {
++        av_frame_unref(frame);
++        ret = AVERROR_BUG;
++    }
+     if (ret == AVERROR(EAGAIN))
+         ret = 0;
+ 
+diff --git a/libavcodec/dnxucdec.c b/libavcodec/dnxucdec.c
+new file mode 100644
+index 0000000000000000000000000000000000000000..5351bf638e3e05465688d518f32560ad7a9ec3c2
+--- /dev/null
++++ b/libavcodec/dnxucdec.c
+@@ -0,0 +1,203 @@
++/*
++ * Avid DNxUncompressed decoder (SMPTE RDD 50)
++ *
++ * Copyright (c) 2026 The LibreCodecs contributors
++ *
++ * This file is part of FFmpeg.
++ *
++ * FFmpeg is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU Lesser General Public
++ * License as published by the Free Software Foundation; either
++ * version 2.1 of the License, or (at your option) any later version.
++ *
++ * FFmpeg is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
++ * Lesser General Public License for more details.
++ *
++ * You should have received a copy of the GNU Lesser General Public
++ * License along with FFmpeg; if not, write to the Free Software
++ * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
++ */
++
++#include "libavutil/imgutils.h"
++#include "libavutil/intreadwrite.h"
++#include "libavutil/pixdesc.h"
++#include "avcodec.h"
++#include "bytestream.h"
++#include "codec_internal.h"
++#include "decode.h"
++#include "thread.h"
++
++typedef struct DNxUcFormat {
++    uint32_t           name;
++    enum AVPixelFormat pix_fmt;
++    int                bits;       ///< of a sample
++    int                components; ///< samples for one pixel, on average
++} DNxUcFormat;
++
++static const DNxUcFormat formats[] = {
++    { MKTAG('r', 'g', '0', '8'), AV_PIX_FMT_RGB24,      8, 3 },
++    { MKTAG('r', 'g', '1', '0'), AV_PIX_FMT_GBRP10,    10, 3 },
++    { MKTAG('r', 'g', '1', '2'), AV_PIX_FMT_GBRP12,    12, 3 },
++    { MKTAG(' ', 'r', 'g', 'h'), AV_PIX_FMT_GBRPF16LE, 16, 3 },
++    { MKTAG(' ', 'r', 'g', 'f'), AV_PIX_FMT_GBRPF32LE, 32, 3 },
++    { MKTAG('y', '2', '0', '8'), AV_PIX_FMT_UYVY422,    8, 2 },
++    { MKTAG('y', '2', '1', '0'), AV_PIX_FMT_YUV422P10, 10, 2 },
++    { MKTAG('y', '2', '1', '2'), AV_PIX_FMT_YUV422P12, 12, 2 },
++};
++
++typedef struct DNxUcFrame {
++    const DNxUcFormat *format;
++    int                width, height;
++    const uint8_t     *data;
++} DNxUcFrame;
++
++/* A frame is a box that contains others: one that describes the picture, and one with its samples. */
++static int parse_frame(AVCodecContext *avctx, const AVPacket *avpkt, DNxUcFrame *f)
++{
++    GetByteContext gb;
++    int64_t size = 0;
++
++    bytestream2_init(&gb, avpkt->data, avpkt->size);
++    if (bytestream2_get_bytes_left(&gb) < 8)
++        return AVERROR_INVALIDDATA;
++    bytestream2_skip(&gb, 4);
++    if (bytestream2_get_le32(&gb) != MKTAG('p', 'a', 'c', 'k'))
++        return AVERROR_INVALIDDATA;
++
++    while (bytestream2_get_bytes_left(&gb) >= 8) {
++        const uint32_t box  = bytestream2_get_le32(&gb);
++        const uint32_t name = bytestream2_get_le32(&gb);
++        if (box < 8 || box - 8 > bytestream2_get_bytes_left(&gb))
++            return AVERROR_INVALIDDATA;
++
++        if (name == MKTAG('s', 'i', 'n', 'f') && box >= 20) {
++            GetByteContext info = gb;
++            uint32_t width  = bytestream2_get_le32(&info);
++            uint32_t height = bytestream2_get_le32(&info);
++            uint32_t tag    = bytestream2_get_le32(&info);
++            if (av_image_check_size(width, height, 0, avctx) < 0)
++                return AVERROR_INVALIDDATA;
++            f->width  = width;
++            f->height = height;
++            f->format = NULL;
++            for (int i = 0; i < FF_ARRAY_ELEMS(formats); i++)
++                if (formats[i].name == tag)
++                    f->format = &formats[i];
++            if (!f->format) {
++                avpriv_request_sample(avctx, "DNxUncompressed format %s", av_fourcc2str(tag));
++                return AVERROR_PATCHWELCOME;
++            }
++        } else if (name == MKTAG('s', 'd', 'a', 't')) {
++            f->data = gb.buffer;
++            size    = box - 8;
++        }
++        bytestream2_skip(&gb, box - 8);
++    }
++
++    if (!f->format || !f->data ||
++        size < ((int64_t)f->width * f->height * f->format->components * f->format->bits + 7) / 8)
++        return AVERROR_INVALIDDATA;
++    if (f->format->components == 2 && f->width & 1)
++        return AVERROR_INVALIDDATA;
++    return 0;
++}
++
++/* The upper eight bits of all samples come first, then the others, beginning with the lowest bits of a byte. */
++static av_always_inline int get_sample(const uint8_t *high, const uint8_t *low, size_t i, int bits)
++{
++    if (bits == 10)
++        return high[i] << 2 | (low[i >> 2] >> (i & 3) * 2 & 3);
++    return high[i] << 4 | (low[i >> 1] >> (i & 1) * 4 & 15);
++}
++
++static av_always_inline void unpack_rgb(AVFrame *frame, const DNxUcFrame *f, int bits)
++{
++    const uint8_t *high = f->data;
++    const uint8_t *low  = high + (size_t)f->width * f->height * 3;
++    size_t i = 0;
++
++    for (int y = 0; y < f->height; y++) {
++        uint16_t *g = (uint16_t *)(frame->data[0] + y * frame->linesize[0]);
++        uint16_t *b = (uint16_t *)(frame->data[1] + y * frame->linesize[1]);
++        uint16_t *r = (uint16_t *)(frame->data[2] + y * frame->linesize[2]);
++        for (int x = 0; x < f->width; x++, i += 3) {
++            r[x] = get_sample(high, low, i,     bits);
++            g[x] = get_sample(high, low, i + 1, bits);
++            b[x] = get_sample(high, low, i + 2, bits);
++        }
++    }
++}
++
++static av_always_inline void unpack_yuv(AVFrame *frame, const DNxUcFrame *f, int bits)
++{
++    const uint8_t *high = f->data;
++    const uint8_t *low  = high + (size_t)f->width * f->height * 2;
++    size_t i = 0;
++
++    for (int y = 0; y < f->height; y++) {
++        uint16_t *luma = (uint16_t *)(frame->data[0] + y * frame->linesize[0]);
++        uint16_t *cb   = (uint16_t *)(frame->data[1] + y * frame->linesize[1]);
++        uint16_t *cr   = (uint16_t *)(frame->data[2] + y * frame->linesize[2]);
++        for (int x = 0; x < f->width / 2; x++, i += 4) {
++            cb[x]           = get_sample(high, low, i,     bits);
++            luma[2 * x]     = get_sample(high, low, i + 1, bits);
++            cr[x]           = get_sample(high, low, i + 2, bits);
++            luma[2 * x + 1] = get_sample(high, low, i + 3, bits);
++        }
++    }
++}
++
++/* Samples of whole words in the order RGB, which stay little-endian. */
++static av_always_inline void split_rgb(AVFrame *frame, const DNxUcFrame *f, int size)
++{
++    static const int planes[] = { 2, 0, 1 };
++    const uint8_t *src = f->data;
++
++    for (int y = 0; y < f->height; y++)
++        for (int x = 0; x < f->width; x++)
++            for (int c = 0; c < 3; c++, src += size)
++                memcpy(frame->data[planes[c]] + y * frame->linesize[planes[c]] + x * size, src, size);
++}
++
++static int decode_frame(AVCodecContext *avctx, AVFrame *frame, int *got_frame, AVPacket *avpkt)
++{
++    DNxUcFrame f = { 0 };
++    int ret = parse_frame(avctx, avpkt, &f);
++    if (ret < 0)
++        return ret;
++
++    if ((ret = ff_set_dimensions(avctx, f.width, f.height)) < 0)
++        return ret;
++    avctx->pix_fmt             = f.format->pix_fmt;
++    avctx->bits_per_raw_sample = f.format->bits;
++    if (avctx->skip_frame >= AVDISCARD_ALL)
++        return avpkt->size;
++    if ((ret = ff_thread_get_buffer(avctx, frame, 0)) < 0)
++        return ret;
++
++    switch (f.format->pix_fmt) {
++    case AV_PIX_FMT_GBRP10:    unpack_rgb(frame, &f, 10); break;
++    case AV_PIX_FMT_GBRP12:    unpack_rgb(frame, &f, 12); break;
++    case AV_PIX_FMT_YUV422P10: unpack_yuv(frame, &f, 10); break;
++    case AV_PIX_FMT_YUV422P12: unpack_yuv(frame, &f, 12); break;
++    case AV_PIX_FMT_GBRPF16LE: split_rgb(frame, &f, 2);   break;
++    case AV_PIX_FMT_GBRPF32LE: split_rgb(frame, &f, 4);   break;
++    default:
++        av_image_copy_plane(frame->data[0], frame->linesize[0], f.data, f.width * f.format->components,
++                            f.width * f.format->components, f.height);
++    }
++
++    *got_frame = 1;
++    return avpkt->size;
++}
++
++const FFCodec ff_dnxuc_decoder = {
++    .p.name         = "dnxuc",
++    CODEC_LONG_NAME("DNxUncompressed (SMPTE RDD 50)"),
++    .p.type         = AVMEDIA_TYPE_VIDEO,
++    .p.id           = AV_CODEC_ID_DNXUC,
++    FF_CODEC_DECODE_CB(decode_frame),
++    .p.capabilities = AV_CODEC_CAP_DR1 | AV_CODEC_CAP_FRAME_THREADS,
++};
+diff --git a/libavcodec/ftr.c b/libavcodec/ftr.c
+index 805edf13d73abd0badafcf21ac485e1160da91c5..1c7a749309dff833e339caf0b9541d41fa275abb 100644
+--- a/libavcodec/ftr.c
++++ b/libavcodec/ftr.c
+@@ -126,6 +126,11 @@ static int ftr_decode_frame(AVCodecContext *avctx, AVFrame *frame,
+         }
+ 
+         ret = avcodec_send_packet(codec_avctx, s->packet);
++        if (ret == AVERROR(EAGAIN)) {
++            // It still has something from a damaged packet.
++            avcodec_flush_buffers(codec_avctx);
++            ret = avcodec_send_packet(codec_avctx, s->packet);
++        }
+         if (ret < 0) {
+             av_log(avctx, AV_LOG_ERROR, "Error submitting a packet for decoding\n");
+             return ret;
+diff --git a/libavformat/Makefile b/libavformat/Makefile
+index 00f9bb4db75613ebfb645431b02dd691b7e8d2ee..5404ceab684407fe1fe6b3dfdb9de6e993c3c06d 100644
+--- a/libavformat/Makefile
++++ b/libavformat/Makefile
+@@ -578,7 +578,7 @@ OBJS-$(CONFIG_SEGAFILM_MUXER)            += segafilmenc.o
+ OBJS-$(CONFIG_SEGMENT_MUXER)             += segment.o
+ OBJS-$(CONFIG_SER_DEMUXER)               += serdec.o
+ OBJS-$(CONFIG_SGA_DEMUXER)               += sga.o
+-OBJS-$(CONFIG_SHORTEN_DEMUXER)           += shortendec.o rawdec.o
++OBJS-$(CONFIG_SHORTEN_DEMUXER)           += shortendec.o
+ OBJS-$(CONFIG_SIFF_DEMUXER)              += siff.o
+ OBJS-$(CONFIG_SIMBIOSIS_IMX_DEMUXER)     += imx.o
+ OBJS-$(CONFIG_SLN_DEMUXER)               += pcmdec.o pcm.o
+diff --git a/libavformat/adxdec.c b/libavformat/adxdec.c
+index b9936799f9aaebae2f9bbd8ca1f33d8a4ac6b94f..b5220936a3f50f0c341699ac3361652ecdbba725 100644
+--- a/libavformat/adxdec.c
++++ b/libavformat/adxdec.c
+@@ -35,6 +35,7 @@
+ typedef struct ADXDemuxerContext {
+     FFRawDemuxerContext rawctx;
+     int header_size;
++    int block_size; ///< of all channels
+ } ADXDemuxerContext;
+ 
+ static int adx_probe(const AVProbeData *p)
+@@ -62,7 +63,7 @@ static int adx_read_packet(AVFormatContext *s, AVPacket *pkt)
+     if (avio_feof(s->pb))
+         return AVERROR_EOF;
+ 
+-    size = BLOCK_SIZE * par->ch_layout.nb_channels;
++    size = c->block_size;
+ 
+     pkt->pos = avio_tell(s->pb);
+     pkt->stream_index = 0;
+@@ -80,8 +81,8 @@ static int adx_read_packet(AVFormatContext *s, AVPacket *pkt)
+         size = ret;
+     }
+ 
+-    pkt->duration = size / (BLOCK_SIZE * par->ch_layout.nb_channels);
+-    pkt->pts      = (pkt->pos - c->header_size) / (BLOCK_SIZE * par->ch_layout.nb_channels);
++    pkt->duration = size / c->block_size;
++    pkt->pts      = (pkt->pos - c->header_size) / c->block_size;
+ 
+     return 0;
+ }
+@@ -126,6 +127,7 @@ static int adx_read_header(AVFormatContext *s)
+ 
+     sti = ffstream(st);
+     par->ch_layout.nb_channels = channels;
++    c->block_size    = BLOCK_SIZE * channels; /* a decoder that fails sets the number of channels to 0 */
+     par->codec_type  = AVMEDIA_TYPE_AUDIO;
+     switch (par->extradata[4]) {
+     case 3:
+diff --git a/libavformat/caf.c b/libavformat/caf.c
+index 1c8f6cbfd18a4aff73ba135f021afd85e68b92de..7f5d39973f0d630e95fc6c20ae985eabea926146 100644
+--- a/libavformat/caf.c
++++ b/libavformat/caf.c
+@@ -34,7 +34,14 @@
+ const AVCodecTag ff_codec_caf_tags[] = {
+     { AV_CODEC_ID_AAC,             MKTAG('a','a','c',' ') },
+     { AV_CODEC_ID_AAC,             MKTAG('a','a','c','l') },
++    { AV_CODEC_ID_AAC,             MKTAG('a','a','c','e') }, /* ELD */
++    { AV_CODEC_ID_AAC,             MKTAG('a','a','c','f') }, /* ELD with SBR */
++    { AV_CODEC_ID_AAC,             MKTAG('a','a','c','g') }, /* ELD v2 */
++    { AV_CODEC_ID_AAC,             MKTAG('a','a','c','h') }, /* HE-AAC */
++    { AV_CODEC_ID_AAC,             MKTAG('a','a','c','p') }, /* HE-AAC v2 */
++    { AV_CODEC_ID_AAC,             MKTAG('u','s','a','c') }, /* xHE-AAC */
+     { AV_CODEC_ID_AC3,             MKTAG('a','c','-','3') },
++    { AV_CODEC_ID_EAC3,            MKTAG('e','c','-','3') },
+     { AV_CODEC_ID_ADPCM_IMA_QT,    MKTAG('i','m','a','4') },
+     { AV_CODEC_ID_ADPCM_IMA_WAV,   MKTAG('m','s', 0, 17 ) },
+     { AV_CODEC_ID_ADPCM_MS,        MKTAG('m','s', 0,  2 ) },
+diff --git a/libavformat/eacdata.c b/libavformat/eacdata.c
+index 381f93dc71c9c062b2312dd81c3bd3d0fc1fa711..8de6e097b6e191e55f0e9fa354d133b86eff4ab9 100644
+--- a/libavformat/eacdata.c
++++ b/libavformat/eacdata.c
+@@ -86,7 +86,9 @@ static int cdata_read_header(AVFormatContext *s)
+     st->codecpar->codec_id = AV_CODEC_ID_ADPCM_EA_XAS;
+     st->codecpar->ch_layout = channel_layout;
+     st->codecpar->sample_rate = sample_rate;
+-    avpriv_set_pts_info(st, 64, 1, sample_rate);
++    if (!sample_rate)
++        return AVERROR_INVALIDDATA;
++    avpriv_set_pts_info(st, 64, 128, sample_rate); /* samples in a packet */
+ 
+     cdata->audio_pts = 0;
+     return 0;
+@@ -100,7 +102,8 @@ static int cdata_read_packet(AVFormatContext *s, AVPacket *pkt)
+     int ret = av_get_packet(s->pb, pkt, packet_size);
+     if (ret < 0)
+         return ret;
+-    pkt->pts = cdata->audio_pts++;
++    pkt->pts      = cdata->audio_pts++;
++    pkt->duration = 1;
+     return 0;
+ }
+ 
+diff --git a/libavformat/hxvs.c b/libavformat/hxvs.c
+index 998faed8033d149d87ce5faf78d8a07c76069f7d..8ffe80890efc50655a805eb726de8d4fef046066 100644
+--- a/libavformat/hxvs.c
++++ b/libavformat/hxvs.c
+@@ -335,7 +335,6 @@ static int hxvs_read_packet(AVFormatContext *s, AVPacket *pkt)
+ const FFInputFormat ff_hxvs_demuxer = {
+     .p.name         = "hxvs",
+     .p.long_name    = NULL_IF_CONFIG_SMALL("HXVF/HXVS IP camera format"),
+-    .p.extensions   = "264,265",
+     .p.flags        = AVFMT_GENERIC_INDEX,
+     .read_probe     = hxvs_probe,
+     .read_header    = hxvs_read_header,
+diff --git a/libavformat/libgme.c b/libavformat/libgme.c
+index fbcdc28044a2950aa90871d6789314fd8c03eac5..74c1b33195e84c74839f51e1ff012249ef585204 100644
+--- a/libavformat/libgme.c
++++ b/libavformat/libgme.c
+@@ -21,19 +21,36 @@
+ * libgme demuxer
+ */
+ 
++#include "config.h"
++
+ #include <gme/gme.h>
++#if CONFIG_ZLIB
++#include <zlib.h>
++#endif
++
++#include "libavutil/avstring.h"
++#include "libavutil/mathematics.h"
+ #include "libavutil/mem.h"
+ #include "libavutil/opt.h"
+ #include "avformat.h"
+ #include "demux.h"
+ #include "internal.h"
+ 
++#define FADE_LENGTH 8000              ///< of a track that does not say anything about it, in ms
++#define MAX_FADE    30000             ///< the library calculates with 32 bits
++#define MAX_LENGTH  (3600 * 1000)     ///< of a track; to get to its end, all of it has to be calculated
++#define NB_CHANNELS 2
++
+ typedef struct GMEContext {
+     const AVClass *class;
+     Music_Emu *music_emu;
++    int track;       ///< the one that is playing, or -1 as long as none is
++    int nb_tracks;
++    int64_t *starts; ///< of all tracks and of the end, in samples per channel
++    int *lengths;    ///< of all tracks without what is faded out, in ms
++    int *fades;      ///< of all tracks, in ms
+ 
+     /* options */
+-    int track_index;
+     int sample_rate;
+     int64_t max_size;
+ } GMEContext;
+@@ -42,9 +59,8 @@ typedef struct GMEContext {
+ #define A AV_OPT_FLAG_AUDIO_PARAM
+ #define D AV_OPT_FLAG_DECODING_PARAM
+ static const AVOption options[] = {
+-    {"track_index", "set track that should be played",        OFFSET(track_index), AV_OPT_TYPE_INT,   {.i64 = 0},                0,    INT_MAX,  A|D},
+     {"sample_rate", "set sample rate",                        OFFSET(sample_rate), AV_OPT_TYPE_INT,   {.i64 = 44100},            1000, 999999,   A|D},
+-    {"max_size",    "set max file size supported (in bytes)", OFFSET(max_size),    AV_OPT_TYPE_INT64, {.i64 = 50 * 1024 * 1024}, 0,    SIZE_MAX, A|D},
++    {"max_size",    "set max file size supported (in bytes)", OFFSET(max_size),    AV_OPT_TYPE_INT64, {.i64 = 50 * 1024 * 1024}, 1,    INT_MAX,  A|D},
+     {NULL}
+ };
+ 
+@@ -54,48 +70,130 @@ static void add_meta(AVFormatContext *s, const char *name, const char *value)
+         av_dict_set(&s->metadata, name, value, 0);
+ }
+ 
+-static int load_metadata(AVFormatContext *s, int64_t *duration)
++/* A file often has all the music of a game. Its tracks are played one after the other. */
++static int load_tracks(AVFormatContext *s)
+ {
+     GMEContext *gme = s->priv_data;
+-    gme_info_t *info  = NULL;
+-    char buf[30];
++    int64_t start = 0;
++
++    gme->nb_tracks = gme_track_count(gme->music_emu);
++    if (gme->nb_tracks < 1)
++        return AVERROR_INVALIDDATA;
++    gme->starts  = av_calloc(gme->nb_tracks + 1, sizeof(*gme->starts));
++    gme->lengths = av_calloc(gme->nb_tracks, sizeof(*gme->lengths));
++    gme->fades   = av_calloc(gme->nb_tracks, sizeof(*gme->fades));
++    if (!gme->starts || !gme->lengths || !gme->fades)
++        return AVERROR(ENOMEM);
+ 
+-    if (gme_track_info(gme->music_emu, &info, gme->track_index))
+-        return AVERROR_STREAM_NOT_FOUND;
++    for (int i = 0; i < gme->nb_tracks; i++) {
++        gme_info_t *info = NULL;
++        int is_exact;
+ 
+-    *duration = info->length;
+-    add_meta(s, "system",       info->system);
+-    add_meta(s, "game",         info->game);
+-    add_meta(s, "song",         info->song);
+-    add_meta(s, "author",       info->author);
+-    add_meta(s, "copyright",    info->copyright);
+-    add_meta(s, "comment",      info->comment);
+-    add_meta(s, "dumper",       info->dumper);
++        if (gme_track_info(gme->music_emu, &info, i))
++            return AVERROR_STREAM_NOT_FOUND;
++        if (i == 0) {
++            int is_album = gme->nb_tracks > 1 || !info->song || !info->song[0];
++            add_meta(s, "title",     is_album ? info->game : info->song);
++            add_meta(s, "album",     info->game);
++            add_meta(s, "artist",    info->author);
++            add_meta(s, "copyright", info->copyright);
++            add_meta(s, "comment",   info->comment);
++            add_meta(s, "system",    info->system);
++            add_meta(s, "dumper",    info->dumper);
++        }
++        /* These say themselves that there is nothing to repeat. All others are faded out. */
++        is_exact        = info->length > 0 && info->length == info->intro_length;
++        gme->lengths[i] = av_clip(info->play_length, 0, MAX_LENGTH);
++        gme->fades[i]   = info->fade_length > 0 ? FFMIN(info->fade_length, MAX_FADE) : FADE_LENGTH;
++        gme->starts[i]  = start;
++        start          += av_rescale(gme->lengths[i] + (is_exact ? 0 : gme->fades[i]), gme->sample_rate, 1000);
++        gme_free_info(info);
++    }
++    gme->starts[gme->nb_tracks] = start;
++    av_dict_set_int(&s->metadata, "tracks", gme->nb_tracks, 0);
+ 
+-    snprintf(buf, sizeof(buf), "%d", (int)gme_track_count(gme->music_emu));
+-    add_meta(s, "tracks", buf);
+-    gme_free_info(info);
++    return 0;
++}
+ 
++static int start_track(GMEContext *gme, int track)
++{
++    if (gme_start_track(gme->music_emu, track))
++        return AVERROR_EXTERNAL;
++    gme_set_fade_msecs(gme->music_emu, gme->lengths[track], gme->fades[track]);
++    gme->track = track;
+     return 0;
+ }
+ 
+-#define AUDIO_PKT_SIZE 512
++static int64_t position(const GMEContext *gme)
++{
++    return gme->starts[gme->track] + gme_tell_samples(gme->music_emu) / NB_CHANNELS;
++}
++
++#define AUDIO_PKT_SIZE 8192
+ 
+ static int read_close_gme(AVFormatContext *s)
+ {
+     GMEContext *gme = s->priv_data;
+     if (gme->music_emu)
+         gme_delete(gme->music_emu);
++    av_freep(&gme->starts);
++    av_freep(&gme->lengths);
++    av_freep(&gme->fades);
+     return 0;
+ }
+ 
++/* Most files for the consoles of Sega are compressed. The library would do that itself, but without a limit. */
++static int decompress(AVFormatContext *s, char **buf, int64_t *size)
++{
++#if CONFIG_ZLIB
++    GMEContext *gme = s->priv_data;
++    z_stream stream = { 0 };
++    int64_t capacity = 0;
++    char *result = NULL;
++    int ret = Z_OK;
++
++    if (inflateInit2(&stream, 16 + MAX_WBITS) != Z_OK)
++        return AVERROR_EXTERNAL;
++    stream.next_in  = (Bytef *)*buf;
++    stream.avail_in = *size;
++    while (ret == Z_OK) {
++        if (stream.total_out == capacity) {
++            int64_t larger = FFMIN(FFMAX(4 * *size, 2 * capacity), gme->max_size);
++            char *grown = larger > capacity ? av_realloc(result, larger) : NULL;
++            if (!grown)
++                break;
++            result   = grown;
++            capacity = larger;
++        }
++        stream.next_out  = (Bytef *)result + stream.total_out;
++        stream.avail_out = capacity - stream.total_out;
++        ret = inflate(&stream, Z_NO_FLUSH);
++    }
++    inflateEnd(&stream);
++    if (ret != Z_STREAM_END) {
++        av_free(result);
++        return AVERROR_INVALIDDATA;
++    }
++    av_free(*buf);
++    *buf  = result;
++    *size = stream.total_out;
++    return 0;
++#else
++    return AVERROR_INVALIDDATA;
++#endif
++}
++
++static int is_compressed(const uint8_t *buf)
++{
++    return buf[0] == 0x1f && buf[1] == 0x8b;
++}
++
+ static int read_header_gme(AVFormatContext *s)
+ {
+     AVStream *st;
+     AVIOContext *pb = s->pb;
+     GMEContext *gme = s->priv_data;
+     int64_t sz = avio_size(pb);
+-    int64_t duration;
+     char *buf;
+     char dummy;
+     int ret;
+@@ -103,7 +201,7 @@ static int read_header_gme(AVFormatContext *s)
+     if (sz < 0) {
+         av_log(s, AV_LOG_WARNING, "Could not determine file size\n");
+         sz = gme->max_size;
+-    } else if (gme->max_size && sz > gme->max_size) {
++    } else if (sz > gme->max_size) {
+         sz = gme->max_size;
+     }
+ 
+@@ -111,6 +209,10 @@ static int read_header_gme(AVFormatContext *s)
+     if (!buf)
+         return AVERROR(ENOMEM);
+     sz = avio_read(pb, buf, sz);
++    if (sz < 4) {
++        av_freep(&buf);
++        return sz < 0 ? sz : AVERROR_INVALIDDATA;
++    }
+ 
+     // Data left means our buffer (the max_size option) is too small
+     if (avio_read(pb, &dummy, 1) == 1) {
+@@ -121,28 +223,30 @@ static int read_header_gme(AVFormatContext *s)
+         return AVERROR_BUFFER_TOO_SMALL;
+     }
+ 
+-    if (gme_open_data(buf, sz, &gme->music_emu, gme->sample_rate)) {
++    ret = is_compressed((const uint8_t *)buf) ? decompress(s, &buf, &sz) : 0;
++    if (ret >= 0 && (sz < 4 || is_compressed((const uint8_t *)buf) ||
++                     gme_open_data(buf, sz, &gme->music_emu, gme->sample_rate))) {
+         gme->music_emu = NULL; /* Just for safety */
+-        av_freep(&buf);
+-        return AVERROR_INVALIDDATA;
++        ret = AVERROR_INVALIDDATA;
+     }
+     av_freep(&buf);
++    if (ret < 0)
++        return ret;
+ 
+-    ret = load_metadata(s, &duration);
++    ret = load_tracks(s);
+     if (ret < 0)
+         return ret;
+-    if (gme_start_track(gme->music_emu, gme->track_index))
+-        return AVERROR_UNKNOWN;
++    gme->track = -1;
+ 
+     st = avformat_new_stream(s, NULL);
+     if (!st)
+         return AVERROR(ENOMEM);
+-    avpriv_set_pts_info(st, 64, 1, 1000);
+-    if (duration > 0)
+-        st->duration = duration;
++    avpriv_set_pts_info(st, 64, 1, gme->sample_rate);
++    st->start_time = 0;
++    st->duration   = gme->starts[gme->nb_tracks];
+     st->codecpar->codec_type  = AVMEDIA_TYPE_AUDIO;
+     st->codecpar->codec_id    = AV_NE(AV_CODEC_ID_PCM_S16BE, AV_CODEC_ID_PCM_S16LE);
+-    st->codecpar->ch_layout.nb_channels = 2;
++    st->codecpar->ch_layout   = (AVChannelLayout)AV_CHANNEL_LAYOUT_STEREO;
+     st->codecpar->sample_rate = gme->sample_rate;
+ 
+     return 0;
+@@ -151,16 +255,27 @@ static int read_header_gme(AVFormatContext *s)
+ static int read_packet_gme(AVFormatContext *s, AVPacket *pkt)
+ {
+     GMEContext *gme = s->priv_data;
+-    int n_samples = AUDIO_PKT_SIZE / 2;
+     int ret;
+ 
+-    if (gme_track_ended(gme->music_emu))
+-        return AVERROR_EOF;
++    if (gme->track < 0 && (ret = start_track(gme, 0)) < 0)
++        return ret;
++
++    while (gme_track_ended(gme->music_emu)) {
++        /* It may have been shorter than expected. The next one follows right away. */
++        int64_t change = position(gme) - gme->starts[gme->track + 1];
++        for (int i = gme->track + 1; i <= gme->nb_tracks; i++)
++            gme->starts[i] += change;
++        if (gme->track + 1 >= gme->nb_tracks)
++            return AVERROR_EOF;
++        if ((ret = start_track(gme, gme->track + 1)) < 0)
++            return ret;
++    }
+ 
+     if ((ret = av_new_packet(pkt, AUDIO_PKT_SIZE)) < 0)
+         return ret;
++    pkt->pts = position(gme);
+ 
+-    if (gme_play(gme->music_emu, n_samples, (short *)pkt->data))
++    if (gme_play(gme->music_emu, AUDIO_PKT_SIZE / sizeof(short), (short *)pkt->data))
+         return AVERROR_EXTERNAL;
+ 
+     return 0;
+@@ -169,13 +284,24 @@ static int read_packet_gme(AVFormatContext *s, AVPacket *pkt)
+ static int read_seek_gme(AVFormatContext *s, int stream_idx, int64_t ts, int flags)
+ {
+     GMEContext *gme = s->priv_data;
+-    if (!gme_seek(gme->music_emu, (int)ts))
++    int64_t offset;
++    int track = 0;
++    int ret;
++
++    while (track + 1 < gme->nb_tracks && ts >= gme->starts[track + 1])
++        track++;
++    if ((ret = start_track(gme, track)) < 0)
++        return ret;
++    offset = av_clip64(ts - gme->starts[track], 0, INT_MAX / NB_CHANNELS);
++    if (gme_seek_samples(gme->music_emu, offset * NB_CHANNELS))
+         return AVERROR_EXTERNAL;
+     return 0;
+ }
+ 
+ static int probe_gme(const AVProbeData *p)
+ {
++    if (is_compressed(p->buf))
++        return av_match_ext(p->filename, "vgm,vgz") ? AVPROBE_SCORE_EXTENSION : 0;
+     // Reads 4 bytes - returns "" if unknown format.
+     if (gme_identify_header(p->buf)[0]) {
+         if (p->buf_size < 16384)
+diff --git a/libavformat/libopenmpt.c b/libavformat/libopenmpt.c
+index 46af4bff2247f1919ba98015a2f72f46a5433c38..bea5a54d3ba2fcefcbb990556fa9a97c8d89584e 100644
+--- a/libavformat/libopenmpt.c
++++ b/libavformat/libopenmpt.c
+@@ -161,7 +161,7 @@ static int read_header_openmpt(AVFormatContext *s)
+     return 0;
+ }
+ 
+-#define AUDIO_PKT_SIZE 2048
++#define AUDIO_PKT_SIZE 16384
+ 
+ static int read_packet_openmpt(AVFormatContext *s, AVPacket *pkt)
+ {
+diff --git a/libavformat/mov.c b/libavformat/mov.c
+index 3e9b53fd66ffaec94ef9cb61fdf4b771ff99649d..f7022b8999f9c44421ff56c338b8dcb016c65568 100644
+--- a/libavformat/mov.c
++++ b/libavformat/mov.c
+@@ -8123,6 +8123,8 @@ static int mov_read_frma(MOVContext *c, AVIOContext *pb, MOVAtom atom)
+         }
+ 
+         st->codecpar->codec_id = id;
++        /* This name is the only thing that tells everybody else that there is a lock. */
++        st->codecpar->codec_tag = sc->format;
+         sc->format = format;
+         break;
+ 
+diff --git a/libavformat/psxstr.c b/libavformat/psxstr.c
+index 06148713b2832a1982e445e680b1d386c55f1d14..c9d572dba6f46698c01a48def20396eb8b0e1ae8 100644
+--- a/libavformat/psxstr.c
++++ b/libavformat/psxstr.c
+@@ -45,6 +45,7 @@
+ #define VIDEO_DATA_CHUNK_SIZE   0x7E0
+ #define VIDEO_DATA_HEADER_SIZE  0x38
+ #define RIFF_HEADER_SIZE        0x2C
++#define SECTORS_PER_SECOND      150 /* films are read at double speed */
+ 
+ #define CDXA_TYPE_MASK     0x0E
+ #define CDXA_TYPE_DATA     0x08
+@@ -67,6 +68,7 @@ typedef struct StrDemuxContext {
+ 
+     /* a STR file can contain up to 32 channels of data */
+     StrChannel channels[32];
++    int start; /* of the first sector */
+ } StrDemuxContext;
+ 
+ static const uint8_t sync_header[12] = {0x00,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0x00};
+@@ -145,6 +147,7 @@ static int str_read_header(AVFormatContext *s)
+         start = RIFF_HEADER_SIZE;
+     else
+         start = 0;
++    str->start = start;
+ 
+     avio_seek(pb, start, SEEK_SET);
+ 
+@@ -203,7 +206,7 @@ static int str_read_packet(AVFormatContext *s,
+                     st = avformat_new_stream(s, NULL);
+                     if (!st)
+                         return AVERROR(ENOMEM);
+-                    avpriv_set_pts_info(st, 64, 1, 15);
++                    avpriv_set_pts_info(st, 64, 1, SECTORS_PER_SECOND);
+ 
+                     str->channels[channel].video_stream_index = st->index;
+ 
+@@ -237,6 +240,8 @@ static int str_read_packet(AVFormatContext *s,
+ 
+                 if (current_sector == sector_count-1) {
+                     pkt->size= frame_size;
++                    /* A picture is seen when the disc gets to it. Most films have 15 in a second, some 30. */
++                    pkt->pts = (pkt->pos - str->start) / RAW_CD_SECTOR_SIZE;
+                     *ret_pkt = *pkt;
+                     pkt->data= NULL;
+                     pkt->size= -1;
+diff --git a/libavformat/rmdec.c b/libavformat/rmdec.c
+index 4a8e2f08dfa3ba78c3f4cbcebb5006716d158bfa..464cf9d5f873cb2be0133611cbed4b76cffd021e 100644
+--- a/libavformat/rmdec.c
++++ b/libavformat/rmdec.c
+@@ -55,6 +55,14 @@ struct RMStream {
+     int audio_framesize; ///< Audio frame size from container
+     int sub_packet_lengths[16]; ///< Length of each subpacket
+     int32_t deint_id;  ///< deinterleaver used in audio stream
++    /// A chunk with nothing but packets of this stream, in SureStream files
++    int64_t part_start; ///< its first packet, 0 if there is no such chunk
++    int64_t part_next;  ///< the packet that comes next
++    int64_t part_end;
++    int next_size;      ///< of the packet that comes next with its header, 0 if that has not been read
++    int next_flags;
++    int next_is_start;  ///< whether decoding can start with it
++    int64_t next_timestamp;
+ };
+ 
+ typedef struct RMDemuxContext {
+@@ -65,6 +73,7 @@ typedef struct RMDemuxContext {
+     int audio_stream_num; ///< Stream number for audio packets
+     int audio_pkt_cnt; ///< Output packet counter
+     int data_end;
++    int is_split;      ///< whether every stream has its packets in a chunk of its own
+ } RMDemuxContext;
+ 
+ static inline void get_strl(AVIOContext *pb, char *buf, int buf_size, int len)
+@@ -548,6 +557,151 @@ static int rm_read_multi(AVFormatContext *s, AVIOContext *pb,
+     return 0;
+ }
+ 
++/* Packets in chunks of their own have one byte more in front than others. */
++#define SPLIT_HEADER_SIZE 13
++
++/* SureStream files have the same film for slow and for fast connections, and each stream has a chunk of its own. This
++ * finds out where these are. In others the packets of all streams follow each other. */
++static int rm_find_parts(AVFormatContext *s, int64_t pos)
++{
++    RMDemuxContext *rm = s->priv_data;
++    AVIOContext *pb = s->pb;
++    const int64_t first = avio_tell(pb);
++    const int64_t size  = avio_size(pb);
++
++    if (!(pb->seekable & AVIO_SEEKABLE_NORMAL))
++        return 0;
++    if (avio_rb16(pb) == 1) {
++        while (avio_seek(pb, pos, SEEK_SET) >= 0 && avio_rl32(pb) == MKTAG('D', 'A', 'T', 'A')) {
++            const int64_t end = pos + avio_rb32(pb);
++            const int ver = avio_rb16(pb);
++            int64_t next, start;
++            int num;
++
++            avio_rb32(pb); /* number of packets */
++            if (ver == 2)
++                avio_skip(pb, 12);
++            next  = avio_rb32(pb);
++            start = avio_tell(pb);
++            avio_skip(pb, 4); /* version and size of the first packet */
++            num   = avio_rb16(pb);
++            for (int i = 0; i < s->nb_streams; i++) {
++                RMStream *rst = s->streams[i]->priv_data;
++                if (s->streams[i]->id == num && !rst->part_start) {
++                    rst->part_start = rst->part_next = start;
++                    rst->part_end   = FFMIN(end, size);
++                    rm->is_split    = 1;
++                    break;
++                }
++            }
++            if (next <= pos)
++                break;
++            pos = next;
++        }
++    }
++    return avio_seek(pb, first, SEEK_SET) < 0 ? AVERROR_INVALIDDATA : 0;
++}
++
++/* Reads the header of the packet that comes next in the chunk of a stream. */
++static int rm_peek_split(AVFormatContext *s, AVStream *st)
++{
++    RMStream *rst = st->priv_data;
++    AVIOContext *pb = s->pb;
++
++    while (!rst->next_size) {
++        int ver, len, num, rule;
++
++        if (!rst->part_start || rst->part_next + SPLIT_HEADER_SIZE > rst->part_end ||
++            avio_seek(pb, rst->part_next, SEEK_SET) < 0)
++            return AVERROR_EOF;
++        ver  = avio_rb16(pb);
++        len  = avio_rb16(pb);
++        num  = avio_rb16(pb);
++        rst->next_timestamp = avio_rb32(pb);
++        rule = avio_rb16(pb); /* odd ones are for what needs something from before */
++        rst->next_flags     = rule & 1 ? 0 : 2;
++        rst->next_is_start  = !(rule & 1) && (avio_r8(pb) & 1);
++        if (avio_feof(pb) || ver != 1 || len <= SPLIT_HEADER_SIZE)
++            return AVERROR_EOF;
++        if (num == st->id)
++            rst->next_size = len;
++        else
++            rst->part_next += len;
++    }
++    return 0;
++}
++
++/* The same as rm_sync(), for files in which every stream has a chunk of its own. */
++static int rm_sync_split(AVFormatContext *s, int64_t *timestamp, int *flags, int *stream_index, int64_t *pos)
++{
++    RMDemuxContext *rm = s->priv_data;
++    RMStream *first = NULL;
++    int len;
++
++    for (int i = 0; i < s->nb_streams; i++) {
++        AVStream *st  = s->streams[i];
++        RMStream *rst = st->priv_data;
++
++        if (rm->remaining_len > 0) { /* there are several frames in the packet */
++            if (st->id != rm->current_stream)
++                continue;
++            *timestamp    = AV_NOPTS_VALUE;
++            *flags        = 0;
++            *stream_index = i;
++            *pos          = avio_tell(s->pb);
++            return rm->remaining_len;
++        }
++        if (st->discard < AVDISCARD_ALL && rm_peek_split(s, st) >= 0 &&
++            (!first || rst->next_timestamp < first->next_timestamp)) {
++            first         = rst;
++            *stream_index = i;
++        }
++    }
++    if (!first || avio_seek(s->pb, first->part_next + SPLIT_HEADER_SIZE, SEEK_SET) < 0)
++        return AVERROR_EOF;
++    len        = first->next_size - SPLIT_HEADER_SIZE;
++    *timestamp = first->next_timestamp;
++    *flags     = first->next_flags;
++    *pos       = first->part_next;
++    first->part_next += first->next_size;
++    first->next_size  = 0;
++    return len;
++}
++
++static int rm_seek_split(AVFormatContext *s, int64_t timestamp)
++{
++    RMDemuxContext *rm = s->priv_data;
++
++    rm->audio_pkt_cnt = 0;
++    rm->remaining_len = 0;
++    for (int i = 0; i < s->nb_streams; i++) {
++        AVStream *st  = s->streams[i];
++        RMStream *rst = st->priv_data;
++        int64_t start = rst->part_start;
++        const int index = av_index_search_timestamp(st, timestamp, AVSEEK_FLAG_BACKWARD);
++
++        rst->part_next      = start;
++        rst->next_size      = 0;
++        rst->sub_packet_cnt = 0;
++        if (st->discard >= AVDISCARD_ALL)
++            continue;
++        if (index >= 0) {
++            rst->part_next = ffstream(st)->index_entries[index].pos;
++            if (rst->part_next < start || rm_peek_split(s, st) < 0)
++                rst->part_next = start;
++        }
++        while (rm_peek_split(s, st) >= 0 && rst->next_timestamp <= timestamp) {
++            if (rst->next_is_start)
++                start = rst->part_next;
++            rst->part_next += rst->next_size;
++            rst->next_size  = 0;
++        }
++        rst->part_next = start;
++        rst->next_size = 0;
++    }
++    return 0;
++}
++
+ static int rm_read_header(AVFormatContext *s)
+ {
+     RMDemuxContext *rm = s->priv_data;
+@@ -563,7 +717,7 @@ static int rm_read_header(AVFormatContext *s)
+     int flags = 0;
+     int ret;
+     unsigned size, v;
+-    int64_t codec_pos;
++    int64_t codec_pos, data_pos;
+ 
+     tag = avio_rl32(pb);
+     if (tag == MKTAG('.', 'r', 'a', 0xfd)) {
+@@ -666,8 +820,9 @@ static int rm_read_header(AVFormatContext *s)
+         avio_skip(pb, 12);
+     avio_rb32(pb); /* next data header */
+ 
++    data_pos = avio_tell(pb) - (ver == 0 ? 18 : 30);
+     if (!data_off)
+-        data_off = avio_tell(pb) - (ver == 0 ? 18 : 30);
++        data_off = data_pos;
+     if (indx_off && (pb->seekable & AVIO_SEEKABLE_NORMAL) &&
+         !(s->flags & AVFMT_FLAG_IGNIDX) &&
+         avio_seek(pb, indx_off, SEEK_SET) >= 0) {
+@@ -675,7 +830,7 @@ static int rm_read_header(AVFormatContext *s)
+         avio_seek(pb, data_off + (ver == 0 ? 18 : 30), SEEK_SET);
+     }
+ 
+-    return 0;
++    return rm_find_parts(s, data_pos);
+ }
+ 
+ static int get_num(AVIOContext *pb, int *len)
+@@ -1057,12 +1212,13 @@ static int rm_read_packet(AVFormatContext *s, AVPacket *pkt)
+                 flags = (seq++ == 1) ? 2 : 0;
+                 pos = avio_tell(s->pb);
+             } else {
+-                len = rm_sync(s, &timestamp, &flags, &i, &pos);
++                len = rm->is_split ? rm_sync_split(s, &timestamp, &flags, &i, &pos)
++                                   : rm_sync(s, &timestamp, &flags, &i, &pos);
+                 if (len > 0)
+                     st = s->streams[i];
+             }
+ 
+-            if (avio_feof(s->pb))
++            if (avio_feof(s->pb) || len == AVERROR_EOF)
+                 return AVERROR_EOF;
+             if (len <= 0)
+                 return AVERROR_INVALIDDATA;
+@@ -1161,6 +1317,8 @@ static int rm_read_seek(AVFormatContext *s, int stream_index,
+ {
+     RMDemuxContext *rm = s->priv_data;
+ 
++    if (rm->is_split)
++        return rm_seek_split(s, pts);
+     if (ff_seek_frame_binary(s, stream_index, pts, flags) < 0)
+         return -1;
+     rm->audio_pkt_cnt = 0;
+diff --git a/libavformat/rpl.c b/libavformat/rpl.c
+index 0b3cd07ad3d9c4907cc3c0bc8201bfdea6ee4c8b..a752bc997e25efbd44617c7f8ec1e15dd7f275f5 100644
+--- a/libavformat/rpl.c
++++ b/libavformat/rpl.c
+@@ -250,7 +250,9 @@ static int rpl_read_header(AVFormatContext *s)
+                     // are all unsigned.
+                     ast->codecpar->codec_id = AV_CODEC_ID_PCM_U8;
+                 } else if (ast->codecpar->bits_per_coded_sample == 4) {
+-                    ast->codecpar->codec_id = AV_CODEC_ID_ADPCM_IMA_ESCAPE;
++                    // LibreCodecs: there is a decoder for this, but only in builds
++                    // under the GPL. This one tells the difference by the tag.
++                    ast->codecpar->codec_id = AV_CODEC_ID_ADPCM_IMA_EA_SEAD;
+                 }
+                 break;
+         }
+diff --git a/libavformat/shortendec.c b/libavformat/shortendec.c
+index 2bb4d9d0c5ba47f47699965d6d05881efe9c65c5..23bb2d78e063205a0ce35b907fe13530c8dc198a 100644
+--- a/libavformat/shortendec.c
++++ b/libavformat/shortendec.c
+@@ -21,11 +21,31 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "libavutil/channel_layout.h"
++#include "libavutil/intreadwrite.h"
++#include "libavutil/mem.h"
+ #include "avformat.h"
+ #include "demux.h"
+-#include "rawdec.h"
++#include "internal.h"
++#include "url.h"
++#include "libavcodec/avcodec.h"
+ #include "libavcodec/golomb.h"
+ 
++#define PACKET_SIZE    1024 /* of the file, for the decoder */
++#define MIN_SAMPLES    1024 /* in a packet of this demuxer */
++#define MAX_HEADER     1024
++#define FN_VERBATIM    9
++
++/* Nothing in these files says where a frame begins. Without decoding everything before it, nobody knows which moment a
++ * place in the file belongs to. That takes a second for some ten minutes, so it is done here. */
++typedef struct ShortenDemuxContext {
++    AVCodecContext *decoder;
++    AVPacket *packet; /* of the file */
++    AVFrame *frame;   /* the next samples, if there are any */
++    int64_t pos;      /* where they come from, more or less */
++    int64_t end;      /* how many samples there are up to the end of the frame */
++} ShortenDemuxContext;
++
+ static int shn_probe(const AVProbeData *p)
+ {
+     GetBitContext gb;
+@@ -66,15 +86,216 @@ static int shn_probe(const AVProbeData *p)
+     return AVPROBE_SCORE_EXTENSION + 1;
+ }
+ 
++/* The file begins with the header of the WAV or AIFF file that it was made of, and that says how many bytes of sound
++ * there are. */
++static int64_t read_length(AVFormatContext *s, int sample_size)
++{
++    uint8_t data[8 * MAX_HEADER + AV_INPUT_BUFFER_PADDING_SIZE] = { 0 };
++    uint8_t header[MAX_HEADER];
++    GetBitContext gb;
++    int size = avio_read(s->pb, data, sizeof(data) - AV_INPUT_BUFFER_PADDING_SIZE);
++    int version = data[4], header_size;
++
++    if (size < 16 || init_get_bits8(&gb, data + 5, size - 5) < 0)
++        return 0;
++    /* The type, the channels, the size of a block, of the prediction and of the mean, and how many bytes to skip */
++    for (int i = 0; i < (version ? 6 : 2); i++) {
++        static const uint8_t bits[2] = { 4, 0 };
++        unsigned k = version ? get_ur_golomb_shorten(&gb, 2) : bits[i];
++        unsigned value;
++        if (k > 31)
++            return 0;
++        value = get_ur_golomb_shorten(&gb, k);
++        if (i == 5) {
++            if (value > MAX_HEADER)
++                return 0;
++            skip_bits_long(&gb, 8 * value);
++        }
++    }
++    if (get_ur_golomb_shorten(&gb, 2) != FN_VERBATIM)
++        return 0;
++    header_size = get_ur_golomb_shorten(&gb, 5);
++    if (header_size < 12 || header_size > MAX_HEADER)
++        return 0;
++    for (int i = 0; i < header_size; i++) {
++        if (get_bits_left(&gb) < 9)
++            return 0;
++        header[i] = get_ur_golomb_shorten(&gb, 8);
++    }
++    for (int64_t i = 12; i + 8 <= header_size;) {
++        const int is_wave = AV_RL32(header) == MKTAG('R', 'I', 'F', 'F');
++        const uint32_t name = AV_RL32(header + i);
++        const uint32_t length = is_wave ? AV_RL32(header + i + 4) : AV_RB32(header + i + 4);
++        if (name == MKTAG('d', 'a', 't', 'a') || name == MKTAG('S', 'S', 'N', 'D'))
++            return length < UINT32_MAX - 0xffff ? length / sample_size : 0; /* some programs did not know it */
++        i += 8 + (int64_t)length + (length & 1);
++    }
++    return 0;
++}
++
++static int open_decoder(AVFormatContext *s)
++{
++    ShortenDemuxContext *c = s->priv_data;
++    const AVCodec *codec = avcodec_find_decoder(AV_CODEC_ID_SHORTEN);
++
++    if (!codec)
++        return AVERROR_DECODER_NOT_FOUND;
++    avcodec_free_context(&c->decoder);
++    c->decoder = avcodec_alloc_context3(codec);
++    if (!c->decoder)
++        return AVERROR(ENOMEM);
++    c->end = 0;
++    av_frame_unref(c->frame);
++    return avcodec_open2(c->decoder, codec, NULL);
++}
++
++static int decode_frame(AVFormatContext *s)
++{
++    ShortenDemuxContext *c = s->priv_data;
++
++    for (;;) {
++        int ret = avcodec_receive_frame(c->decoder, c->frame);
++        if (ret >= 0 && c->frame->nb_samples > 0) {
++            c->end += c->frame->nb_samples;
++            return 0;
++        }
++        av_frame_unref(c->frame); /* there may be half a frame in it */
++        if (ret == AVERROR_EOF || ret == AVERROR(ENOMEM))
++            return ret;
++        if (ff_check_interrupt(&s->interrupt_callback))
++            return AVERROR_EXIT;
++        /* What is damaged is left out. */
++        c->pos = avio_tell(s->pb);
++        ret = av_get_packet(s->pb, c->packet, PACKET_SIZE);
++        ret = avcodec_send_packet(c->decoder, ret > 0 ? c->packet : NULL);
++        av_packet_unref(c->packet);
++        if (ret == AVERROR_EOF || ret == AVERROR(ENOMEM))
++            return ret;
++    }
++}
++
++static int shn_read_header(AVFormatContext *s)
++{
++    ShortenDemuxContext *c = s->priv_data;
++    AVStream *st = avformat_new_stream(s, NULL);
++    AVCodecParameters *par;
++    int64_t length;
++    int ret;
++
++    c->packet = av_packet_alloc();
++    c->frame  = av_frame_alloc();
++    if (!st || !c->packet || !c->frame)
++        return AVERROR(ENOMEM);
++    if ((ret = open_decoder(s)) < 0)
++        return ret;
++    if ((ret = decode_frame(s)) < 0)
++        return ret == AVERROR_EOF ? AVERROR_INVALIDDATA : ret;
++    if (c->frame->sample_rate <= 0 || !av_sample_fmt_is_planar(c->frame->format) ||
++        av_get_bytes_per_sample(c->frame->format) > 2)
++        return AVERROR_INVALIDDATA;
++
++    par = st->codecpar;
++    par->codec_type  = AVMEDIA_TYPE_AUDIO;
++    par->codec_id    = c->frame->format == AV_SAMPLE_FMT_U8P ? AV_CODEC_ID_PCM_U8
++                                                             : AV_NE(AV_CODEC_ID_PCM_S16BE, AV_CODEC_ID_PCM_S16LE);
++    par->format      = av_get_packed_sample_fmt(c->frame->format);
++    par->sample_rate = c->frame->sample_rate;
++    av_channel_layout_default(&par->ch_layout, c->frame->ch_layout.nb_channels);
++    par->bits_per_coded_sample = av_get_bits_per_sample(par->codec_id);
++    par->block_align = par->bits_per_coded_sample / 8 * par->ch_layout.nb_channels;
++    par->bit_rate    = 8LL * par->block_align * par->sample_rate;
++    avpriv_set_pts_info(st, 64, 1, par->sample_rate);
++    st->start_time   = 0;
++
++    if (s->pb->seekable & AVIO_SEEKABLE_NORMAL) {
++        const int64_t place = avio_tell(s->pb);
++        if (avio_seek(s->pb, 0, SEEK_SET) < 0)
++            return AVERROR(EIO);
++        length = read_length(s, par->block_align);
++        if (length > 0)
++            st->duration = length;
++        if (avio_seek(s->pb, place, SEEK_SET) < 0)
++            return AVERROR(EIO);
++    }
++    return 0;
++}
++
++static int shn_read_packet(AVFormatContext *s, AVPacket *pkt)
++{
++    ShortenDemuxContext *c = s->priv_data;
++    const AVCodecParameters *par = s->streams[0]->codecpar;
++    const int channels = par->ch_layout.nb_channels;
++    const int bytes = par->block_align / channels;
++    int samples = 0, ret = 0;
++
++    while (samples < MIN_SAMPLES) {
++        const AVFrame *frame = c->frame;
++        uint8_t *data;
++        if (!frame->nb_samples && (ret = decode_frame(s)) < 0)
++            break;
++        if (frame->ch_layout.nb_channels != channels || av_get_packed_sample_fmt(frame->format) != par->format) {
++            ret = AVERROR_INVALIDDATA; /* another file begins */
++            break;
++        }
++        if ((ret = av_grow_packet(pkt, frame->nb_samples * par->block_align)) < 0)
++            break;
++        if (!samples) {
++            pkt->pts = c->end - frame->nb_samples;
++            pkt->pos = c->pos;
++        }
++        data = pkt->data + samples * par->block_align;
++        for (int i = 0; i < frame->nb_samples; i++)
++            for (int ch = 0; ch < channels; ch++, data += bytes)
++                memcpy(data, frame->extended_data[ch] + i * bytes, bytes);
++        samples += frame->nb_samples;
++        av_frame_unref(c->frame);
++    }
++    if (!samples)
++        return ret;
++    pkt->duration = samples;
++    pkt->flags   |= AV_PKT_FLAG_KEY;
++    pkt->stream_index = 0;
++    return 0;
++}
++
++static int shn_read_seek(AVFormatContext *s, int stream_index, int64_t timestamp, int flags)
++{
++    ShortenDemuxContext *c = s->priv_data;
++    int64_t ret;
++
++    if (timestamp < c->end - c->frame->nb_samples) {
++        if ((ret = avio_seek(s->pb, 0, SEEK_SET)) < 0 || (ret = open_decoder(s)) < 0)
++            return ret;
++    }
++    while (!c->frame->nb_samples || c->end <= timestamp) {
++        av_frame_unref(c->frame);
++        if ((ret = decode_frame(s)) < 0)
++            return ret;
++    }
++    avpriv_update_cur_dts(s, s->streams[0], c->end - c->frame->nb_samples);
++    return 0;
++}
++
++static int shn_read_close(AVFormatContext *s)
++{
++    ShortenDemuxContext *c = s->priv_data;
++
++    avcodec_free_context(&c->decoder);
++    av_packet_free(&c->packet);
++    av_frame_free(&c->frame);
++    return 0;
++}
++
+ const FFInputFormat ff_shorten_demuxer = {
+     .p.name         = "shn",
+-    .p.long_name    = NULL_IF_CONFIG_SMALL("raw Shorten"),
+-    .p.flags        = AVFMT_NOBINSEARCH | AVFMT_NOGENSEARCH | AVFMT_NO_BYTE_SEEK | AVFMT_NOTIMESTAMPS,
++    .p.long_name    = NULL_IF_CONFIG_SMALL("Shorten"),
++    .p.flags        = AVFMT_NOBINSEARCH | AVFMT_NOGENSEARCH | AVFMT_NO_BYTE_SEEK,
+     .p.extensions   = "shn",
+-    .p.priv_class   = &ff_raw_demuxer_class,
++    .flags_internal = FF_INFMT_FLAG_INIT_CLEANUP,
+     .read_probe     = shn_probe,
+-    .read_header    = ff_raw_audio_read_header,
+-    .read_packet    = ff_raw_read_partial_packet,
+-    .raw_codec_id   = AV_CODEC_ID_SHORTEN,
+-    .priv_data_size = sizeof(FFRawDemuxerContext),
++    .read_header    = shn_read_header,
++    .read_packet    = shn_read_packet,
++    .read_seek      = shn_read_seek,
++    .read_close     = shn_read_close,
++    .priv_data_size = sizeof(ShortenDemuxContext),
+ };

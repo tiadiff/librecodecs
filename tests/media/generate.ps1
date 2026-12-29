@@ -6,8 +6,9 @@
     Every file is synthetic (FFmpeg test patterns and tones), so the repository contains no third-party
     footage. The files are committed: running this script is only needed to add or change a sample.
     It needs an ffmpeg.exe with libx265, libaom, libvpx, libtheora, libopus and libvorbis.
-    Pictures, subtitles, Dolby Vision, VC-1 and a special film in VP9 come from generate_pictures.py,
-    generate_subtitles.py, generate_dolby_vision.py, generate_vc1.py and generate_vp9.py.
+    Pictures, subtitles, Dolby Vision, VC-1, a special film in VP9 and music that consists of notes come from
+    generate_pictures.py, generate_subtitles.py, generate_dolby_vision.py, generate_vc1.py, generate_vp9.py and
+    generate_music.py.
 #>
 [CmdletBinding()]
 param(
@@ -117,12 +118,26 @@ $video = [ordered]@{
     'cinepak.avi'           = @('-c:v', 'cinepak', '-pix_fmt', 'rgb24', '-frames:v', '6')
     'qtrle.mov'             = @('-c:v', 'qtrle', '-pix_fmt', 'rgb24', '-frames:v', '4')
     'png.mov'               = @('-c:v', 'png', '-pix_fmt', 'rgb24', '-frames:v', '4')
+    # QuickTime makes films of any pictures.
+    'gif.mov'               = @('-vf', $palette, '-c:v', 'gif', '-frames:v', '2')
+    'targa.mov'             = @('-c:v', 'targa', '-pix_fmt', 'bgr24', '-frames:v', '2')
+    # Windows can show these pictures, but does not know this name for them.
+    'yuyv.avi'              = @('-vf', 'scale=160:90', '-c:v', 'rawvideo', '-vtag', 'YUYV', '-pix_fmt', 'yuyv422', '-frames:v', '2')
     # 256 colours, described by the file
     'smc.mov'               = @('-vf', $palette, '-c:v', 'smc', '-frames:v', '4')
     'msrle.avi'             = @('-vf', $palette, '-c:v', 'msrle', '-frames:v', '4')
     'msrle-palettes.avi'    = @('-vf', $palettes, '-c:v', 'msrle', '-frames:v', '4')
     'dv.mov'                = @('-vf', 'scale=720:480', '-r', '30000/1001', '-c:v', 'dvvideo', '-pix_fmt', 'yuv411p', '-frames:v', '2')
     'rv20.rm'               = @('-vf', 'scale=352:288', '-c:v', 'rv20', '-q:v', '4', '-pix_fmt', 'yuv420p')
+    # Formats that hardly anybody has, for which Windows does not even have a name.
+    'asv2.avi'              = @('-vf', 'scale=320:176', '-c:v', 'asv2', '-q:v', '4', '-pix_fmt', 'yuv420p', '-frames:v', '4')
+    'dirac.mkv'             = @('-c:v', 'vc2', '-b:v', '8M', '-pix_fmt', 'yuv422p', '-strict', '-1', '-frames:v', '3')
+    'snow.avi'              = @('-c:v', 'snow', '-q:v', '4', '-pix_fmt', 'yuv420p', '-frames:v', '10')
+    'zlib.avi'              = @('-c:v', 'zlib', '-pix_fmt', 'bgr24', '-frames:v', '4')
+    'jpegls.avi'            = @('-c:v', 'jpegls', '-pix_fmt', 'rgb24', '-frames:v', '2')
+    'flashsv.flv'           = @('-c:v', 'flashsv', '-pix_fmt', 'bgr24', '-frames:v', '4')
+    'speedhq.mov'           = @('-c:v', 'speedhq', '-pix_fmt', 'yuv422p', '-frames:v', '2')
+    'roq.roq'               = @('-vf', 'scale=256:128', '-c:v', 'roqvideo', '-q:v', '10', '-strict', '-1', '-frames:v', '10')
 }
 
 $audio = [ordered]@{
@@ -160,22 +175,54 @@ $audio = [ordered]@{
     'truehd.m2ts'      = @('tone', '-c:a', 'truehd', '-strict', '-2', '-t', '0.2', '-f', 'mpegts', '-mpegts_m2ts_mode', '1')
     # Blu-ray Discs have no AAC, so it is announced as something private.
     'aac.m2ts'         = @('tone', '-c:a', 'aac', '-b:a', '64k', '-t', '0.2', '-f', 'mpegts', '-mpegts_m2ts_mode', '1')
+    'aac.ts'           = @('tone', '-c:a', 'aac', '-b:a', '64k', '-t', '0.2')
     'opus.ts'          = @('tone', '-c:a', 'libopus', '-b:a', '64k', '-t', '0.2')
     'alac.mp4'         = @('tone', '-c:a', 'alac', '-t', '0.2')
     'ac3.mov'          = @('tone', '-c:a', 'ac3', '-b:a', '96k', '-t', '0.2')
+    'pcm.mov'          = @('tone', '-c:a', 'pcm_s16be', '-ar', '8000')
+    'languages.mkv'    = @('tone', '-map', '0:a', '-map', '0:a', '-c:a', 'libopus', '-b:a', '64k', '-t', '0.2', '-disposition:a:0', '0', '-disposition:a:1', 'default')
+    'late.mkv'         = @('tone', '-c:a', 'libopus', '-b:a', '64k', '-t', '0.2', '-output_ts_offset', '100')
+    'adx.adx'          = @('tone', '-c:a', 'adpcm_adx')
+    'sbc.sbc'          = @('tone', '-c:a', 'sbc', '-b:a', '192k')
+    'mlp.mlp'          = @('tone', '-c:a', 'mlp', '-strict', '-2')
+    's302m.ts'         = @('tone', '-c:a', 's302m', '-ac', '2', '-strict', '-2', '-t', '0.2')
 }
 
 # Audio and video together: the case a player actually meets.
+$wmv = @('-vf', 'scale=160:90', '-c:v', 'wmv2', '-q:v', '8', '-g', '10', '-pix_fmt', 'yuv420p', '-c:a', 'wmav2', '-b:a', '32k', '-ar', '44100', '-ac', '1')
 $movies = [ordered]@{
     'movie-hevc-eac3.mkv' = $x265 + @('-pix_fmt', 'yuv420p', '-c:a', 'eac3', '-b:a', '384k')
     'movie-av1-opus.webm' = $aom + @('-pix_fmt', 'yuv420p', '-c:a', 'libopus', '-b:a', '128k')
     'movie-mpeg2-ac3.ts'  = @('-c:v', 'mpeg2video', '-q:v', '4', '-bf', '2', '-g', '12', '-pix_fmt', 'yuv420p', '-c:a', 'ac3', '-b:a', '384k')
     'movie-mpeg1-mp2.mpg' = @('-vf', 'scale=128:96', '-c:v', 'mpeg1video', '-q:v', '6', '-pix_fmt', 'yuv420p', '-c:a', 'mp2', '-ac', '2', '-b:a', '64k', '-t', '0.2')
     'movie-flv.flv'       = @('-c:v', 'flv', '-q:v', '4', '-pix_fmt', 'yuv420p', '-c:a', 'libmp3lame', '-ar', '44100', '-ac', '2')
+    'movie.avi'           = @('-vf', 'scale=160:90', '-c:v', 'mpeg4', '-vtag', 'XVID', '-q:v', '6', '-g', '10', '-pix_fmt', 'yuv420p', '-c:a', 'libmp3lame', '-b:a', '64k', '-ac', '1')
+    'movie.rm'            = @('-vf', 'scale=160:96', '-c:v', 'rv10', '-q:v', '6', '-g', '10', '-pix_fmt', 'yuv420p', '-c:a', 'ac3', '-b:a', '64k', '-ac', '1')
+    'movie.swf'           = @('-vf', 'scale=160:90', '-c:v', 'flv', '-q:v', '6', '-pix_fmt', 'yuv420p', '-c:a', 'libmp3lame', '-b:a', '64k', '-ar', '44100', '-ac', '1')
+    # As Windows recorded television once
+    'movie.wtv'           = @('-vf', 'scale=128:96', '-c:v', 'mpeg2video', '-q:v', '8', '-pix_fmt', 'yuv420p', '-c:a', 'mp2', '-b:a', '64k', '-ac', '2')
+    'movie.wmv'           = $wmv
     # A picture always comes together with its sound, which takes 1/30 s.
     'movie-amv.amv'       = @('-vf', 'scale=160:120', '-c:v', 'amv', '-strict', '-1', '-q:v', '4', '-pix_fmt', 'yuvj420p',
         '-c:a', 'adpcm_ima_amv', '-ar', '22050', '-ac', '1', '-block_size', '735')
 }
+
+# What is there when nobody has finished a recording. The first is as browsers write it, without a length or an index.
+$recordings = [ordered]@{
+    'recording.webm' = @('-c:v', 'libvpx', '-g', '15', '-b:v', '300k', '-threads', '1', '-pix_fmt', 'yuv420p',
+        '-c:a', 'libopus', '-b:a', '32k', '-live', '1', '-cluster_time_limit', '300')
+    'recording.mp4'  = $x265 + @('-pix_fmt', 'yuv420p', '-tag:v', 'hvc1', '-c:a', 'aac', '-b:a', '48k',
+        '-movflags', 'frag_keyframe+empty_moov')
+    # From the middle of a broadcast, whose times go on
+    'late.wmv'       = $wmv + @('-output_ts_offset', '100')
+}
+
+# With a lock, for which Windows would have to ask for the key.
+$locked = @(
+    '-f', 'lavfi', '-i', $pattern, '-c:v', 'libx264', '-preset', 'veryfast', '-g', '5', '-threads', '1', '-pix_fmt', 'yuv420p', '-frames:v', '10'
+    '-movflags', 'frag_keyframe+empty_moov', '-encryption_scheme', 'cenc-aes-ctr'
+    '-encryption_key', '76a6c65c5ea762046bd749a2e632ccbb', '-encryption_kid', 'a7e61c373e219033c21091fa607bf3b8'
+)
 
 # Long enough that the end stays far away while a player jumps from one place to another.
 $longMovie = @(
@@ -236,8 +283,8 @@ function Invoke-FFmpeg([string]$file, [string[]]$arguments) {
 # These pictures can be delivered without any loss, so the tests compare them bit by bit with what this
 # ffmpeg.exe decodes. It is a different build than the one inside LibreCodecs.
 function Write-Checksums([string]$file, [string]$target) {
-    # The AVI source of Windows says that the palette changes, but not the new colours. So they cannot be right.
-    if ($file -match '^(picture|tagged)' -or $file -in 'msrle-palettes.avi', 'movie-long.flv', 'two-programs.ts') { return }
+    if ($file -match '^(picture|tagged|locked)' -or
+        $file -in 'movie-long.flv', 'movie.avi', 'movie.wmv', 'late.wmv', 'two-programs.ts') { return }
     $probe = Join-Path (Split-Path (Get-Command $FFmpeg).Source) 'ffprobe.exe'
     $format = & $probe -v error -select_streams v:0 -show_entries stream=pix_fmt -of csv=p=0 $target | Select-Object -First 1
     $delivered = @{
@@ -245,9 +292,12 @@ function Write-Checksums([string]$file, [string]$target) {
         'yuvj420p'    = 'nv12'
         'yuv420p10le' = 'p010le'
         'yuv422p'     = 'yuyv422'
+        'yuyv422'     = 'yuyv422'
         'yuv422p10le' = 'y210le'
         'rgb24'       = 'bgr0'
+        'bgr24'       = 'bgr0'
         'pal8'        = 'bgr0'
+        'bgra'        = 'bgr0'
         'gbrp'        = 'bgr0'
     }["$format".Trim(',')]
     if ($delivered) {
@@ -279,6 +329,10 @@ foreach ($file in $pictures.Keys) {
 foreach ($file in $movies.Keys) {
     Invoke-FFmpeg $file (@('-f', 'lavfi', '-i', $pattern, '-f', 'lavfi', '-i', $surround) + $movies[$file])
 }
+foreach ($file in $recordings.Keys) {
+    Invoke-FFmpeg $file (@('-f', 'lavfi', '-i', $pattern, '-f', 'lavfi', '-i', $tone) + $recordings[$file])
+}
+Invoke-FFmpeg 'locked.mp4' $locked
 Invoke-FFmpeg 'movie-long.flv' $longMovie
 Invoke-FFmpeg 'two-programs.ts' $twoPrograms
 Invoke-FFmpeg 'hevc-untimed.hevc' $untimed

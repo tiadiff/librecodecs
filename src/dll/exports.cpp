@@ -7,6 +7,7 @@
 #include "image/image_decoder.h"
 #include "image/thumbnail_provider.h"
 #include "properties/property_handler.h"
+#include "setup/user_setup.h"
 #include "source/byte_stream_handler.h"
 #include "transforms/audio_transform.h"
 #include "transforms/video_transform.h"
@@ -80,6 +81,10 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, void*)
     {
     case DLL_PROCESS_ATTACH:
         DisableThreadLibraryCalls(module);
+        // Some functions of the C runtime end the process if they get something impossible, like strftime() a month
+        // that does not exist. In a damaged file there may be one. The runtime is a part of this library, so this
+        // concerns nobody else, and the functions return an error instead.
+        _set_invalid_parameter_handler([](const wchar_t*, const wchar_t*, const wchar_t*, unsigned, uintptr_t) {});
         lc::StartLogging();
         break;
     case DLL_PROCESS_DETACH:
@@ -119,6 +124,10 @@ try
     {
         using enum lc::PropertyHandler::Role;
         return CreateFactory<lc::PropertyHandler>(iid, object, clsid == lc::CLSID_PropertyReader ? Reader : Handler);
+    }
+    if (clsid == lc::CLSID_UserSetup)
+    {
+        return CreateFactory<lc::UserSetup>(iid, object);
     }
     for (const lc::ImagingClass& type : lc::ImagingClasses())
     {

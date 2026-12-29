@@ -42,6 +42,10 @@ inline constexpr GUID CLSID_PropertyHandler = {0xfa5e3311, 0x6a34, 0x45c9, 0x87,
 // {8865A1CD-102F-44DF-BB87-EB1FCB1BD362}
 inline constexpr GUID CLSID_PropertyReader = {0x8865a1cd, 0x102f, 0x44df, 0xbb, 0x87, 0xeb, 0x1f, 0xcb, 0x1b, 0xd3, 0x62};
 
+// What the Task Scheduler starts for everybody who logs on.
+// {5108C288-9CE2-443C-A2A3-A792325D36C1}
+inline constexpr GUID CLSID_UserSetup = {0x5108c288, 0x9ce2, 0x443c, 0xa2, 0xa3, 0xa7, 0x92, 0x32, 0x5d, 0x36, 0xc1};
+
 // The kinds of pictures. The one for JPEG XL comes from Microsoft, but older versions of the SDK do not have it.
 // {FEC14E3F-427A-4736-AAE6-27ED84F69322}
 inline constexpr GUID CONTAINER_JpegXl = {0xfec14e3f, 0x427a, 0x4736, 0xaa, 0xe6, 0x27, 0xed, 0x84, 0xf6, 0x93, 0x22};
@@ -71,6 +75,15 @@ inline constexpr GUID MT_PIXEL_FORMAT = {0xaccecf3d, 0x7b81, 0x422b, 0x95, 0x1a,
 // UINT32 media type attribute: AVCodecParameters::video_delay, how many pictures have to wait for others to be sorted.
 // {27B0E4C5-59E3-4EF0-9F9D-4B8C22A9D0E6}
 inline constexpr GUID MT_VIDEO_DELAY = {0x27b0e4c5, 0x59e3, 0x4ef0, 0x9f, 0x9d, 0x4b, 0x8c, 0x22, 0xa9, 0xd0, 0xe6};
+
+// Blob sample attribute: what FFmpeg says about a packet besides its data. Every part of it begins with a number of
+// AVPacketSideDataType and its size, both with 32 bits.
+// {89ABC196-A78D-4284-9ADD-9B402A7F89D8}
+inline constexpr GUID SAMPLE_SIDE_DATA = {0x89abc196, 0xa78d, 0x4284, 0x9a, 0xdd, 0x9b, 0x40, 0x2a, 0x7f, 0x89, 0xd8};
+
+// UINT32 sample attribute: whether the frame is only there so that others can be decoded, and nobody shall see it.
+// {EA8AE608-BDD5-4FE8-8C96-59F008B0FA86}
+inline constexpr GUID SAMPLE_IS_HIDDEN = {0xea8ae608, 0xbdd5, 0x4fe8, 0x8c, 0x96, 0x59, 0xf0, 0x08, 0xb0, 0xfa, 0x86};
 
 // clang-format on
 

@@ -24,4 +24,6 @@ Only the latest version gets fixes.
 - In Store apps LibreCodec runs in the sandbox of the app and can do no more than the app itself.
 - LibreCodec reads the beginning of every MP4, QuickTime, Matroska, MPEG, AAC and FLAC file that a program opens with
   Media Foundation, to find out whether Windows can play it. Files from the web are the exception.
-- LibreCodec does not look for updates. Watch the releases of the repository to learn about them.
+- An installation for all users [updates itself](docs/architecture.md#updates) once a day from the releases of this
+  repository. That is the only connection LibreCodec makes, the library in other programs makes none, and
+  `lcctl update --automatic off` ends it. One for a single user is only updated with `lcctl update`.

@@ -47,6 +47,11 @@ jobs:
       - name: Install, decode, uninstall
         run: .\tests\installation.ps1 build\package
 
+      - name: Install, update, uninstall
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: .\tests\updates.ps1 build\package
+
       # By now it has seen the programs at work, and Microsoft has had the time to look at them.
       - name: Ask Microsoft Defender again
         run: .\tests\defender.ps1 build\release, build\package -Minutes 5
@@ -109,7 +114,10 @@ jobs:
               title="$title (Alpha test)"
             fi
           fi
-          gh release create "$GITHUB_REF_NAME" *.zip *.tar.gz SHA256SUMS.txt \
+          # What is listed there is what gets published: no file can be missing, and none can be too many.
+          sha256sum --check SHA256SUMS.txt
+          mapfile -t files < <(cut -c 67- SHA256SUMS.txt)
+          gh release create "$GITHUB_REF_NAME" "${files[@]}" SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" \
             --verify-tag \
             --title "$title" \

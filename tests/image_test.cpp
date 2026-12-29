@@ -378,14 +378,15 @@ TEST(PictureFormats, AreWellFormed)
     {
         for (const lc::PictureFormat& format : type.formats)
         {
-            ASSERT_FALSE(format.extensions.empty());
+            // Without one, it is another way to write files of the next format.
+            ASSERT_TRUE(!format.extensions.empty() || &format != &type.formats.back());
             for (const std::wstring_view extension : format.extensions)
             {
                 EXPECT_TRUE(extension.starts_with(L'.') && extension.size() > 1);
                 EXPECT_TRUE(extensions.insert(extension).second);
             }
-            ASSERT_FALSE(format.mimeTypes.empty());
-            EXPECT_TRUE(std::wstring_view(format.mimeTypes.front()).starts_with(L"image/"));
+            EXPECT_EQ(format.mimeTypes.empty(), format.extensions.empty());
+            EXPECT_TRUE(format.mimeTypes.empty() || std::wstring_view(format.mimeTypes.front()).starts_with(L"image/"));
             ASSERT_FALSE(format.patterns.empty());
             for (const lc::FilePattern& pattern : format.patterns)
             {

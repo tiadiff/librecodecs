@@ -88,6 +88,42 @@ Picture DecodeCover(std::span<const uint8_t> file, int size)
     return picture;
 }
 
+// Drawings usually have nothing behind them. Most are black, and in the dark design of Windows nobody would see them.
+// So what is almost only dark gets a bright background, and the other way round.
+void PutOnBackground(Picture& picture)
+{
+    constexpr uint32_t kDark = 64; // like blue, but not like red
+    constexpr uint32_t kBright = 190;
+    uint64_t all = 0;
+    uint64_t dark = 0;
+    uint64_t bright = 0;
+    for (size_t i = 0; i + 4 <= picture.pixels.size(); i += 4)
+    {
+        const uint8_t* pixel = &picture.pixels[i];
+        const uint32_t luma = (29u * pixel[0] + 150u * pixel[1] + 77u * pixel[2]) / 256;
+        all += pixel[3];
+        dark += luma < kDark ? pixel[3] : 0;
+        bright += luma > kBright ? pixel[3] : 0;
+    }
+    const bool isDark = 10 * dark > 9 * all;
+    if (!isDark && 10 * bright <= 9 * all)
+    {
+        return;
+    }
+    const uint32_t background = isDark ? 255 : 32;
+    for (size_t i = 0; i + 4 <= picture.pixels.size(); i += 4)
+    {
+        uint8_t* pixel = &picture.pixels[i];
+        for (int channel = 0; channel < 3; ++channel)
+        {
+            const uint32_t sum = uint32_t{pixel[channel]} * pixel[3] + background * (255 - pixel[3]);
+            pixel[channel] = static_cast<uint8_t>((sum + 127) / 255);
+        }
+        pixel[3] = 255;
+    }
+    picture.hasAlpha = false;
+}
+
 // Bitmaps of the shell have their colours multiplied by the opacity.
 void Premultiply(std::span<uint8_t> pixels) noexcept
 {
@@ -117,6 +153,10 @@ Picture CreateThumbnail(IStream* stream, const wchar_t* name, int size)
                 ConvertToSrgb(picture, reader->IccProfile());
             }
             CATCH_LOG(); // slightly wrong colours are better than none
+        }
+        if (format->codec == AV_CODEC_ID_SVG)
+        {
+            PutOnBackground(picture);
         }
         return picture;
     }

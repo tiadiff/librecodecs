@@ -4,6 +4,7 @@
 
 #include "codecs/codec_table.h"
 #include "common/input_stream.h"
+#include "source/recording.h"
 #include "source/timeline.h"
 #include "subtitles/subtitle_feed.h"
 
@@ -22,6 +23,9 @@ public:
         bool isDefault = false;
         bool describesPictures = false; // for those who do not see them
     };
+
+    // Everything but the type.
+    static Stream Describe(const AVStream& stream);
 
     // A compressed frame, or what a subtitle shows. Its times are in units of 100 ns and start at zero with the
     // presentation.
@@ -92,6 +96,11 @@ private:
         std::optional<int64_t> firstTime; // of the first frame in the file, once it was read
         std::optional<int64_t> keyTime;   // of the first key frame since the last jump. See ForgetTime().
         Continuation continuation;
+        AVRational rate{};            // of the pictures, if the file has no times. Then their fields are counted.
+        int64_t fields = 0;           // since the beginning of the film
+        bool isCounted = false;       // also if FFmpeg believes that it knows the times
+        std::vector<uint8_t> palette; // the last one that came with a picture
+        bool hasJumped = false;       // since the last picture
         std::unique_ptr<SubtitleConverter> subtitles;
         PacketPtr seen; // a subtitle that nobody is watching, until it is known how long it is there
     };
@@ -100,6 +109,12 @@ private:
     {
         size_t stream = 0;
         int64_t timestamp = 0; // as the file counts
+    };
+
+    struct KeyFrame
+    {
+        int64_t time = 0;
+        int64_t place = 0; // in the file
     };
 
     // How far a file has been read. Its streams are not at the same moment: pictures come some seconds before the sound
@@ -117,23 +132,36 @@ private:
 
     void AddTrack(AVStream& stream);
     void AddSubtitles(AVStream& stream);
+    void SkipAll(bool skipped) noexcept;
     void MeasureTime();
+    void MeasureByTheEnd();
+    bool IsLengthGuessed() const noexcept;
+    bool LacksIndex() const;
+    void MeasureByReading();
     std::optional<size_t> Guide() const;
     void SeekWith(size_t guide, int64_t position);
+    bool JumpToKeyFrame(size_t guide, int64_t position);
+    bool MoveTo(size_t guide, const KeyFrame& frame);
+    bool FindKeyFrame(size_t guide);
     std::vector<Place> FindEarlierSubtitles(int64_t position) const;
     std::optional<Unit> ReadSubtitle(const Place& place, int64_t end);
     bool MoveTo(size_t guide, int64_t position);
     bool FindStart(size_t guide, int64_t position);
     void Forget();
-    void StartOver();
+    FormatContextPtr StartOver();
     void SkipTo(size_t guide, int64_t position);
+    void ReadTo(size_t guide, int64_t position);
     bool IsWatched(size_t stream) const noexcept;
     std::optional<Unit> Next();
     void FindEnd(Unit& subtitle);
     static bool EndWith(const SubtitleConverter& converter, AVPacket& subtitle, AVPacket& next) noexcept;
     std::optional<Unit> ReadUnit();
+    std::optional<Unit> ReadPacket();
     void ConvertSubtitles(const AVPacket& packet);
+    void SetTimes(Track& track, AVPacket& packet) noexcept;
     void ConvertTimes(AVPacket& packet, const AVStream& stream) const noexcept;
+    void CountTime(Track& track, AVPacket& packet) const noexcept;
+    void KeepPalette(Track& track, AVPacket& packet) const;
     std::optional<int64_t> Now() const noexcept;
     std::optional<int64_t> FindShift(const Continuation& continuation, int64_t time) const noexcept;
     void ContinueTimes(Track& track, AVPacket& packet) noexcept;
@@ -150,15 +178,19 @@ private:
     std::vector<size_t> m_watched; // subtitles
     std::deque<Unit> m_readAhead;  // while looking for a key frame, or for the end of a subtitle
     std::deque<Unit> m_converted;  // more subtitles from the last packet
+    std::optional<Unit> m_next;    // what was found behind a sound that was put together
     Progress m_read;
     Progress m_delivered;
     SIZE m_film{}; // the size of its pictures
     int64_t m_duration = 0;
-    int64_t m_startTime = 0;               // of the presentation, in units of 100 ns
-    std::optional<Timeline> m_timeline;    // if the times start over somewhere
-    int64_t m_latestShift = 0;             // since they have started over in one of the streams
-    std::optional<int64_t> m_jumpTime = 0; // of what comes next after a jump, if that is known
-    bool m_isAtBeginning = true;           // as long as nothing was skipped
+    int64_t m_startTime = 0;                 // of the presentation, in units of 100 ns
+    std::optional<Timeline> m_timeline;      // if the times start over somewhere
+    std::optional<ClusterFinder> m_clusters; // if there is no index
+    std::vector<KeyFrame> m_keyFrames;       // of a film without a container, as far as it was read before
+    int64_t m_knownTime = 0;                 // up to where that is
+    int64_t m_latestShift = 0;               // since they have started over in one of the streams
+    std::optional<int64_t> m_jumpTime = 0;   // of what comes next after a jump, if that is known
+    bool m_isAtBeginning = true;             // as long as nothing was skipped
     bool m_endReached = false;
 };
 

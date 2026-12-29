@@ -1,0 +1,155 @@
+diff --git a/gme/Nsfe_Emu.cpp b/gme/Nsfe_Emu.cpp
+index 27405d0..89999d3 100644
+--- a/gme/Nsfe_Emu.cpp
++++ b/gme/Nsfe_Emu.cpp
+@@ -227,7 +227,8 @@ blargg_err_t Nsfe_Info::load( Data_Reader& in, Nsf_Emu* nsf_emu )
+ 			}
+ 
+ 			case BLARGG_4CHAR('D','N','E','N'):
+-				check( phase == 2 );
++				if ( phase != 2 )
++					return "Corrupt file"; // there would be nothing to play
+ 				phase = 3;
+ 				break;
+ 
+diff --git a/gme/Spc_Emu.cpp b/gme/Spc_Emu.cpp
+index 0b69e30..a1ecf8e 100644
+--- a/gme/Spc_Emu.cpp
++++ b/gme/Spc_Emu.cpp
+@@ -194,7 +194,8 @@ static void get_spc_info( Spc_Emu::header_t const& h, byte const* xid6, long xid
+ 	if ( len_secs < 0x1FFF )
+ 		out->length = len_secs * 1000;
+ 
+-	out->fade_length = decode_length( h, h.fade_msec, 4 );
++	// as text, it has five digits, and the author begins one byte later
++	out->fade_length = decode_length( h, (byte const*) &h + offsetof (Spc_Emu::header_t,fade_msec), 5 );
+ 
+ 	int offset = (h.author [0] < ' ' || unsigned (h.author [0] - '0') <= 9);
+ 	Gme_File::copy_field_( out->author, &h.author [offset], sizeof h.author - offset );
+diff --git a/gme/Vgm_Emu.cpp b/gme/Vgm_Emu.cpp
+index a5e5e27..e3e483e 100644
+--- a/gme/Vgm_Emu.cpp
++++ b/gme/Vgm_Emu.cpp
+@@ -132,6 +132,9 @@ byte const* Vgm_Emu::gd3_data( int* size ) const
+ 	if ( gd3_offset < 0 )
+ 		return 0;
+ 
++	if ( gd3_offset > data_end - data - header_size )
++		return 0;
++
+ 	byte const* gd3 = data + header_size + gd3_offset;
+ 	long gd3_size = check_gd3_header( gd3, data_end - gd3 );
+ 	if ( !gd3_size )
+@@ -374,8 +377,9 @@ blargg_err_t Vgm_Emu::load_mem_( byte const* new_data, long new_size )
+ 
+ 	// get loop
+ 	loop_begin = data_end;
+-	if ( get_le32( h.loop_offset ) )
+-		loop_begin = &data [get_le32( h.loop_offset ) + offsetof (header_t,loop_offset)];
++	size_t loop_offset = get_le32( h.loop_offset );
++	if ( loop_offset && loop_offset < (size_t) new_size - offsetof (header_t,loop_offset) )
++		loop_begin = data + offsetof (header_t,loop_offset) + loop_offset;
+ 
+ 	set_voice_count( psg[0].osc_count );
+ 
+@@ -481,10 +485,12 @@ blargg_err_t Vgm_Emu::start_track_( int track )
+ 	vgm_time     = 0;
+ 	if ( get_le32( header().version ) >= 0x150 )
+ 	{
+-		long data_offset = get_le32( header().data_offset );
++		size_t data_offset = get_le32( header().data_offset );
+ 		check( data_offset );
+-		if ( data_offset )
+-			pos += data_offset + offsetof (header_t,data_offset) - 0x40;
++		if ( data_offset > (size_t) (data_end - data) - offsetof (header_t,data_offset) )
++			pos = data_end;
++		else if ( data_offset )
++			pos = data + offsetof (header_t,data_offset) + data_offset;
+ 	}
+ 
+ 	if ( uses_fm )
+diff --git a/gme/Vgm_Emu_Impl.cpp b/gme/Vgm_Emu_Impl.cpp
+index 61d375e..fdd5235 100644
+--- a/gme/Vgm_Emu_Impl.cpp
++++ b/gme/Vgm_Emu_Impl.cpp
+@@ -133,12 +133,16 @@ blip_time_t Vgm_Emu_Impl::run_commands( vgm_time_t end_time )
+ 			set_warning( "Stream lacked end event" );
+ 	}
+ 
++	vgm_time_t last_end = end_time;
+ 	while ( vgm_time < end_time && pos < data_end )
+ 	{
+ 		switch ( *pos++ )
+ 		{
+ 		case cmd_end:
+ 			pos = loop_begin; // if not looped, loop_begin == data_end
++			if ( last_end == vgm_time )
++				pos = data_end; // no time passes in this loop, so it would go on for ever
++			last_end = vgm_time;
+ 			break;
+ 
+ 		case cmd_delay_735:
+@@ -326,10 +330,10 @@ blip_time_t Vgm_Emu_Impl::run_commands( vgm_time_t end_time )
+ 
+ 			check( *pos == cmd_end );
+ 			int type = pos [1];
+-			long size = get_le32( pos + 2 );
++			size_t size = get_le32( pos + 2 ); // 'long' would be negative for the largest ones
+ 			pos += 6;
+ 
+-			if ( pos + size - 1 >= data_end )
++			if ( size > (size_t) (data_end - pos) )
+ 			{
+ 				set_track_ended();
+ 				set_warning( "cmd_data_block: Unexpected end of stream" );
+@@ -343,7 +347,7 @@ blip_time_t Vgm_Emu_Impl::run_commands( vgm_time_t end_time )
+ 			break;
+ 		}
+ 
+-		case cmd_pcm_seek:
++		case cmd_pcm_seek: {
+ 			if ( pos + 3 >= data_end )
+ 			{
+ 				set_track_ended();
+@@ -351,12 +355,11 @@ blip_time_t Vgm_Emu_Impl::run_commands( vgm_time_t end_time )
+ 				break;
+ 			}
+ 
+-			pcm_pos = pcm_data + pos [3] * 0x1000000L +
+-								 pos [2] * 0x10000L +
+-								 pos [1] * 0x100L +
+-								 pos [0];
++			size_t offset = get_le32( pos );
++			pcm_pos = offset < (size_t) (data_end - pcm_data) ? pcm_data + offset : data_end;
+ 			pos += 4;
+ 			break;
++		}
+ 
+ 		default:
+ 			int cmd = pos [-1];
+@@ -442,7 +445,7 @@ int Vgm_Emu_Impl::play_frame( blip_time_t blip_time, int sample_count, sample_t*
+ void Vgm_Emu_Impl::update_fm_rates( long* ym2413_rate, long* ym2612_rate ) const
+ {
+ 	byte const* p = data + 0x40;
+-	while ( p < data_end )
++	while ( data_end - p >= 7 ) // more than what is read below
+ 	{
+ 		switch ( *p )
+ 		{
+@@ -458,9 +461,14 @@ void Vgm_Emu_Impl::update_fm_rates( long* ym2413_rate, long* ym2612_rate ) const
+ 			p += 3;
+ 			break;
+ 
+-		case cmd_data_block:
+-			p += 7 + get_le32( p + 3 );
++		case cmd_data_block: {
++			size_t size = get_le32( p + 3 );
++			p += 7;
++			if ( size > (size_t) (data_end - p) )
++				return;
++			p += size;
+ 			break;
++		}
+ 
+ 		case cmd_ym2413:
+ 			*ym2612_rate = 0;

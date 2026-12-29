@@ -26,11 +26,15 @@ Copy-Item "$root\build\x64\bin\librecodecs.pdb", "$root\build\x64\bin\lcctl.pdb"
 Copy-Item "$root\build\x86\bin\librecodecs.pdb" "$symbols\x86"
 Compress-Archive "$symbols\*" "$release\$archive-symbols.zip"
 
-# The LGPL wants the source code of FFmpeg in the same place as the programs. This is what vcpkg has compiled, before
-# it has applied the patches in our port.
+# The LGPL wants the source code of three libraries in the same place as the programs. This is what vcpkg has compiled,
+# before it has applied the patches in our ports.
 $port = Get-Content "$root\ports\ffmpeg-decoders\portfile.cmake" -Raw
 if ($port -notmatch '(?m)^\s+REF (\w+)') { throw 'The port of FFmpeg does not say which version it is.' }
-Copy-Item "$root\build\downloads\FFmpeg-FFmpeg-$($Matches[1]).tar.gz" $release
+foreach ($name in "FFmpeg-FFmpeg-$($Matches[1]).tar.gz", 'libgme-game-music-emu-*.tar.gz', 'mpg123-*.tar.bz2') {
+    $source = @(Get-ChildItem "$root\build\downloads\$name")
+    if ($source.Count -ne 1) { throw "There should be one $name in build\downloads." }
+    $source | Copy-Item -Destination $release
+}
 
 $section = "(?ms)^## \[$([regex]::Escape($version))\][^\n]*\n(.*?)(?=^## |^\[|\z)"
 if ((Get-Content "$root\CHANGELOG.md" -Raw) -notmatch $section) { throw "CHANGELOG.md does not know $version." }
@@ -47,7 +51,7 @@ $installation = $directions +
     'The programs are not signed yet: ' +
     '[here](https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/blob/main/docs/code-signing.md) ' +
     'is how to check where they come from. ' +
-    'The symbols are only useful for debuggers, and the licence of FFmpeg asks for its source code.'
+    'The symbols are only useful for debuggers, and the licence of some libraries asks for their source code.'
 Set-Content "$release\notes.md" "$changes`n`n### Installation`n`n$installation"
 
 # They show that a download is complete; where it comes from, the attestation shows. In the format of sha256sum, with

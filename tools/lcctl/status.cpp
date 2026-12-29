@@ -1,6 +1,7 @@
 #include "pch.h"
 
 #include "commands.h"
+#include "schedule.h"
 #include "setup/registration.h"
 #include "setup/support.h"
 #include "store_apps.h"
@@ -27,6 +28,34 @@ bool IsCommon(std::string_view id)
     return std::ranges::find(kCommonFormats, id) != std::ranges::end(kCommonFormats);
 }
 
+std::wstring ToText(const SYSTEMTIME& time)
+{
+    wchar_t date[64] = {};
+    wchar_t clock[64] = {};
+    GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, DATE_SHORTDATE, &time, nullptr, date, ARRAYSIZE(date), nullptr);
+    GetTimeFormatEx(LOCALE_NAME_USER_DEFAULT, TIME_NOSECONDS, &time, nullptr, clock, ARRAYSIZE(clock));
+    return std::wstring(date) + L" " + clock;
+}
+
+std::wstring DescribeUpdates()
+{
+    const auto schedule = ReadUpdateSchedule();
+    if (!schedule || !schedule->isActive)
+    {
+        return L"only with \"lcctl update\"";
+    }
+    if (!schedule->lastTime)
+    {
+        return L"automatic";
+    }
+    const std::wstring lastTime = ToText(*schedule->lastTime);
+    if (schedule->lastResult == S_OK)
+    {
+        return L"automatic, last check " + lastTime;
+    }
+    return L"automatic, but the last check has failed, " + lastTime + L": " + DescribeError(schedule->lastResult);
+}
+
 void ShowInstallation()
 {
     const auto user = lc::RegisteredLibrary(lc::Scope::CurrentUser);
@@ -48,6 +77,7 @@ void ShowInstallation()
             !machine                  ? L"need an installation for all users"
             : AreStoreAppsSupported() ? L"supported"
                                       : L"not set up for you yet, run lcctl install");
+    wprintf(L"%-20ls %ls\n", L"Updates", DescribeUpdates().c_str());
     wprintf(L"%-20ls %ls\n", L"HEIC and AVIF",
             HeifExtensionBlocksPictures() ? L"blocked by the HEIF Image Extensions of Microsoft" : L"supported");
     wprintf(L"%-20ls %ls\n", L"Other pictures",

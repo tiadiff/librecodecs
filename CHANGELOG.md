@@ -3,6 +3,105 @@
 The format follows [Keep a Changelog](https://keepachangelog.com), the versions
 [Semantic Versioning](https://semver.org).
 
+## [0.15.0] - 2026-12-29
+
+**From this version on, LibreCodec updates itself.** Install it once more over the version you have, and you get every
+new one without doing anything. It also opens more files than ever.
+
+### LibreCodec keeps itself up to date
+
+- **New versions are installed automatically.** Once a day Windows looks for a new stable version on GitHub, checks its
+  SHA-256 checksum and installs it, without windows or questions. Test versions are left out, and nothing is downloaded
+  over a connection with a data limit. `lcctl status` shows when the last check was.
+- In `C:\Program Files\LibreCodecs`, `lcctl update` installs a new version at once, and `lcctl update --check` only
+  shows whether there is one.
+- `lcctl update --automatic off` ends the automatic updates, and later versions respect that. For companies,
+  `lcctl install --all-users --no-updates` leaves them off from the start.
+- Other users of the computer do not have to run `lcctl install` any more: what Windows keeps for each of them, such as
+  the formats that Store apps accept, is set up when they log on.
+- If something goes wrong while a new version is being installed, such as a full disk, the old one stays complete.
+
+### Many more files
+
+![Which files play: Windows alone, with 0.14.0 and with 0.15.0](https://raw.githubusercontent.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/v0.15.0/docs/images/0.15.0-formats.png)
+
+- **Of 3912 films and sounds from the collection of FFmpeg, the engine of the Windows 11 media player now plays 3875.**
+  With 0.14.0 it plays 3094, and 985 without LibreCodec. Everything that played before still does. Some of them are for
+  testing FFmpeg, and most are what users have sent to its developers over the years, often because something was wrong.
+  Nearly everything that is left is damaged, protected or no film at all. Each file was also read to its end, and its
+  pictures and its sound were compared with those of FFmpeg.
+- **Recordings that nobody has finished** know how long they are, and you can jump in them: what a browser records, and
+  what OBS Studio or a camera leaves behind when it is interrupted, in `.mp4`, `.mkv`, `.webm`, `.avi` and `.flac`
+  files.
+- So do **films without a container**, like `.h264`, `.hevc`, `.vvc` and `.m2v` files, however large they are.
+- **Television and cameras:** the sound of the new American television (AC-4) and the pictures of the Chinese one
+  (AVS+), recordings of TiVo and MythTV, surveillance cameras (`.dav`), GoPro and Insta360 (`.lrv`, `.360`, `.insv`),
+  Magic Lantern (`.mlv`), Phantom (`.cine`) and telescopes (`.ser`).
+- **Editing:** DNxUncompressed, ProRes RAW, SpeedHQ, Dirac and VC-2, DXV, NotchLC, Sheer, Media 100 and most of what
+  editing programs, capture cards and screen recorders have ever written.
+- **RealMedia** from the time of the telephone. Such films exist several times in a file, for slow and for fast
+  connections. LibreCodec chose the first one, and most of the time there was nothing in it.
+- **Flash films** (`.swf`) and the recordings of **Windows Media Center** (`.wtv`, `.dvr-ms`).
+- **Games and old computers:** Bink, Smacker, FLIC and about a hundred other formats of films and sounds.
+- **Music that consists of notes** (`.mod`, `.xm`, `.s3m`, `.it`, `.mptm` and others) and **the music of game consoles**
+  (`.nsf`, `.spc`, `.vgm`, `.gbs` and others). If there are several pieces in a file, they follow each other.
+- **Speech and rare sounds:** dictation machines (`.dss`, `.ds2`), telephones, Bluetooth, SACD, DVD-Audio, MiniDisc and
+  more lossless formats.
+- **Pictures:** drawings (`.svg`, `.svgz`) have thumbnails in Explorer. So have pictures from telescopes (`.fits`),
+  Photo CD, the Macintosh (`.pict`), the Amiga (`.iff`) and Unix (`.xpm`, `.xwd`), and WebP where Windows does not know
+  it.
+- **A double click** opens 246 kinds of files in the media player of Windows 11, instead of 75, if no other program is
+  responsible for them. 38 more have the same ending as something else, like `.spc`, which is also a certificate.
+  The player opens those when somebody asks it to.
+
+### Fixed
+
+**Sound**
+
+- Films in several languages start in the one they recommend, or else in yours. Windows does not look at that.
+- Films from large cameras and editing programs, with one sound for every microphone, were often silent, because Windows
+  plays the last one.
+- The sound of DVDs that have both LPCM and DTS, such as concerts, was nothing but noise. And discs in several languages
+  offer all of them, not just one.
+- Copies of music CDs with DTS or Dolby Digital in `.wav` files were loud noise. So was sound with 64 bits.
+- Films without a sound, or with nothing but sound, because one of the two has an unusual name: many old QuickTime
+  films, those from cheap cameras, and what some programs for converting films have made. If nobody can decode one of
+  the two, there is at least the other.
+- Surround sound in Apple Lossless was silent. The sound of some old QuickTime films was, too, and in others it
+  stuttered.
+
+**Pictures**
+
+- Films with 256 colours in `.avi` files were black after the first picture, or had wrong colours. QuickTime films with
+  256 colours were black if Windows did not know their name, as with `.qt` files.
+- Uncompressed films in `.avi` files were askew if their width was unusual.
+- Motion JPEG without colours, and films in QuickTime files that begin with a photo, had no pictures.
+
+**Everything else**
+
+- `.avi` files without an index ended where they were damaged, for example a download that was never complete. Now they
+  go on after that.
+- Recordings of stations on the web in `.wmv` and `.asf` files, and what was cut out of a film into an `.mkv` file, were
+  black until the time at which they had begun, which could take days. They start at once now, and it is possible to
+  jump in them.
+- Recordings of web radio and live recordings in RealMedia stood still where their times jump.
+- Shorten files (`.shn`), in which people have shared many concerts, have a length now, and it is possible to jump in
+  them.
+- Files that do not say how long they are, such as `.aac` and `.qcp`, show the right length. It used to be an estimate
+  from the first seconds, which was often far off.
+- Sound and pictures in `.mkv` files that are compressed with LZO or bzip2 were nothing but noise.
+- A jump in the recording of a browser could lead back to its beginning.
+- Films with copy protection are left to Windows in every kind of file, so that it can say what is the matter.
+- An impossible date in a damaged file ended the program that had opened it.
+
+### Safer
+
+- All that is new was tried with more than a million damaged files, while the compiler watched every access to the
+  memory. This has found errors in FFmpeg and in the libraries for the music of consoles and for drawings. They are
+  corrected here.
+- A drawing cannot open other files or tell another computer who is looking at it, and gives up when it asks for too
+  much work.
+
 ## [0.14.0] - 2026-12-29
 
 Films that used to stutter in 4K play smoothly, and installing LibreCodec takes one command. Nothing changes in how you
@@ -426,6 +525,7 @@ The first version.
 - A package that offers the decoders to Store apps.
 - `lcctl` to install and remove all of this, and to find out who decodes what.
 
+[0.15.0]: https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/releases/tag/v0.15.0
 [0.14.0]: https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/releases/tag/v0.14.0
 [0.13.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.13.0
 [0.12.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.12.0

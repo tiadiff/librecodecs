@@ -31,6 +31,9 @@ void Unregister(Scope scope);
 // The library registered in a scope, if any.
 std::optional<std::filesystem::path> RegisteredLibrary(Scope scope);
 
+// The version that has registered it. Empty when there is none.
+std::wstring RegisteredVersion(Scope scope);
+
 // Puts the decoders and the media source on the lists of what the current user prefers. Store apps only accept what is
 // there, and so do some components of Windows, among them the HEIF Image Extensions. The lists for all users are
 // protected by Windows. What Windows opens or decodes itself stays with it, apart from formats where we come first.
@@ -41,6 +44,12 @@ void Approve(Scope scope, const std::vector<Subtype>& subtypes);
 
 // Takes them off the lists again.
 void WithdrawApproval();
+
+// Whether an installation for all users has not been approved by the current user yet, or only in another version.
+bool NeedsApproval();
+
+// For a user who does not want it, although it stays there for the others.
+void RefuseApproval();
 
 // What is registered for these subtypes: the ones of a kind, and everything our own media source delivers.
 std::vector<GUID> InputSubtypes(MediaKind kind, const std::vector<Subtype>& subtypes);

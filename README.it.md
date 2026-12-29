@@ -3,6 +3,12 @@
 <p align="center">Apri più formati video, audio e immagini nelle app di Windows che usi già.</p>
 <p align="center"><a href="README.md">English</a></p>
 
+> [!NOTE]
+> **Novità della 0.15.0: LibreCodec si aggiorna da solo.** Una volta al giorno Windows cerca su GitHub l'ultima
+> versione stabile, la controlla e la installa, senza finestre né domande. Se hai una versione precedente,
+> installaci sopra questa: è l'ultima volta che devi farlo a mano.
+> [Come funzionano gli aggiornamenti](#aggiornamenti)
+
 LibreCodec insegna a Windows 10 e 11 ad aprire HEVC e HEIC, AV1, MPEG-2, ProRes, DTS e molti altri formati. Non
 è un lettore: aggiunge i decoder nei punti in cui i programmi per Windows li cercano. Così il lettore
 multimediale di Windows 11, Foto, Esplora file, Firefox e gli altri programmi che si affidano a Windows funzionano e
@@ -13,14 +19,19 @@ di Rai e Mediaset, e immagini DVB), di Blu-ray e DVD, il testo degli `.mp4` e il
 anche SRT e ASS.
 
 Oltre a HEIC e AVIF si aprono, con le miniature in Esplora file, le immagini JPEG XL, JPEG 2000, Photoshop
-(`.psd`, `.psb`), OpenEXR, Radiance HDR, Targa, QOI, PCX, Netpbm, DPX, SGI e Sun raster.
+(`.psd`, `.psb`), OpenEXR, Radiance HDR, Targa, QOI, PCX, Netpbm, DPX, SGI, Sun raster, FITS, Photo CD, PICT, IFF e
+XPM, e i disegni SVG.
 
-L'elenco dei formati, i dettagli e le prestazioni misurate sono nel [README in inglese](README.md). LibreCodec è
-stato provato anche con 1682 filmati e suoni della raccolta con cui si collauda FFmpeg: la *media session* di Windows,
-usata da molti programmi, da sola ne riproduce 269, con LibreCodec 1475. Di 322 registrazioni vere da ricevitori TV,
-videocamere e DVD, mandate a FFmpeg da chi aveva problemi, ne riproduce 148 da sola e 304 con LibreCodec. Di 466 foto
-HEIC e AVIF da telefoni, fotocamere e raccolte di collaudo restano chiuse solo le sette rovinate apposta. Di 703
-immagini negli altri formati, prese da raccolte simili, se ne aprono 678.
+Si aprono anche le registrazioni interrotte a metà (OBS Studio, browser, videocamere), i filmati di telecamere di
+sorveglianza, GoPro e vecchi videogiochi, i messaggi dei dittafoni, la musica dei *tracker* (`.mod`, `.xm`, `.s3m`,
+`.it`) e quella delle console (`.nsf`, `.spc`, `.vgm`, `.gbs`): in tutto [oltre 280 tipi di
+file](src/setup/containers.cpp), più quelli che Windows apre già da sé.
+
+L'elenco dei formati, i dettagli e le prestazioni misurate sono nel [README in inglese](README.md). LibreCodec è stato
+provato anche con 3912 filmati e suoni della raccolta di FFmpeg, più di metà dei quali mandati agli sviluppatori dagli
+utenti, spesso per un problema: il motore del lettore multimediale di Windows 11 da solo ne riproduce 985, con
+LibreCodec 3875. Di 466 foto HEIC e AVIF da telefoni, fotocamere e raccolte di collaudo restano chiuse solo le sette
+rovinate apposta. Di 703 immagini negli altri formati, prese da raccolte simili, se ne aprono 678.
 
 ## Installazione
 
@@ -31,8 +42,8 @@ irm https://raw.githubusercontent.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DT
 ```
 
 [install.ps1](install.ps1) scarica l'ultima versione da GitHub, ne controlla l'impronta SHA-256 e la installa per tutti
-gli utenti come `install.cmd`, perciò Windows chiede il permesso. Per aggiornare basta eseguirlo di nuovo. Poi riavvia i
-programmi che devono usare i nuovi formati.
+gli utenti come `install.cmd`, perciò Windows chiede il permesso. Poi riavvia i programmi che devono usare i nuovi
+formati.
 
 Oppure a mano:
 
@@ -55,8 +66,8 @@ Le versioni fino alla 0.14.0-alpha.1 sono state compilate prima che la repositor
 quelle scrivi `--repo tiadiff/librecodecs`. Le versioni più recenti elencano anche l'impronta SHA-256 di ogni file in
 `SHA256SUMS.txt`; `Get-FileHash <archivio>` in PowerShell la calcola per il file che hai.
 
-Prima di ogni pubblicazione Microsoft Defender controlla l'archivio e l'installazione. Un antivirus può però diffidare lo
-stesso di un programma nuovo e senza firma, cioè tirare a indovinare. In quel caso non disattivarlo: controlla la
+Prima di ogni pubblicazione Microsoft Defender controlla l'archivio e l'installazione. Un antivirus può però diffidare
+lo stesso di un programma nuovo e senza firma, cioè tirare a indovinare. In quel caso non disattivarlo: controlla la
 provenienza del file con il comando qui sopra, poi
 [scrivici](https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/issues) come lo chiama (in *Sicurezza di
 Windows > Protezione da virus e minacce > Cronologia protezione*) e di quale versione si tratta.
@@ -64,8 +75,21 @@ Windows > Protezione da virus e minacce > Cronologia protezione*) e di quale ver
 Servono Windows 11 a 64 bit, oppure Windows 10 dalla versione 1809, e un processore Intel o AMD. I test girano su
 Windows 11 e su Windows Server 2022 e 2025: chi lo prova su Windows 10 ci faccia sapere com'è andata.
 
-Usi già **LibreCodecs**? Avvia il nuovo programma di installazione per aggiornarlo. La cartella resta la stessa.
 Per disinstallarlo, cerca **HEVC, HEIC, & More LibreCodec** in *Impostazioni > App*.
+
+### Aggiornamenti
+
+**LibreCodec si aggiorna da solo.** Una volta al giorno Windows cerca su GitHub una nuova versione stabile, ne controlla
+l'impronta SHA-256 e la installa, senza finestre né domande. Le versioni di prova sono escluse, e con una connessione a
+consumo non scarica nulla. I programmi aperti si accorgono della nuova versione quando li riavvii. `lcctl status` dice
+quando è stato fatto l'ultimo controllo.
+
+Nella cartella `C:\Program Files\LibreCodecs`, `lcctl update` installa subito la nuova versione e
+`lcctl update --automatic off` spegne gli aggiornamenti automatici, anche per le versioni successive. Come funzionano e
+di che cosa bisogna fidarsi è spiegato [in inglese](docs/architecture.md#updates).
+
+Le versioni fino alla 0.14.0, e quelle che si chiamavano **LibreCodecs**, non lo fanno ancora: installaci sopra una
+volta la nuova, in uno dei modi descritti qui. La cartella resta la stessa.
 
 ### Con un gestore di pacchetti
 
@@ -76,8 +100,9 @@ scoop bucket add librecodec https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1
 scoop install librecodec/librecodec
 ```
 
-Come `install.cmd`, Scoop installa LibreCodec per tutti gli utenti, perciò Windows chiede il permesso.
-`scoop update librecodec` porta le nuove versioni e `scoop uninstall librecodec` lo rimuove.
+Come `install.cmd`, Scoop installa LibreCodec per tutti gli utenti, perciò Windows chiede il permesso. Si aggiorna da
+solo come ogni installazione, ma anche `scoop update librecodec` porta le nuove versioni; `scoop uninstall librecodec`
+lo rimuove.
 
 ### Compilarlo da sé
 
@@ -143,9 +168,8 @@ stato. Possono aprirli anche gli altri programmi che usano il componente di Wind
 | Chrome, Opera | sempre, se la scheda grafica lo sa decodificare: non chiedono nulla a Windows |
 | Edge | solo con le *Estensioni video HEVC* dello Store: trova LibreCodec, ma non accetta altro |
 
-**Gli altri utenti del computer** possono usare subito i decoder nei programmi desktop. Per tutto il resto, come le app
-dello Store e le immagini HEIC, ognuno deve eseguire una volta `lcctl install` nella cartella
-`C:\Program Files\LibreCodecs`: Windows lo gestisce separatamente per ogni utente.
+**Gli altri utenti del computer** possono usare subito i decoder nei programmi desktop, e tutto il resto, come le app dello
+Store e le immagini HEIC, dopo un nuovo accesso: Windows lo gestisce separatamente per ogni utente.
 
 ## Cosa non funziona
 
@@ -160,6 +184,7 @@ dello Store e le immagini HEIC, ognuno deve eseguire una volta `lcctl install` n
 - Le immagini alla fine hanno 8 bit per colore: OpenEXR, Radiance HDR e quelle ad alta gamma dinamica vengono adattate a
   uno schermo normale. Non si aprono gli OpenEXR con più valori di profondità per pixel o con i colori a risoluzione
   ridotta, né i file di Photoshop in modalità *Multicanale*.
+- I disegni (`.svg`) si vedono senza filtri, animazioni e script.
 - I contenuti protetti, come i Blu-ray e lo streaming, non si possono decodificare.
 - LibreCodec legge e basta: non salva e non converte.
 
@@ -170,7 +195,7 @@ dello Store e le immagini HEIC, ognuno deve eseguire una volta `lcctl install` n
 
 ## Licenza
 
-[MIT](LICENSE). Contiene FFmpeg (LGPL 2.1 o successiva) e altro software elencato in
+[MIT](LICENSE). Contiene FFmpeg, Game Music Emu e mpg123 (LGPL 2.1 o successiva) e altro software elencato in
 [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). In alcuni Paesi certi formati, soprattutto HEVC e VVC, sono
 coperti da brevetti. LibreCodec non comprende licenze su questi brevetti, né con il codice sorgente né con i programmi
 già compilati: chi li ridistribuisce o li usa in un prodotto deve verificare se gli serve una licenza.

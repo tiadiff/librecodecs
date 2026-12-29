@@ -28,6 +28,10 @@ constexpr wchar_t kPreferredSourcesKey[] = L"Software\\Classes\\MediaFoundation\
 constexpr wchar_t kPlatformKey[] = L"Software\\Microsoft\\Windows Media Foundation";
 constexpr wchar_t kHandlersKey[] = L"Software\\Microsoft\\Windows Media Foundation\\ByteStreamHandlers";
 constexpr wchar_t kProductKey[] = L"Software\\LibreCodecs";
+constexpr wchar_t kVersion[] = L"Version";
+// For users, the version that is on their lists, or that they do not want any.
+constexpr wchar_t kApproved[] = L"Approved";
+constexpr wchar_t kRefused[] = L"no";
 
 // IThumbnailProvider, the kind of shell extension that makes thumbnails.
 constexpr wchar_t kThumbnailInterface[] = L"{E357FCCD-A995-4576-B01F-234630154E96}";
@@ -78,11 +82,12 @@ const ComponentClass kRescueHandler{CLSID_RescueHandler, L"LibreCodecs Media Sou
 const ComponentClass kThumbnailProvider{CLSID_ThumbnailProvider, L"LibreCodecs Thumbnail Provider"};
 const ComponentClass kPropertyHandler{CLSID_PropertyHandler, L"LibreCodecs Property Handler"};
 const ComponentClass kPropertyReader{CLSID_PropertyReader, L"LibreCodecs Property Reader"};
+const ComponentClass kUserSetup{CLSID_UserSetup, L"LibreCodecs User Setup"};
 
 std::vector<ComponentClass> Classes()
 {
     std::vector<ComponentClass> classes = {kVideoDecoder,      kAudioDecoder,    kByteStreamHandler, kRescueHandler,
-                                           kThumbnailProvider, kPropertyHandler, kPropertyReader};
+                                           kThumbnailProvider, kPropertyHandler, kPropertyReader,    kUserSetup};
     for (const ImagingClass& type : ImagingClasses())
     {
         classes.push_back({type.clsid, type.name});
@@ -535,12 +540,6 @@ bool HasProgram(const wchar_t* extension)
            });
 }
 
-// Most .mpp files are plans of Microsoft Project, not music.
-bool IsDocument(const Container& container)
-{
-    return IsSame(container.extension, L".mpp");
-}
-
 // Lets Explorer treat a file type Windows does not know as "video", "audio" or "image".
 void RegisterFileType(const View& view, const wchar_t* extension, const wchar_t* mimeType, const wchar_t* kind)
 {
@@ -722,8 +721,11 @@ void RegisterProperties(const View& view)
     }
     for (const Container& container : Containers())
     {
-        // Windows reads the properties of documents as long as nobody else says that he can.
-        if (!IsDocument(container) && takeIfFree(MediaProperties(), container.extension))
+        if (container.isShared)
+        {
+            continue; // Windows reads the properties of documents as long as nobody else says that he can
+        }
+        if (takeIfFree(MediaProperties(), container.extension))
         {
             RegisterPropertyLists(view, container);
         }
@@ -799,6 +801,17 @@ void PreferDecoders(const View& view, const View& windows, Scope scope, const st
     }
 }
 
+// The same for a source of Windows.
+std::wstring SpareName(const wchar_t* type)
+{
+    return std::wstring(L"LibreCodecs ") + type;
+}
+
+bool IsRescued(const std::wstring& type)
+{
+    return std::ranges::any_of(RescuedTypes(), [&](const wchar_t* name) { return _wcsicmp(name, type.c_str()) == 0; });
+}
+
 void PreferSources(const View& view, const View& windows)
 {
     const wil::unique_hkey list = view.Create(kPreferredSourcesKey);
@@ -813,14 +826,23 @@ void PreferSources(const View& view, const View& windows)
             }
         }
     }
-    // The sources of Windows for these stay approved by the names we leave to them, such as .mks and .3gp.
     const std::wstring handler = ToText(kRescueHandler.clsid, true);
+    const Values sourcesOfWindows = ValuesOf(listOfWindows.get());
     for (const wchar_t* name : RescuedTypes())
     {
         const std::wstring path = Join({kHandlersKey, name});
         view.SetText(path, handler.c_str(), kRescueHandler.name);
         AllowSandboxedProcesses(view.Open(path, KEY_READ | WRITE_DAC).get()); // unlike the lists, this is private
         Prefer(list.get(), name, handler);
+        // Most sources of Windows stay approved by the names we leave to them, such as .mks and .3gpp.
+        const auto displaced = FindText(listOfWindows.get(), name);
+        const auto isNameLeft = [&](const auto& source) {
+            return _wcsicmp(source.second.c_str(), displaced->c_str()) == 0 && !IsRescued(source.first);
+        };
+        if (displaced && std::ranges::none_of(sourcesOfWindows, isNameLeft))
+        {
+            Prefer(list.get(), SpareName(name), *displaced);
+        }
     }
 }
 
@@ -851,7 +873,7 @@ void OfferPlayer(const View& view)
     {
         const std::wstring& player = container.isVideo ? films : music;
         const bool hasChoice = view.Open(Join({kChoicesKey, container.extension, L"UserChoice"})) != nullptr;
-        if (!player.empty() && !hasChoice && !IsDocument(container) && !HasProgram(container.extension))
+        if (!player.empty() && !hasChoice && !container.isShared && !HasProgram(container.extension))
         {
             view.SetText(Join({kClassesKey, container.extension, kProgramsKey}), player.c_str(), kOurMark);
         }
@@ -928,6 +950,7 @@ void Register(Scope scope, const Registration& registration)
             RegisterClass(view, component, library);
         }
         RegisterProcess(view, kPropertyReader);
+        RegisterProcess(view, kUserSetup); // the Task Scheduler does not load libraries of others
         // Files that are still being written may be looked at too.
         const std::wstring handler = Join({kClassesKey, L"CLSID", ToText(kPropertyHandler.clsid, true)});
         wil::reg::set_value_dword(view.Create(handler).get(), L"EnableShareDenyNone", 1);
@@ -948,6 +971,10 @@ void Register(Scope scope, const Registration& registration)
     }
     for (const Container& container : Containers())
     {
+        if (container.isShared)
+        {
+            continue;
+        }
         RegisterFileType(views[0], container.extension, container.mimeType, container.isVideo ? L"video" : L"audio");
         // Windows knows what .ivf files are, for example, but not what they look like.
         if (!HasOtherThumbnails(container.extension))
@@ -956,7 +983,7 @@ void Register(Scope scope, const Registration& registration)
         }
     }
     RegisterPictures(views[0]);
-    views[0].SetText(kProductKey, L"Version", _CRT_WIDE(LIBRECODECS_VERSION));
+    views[0].SetText(kProductKey, kVersion, _CRT_WIDE(LIBRECODECS_VERSION));
     SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
 }
 
@@ -989,7 +1016,10 @@ void Unregister(Scope scope)
         {
             view.DeleteTree(Join({kClassesKey, L"CLSID", ToText(component.clsid, true)}));
         }
-        view.DeleteTree(Join({kClassesKey, L"AppID", ToText(kPropertyReader.clsid, true)}));
+        for (const ComponentClass& component : {kPropertyReader, kUserSetup})
+        {
+            view.DeleteTree(Join({kClassesKey, L"AppID", ToText(component.clsid, true)}));
+        }
         view.DeleteIfEmpty(Join({kClassesKey, L"AppID"}));
         for (const Container& container : Containers())
         {
@@ -1015,11 +1045,17 @@ std::optional<std::filesystem::path> RegisteredLibrary(Scope scope)
     return path ? std::optional<std::filesystem::path>(*path) : std::nullopt;
 }
 
+std::wstring RegisteredVersion(Scope scope)
+{
+    return ViewsOf(scope)[0].Text(kProductKey, kVersion);
+}
+
 void Approve(Scope scope, const std::vector<Subtype>& subtypes)
 {
     WithdrawApproval();
+    const auto views = ViewsOf(Scope::CurrentUser);
     const View windows(Scope::AllUsers, KEY_WOW64_64KEY);
-    for (const View& view : ViewsOf(Scope::CurrentUser))
+    for (const View& view : views)
     {
         PreferDecoders(view, windows, scope, subtypes);
         if (scope == Scope::AllUsers)
@@ -1028,7 +1064,22 @@ void Approve(Scope scope, const std::vector<Subtype>& subtypes)
             OfferPlayer(view);
         }
     }
+    if (scope == Scope::AllUsers)
+    {
+        views[0].SetText(kProductKey, kApproved, _CRT_WIDE(LIBRECODECS_VERSION));
+    }
     SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
+}
+
+bool NeedsApproval()
+{
+    const std::wstring approved = ViewsOf(Scope::CurrentUser)[0].Text(kProductKey, kApproved);
+    return approved != kRefused && approved != RegisteredVersion(Scope::AllUsers) && RegisteredLibrary(Scope::AllUsers);
+}
+
+void RefuseApproval()
+{
+    ViewsOf(Scope::CurrentUser)[0].SetText(kProductKey, kApproved, kRefused);
 }
 
 void WithdrawApproval()
@@ -1038,7 +1089,14 @@ void WithdrawApproval()
     {
         ours.push_back(ToText(clsid, true));
     }
-    std::ranges::transform(Codecs(), std::back_inserter(ours), SpareName);
+    for (const Codec& codec : Codecs())
+    {
+        ours.push_back(SpareName(codec));
+    }
+    for (const wchar_t* type : RescuedTypes())
+    {
+        ours.push_back(SpareName(type));
+    }
     const auto isOurs = [&](const std::wstring& text) { return std::ranges::find(ours, text) != ours.end(); };
     for (const View& view : ViewsOf(Scope::CurrentUser))
     {
@@ -1062,6 +1120,11 @@ void WithdrawApproval()
         }
         view.DeleteIfEmpty(kHandlersKey);
         view.DeleteIfEmpty(kPlatformKey);
+        if (const wil::unique_hkey product = view.Open(kProductKey, KEY_READ | KEY_WRITE))
+        {
+            RegDeleteValueW(product.get(), kApproved);
+        }
+        view.DeleteIfEmpty(kProductKey);
     }
 }
 

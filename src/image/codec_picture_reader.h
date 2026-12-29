@@ -1,6 +1,7 @@
 #pragma once
 
 // Reads the pictures whose whole file is what a decoder of FFmpeg takes: JPEG 2000, OpenEXR, Targa and older ones.
+// Those of the Amiga are the exception, where the decoder only knows a part of the file.
 
 #include "common/input_stream.h"
 #include "image/exr_header.h"
@@ -22,6 +23,7 @@ public:
 
 private:
     void ReadRest();
+    void Unpack();
     void Inspect();
     CodecContextPtr Open(int reduction, AVDiscard skipped) const;
     FramePtr DecodeFrame(AVCodecContext& context) const;
@@ -32,7 +34,8 @@ private:
     const AVCodecID m_codec;
     std::unique_ptr<InputStream> m_input; // null when all of it has been read
     PacketPtr m_file;
-    FramePtr m_frame; // already decoded, if the size is not known without that
+    ParametersPtr m_parameters; // what the rest of the file says, if the decoder does not take all of it
+    FramePtr m_frame;           // already decoded, if the size is not known without that
     int m_width = 0;
     int m_height = 0;
     bool m_hasAlpha = false;

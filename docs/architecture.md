@@ -12,13 +12,13 @@ that belong to others, next to other code, on files from anywhere.
 | `src/transforms` | The decoders as Media Foundation transforms (MFTs), and the delivery of frames in memory or as textures |
 | `src/source` | The media source, for files Windows cannot open, or opens and cannot play |
 | `src/subtitles` | [Subtitles](#subtitles) in the forms that Windows can show, and their way to the player |
-| `src/image` | [Photos](#photos) and [other pictures](#other-pictures) for the Windows Imaging Component (WIC), thumbnails for Explorer |
+| `src/image` | [Photos](#photos), [other pictures](#other-pictures) and [drawings](#drawings) for the Windows Imaging Component (WIC), thumbnails for Explorer |
 | `src/properties` | What Explorer shows [about files](#file-properties): how long they take, how large their pictures are, their tags |
 | `src/setup` | Which formats are missing on this computer, and the registry |
 | `src/dll` | The entry points of the library |
 | `src/common` | FFmpeg glue, reading from the streams of Windows, tracing |
 | `tools/lcctl` | The control tool with the installation |
-| `ports`, `triplets` | How vcpkg builds FFmpeg: only the decoders we need, statically linked |
+| `ports`, `triplets` | How vcpkg builds FFmpeg and other libraries: only what we need, statically linked, with our [corrections](#safety) |
 
 ### From a file to the screen
 
@@ -52,15 +52,23 @@ refuses, as with AAC, G.711 and VC-1, or comes first, as with Opus, MPEG-4 and H
 Every format also has a private identifier, which only our own media source uses. With it, a stream is certain to get
 our decoder. The source gives official names only to what others are known to decode well.
 
+FFmpeg decodes some 500 formats, and nearly all of them are in the table. For most, the private identifier is the only
+one: they are marked as *rare* there, because Windows has never heard of them. What is left out is in
+[`components.cmake`](../ports/ffmpeg-decoders/components.cmake): formats that need the GPL, lists that name other files,
+and streams that do not say what they are. Three patches of the port add what the released FFmpeg does not have: formats
+from its later versions, its decoder for AC-4 that is still being reviewed, and one of our own for DNxUncompressed. The
+last one also decodes Shorten files while they are read. Nothing in them says where a moment is, so there would be no
+other way to jump to it.
+
 ### Files that need to be rescued
 
-Windows opens MP4, QuickTime, Matroska and AVI files, broadcasts and DVDs, AAC and FLAC itself, and that is best: nobody
-knows better what its players expect. But the media engine plays nothing at all of a file when one of its streams cannot
-be decoded. That happens to more files than one would think: H.264 with 10 bits from anime, or with 4:2:2 from cameras,
-AAC with eight channels, MP2 from television in MP4 files, ProRes, FFV1 or WavPack in Matroska files, FLAC in AVI files,
-the PCM, the TrueHD and the VC-1 of Blu-ray Discs. It plays others, above all recordings from television and DVDs,
-without telling anybody that they have [subtitles](#subtitles), and loses the pictures of recordings whose
-[clock starts over](#times-that-start-over).
+Windows opens MP4, QuickTime, Matroska, AVI, WAV and Windows Media files, broadcasts and DVDs, AAC and FLAC itself, and
+that is best: nobody knows better what its players expect. But the media engine plays nothing at all of a file when one
+of its streams cannot be decoded. That happens to more files than one would think: H.264 with 10 bits from anime, or
+with 4:2:2 from cameras, AAC with eight channels, MP2 from television in MP4 files, ProRes, FFV1 or WavPack in Matroska
+files, FLAC in AVI files, the PCM, the TrueHD and the VC-1 of Blu-ray Discs. It plays others, above all recordings from
+television and DVDs, without telling anybody that they have [subtitles](#subtitles), and loses the pictures of
+recordings whose [clock starts over](#times-that-start-over).
 
 So a second handler is registered for these types, `RescueHandler`. [`rescue.cpp`](../src/source/rescue.cpp) reads the
 headers with FFmpeg and knows what Windows fails with. Broadcasts have no headers in front, so there it reads until
@@ -79,12 +87,85 @@ Real recordings are less tidy than those a program has made. Some receivers leav
 or the clock. Others write packets of 204 bytes, or something in front of the first one. Windows refuses all of these, or
 opens them and plays nothing.
 
+In many files a format has another name than usual, such as one of the many of Sorenson's. FFmpeg knows them all, but
+the source of Windows hands the name on as it is, and nobody would find a decoder for it. Other programs have left the
+place for the headers of a format empty, or have called something H.263 that is not. And some old films have a sound
+that nobody can decode any more. A player would refuse the whole file, so `Demuxer` leaves such a stream out, and
+people see the film without it.
+
+And with some files, the way in which they were put together is the problem. [`structure.cpp`](../src/source/structure.cpp)
+looks for that:
+
+- The frames of a Matroska file may be compressed once more, and Windows only knows two of the four ways to do that.
+- In an AVI file the colours of a film with 256 of them may change, and Windows says that they do, but not to which. The
+  parts of such a file have names like `00dc` and `01wb`, for the pictures of the first stream and the sound of the
+  second. Windows does not see a stream that has other letters, or a wrong number. Without an index it goes from one
+  part to the next, and the film ends at the first damaged one, however much is behind it. If the lines of uncompressed
+  pictures are longer than these are wide, it does not notice, and everything is askew.
+- Copies of compact discs with DTS or Dolby Digital look like ordinary music in WAV files. For Windows they are, and
+  that means noise, as loud as it gets. The same happens to numbers with 64 bits, which it takes for twice as many with
+  half of that.
+- All sounds of a DVD are in one stream, for each language or each kind of amplifier. Windows offers one of them. If
+  there are different kinds, it may announce one and deliver another. On the disc of a concert that is LPCM and DTS, and
+  what there was to hear was nothing but noise. It also needs the clock of the disc, and some programs only write it
+  once at the beginning.
+- A film in a QuickTime file may begin with a photo, which has another format than the rest. Windows leaves it all out.
+- The recordings of Windows Media Center always come to us. The program is gone, and what it has left in Windows does
+  not open recordings that were interrupted, and does not find the pictures in some of the others.
+
+Films with a lock stay with Windows, also if there is a stream next to them that it cannot decode. We could not open the
+lock, and Windows can at least say what is the matter.
+
 It also refuses films with the wrong name, such as an MP4 file that is called `.avi`. But most players allow Windows to
 ask everybody who might know a file, whatever its name is, and then the right source gets it. The handler sees that in
 the flags of `BeginCreateObject()`, and only takes such files where nobody else would be asked.
 
 Subtitles are only worth it when we know every stream of the file, and nothing about it is special. Panoramas,
 stereoscopic films and Dolby Vision stay where they are.
+
+### Recordings that nobody has finished
+
+Most files say at the beginning or at the end how long they are, and where in the file each time is. A program that
+records can only write that when it is done. If it is interrupted before, or is a browser, which never goes back in a
+file, that is missing. Windows plays such a file without a length, and it is not possible to jump in it. So
+[`recording.cpp`](../src/source/recording.cpp) looks for what is missing, and these files are rescued too:
+
+- MP4 files for such recordings consist of fragments that describe themselves. FFmpeg finds them one after the other.
+- In Matroska and WebM files the frames are in clusters of a few seconds, and each begins with its time. The last one
+  says how long the film is. For a jump, `ClusterFinder` looks at the middle of the file, then at the middle of the
+  right half, and so on. It takes about 15 steps, however long the film is.
+- AVI files without an index are read once from the beginning to the end, and FFmpeg makes one on the way. If that takes
+  longer than a second, the rest stays unknown. In this index every picture is a key frame, which is not true for most
+  films. So `Demuxer` looks at the first bits of each to see whether it needs others.
+- Films without a container, like `.h264` files, do not contain any times. They are read as well, and the pictures are
+  counted. If such a film is still not at its end after half a second, the rest is calculated from the data that there
+  was for every second so far. A jump to a place that nobody has read yet goes to where it should be, and from there to
+  the next key frame. That may be some seconds too far, but takes no time, however large the film is.
+- Many other files do not say how long they are either, above all sounds without a container. FFmpeg then calculates it
+  from the data that the first seconds need. One in three of these estimates was wrong by more than a twentieth, so
+  such files are read in the same way.
+- What stations sent over the web with Windows Media has a header that says that nobody knows how long it takes. So has
+  every recording of it. But the packets at its end have their times, so these are read first.
+
+All of this is only done with files that are on this computer.
+
+### Films for several connections
+
+When people went online with a telephone, a RealMedia file had the same film several times: for modems, for ISDN and for
+those with something better. What somebody has downloaded over one of these connections still lists the streams for all
+of them, but there is nothing in the others, and the first one is rarely the right one. So `Demuxer` reads the beginning
+of such a file, and only takes the best film and the best sound of those that are there.
+
+The originals, as they were on the servers, have a chunk for every stream, and packets with a header of their own. FFmpeg
+does not find any of them. Our port teaches it to read all chunks at the same time.
+
+### Colours and headers that come later
+
+A film with 256 colours has a list of them, and can bring a new one with every picture. Other formats change their
+headers in the middle, or have pictures that are only there for others to refer to. FFmpeg hands such things over beside
+the packet. In a sample of Media Foundation there is no place for them, so `MediaSource` puts them into two attributes
+of its own, `SAMPLE_SIDE_DATA` and `SAMPLE_IS_HIDDEN`, and `PacketReader` takes them out again. After a jump, `Demuxer`
+repeats the colours that were last in use.
 
 ### Subtitles
 
@@ -148,10 +229,16 @@ both, and what a track is called where somebody can choose it: by its title, or 
 of the computer. If that is not enough to tell two of them apart, it adds the other one, or a number.
 
 `DefaultStream()` decides with which sound a film starts. If the file recommends one, it is that one. But broadcasts do
-not, and many other files recommend all of them. Then it is the one in the language of the user, while the source of
-Windows takes whichever it sees first. That can be anything: the stations of Mediaset, for one, announce English before
-Italian. A sound on which somebody describes the pictures is the last choice. On a DVD the languages are not known, but
-they have numbers, and the first one is what most discs start with.
+not, and many other files recommend all of them. Then it is the one in the language of the user. A sound on which
+somebody describes the pictures is the last choice. On a DVD the languages are not known, but they have numbers, and
+the first one is what most discs start with.
+
+The sources of Windows do not look at any of this. Most take the first sound they see. That can be anything: the
+stations of Mediaset, for one, announce English before Italian. The one for MP4 and QuickTime files takes the sound with
+the most data, and if there is as much in all of them, the last. Large cameras and editing programs write four, eight or
+twelve sounds with a single channel each, and nothing is connected to the last ones, so the film was silent.
+`RescueHandler` takes a file when Windows would choose another sound than `DefaultStream()`. Only where the others are
+the same in another format, like stereo and 5.1, is the choice of Windows as good as any.
 
 ### Dolby Vision
 
@@ -348,9 +435,32 @@ other in a file. So one that begins hours away from the others is moved to them.
 decoded and for being shown. When these are far apart, only the one that fits to the others is kept: players would stop
 and wait until the picture is due.
 
+Two other kinds of files need the same. A recording of web radio is an Ogg file in which every song is a part of its
+own, and its times go on from where the station was, perhaps hours later. In RealMedia files that were recorded live, the
+first second is from the beginning of the event and the rest from its middle. There nobody waits, not even for a minute.
+
+**Others begin late.** A recording of a station on the web has the times of the station, which may have been on the air
+for days, and what was cut out of a film has those it had there. The sources of Windows for Windows Media and Matroska
+files hand them on as they are, and the player waits in front of a black picture until the time has come. So
+`RescueHandler` takes a file whose first frame has a time of more than two seconds. For `Demuxer`, every film starts at
+zero. It does not believe the header about the length either, because that may still be the one of the whole film.
+
 All of this was tried with 309 broadcasts and DVDs from the [archive of FFmpeg](https://samples.ffmpeg.org). In eleven of
 them the clock does not just go on. Windows has opened six of these so far, lost pictures, showed them in the wrong
 order, or did not know how long they are.
+
+### Music that consists of notes
+
+FFmpeg leaves two kinds of music to other libraries. [libopenmpt](https://lib.openmpt.org) plays the files of trackers,
+which contain the notes and a short sample of every instrument.
+[Game Music Emu](https://github.com/libgme/game-music-emu) plays the music of consoles. Its files contain the program
+that played it there, and the library runs that on a processor and a sound chip of its own.
+
+Many of them have all the music of a game. Our [patch](../ports/ffmpeg-decoders/own-formats.patch) for FFmpeg plays one
+piece after the other, each for as long as the file says, or for two and a half minutes. Some end earlier than expected.
+Then the next one starts at once. There is no way to jump in such a file but to calculate everything up to there. That
+is why the sound chip of the Sega Genesis is not the most exact one that the library has, but the one that is 30 times
+as fast.
 
 ### Photos
 
@@ -416,6 +526,26 @@ no program. But the photo viewer of Windows 7 is still there, only registered fo
 decode. So Explorer opens them with it, unless another program is responsible. Their size is read by the property handler
 that Windows has for photos.
 
+### Drawings
+
+An SVG file is a text that describes shapes. [`SvgReader`](../src/image/svg_reader.cpp) leaves the drawing to
+[LunaSVG](https://github.com/sammycage/lunasvg), and only does two things itself. It unpacks compressed files, and it
+writes out the abbreviations that Adobe Illustrator defines at the beginning. Most drawings are icons for 16 or 24
+pixels, but whoever opens one wants to see more, so they get at least 1024. Many are black and have no background.
+Nobody would see them in the dark design of Windows, so in a thumbnail they get a white one, and bright ones a dark one.
+
+Drawings can do more than other pictures, and not all of that is welcome in Explorer. Our patches for
+[LunaSVG](../ports/lunasvg/untrusted-files.patch) and the [library below it](../ports/plutovg/drawings.patch) take care
+of that:
+
+- A drawing can contain another picture by naming its file. That is never opened. It could be on another computer, which
+  would hear of everybody who only looks at the folder, and Windows would even try to log on there.
+- It can use a part of itself again, which uses another part, and so on. After 30 steps, that is more than anybody could
+  ever draw. So the work is counted, and nothing is drawn after 20 seconds, or if it needs too much memory.
+- A line can have millions of dashes, or lead to a place that is not even a number. The library would divide it into
+  shorter ones until there is no memory left. So what is a million pixels away is moved closer, where nobody sees it
+  either, and a line with too many dashes has none.
+
 ## File properties
 
 Explorer shows how long a film takes and who made some music, and people sort and search by that. For every extension
@@ -446,6 +576,43 @@ the extensions of our formats, where programs say what they can open (`OpenWithP
 Windows starts it right away. The choices of the user and other programs come first. Clipchamp does not count: it offers
 to open Flash and RealMedia, but it is an editor. The text beside the name says that it comes from us, so that the
 removal takes away nothing else.
+
+## Updates
+
+An installation for all users has two tasks in the folder `LibreCodecs` of the Task Scheduler. `lcctl install` creates them
+in [`schedule.cpp`](../tools/lcctl/schedule.cpp), and replaces them with every version.
+
+**Update** runs `lcctl update --scheduled` once a day with the rights of Windows itself, some time after noon, or soon
+after the computer is there again. [`update.cpp`](../tools/lcctl/update.cpp) does this:
+
+1. It asks where `releases/latest` of the repository leads. GitHub leaves out tests there, because the workflow publishes
+   them as pre-releases, and a version with a hyphen is not accepted anyway. This does not need the API of GitHub, which
+   only answers 60 questions an hour from one address, however many computers share it.
+2. It goes on if that version is newer than the one in `HKEY_LOCAL_MACHINE\Software\LibreCodecs`. So there is never a way
+   back to an older one. It waits if the connection has a data limit.
+3. It downloads `SHA256SUMS.txt` and the archive into `C:\Program Files\LibreCodecs\Update`, where only administrators can
+   write. Otherwise another program could replace the files before they run. The checksum has to match.
+4. It unpacks the archive and runs `lcctl install --all-users` from it. Every version installs itself, because it knows
+   best what it needs. That loads the new library first to see whether it can, and copies all files before it replaces
+   one. Files that are in use are moved away, so nobody has to close a program.
+5. The task ends with the code of the error if there is one, and `lcctl status` shows it.
+
+**User setup** does what Windows keeps for every user separately, such as the list of decoders that Store apps accept. It
+runs when somebody logs on, and the update starts it for everybody who is logged on already, with the rights of that user.
+The list says for which version it was made, so most of the time there is nothing to do. The task creates an
+[object of the library](../src/setup/user_setup.h) instead of starting a program, because a program with a console would
+show its window for a moment. Whoever has removed LibreCodec only for himself with `lcctl uninstall` is left alone.
+
+An update is as trustworthy as the releases of the repository. The connection is encrypted, its other end has to prove that
+it is GitHub, and the address is a part of the program. But whoever can publish a release there can run a program on
+every computer with LibreCodec. The checksums only show that a download is complete.
+
+Installed versions find the next one by its names. These have to stay as they are, or computers with old versions stay
+behind: the address of the repository (GitHub redirects if it gets a new name, unless somebody else takes the old one),
+tags like `v0.15.0`, `HEVC-HEIC-and-More-LibreCodec-0.15.0.zip` and `SHA256SUMS.txt` in the release, and
+`lcctl.exe install --all-users` in the archive. [tests/updates.ps1](../tests/updates.ps1) lets a computer of GitHub update
+itself from releases made up for that, from damaged ones, and from the real one. After every release, another one starts
+with the version before it.
 
 ## What we had to find out about Windows
 
@@ -536,7 +703,7 @@ that decoder, protected content above all. Files with such sound are rescued ins
 **The media engine changes types on the way.** When a source announces a new type in the middle of a stream, the media
 engine gives it to the decoder and goes on, without selecting an output type again. So a decoder must not forget its
 output type as long as it still fits. The AVI source does this whenever the palette of a video changes. It leaves out the
-new colours, though, so the pictures keep those from the beginning of the file.
+new colours, though, so the pictures would keep those from the beginning of the file. That is why ours takes such files.
 
 **Requests come late, and early.** To jump to another place, the media engine stops the source and starts it again, and
 some of its threads still ask for samples in between. The documentation wants `MF_E_INVALIDREQUEST` for that, but this
@@ -696,9 +863,9 @@ source tells the decoder what to expect.
 The library parses files from anywhere inside the processes of others. Therefore:
 
 - FFmpeg is configured from a list of what we need. Encoders, muxers, filters, protocols and network code do not
-  exist in the library.
-- Because of the rescue, the headers of MP4, Matroska and AVI files and the beginning of broadcasts, AAC and FLAC are read
-  in every program that opens them with Media Foundation. FFmpeg's code for that is tested continuously by
+  exist in the library. Only the control tool makes a connection, for [updates](#updates).
+- Because of the rescue, the headers of MP4, Matroska, AVI, WAV and Windows Media files and the beginning of broadcasts,
+  AAC and FLAC are read in every program that opens them with Media Foundation. FFmpeg's code for that is tested continuously by
   [OSS-Fuzz](https://google.github.io/oss-fuzz/).
 - FFmpeg is newer than its last release: `ports/ffmpeg-decoders` adds what its developers have corrected since then for
   damaged files. Little CMS is newer than in vcpkg for the same reason.
@@ -709,17 +876,25 @@ The library parses files from anywhere inside the processes of others. Therefore
 - The decoders for still pictures are more exposed than others: Explorer opens such files as soon as somebody looks into
   a folder. They were tried with almost 90 000 damaged files in the same way, and Little CMS 2.20 with another 118 000
   whose colour profile was damaged.
+- What came with version 0.15.0 was tried again, first FFmpeg alone, then our code, then both together: films, sounds
+  and music with some 270 000 damaged files, [drawings](#drawings) with 785 000. This has found two mistakes in FFmpeg,
+  with which a damaged file could end the whole program, and others in the libraries for drawings and for the music of
+  consoles. The newest version of the latter had just corrected most of them. That is why the ports of these libraries
+  are our own.
 - So are the tags and covers of films and music, since Explorer shows them. They are read in
   [processes of their own](#file-properties), and were tried with 64 000 damaged files.
 - Everything is compiled with Control Flow Guard and marked as compatible with shadow stacks. Imported libraries are
   only loaded from `System32`.
 - Exceptions never leave a COM method. Damaged data leads to missing frames or an error, not to the end of the
   process. The tests check that with systematically damaged files.
+- Some functions of the C runtime do not return an error when they get something impossible, such as a date in the 14th
+  month. They end the process. The runtime is a part of `librecodecs.dll`, so `DllMain()` can tell it not to do that, and
+  nobody else notices.
 - Nothing is printed and no files are written. Messages go to Event Tracing for Windows, see
   [Troubleshooting](troubleshooting.md).
 
 ## Dependencies
 
-FFmpeg, dav1d, libjxl and Little CMS are linked statically, with the static C runtime. A program that brings its own
-FFmpeg does not notice, and there is nothing to go missing. The versions are pinned by the baseline in
-`vcpkg-configuration.json` and by our own `ports`.
+FFmpeg, dav1d, libjxl, Little CMS and the libraries for music and drawings are linked statically, with the static C
+runtime. A program that brings its own FFmpeg does not notice, and there is nothing to go missing. The versions are
+pinned by the baseline in `vcpkg-configuration.json` and by our own `ports`.

@@ -20,6 +20,18 @@ struct Announcement
 // beginning are left out. The place in the file stays as it is.
 std::map<int, Announcement> ReadAnnouncements(const AVFormatContext& context);
 
+// The tables near the beginning may say something else after a moment.
+struct TableChanges
+{
+    // Some receivers begin a recording with tables of their own, and go on with those of the channel. These list other
+    // programs, although the streams are the same. Then the source of Windows believes that everything is over.
+    bool hasOtherPrograms = false;
+    // Where a program that was only sound before gets pictures, because the recording has begun a moment before the
+    // film. Otherwise zero.
+    int64_t pictures = 0;
+};
+TableChanges FindTableChanges(const AVFormatContext& context);
+
 // Whoever records a whole channel gets all of its programs in one file, and each has a clock of its own. So only the
 // first one is played, preferably one with pictures. Nothing when there is just one, or none that could be played.
 const AVProgram* FindProgram(const AVFormatContext& context) noexcept;

@@ -8,6 +8,11 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT License"></a>
 </p>
 
+> [!NOTE]
+> **New in 0.15.0: LibreCodec updates itself.** Once a day Windows looks for a new stable version on GitHub, checks
+> it and installs it, without windows or questions. If you have an older version, install this one over it: that
+> is the last time you have to do it by hand. [How updates work](#updates)
+
 LibreCodec teaches Windows 10 and 11 to open HEVC and HEIC, AV1, MPEG-2, ProRes, DTS and many other
 formats. It is not a player. It adds decoders to the places where Windows programs look for them, so that
 the media player of Windows 11, Photos, Explorer, Firefox and other programs that rely on Windows simply work.
@@ -17,12 +22,14 @@ the media player of Windows 11, Photos, Explorer, Firefox and other programs tha
 
 | | Formats |
 |---|---|
-| **Video** | HEVC (H.265) and AV1, also with HDR10, HLG and Dolby Vision, VVC (H.266), H.264 with 10 bits, VP8, VP9, MPEG-1, MPEG-2, VC-1, Theora, VP3 to VP7, Flash, RealVideo, Cinepak, Indeo, … |
-| **Video production** | H.264, HEVC and MPEG-2 with 4:2:2 as cameras record them, ProRes, DNxHD and DNxHR, CineForm, DV and DVCPRO, FFV1, HuffYUV, Ut Video, MagicYUV, Lagarith, JPEG 2000, Hap, … |
-| **Pictures** | HEIC, HEIF, AVIF, JPEG XL, JPEG 2000, Photoshop (`.psd`, `.psb`), OpenEXR, Radiance HDR, Targa, QOI, PCX, Netpbm, DPX, SGI and Sun raster, with thumbnails in Explorer |
-| **Audio** | Dolby Digital, Dolby Digital Plus, TrueHD, DTS and DTS-HD, Opus and AAC with more channels than Windows supports, PCM in `.mkv` files, Vorbis, Monkey's Audio, WavPack, TTA, TAK, Musepack, DSD, … |
+| **Video** | HEVC (H.265) and AV1, also with HDR10, HLG and Dolby Vision, VVC (H.266), H.264 with 10 bits, VP8, VP9, MPEG-1, MPEG-2, VC-1, AVS+, Theora, VP3 to VP7, Flash, RealVideo, Cinepak, Indeo, … |
+| **Video production** | H.264, HEVC and MPEG-2 with 4:2:2 as cameras record them, ProRes, also RAW, DNxHD, DNxHR and DNxUncompressed, CineForm, DV and DVCPRO, FFV1, HuffYUV, Ut Video, MagicYUV, Lagarith, JPEG 2000, Hap, Dirac, APV, … |
+| **Pictures** | HEIC, HEIF, AVIF, JPEG XL, JPEG 2000, drawings (`.svg`), Photoshop (`.psd`, `.psb`), OpenEXR, Radiance HDR, Targa, QOI, PCX, Netpbm, DPX, SGI and Sun raster, FITS, Photo CD, PICT, IFF, XPM, …, with thumbnails in Explorer |
+| **Audio** | Dolby Digital, Dolby Digital Plus, AC-4, TrueHD, DTS and DTS-HD, Opus and AAC with more channels than Windows supports, PCM in `.mkv` files, Vorbis, Monkey's Audio, WavPack, TTA, TAK, Musepack, DSD, dictation machines, … |
+| **Music of notes** | From trackers (`.mod` `.xm` `.s3m` `.it` …) and from game consoles (`.nsf` `.spc` `.vgm` `.gbs` …) |
+| **Games and old computers** | Bink, Smacker, FLIC, RoQ, CRI, ATRAC, ADX and about a hundred others |
 | **Subtitles** | In recordings from television: teletext and the pictures of DVB. Those of Blu-ray Discs and DVDs, the text in `.mp4` files and WebVTT. SRT and ASS in the files LibreCodec opens |
-| **Files** | What Windows opens itself, like `.mp4`, `.mkv`, `.mpg` and `.m2ts`, and also `.flv` `.f4v` `.ogv` `.mxf` `.rm` `.rmvb` `.evo` `.trp` `.m2v` `.hevc` `.ivf` `.ogg` `.opus` `.ape` `.wv` `.dts` `.thd` … |
+| **Files** | What Windows opens itself, like `.mp4`, `.mkv`, `.mpg` and `.m2ts`, also if a recording was never finished, and [280 other kinds](src/setup/containers.cpp) like `.flv` `.ogv` `.mxf` `.rm` `.evo` `.trp` `.hevc` `.ivf` `.qt` `.dav` `.mlv` `.ogg` `.opus` `.ape` `.wv` `.dts` `.thd` |
 
 - **Fast.** HEVC, AV1, VP9, MPEG-2, VC-1 and H.264 are decoded by the graphics card if it can, by the processor
   otherwise. HEVC can have 4:2:2 like the films of cameras, 4:4:4 or 12 bits. If the card of the player does not know the
@@ -33,15 +40,16 @@ the media player of Windows 11, Photos, Explorer, Firefox and other programs tha
   over if Windows would fail with it or not see its subtitles. Where a format depends on an extension from the Store,
   LibreCodec steps in when that is gone. Removing LibreCodec leaves nothing behind.
 - **Self-contained.** One library with [FFmpeg](https://ffmpeg.org),
-  [dav1d](https://code.videolan.org/videolan/dav1d) and [libjxl](https://github.com/libjxl/libjxl) inside, reduced to
-  decoding. It only runs while a program uses it and has no code for the network.
+  [dav1d](https://code.videolan.org/videolan/dav1d), [libjxl](https://github.com/libjxl/libjxl) and
+  [some smaller ones](THIRD-PARTY-NOTICES.txt) inside, reduced to decoding. It only runs while a program uses it and has
+  no code for the network: only `lcctl`, which looks for new versions, goes online.
 - **Tested.** The test suite plays files in the important formats, also with the media engine that the media player of
   Windows 11 uses. It compares the pictures bit by bit with an independent decoder, the sound with the tones that went
-  in, and tries hundreds of damaged files. LibreCodec has also been tried with 1682 films and sounds from the
-  collection FFmpeg is tested with: the media session of Windows plays 269 of them alone, and 1475 with LibreCodec. Of
-  322 recordings of broadcasts, camcorders and DVDs that people have sent to FFmpeg, it plays 148 alone and 304 with
-  LibreCodec. Of 466 HEIC and AVIF pictures from phones, cameras and the collections for testing such programs, only
-  the seven that are broken on purpose stay closed. Of 703 pictures in the other formats from such collections, 678 open.
+  in, and tries hundreds of damaged files. LibreCodec has also been tried with 3912 films and sounds from the collection
+  of FFmpeg, more than half of which users have sent to its developers, often because something was wrong with them:
+  that engine plays 985 of them alone, and 3875 with LibreCodec. Of 466 HEIC and AVIF pictures from phones, cameras and
+  the collections for testing such programs, only the seven that are broken on purpose stay closed. Of 703 pictures in
+  the other formats from such collections, 678 open.
 
 ## Installation
 
@@ -54,8 +62,7 @@ irm https://raw.githubusercontent.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DT
 ```
 
 [install.ps1](install.ps1) downloads the latest release from GitHub, checks its SHA-256 checksum and installs it for all
-users, as `install.cmd` does, so Windows asks for permission. Run it again to update. Then restart the programs that
-should use the new formats.
+users, as `install.cmd` does, so Windows asks for permission. Then restart the programs that should use the new formats.
 
 Or by hand:
 
@@ -83,8 +90,21 @@ what you can do.
 You need a 64-bit Windows 11, or Windows 10 from version 1809, on a processor from Intel or AMD. The tests run on
 Windows 11 and on Windows Server 2022 and 2025; reports from Windows 10 are welcome.
 
-Already using **LibreCodecs**? Run the new installer to update it. The installation folder stays the same.
 To uninstall, look for **HEVC, HEIC, & More LibreCodec** under *Settings > Apps*.
+
+### Updates
+
+**LibreCodec keeps itself up to date.** Once a day Windows looks for a new stable version on GitHub, checks its SHA-256
+checksum and installs it, without windows or questions. Test versions are left out, and nothing is downloaded over a
+connection with a data limit. Programs that are running notice the new version after a restart. `lcctl status` shows
+when the last check was.
+
+In `C:\Program Files\LibreCodecs`, `lcctl update` installs a new version at once, and `lcctl update --automatic off`
+ends the automatic updates; new versions respect that. [Architecture](docs/architecture.md#updates) explains how it
+works, and what you have to trust.
+
+Versions up to 0.14.0 and those named **LibreCodecs** do not do that yet. Install the new one over them once, in any of
+the ways above. The folder stays the same.
 
 ### With a package manager
 
@@ -95,8 +115,9 @@ scoop bucket add librecodec https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1
 scoop install librecodec/librecodec
 ```
 
-Like `install.cmd`, Scoop installs LibreCodec for all users, so Windows asks for permission. `scoop update librecodec`
-brings new versions, and `scoop uninstall librecodec` removes it.
+Like `install.cmd`, Scoop installs LibreCodec for all users, so Windows asks for permission. It keeps itself up to date
+like every installation, `scoop update librecodec` brings new versions as well, and `scoop uninstall librecodec` removes
+it.
 
 ### Building it yourself
 
@@ -134,9 +155,8 @@ stands for those that are made for the deaf.
 | Chrome, Opera | always, if the graphics card can decode it. They do not ask Windows |
 | Edge | only with the *HEVC Video Extensions* from the Store. It finds LibreCodec, but does not use anything else |
 
-**Other users of the computer** can use the decoders in desktop programs at once. For everything else, such as Store
-apps and HEIC pictures, everyone has to run `lcctl install` in `C:\Program Files\LibreCodecs` once: Windows keeps that
-separately for every user.
+**Other users of the computer** can use the decoders in desktop programs at once, and everything else, such as Store apps
+and HEIC pictures, after they have logged on again: Windows keeps that separately for every user.
 
 **HEIC and AVIF pictures** are opened by the *HEIF Image Extensions* of Microsoft if those are installed, with the
 decoders of LibreCodec instead of paid ones from the Store. They ignore transparency. If you need it, uninstall
@@ -154,6 +174,7 @@ the time. Other programs that use the imaging component of Windows can open them
 lcctl status [--all]             Show which formats this computer can decode, and who does it
 lcctl install [--all-users]      Add the codecs to Windows
 lcctl uninstall [--all-users]    Remove it
+lcctl update [--check]           Install the latest version, or only show whether there is a newer one
 lcctl probe <file> [--cpu]       Decode a file the way an application would, and time it
 ```
 
@@ -190,6 +211,7 @@ Stream 0: video, HEVC (H.265), 3840x2160
 - Pictures have 8 bits per colour in the end. OpenEXR, Radiance HDR and pictures with high dynamic range are adapted to
   an ordinary screen. OpenEXR files with several values per pixel and depth, or with colours in a lower resolution, do
   not open. Neither do Photoshop files in the mode *Multichannel*.
+- Drawings (`.svg`) are shown without filters, animations and scripts.
 - Protected content, like films from a Blu-ray Disc or a streaming service, cannot be decoded.
 - LibreCodec reads. It cannot save or convert to any of these formats.
 
@@ -213,7 +235,7 @@ flowchart LR
     A -- Media Foundation --> S & T
     B -- Windows Imaging Component --> I
     C -- shell extension --> N
-    S & T & I & N --> F[FFmpeg, dav1d, libjxl] --> G[GPU or CPU]
+    S & T & I & N --> F[FFmpeg, dav1d, libjxl and others] --> G[GPU or CPU]
 ```
 
 [Architecture](docs/architecture.md) explains the parts, and what we had to find out about Windows.
@@ -225,8 +247,8 @@ Please report security problems [in private](SECURITY.md).
 
 ## Licence and patents
 
-LibreCodec is under the [MIT License](LICENSE). It contains FFmpeg, which is under the LGPL 2.1 or later,
-and other software listed in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
+LibreCodec is under the [MIT License](LICENSE). It contains FFmpeg, Game Music Emu and mpg123, which are under the LGPL
+2.1 or later, and other software listed in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
 
 Some formats, above all HEVC and VVC, are covered by patents in some countries. No patent licence comes with
 LibreCodec, neither with the source code nor with the programs in the releases. Find out whether you need one before

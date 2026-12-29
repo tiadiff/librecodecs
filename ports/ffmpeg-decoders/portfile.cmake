@@ -24,6 +24,14 @@ vcpkg_from_github(
         swscale-last-columns.patch
         # Our own: films in JPEG 2000 several times as fast.
         jpeg2000-films.patch
+        # From FFmpeg itself: formats that have come after 9.1. To be removed with the next version.
+        later-formats.patch
+        # The decoder for AC-4 that is being reviewed for FFmpeg: https://code.ffmpeg.org/FFmpeg/FFmpeg/pulls/26821
+        ac4.patch
+        # Our own: a decoder for DNxUncompressed, names in CAF files, all tracks of music from games, RealMedia files with
+        # a chunk for every stream, which films in MP4 files have a lock, the length of EA CDATA and Shorten files, films of
+        # the PlayStation at their own speed, and no end of the program because of damaged ADX files and recordings of FTR.
+        own-formats.patch
 )
 
 if(SOURCE_PATH MATCHES " ")
@@ -44,6 +52,7 @@ vcpkg_acquire_msys(MSYS_ROOT)
 
 # The compiler directory goes first: MSYS has a link.exe of its own.
 vcpkg_add_to_path(PREPEND "${COMPILER_DIR}" "${NASM_DIR}" "${MSYS_ROOT}/usr/bin")
+
 set(ENV{PKG_CONFIG_PATH} "${CURRENT_INSTALLED_DIR}/lib/pkgconfig")
 
 # --- Options -----------------------------------------------------------------------------------------
@@ -73,6 +82,8 @@ set(OPTIONS
     --enable-d3d11va
     --enable-zlib
     --enable-libdav1d
+    --enable-libopenmpt
+    --enable-libgme
     # zconf.h would include unistd.h otherwise.
     --extra-cflags=-DHAVE_UNISTD_H=0
 )

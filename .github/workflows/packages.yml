@@ -1,8 +1,8 @@
 name: Packages
 
-# Tries a published release with Scoop and with install.ps1, and then puts it into the Scoop bucket of this repository.
-# The release workflow calls this for every tag. Pull requests that change the packaging try the latest release, and it
-# can be started by hand for any release.
+# Tries a published release with Scoop, with install.ps1 and as an update, and then puts it into the Scoop bucket of this
+# repository. The release workflow calls this for every tag. Pull requests that change the packaging try the latest
+# release, and it can be started by hand for any release.
 on:
   workflow_call:
     inputs:
@@ -112,6 +112,13 @@ jobs:
       - name: Install and remove with install.ps1
         if: ${{ !cancelled() && needs.find.outputs.tag == needs.find.outputs.latest }}
         run: .\packaging\test.ps1 -Method script -Version $env:VERSION
+
+      # What happens within a day on every computer that has the version before it.
+      - name: Update the version before it
+        if: ${{ !cancelled() && needs.find.outputs.tag == needs.find.outputs.latest }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: .\packaging\test.ps1 -Method update -Version $env:VERSION
 
   # Runs nothing of the release, and is the only job that may write.
   bucket:

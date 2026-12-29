@@ -8,6 +8,7 @@
 #include "setup/containers.h"
 #include "source/demuxer.h"
 #include "source/media_source.h"
+#include "source/rescue.h"
 #include "source/stream_type.h"
 #include "subtitles/subtitle_feed.h"
 #include "support/media.h"
@@ -136,12 +137,33 @@ struct ContainerCase
 };
 
 const ContainerCase kContainers[] = {
-    {"movie-flv.flv", 2, 1.0, true},       {"movie-hevc-eac3.mkv", 2, 1.0, true}, {"movie-amv.amv", 2, 1.0, true},
-    {"movie-av1-opus.webm", 2, 1.0, true}, {"movie-mpeg2-ac3.ts", 2, 1.0, true},  {"hevc-main.mp4", 1, 1.0, true},
-    {"dnxhr-hq.mxf", 1, 0.2, true},        {"theora.ogv", 1, 0.33, true},         {"rv20.rm", 1, 1.0, true},
-    {"huffyuv.avi", 1, 0.13, true},        {"mpeg2.mpg", 1, 1.0, true},           {"av1-main.ivf", 1, 1.0, true},
-    {"hevc-main.hevc", 1, 0, false},       {"dts-51.dts", 1, 1.0, true},          {"vorbis.ogg", 1, 1.0, true},
-    {"wavpack.wv", 1, 1.0, true},          {"mpeg2-422.mxf", 1, 0.5, true},
+    {"movie-flv.flv", 2, 1.0, true},
+    {"movie-hevc-eac3.mkv", 2, 1.0, true},
+    {"movie-amv.amv", 2, 1.0, true},
+    {"movie-av1-opus.webm", 2, 1.0, true},
+    {"movie-mpeg2-ac3.ts", 2, 1.0, true},
+    {"movie.swf", 2, 1.0, true},
+    {"movie.wtv", 2, 1.0, true},
+    {"hevc-main.mp4", 1, 1.0, true},
+    {"dnxhr-hq.mxf", 1, 0.2, true},
+    {"theora.ogv", 1, 0.33, true},
+    {"rv20.rm", 1, 1.0, true},
+    {"huffyuv.avi", 1, 0.13, true},
+    {"mpeg2.mpg", 1, 1.0, true},
+    {"av1-main.ivf", 1, 1.0, true},
+    {"hevc-main.hevc", 1, 1.0, true},
+    {"dts-51.dts", 1, 1.0, true},
+    {"vorbis.ogg", 1, 1.0, true},
+    {"wavpack.wv", 1, 1.0, true},
+    {"mpeg2-422.mxf", 1, 0.5, true},
+    {"asv2.avi", 1, 0.13, true},
+    {"roq.roq", 1, 0.33, true},
+    {"adx.adx", 1, 1.0, true},
+    {"sbc.sbc", 1, 1.0, true},
+    {"music.mod", 1, 0.96, true},
+    {"music.vgz", 1, 1.0, true},
+    {"recording.webm", 2, 1.0, true},
+    {"recording.mp4", 2, 1.05, true},
 };
 
 class ContainerFile : public ::testing::TestWithParam<ContainerCase>
@@ -339,8 +361,9 @@ TEST(MediaSource, StartsAgainAfterStop)
 
 TEST(MediaSource, SeekingGivesTheSamePictures)
 {
-    for (const char* name : {"hevc-main.mkv", "hevc-main.ts", "av1-main.mkv", "vp9-profile0.webm", "sorenson.flv",
-                             "mpeg2.ts", "mpeg2.mpg", "movie-mpeg2-ac3.ts", "av1-main.ivf"})
+    for (const char* name :
+         {"hevc-main.mkv", "hevc-main.ts", "av1-main.mkv", "vp9-profile0.webm", "sorenson.flv", "mpeg2.ts", "mpeg2.mpg",
+          "movie-mpeg2-ac3.ts", "av1-main.ivf", "hevc-main.hevc", "recording.webm", "recording.mp4"})
     {
         const auto path = MediaPath(name);
         const Video whole = DecodeVideo(OpenReader(path, {.ourSource = true}).get(), MFVideoFormat_NV12);
@@ -387,12 +410,40 @@ std::vector<std::string> NextSamples(IMFSourceReader* reader, int count)
 TEST(MediaSource, JumpsToTheBeginningAndToTheEnd)
 {
     // Every kind of container finds its way in another way, and some have no index at all.
-    for (const char* name : {"movie-flv.flv",  "movie-hevc-eac3.mkv", "movie-av1-opus.webm", "movie-mpeg2-ac3.ts",
-                             "aac-51-side.ts", "mpeg2.mpg",           "mpeg2-422.mpg",       "mpeg2.ts",
-                             "h264-422-10.ts", "hevc-main.mp4",       "aac-51-side.mp4",     "png.mov",
-                             "dnxhr-hq.mxf",   "mpeg2-422.mxf",       "theora.ogv",          "vorbis.ogg",
-                             "rv20.rm",        "huffyuv.avi",         "av1-main.ivf",        "dts-51.dts",
-                             "wavpack.wv",     "flac-32.flac",        "aac-71.aac",          "movie-amv.amv"})
+    for (const char* name : {"movie-flv.flv",
+                             "movie-hevc-eac3.mkv",
+                             "movie-av1-opus.webm",
+                             "movie-mpeg2-ac3.ts",
+                             "aac-51-side.ts",
+                             "mpeg2.mpg",
+                             "mpeg2-422.mpg",
+                             "mpeg2.ts",
+                             "h264-422-10.ts",
+                             "hevc-main.mp4",
+                             "aac-51-side.mp4",
+                             "png.mov",
+                             "dnxhr-hq.mxf",
+                             "mpeg2-422.mxf",
+                             "theora.ogv",
+                             "vorbis.ogg",
+                             "rv20.rm",
+                             "huffyuv.avi",
+                             "av1-main.ivf",
+                             "dts-51.dts",
+                             "wavpack.wv",
+                             "flac-32.flac",
+                             "aac-71.aac",
+                             "movie-amv.amv",
+                             "recording.webm",
+                             "recording.mp4",
+                             "hevc-main.hevc",
+                             "asv2.avi",
+                             "roq.roq",
+                             "adx.adx",
+                             "sbc.sbc",
+                             "music.mod",
+                             "music.nsf",
+                             "music.vgz"})
     {
         SCOPED_TRACE(name);
         const auto reader = OpenReader(MediaPath(name), {.ourSource = true});
@@ -446,14 +497,13 @@ TEST(Demuxer, KnowsHowLongIvfFilesTake)
     }
     EXPECT_EQ(durationOf(film), kSecond);
 
-    // Nobody has written the number after the last picture.
+    // Nobody has written the number after the last picture. Then they are counted.
     std::ranges::fill(std::span(film).subspan(24, 4), uint8_t{0xff});
-    EXPECT_EQ(durationOf(film), 0);
+    EXPECT_NEAR(static_cast<double>(durationOf(film)), kSecond, 0.05 * kSecond);
 }
 
 TEST(MediaSource, PlaysBareStreamsAgain)
 {
-    // There are no times in these, so the only place to jump to is the beginning.
     Session session("hevc-main.hevc");
     session.StartAndWait(0, MESourceStarted, MEStreamStarted);
     const auto first = Contents(session.NextSample().get());
@@ -645,6 +695,24 @@ TEST(RescueHandler, TakesWhatWindowsCannotPlay)
         {"h264-no-b.avi", false},
         {"flac.avi", true},
         {"vc1.mkv", true}, // its headers are written in another way than Windows does it
+        // It has no name for these, or does not know that they have this one.
+        {"asv2.avi", true},
+        {"dirac.mkv", true},
+        {"snow.avi", true},
+        {"zlib.avi", true},
+        {"speedhq.mov", true},
+        {"s302m.ts", true},
+        {"gif.mov", true},
+        {"targa.mov", true},
+        {"yuyv.avi", true},
+        {"movie.wtv", true}, // what it has for these is left over from another time
+        // Nobody has finished them, so it would not know how long they are.
+        {"recording.webm", true},
+        {"recording.mp4", true},
+        {"locked.mp4", false}, // but only it can ask for the key
+        {"smc.mov", false},
+        {"msrle.avi", false},
+        {"msrle-palettes.avi", true}, // it would not say what the new colours are
         {"xvid.avi", false},
         // It could play these, but would not show their subtitles.
         {"subtitles.mp4", lc::SubtitleFeed::IsSupported()},
@@ -849,6 +917,85 @@ TEST(RescueHandler, KnowsWhatWindowsSeesInBroadcasts)
     }
 }
 
+// Windows takes all sound in private streams for Dolby Digital, whatever the announcement says.
+TEST(RescueHandler, TakesBroadcastsWithPrivateAac)
+{
+    constexpr std::array<uint8_t, 4> kSound{0, 0, 1, 0xc0};
+    std::vector<uint8_t> broadcast = ReadFile(MediaPath("aac.ts"));
+    EXPECT_FALSE(IsTaken(broadcast, L"sound.ts"));
+    for (auto packet = std::ranges::search(broadcast, kSound).begin(); packet != broadcast.end();
+         packet = std::search(packet + 1, broadcast.end(), kSound.begin(), kSound.end()))
+    {
+        packet[3] = 0xbd;
+    }
+    EXPECT_TRUE(IsTaken(broadcast, L"sound.ts"));
+}
+
+// A packet of a broadcast with a table, which gets its checksum.
+std::vector<uint8_t> MakeTable(int stream, std::vector<uint8_t> table)
+{
+    constexpr size_t kPacketSize = 188;
+    const uint32_t checksum = av_crc(av_crc_get_table(AV_CRC_32_IEEE), UINT32_MAX, table.data(), table.size());
+    for (int shift = 0; shift < 32; shift += 8)
+    {
+        table.push_back(static_cast<uint8_t>(checksum >> shift));
+    }
+    std::vector<uint8_t> packet{0x47, static_cast<uint8_t>(0x40 | stream >> 8), static_cast<uint8_t>(stream), 0x10, 0};
+    packet.insert(packet.end(), table.begin(), table.end());
+    packet.resize(kPacketSize, 0xff);
+    return packet;
+}
+
+// Some receivers begin a recording with tables of their own, and Windows believes that this is over when those of the
+// channel follow. Others begin a moment before the film, while there is only sound.
+TEST(RescueHandler, TakesBroadcastsWhoseTablesChange)
+{
+    const std::vector<uint8_t> broadcast = ReadFile(MediaPath("movie-mpeg2-ac3.ts")); // program 1, table 0x1000
+    const auto beginWith = [&](uint8_t program, uint8_t table, bool hasPictures) {
+        std::vector<uint8_t> file =
+            MakeTable(0, {0, 0xb0, 13, 0, 1, 0xc1, 0, 0, 0, program, static_cast<uint8_t>(0xe0 | table), 0});
+        std::vector<uint8_t> streams{2, 0xb0, 18, 0, program, 0xc1, 0, 0, 0xe1, 0, 0xf0, 0, 0x81, 0xe1, 1, 0xf0, 0};
+        if (hasPictures)
+        {
+            streams[2] += 5;
+            streams.insert(streams.end(), {2, 0xe1, 0, 0xf0, 0});
+        }
+        const std::vector<uint8_t> map = MakeTable(table << 8, streams);
+        file.insert(file.end(), map.begin(), map.end());
+        file.insert(file.end(), broadcast.begin(), broadcast.end());
+        return file;
+    };
+    EXPECT_FALSE(IsTaken(beginWith(1, 0x10, true), L"film.ts"));
+    for (const std::vector<uint8_t>& file : {beginWith(7, 0x0f, true), beginWith(1, 0x10, false)})
+    {
+        EXPECT_TRUE(IsTaken(file, L"film.ts"));
+        const lc::Demuxer demuxer(lc::InputStream::Create(StreamFromMemory(file).get()), L"film.ts");
+        ASSERT_EQ(demuxer.Streams().size(), 2u);
+        EXPECT_TRUE(std::ranges::any_of(
+            demuxer.Streams(), [](const lc::Demuxer::Stream& stream) { return stream.kind == lc::MediaKind::Video; }));
+    }
+}
+
+// Windows looks for the first frame of the sound to find out what it is. When a recording begins with half of one, it
+// can be wrong, and is silent then.
+TEST(RescueHandler, TakesBroadcastsThatBeginInTheMiddleOfASound)
+{
+    constexpr std::array<uint8_t, 4> kSound{0, 0, 1, 0xc0};
+    std::vector<uint8_t> file = ReadFile(MediaPath("two-programs.ts"));
+    while (file.size() < 300 * 1024)
+    {
+        file.insert(file.end(), {0x47, 0x1f, 0xff, 0x10}); // a packet without contents
+        file.resize(file.size() + 184, 0xff);
+    }
+    EXPECT_FALSE(IsTaken(file, L"film.ts"));
+    const auto sound = std::ranges::search(file, kSound).begin();
+    ASSERT_GT(file.end() - sound, 188);
+    const auto frame = sound + 9 + sound[8];
+    ASSERT_EQ(*frame, 0xff);
+    *frame = 0;
+    EXPECT_TRUE(IsTaken(file, L"film.ts"));
+}
+
 // Whoever makes a file that does not tell the truth can also make a checksum that is right.
 TEST(RescueHandler, SurvivesWrongAnnouncements)
 {
@@ -942,6 +1089,21 @@ TEST(RescueHandler, LeavesLongFilesFromDvds)
 {
     EXPECT_FALSE(IsTaken(ReadLongDvd("mpeg2.mpg"), L"film.mpg"));
     EXPECT_TRUE(IsTaken(ReadLongDvd("mpeg2-422.mpg"), L"film.mpg"));
+}
+
+// Some begin with a table that calls the sound private data. Windows does not look any further.
+TEST(RescueHandler, TakesDvdsThatHideTheirSound)
+{
+    constexpr ptrdiff_t kPackHeader = 14;
+    const std::vector<uint8_t> film = ReadLongDvd("dvd-pcm.mpg");
+    EXPECT_FALSE(IsTaken(film, L"film.mpg"));
+    for (const uint8_t type : {uint8_t{0x06}, uint8_t{0x81}})
+    {
+        std::vector<uint8_t> file = film;
+        file.insert(file.begin() + kPackHeader,
+                    {0, 0, 1, 0xbc, 0, 18, 0xe0, 0xff, 0, 0, 0, 8, 2, 0xe0, 0, 0, type, 0xbd, 0, 0, 0, 0, 0, 0});
+        EXPECT_EQ(IsTaken(file, L"film.mpg"), type == 0x06) << int{type};
+    }
 }
 
 // It would not show the subtitles, and the first one may come late. Broadcasts have others at the same place.
@@ -1091,13 +1253,108 @@ TEST(RescueHandler, TakesSoundOfOldQuickTimeFiles)
         const auto description = std::search(changed.begin(), changed.end(), kDescription.begin(), kDescription.end());
         ASSERT_GT(changed.end() - description, 20);
         std::ranges::copy(name, description + 16); // of its first entry
-        wil::com_ptr<IMFMediaSource> source;
-        const HRESULT result = OpenWithOurSource(StreamFromMemory(changed).get(), L"sound.mov", &source, true);
-        EXPECT_EQ(result, name == "alac" ? MF_E_UNSUPPORTED_BYTESTREAM_TYPE : S_OK) << name;
-        if (source)
+        const auto input = lc::InputStream::Create(StreamFromMemory(changed).get());
+        EXPECT_EQ(lc::NeedsRescue(*input, L"sound.mov"), name != "alac") << name;
+    }
+}
+
+void ReplaceAll(std::vector<uint8_t>& file, std::string_view from, std::string_view to)
+{
+    const auto next = [&](auto place) { return std::search(place, file.end(), from.begin(), from.end()); };
+    for (auto place = next(file.begin()); place != file.end(); place = next(place + 1))
+    {
+        std::ranges::copy(to, place);
+    }
+}
+
+// The name of the format of the first stream in an MP4 file.
+std::vector<uint8_t> Rename(std::vector<uint8_t> file, std::string_view name)
+{
+    constexpr std::string_view kDescription = "stsd";
+    const auto description = std::ranges::search(file, kDescription).begin();
+    THROW_HR_IF(E_FAIL, file.end() - description < 100);
+    std::ranges::copy(name, description + 16);
+    return file;
+}
+
+// Windows hands on the names that it does not know. If nobody else knows that of the sound either, most players do not
+// even show the pictures.
+TEST(RescueHandler, TakesUnknownNames)
+{
+    const std::vector<uint8_t> sound = ReadFile(MediaPath("alac.m4a"));
+    for (const std::string_view name : {"spex", "SPXN", "nmos", ".mp3", "sac3"})
+    {
+        const auto input = lc::InputStream::Create(StreamFromMemory(Rename(sound, name)).get());
+        EXPECT_TRUE(lc::NeedsRescue(*input, L"sound.mov")) << name;
+    }
+    EXPECT_TRUE(IsTaken(Rename(sound, std::string_view("ms\0\x55", 4)), L"sound.mov"));
+    for (const std::string_view name : {"sowt", "twos", "in24", "fl32", "ulaw", "alaw", "raw "})
+    {
+        EXPECT_FALSE(IsTaken(Rename(sound, name), L"sound.mov")) << name;
+    }
+
+    // The name of H.263 also stands for something that was only similar.
+    std::vector<uint8_t> film = Rename(ReadFile(MediaPath("hevc-main.mp4")), "H263");
+    EXPECT_FALSE(IsTaken(film, L"film.mp4"));
+    const auto name = std::ranges::search(film, std::string_view("H263")).begin();
+    std::ranges::copy(std::string_view("\x0dSorenson H263"), name + 46);
+    EXPECT_TRUE(IsTaken(film, L"film.mp4"));
+
+    // Cameras leave out the headers of these, because everybody should know them.
+    const std::vector<uint8_t> fromCamera = Rename(ReadFile(MediaPath("hevc-main.mp4")), "ai55");
+    EXPECT_TRUE(lc::NeedsRescue(*lc::InputStream::Create(StreamFromMemory(fromCamera).get()), L"film.mov"));
+
+    std::vector<uint8_t> uncompressed = ReadFile(MediaPath("yuyv.avi"));
+    EXPECT_TRUE(IsTaken(uncompressed, L"film.avi"));
+    ReplaceAll(uncompressed, "YUYV", "YUY2");
+    EXPECT_FALSE(IsTaken(uncompressed, L"film.avi"));
+}
+
+// Programs that did not finish their work left the place for the headers empty. FFmpeg finds them elsewhere.
+TEST(RescueHandler, TakesFilmsWithoutHeaders)
+{
+    std::vector<uint8_t> film = ReadFile(MediaPath("hevc-main.mp4"));
+    const auto needsRescue = [&] {
+        return lc::NeedsRescue(*lc::InputStream::Create(StreamFromMemory(film).get()), L"film.mp4");
+    };
+    EXPECT_FALSE(needsRescue());
+    ReplaceAll(film, "hvcC", "free");
+    EXPECT_TRUE(needsRescue());
+}
+
+// The decoder of Windows knows the pictures of cameras, but not everything that is called JPEG.
+TEST(RescueHandler, TakesUnusualJpeg)
+{
+    struct Case
+    {
+        uint8_t kind;
+        int lines;
+        std::vector<uint8_t> components;
+        bool isExpected;
+    };
+    const Case cases[] = {
+        {0xc0, 180, {1, 2, 3}, false},      {0xc1, 184, {0, 1, 2}, false}, {0xc0, 180, {1}, true}, // without colours
+        {0xc2, 180, {1, 2, 3}, true},                                                              // progressive
+        {0xc0, 180, {1, 2, 3, 4}, true},                                                           // for printers
+        {0xc0, 180, {'R', 'G', 'B'}, true},                                                        // without conversion
+        {0xc0, 90, {1, 2, 3}, true},                                                               // in two halves
+    };
+    std::vector<uint8_t> film = ReadFile(MediaPath("zlib.avi")); // 180 lines
+    ReplaceAll(film, "ZLIB", "MJPG");
+    const auto picture = std::ranges::search(film, std::string_view("movi00dc")).begin() + 12;
+    ASSERT_GT(film.end() - picture, 1000);
+    for (const Case& test : cases)
+    {
+        std::vector<uint8_t> header{0xff, 0xd8, 0xff, 0xfe, 0, 4, 0xff, 0xc2}; // with a comment
+        header.insert(header.end(),
+                      {0xff, test.kind, 0, static_cast<uint8_t>(8 + 3 * test.components.size()), 8, 0,
+                       static_cast<uint8_t>(test.lines), 1, 64, static_cast<uint8_t>(test.components.size())});
+        for (const uint8_t component : test.components)
         {
-            EXPECT_HRESULT_SUCCEEDED(source->Shutdown());
+            header.insert(header.end(), {component, 0x11, 0});
         }
+        std::ranges::copy(header, picture);
+        EXPECT_EQ(IsTaken(film, L"film.avi"), test.isExpected) << ::testing::PrintToString(header);
     }
 }
 
@@ -1115,6 +1372,23 @@ TEST(RescueHandler, TakesPcmOfOtherProcessors)
     {
         EXPECT_HRESULT_SUCCEEDED(source->Shutdown());
     }
+}
+
+// Frames may be compressed in four ways. Windows only knows the first and the last.
+TEST(RescueHandler, TakesUnusualCompression)
+{
+    std::vector<uint8_t> file = ReadFile(MediaPath("pcm.mkv"));
+    constexpr std::string_view kProgram = "Lavf"; // the name of the program is as good a place as any
+    const auto name = std::search(file.begin(), file.end(), kProgram.begin(), kProgram.end());
+    ASSERT_NE(name, file.end());
+    for (const int way : {0, 1, 2, 3})
+    {
+        std::ranges::copy(std::array<uint8_t, 4>{0x42, 0x54, 0x81, static_cast<uint8_t>(way)}, name);
+        EXPECT_EQ(IsTaken(file, L"sound.mkv"), way == 1 || way == 2) << way;
+    }
+    // The first files with AAC had longer names for it, such as A_AAC/MPEG4/LC/SBR.
+    std::ranges::copy(std::string_view("A_AAC/"), name);
+    EXPECT_TRUE(IsTaken(file, L"sound.mkv"));
 }
 
 // The first bits of its header say which kind of AAC it is.
@@ -1143,6 +1417,42 @@ TEST(RescueHandler, KnowsWhichAacIsUnusual)
         parameters.extradata_size = static_cast<int>(header.size());
         EXPECT_EQ(lc::IsUnusualAac(parameters), isUnusual) << ::testing::PrintToString(header);
     }
+}
+
+// Windows Media Center writes down how much of a recording is protected.
+TEST(Lock, IsNoticed)
+{
+    const auto isLocked = [](const char* name, const char* value) {
+        lc::FormatContextPtr context(avformat_alloc_context());
+        av_dict_set(&context->metadata, name, value, 0);
+        return lc::IsLocked(*context);
+    };
+    EXPECT_FALSE(isLocked("title", "100"));
+    EXPECT_FALSE(isLocked("WM/WMRVContentProtectedPercent", "0"));
+    EXPECT_TRUE(isLocked("WM/WMRVContentProtectedPercent", "100"));
+    EXPECT_TRUE(isLocked("ASF_Protection_Type", "DRM"));
+    EXPECT_TRUE(isLocked("encryption", "ASF Extended Content Encryption"));
+}
+
+// In a Flash file without a film there are only drawings, and FFmpeg would show those one after the other.
+TEST(MediaSource, LeavesFlashWithoutFilms)
+{
+    std::vector<uint8_t> file = ReadFile(MediaPath("movie.swf"));
+    constexpr int kFilm = 60; // the kind of the piece that announces one
+    int changes = 0;
+    for (size_t i = 0; i + 2 <= file.size() && changes == 0; ++i)
+    {
+        const int piece = file[i] | file[i + 1] << 8;
+        if (piece >> 6 == kFilm && (piece & 0x3f) == 10)
+        {
+            file[i + 1] = 0x01; // something else
+            ++changes;
+        }
+    }
+    ASSERT_EQ(changes, 1);
+    wil::com_ptr<IMFMediaSource> source;
+    EXPECT_EQ(OpenWithOurSource(StreamFromMemory(file).get(), L"drawings.swf", &source),
+              MF_E_UNSUPPORTED_BYTESTREAM_TYPE);
 }
 
 // The programs of Apple put a table without entries before the data, which FFmpeg 9.1 took for an error.
@@ -1259,6 +1569,23 @@ TEST(InputStream, EndsWhereTheDataEnds)
     EXPECT_FALSE(avio_feof(context));
 }
 
+// FFmpeg tells by the time between them whether the pictures of these cameras are complete.
+TEST(StreamFormat, SaysHowFastCamerasAre)
+{
+    lc::StreamFormat format;
+    format.codec = lc::FindCodec("mjpeg");
+    format.frameRate = {3, 1};
+    for (const auto& [name, expected] :
+         {std::pair(MKTAG('M', 'S', 'C', '2'), 3), std::pair(MKTAG('M', 'J', 'P', 'G'), 10'000'000)})
+    {
+        format.codecTag = name;
+        const lc::CodecContextPtr context(avcodec_alloc_context3(nullptr));
+        lc::ApplyStreamFormat(format, *context);
+        EXPECT_EQ(context->pkt_timebase.num, 1);
+        EXPECT_EQ(context->pkt_timebase.den, expected);
+    }
+}
+
 // What a QuickTime file says about its colours, cut off at every place.
 TEST(SampleEntry, MayEndAnywhere)
 {
@@ -1279,6 +1606,56 @@ TEST(SampleEntry, MayEndAnywhere)
         const lc::QuickTimeColors colors = lc::ReadQuickTimeColors(part, AV_CODEC_ID_SMC);
         EXPECT_EQ(colors.palette.size(), length < 86 ? 0u : 256u) << length;
     }
+}
+
+// Some functions of the C runtime end the process if they get something impossible, like strftime() a month that does
+// not exist. The film is one of Magic Lantern: blocks with a name, their length and a time.
+TEST(MediaSource, SurvivesImpossibleDates)
+{
+    constexpr uint16_t kWidth = 32;
+    constexpr uint16_t kHeight = 16;
+    std::vector<uint8_t> file;
+    const auto write = [&file](std::integral auto... numbers) {
+        const auto one = [&file](auto number) {
+            const auto bytes = std::bit_cast<std::array<uint8_t, sizeof(number)>>(number);
+            file.insert(file.end(), bytes.begin(), bytes.end());
+        };
+        (one(numbers), ...);
+    };
+    const auto begin = [&](std::string_view name, uint32_t size) {
+        file.insert(file.end(), name.begin(), name.end());
+        write(size);
+    };
+    const auto skip = [&file](size_t count) { file.resize(file.size() + count); };
+
+    begin("MLVI", 52);
+    file.insert(file.end(), {'v', '2', '.', '0', 0, 0, 0, 0});
+    skip(16);
+    write(uint16_t{1}, uint16_t{0}, 1u, 0u, 25u, 1u); // raw pictures, no sound, how many, how many in a second
+    begin("RAWI", 180);
+    skip(8);
+    write(kWidth, kHeight, 1u);
+    skip(20);
+    write(16u, 0u, 0xffffu); // bits, black, white
+    skip(40);
+    write(0x02010100u); // where the colours are
+    skip(80);
+    begin("RTCI", 36);
+    skip(8);
+    for (int i = 0; i < 10; ++i) // from the seconds to the year, and the days of the week and of the year
+    {
+        write(uint16_t{54321});
+    }
+    constexpr uint32_t kPictureSize = 2 * kWidth * kHeight;
+    begin("VIDF", 32 + kPictureSize);
+    skip(24 + kPictureSize);
+
+    wil::com_ptr<IMFMediaSource> source;
+    ASSERT_HRESULT_SUCCEEDED(OpenWithOurSource(StreamFromMemory(file).get(), L"film.mlv", &source));
+    wil::com_ptr<IMFSourceReader> reader;
+    ASSERT_HRESULT_SUCCEEDED(MFCreateSourceReaderFromMediaSource(source.get(), nullptr, &reader));
+    EXPECT_EQ(DecodeVideo(reader.get(), MFVideoFormat_NV12).pictures.size(), 1u);
+    source->Shutdown();
 }
 
 class DamagedFile : public ::testing::TestWithParam<const char*>
@@ -1336,21 +1713,24 @@ TEST_P(DamagedFile, DoesNoHarm)
     }
 }
 
-INSTANTIATE_TEST_SUITE_P(Media, DamagedFile,
-                         ::testing::Values("hevc-main.mp4", "hevc-main.mkv", "hevc-main.ts", "av1-main.mkv",
-                                           "vp9-profile0.webm", "vp8.webm", "mpeg2.ts", "mpeg2.mpg", "prores-422hq.mov",
-                                           "dnxhr-hq.mxf", "ffv1.mkv", "theora.ogv", "sorenson.flv", "h264.flv",
-                                           "xvid.avi", "utvideo-rgb.avi", "cinepak.avi", "rv20.rm",
-                                           "movie-hevc-eac3.mkv", "movie-flv.flv", "mpeg2-422.mxf", "h264-422-10.mxf",
-                                           "prores-interlaced.mov", "qtrle.mov", "smc.mov", "dv.mov", "h264-422-10.ts",
-                                           "aac-51-side.ts", "aac-71.aac", "flac-32.flac", "vc1.m2ts", "truehd.m2ts",
-                                           "movie-mpeg2-ac3.ts", "movie-mpeg1-mp2.mpg", "subtitles.m2ts"),
-                         [](const auto& info) {
-                             std::string name = info.param;
-                             std::ranges::replace_if(
-                                 name, [](char c) { return !isalnum(static_cast<unsigned char>(c)); }, '_');
-                             return name;
-                         });
+INSTANTIATE_TEST_SUITE_P(
+    Media, DamagedFile,
+    ::testing::Values("hevc-main.mp4", "hevc-main.mkv", "hevc-main.ts", "av1-main.mkv", "vp9-profile0.webm", "vp8.webm",
+                      "mpeg2.ts", "mpeg2.mpg", "prores-422hq.mov", "dnxhr-hq.mxf", "ffv1.mkv", "theora.ogv",
+                      "sorenson.flv", "h264.flv", "xvid.avi", "utvideo-rgb.avi", "cinepak.avi", "rv20.rm",
+                      "movie-hevc-eac3.mkv", "movie-flv.flv", "mpeg2-422.mxf", "h264-422-10.mxf",
+                      "prores-interlaced.mov", "qtrle.mov", "smc.mov", "dv.mov", "h264-422-10.ts", "aac-51-side.ts",
+                      "aac-71.aac", "flac-32.flac", "vc1.m2ts", "truehd.m2ts", "movie-mpeg2-ac3.ts",
+                      "movie-mpeg1-mp2.mpg", "subtitles.m2ts", "asv2.avi", "dirac.mkv", "snow.avi", "zlib.avi",
+                      "jpegls.avi", "flashsv.flv", "speedhq.mov", "roq.roq", "adx.adx", "sbc.sbc", "mlp.mlp",
+                      "s302m.ts", "recording.webm", "recording.mp4", "locked.mp4", "music.mod", "music.nsf",
+                      "music.vgz", "hevc-main.hevc", "msrle-palettes.avi", "movie.swf", "movie.wtv", "gif.mov",
+                      "targa.mov", "movie.avi", "movie.rm", "movie.wmv", "late.mkv", "pcm.mov", "dvd-pcm.mpg"),
+    [](const auto& info) {
+        std::string name = info.param;
+        std::ranges::replace_if(name, [](char c) { return !isalnum(static_cast<unsigned char>(c)); }, '_');
+        return name;
+    });
 
 } // namespace
 } // namespace lctest

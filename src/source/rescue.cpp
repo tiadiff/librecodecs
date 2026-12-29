@@ -3,14 +3,19 @@
 #include "source/rescue.h"
 #include "codecs/codec_table.h"
 #include "codecs/dolby_vision.h"
+#include "source/language.h"
+#include "source/media_source.h"
 #include "source/program_map.h"
+#include "source/recording.h"
 #include "source/stream_type.h"
+#include "source/structure.h"
 #include "source/timeline.h"
 #include "subtitles/subtitle_feed.h"
 #include "subtitles/subtitle_search.h"
 
 #include <shlwapi.h>
 
+#include <ranges>
 #include <set>
 
 namespace lc
@@ -25,6 +30,9 @@ enum class Container
     TransportStream, // television, camcorders and Blu-ray Discs
     ProgramStream,   // DVDs
     Avi,
+    Wave,
+    WindowsMedia,
+    MediaCenter, // recordings of the program that Windows had for television
     Other,
 };
 
@@ -47,13 +55,14 @@ constexpr AVCodecID kNamelessInMatroska[] = {
     AV_CODEC_ID_RALF, AV_CODEC_ID_RA_144,  AV_CODEC_ID_RA_288, AV_CODEC_ID_ATRAC3,
 };
 
+// Every source of Windows takes numbers with 64 bits for twice as many with 32, except the one for QuickTime files.
+constexpr AVCodecID kNoiseInWindows = AV_CODEC_ID_PCM_F64LE;
+
 // The same for MP4 and QuickTime files.
 constexpr AVCodecID kNamelessInMp4[] = {
-    AV_CODEC_ID_FFV1,   AV_CODEC_ID_UTVIDEO,   AV_CODEC_ID_HUFFYUV, AV_CODEC_ID_FFVHUFF,   AV_CODEC_ID_RAWVIDEO,
-    AV_CODEC_ID_FLV1,   AV_CODEC_ID_MSVIDEO1,  AV_CODEC_ID_MSRLE,   AV_CODEC_ID_MSMPEG4V2, AV_CODEC_ID_MSMPEG4V3,
-    AV_CODEC_ID_H261,   AV_CODEC_ID_THEORA,    AV_CODEC_ID_MP1,     AV_CODEC_ID_MP2,       AV_CODEC_ID_VORBIS,
-    AV_CODEC_ID_GSM_MS, AV_CODEC_ID_ADPCM_SWF, AV_CODEC_ID_ILBC,    AV_CODEC_ID_MP4ALS,    AV_CODEC_ID_QDM2,
-    AV_CODEC_ID_QDMC,
+    AV_CODEC_ID_FFV1, AV_CODEC_ID_RAWVIDEO, AV_CODEC_ID_MSMPEG4V3, AV_CODEC_ID_MP1,
+    AV_CODEC_ID_MP2,  AV_CODEC_ID_VORBIS,   AV_CODEC_ID_GSM_MS,    AV_CODEC_ID_ADPCM_SWF,
+    AV_CODEC_ID_ILBC, AV_CODEC_ID_MP4ALS,   AV_CODEC_ID_QDM2,      AV_CODEC_ID_QDMC,
 };
 
 // The first versions of QuickTime counted sound in samples, also when it was compressed. The source of Windows takes
@@ -98,10 +107,10 @@ bool IsKnownToWindows(const Announcement& announcement, AVCodecID codec, bool is
 // The only pictures its source for DVDs knows.
 constexpr AVCodecID kPicturesInProgramStreams[] = {AV_CODEC_ID_MPEG1VIDEO, AV_CODEC_ID_MPEG2VIDEO};
 
-template <size_t size>
-bool Contains(const AVCodecID (&codecs)[size], AVCodecID codec) noexcept
+template <typename T, size_t size>
+bool Contains(const T (&all)[size], T wanted) noexcept
 {
-    return std::ranges::find(codecs, codec) != std::end(codecs);
+    return std::ranges::find(all, wanted) != std::end(all);
 }
 
 // Whether a stream has a well-known format, but of a kind that most decoders do not know. They refuse it or, what is
@@ -158,11 +167,93 @@ bool HasBareVc1Headers(const AVCodecParameters& parameters) noexcept
            std::ranges::equal(headers.first(std::size(kStart)), kStart);
 }
 
+// The sources of Windows for these containers were not made for formats that hardly anybody has. That for AVI files
+// does not see some at all, and stops at the wrong time with others. As nobody else decodes them either, nothing is
+// lost.
+bool IsRare(AVCodecID codec, Container container) noexcept
+{
+    const Codec* known = FindCodec(codec);
+    return known && known->isRare &&
+           (container == Container::Matroska || container == Container::Mp4 || container == Container::Avi);
+}
+
+// The names in MP4 and QuickTime files for which the source of Windows has another one, that of a format it knows.
+constexpr uint32_t kWellKnownInMp4[] = {
+    MKTAG('m', 'p', '4', 'v'), MKTAG('m', 'p', '4', 'a'), MKTAG('a', 'c', '-', '3'), MKTAG('e', 'c', '-', '3'),
+    MKTAG('a', 'c', '-', '4'), MKTAG('a', 'l', 'a', 'c'), MKTAG('f', 'L', 'a', 'C'), MKTAG('O', 'p', 'u', 's'),
+    MKTAG('m', 'l', 'p', 'a'), MKTAG('d', 't', 's', 'c'), MKTAG('d', 't', 's', 'h'), MKTAG('d', 't', 's', 'l'),
+    MKTAG('d', 't', 's', 'e'), MKTAG('a', 'l', 'a', 'w'), MKTAG('u', 'l', 'a', 'w'), MKTAG('t', 'w', 'o', 's'),
+    MKTAG('s', 'o', 'w', 't'), MKTAG('l', 'p', 'c', 'm'), MKTAG('i', 'n', '2', '4'), MKTAG('i', 'n', '3', '2'),
+    MKTAG('f', 'l', '3', '2'), MKTAG('f', 'l', '6', '4'), MKTAG('r', 'a', 'w', ' '), MKTAG('N', 'O', 'N', 'E'),
+};
+
+// Uncompressed pictures in AVI files that Windows can show. Without a name, they are red, green and blue.
+constexpr uint32_t kWellKnownPixels[] = {
+    MKTAG('Y', 'U', 'Y', '2'), MKTAG('U', 'Y', 'V', 'Y'), MKTAG('Y', 'V', 'Y', 'U'), MKTAG('Y', 'V', '1', '2'),
+    MKTAG('I', '4', '2', '0'), MKTAG('I', 'Y', 'U', 'V'), MKTAG('N', 'V', '1', '2'), MKTAG('A', 'Y', 'U', 'V'),
+    MKTAG('Y', '2', '1', '0'), MKTAG('Y', '2', '1', '6'), MKTAG('Y', '4', '1', '0'), MKTAG('Y', '4', '1', '6'),
+    MKTAG('v', '4', '1', '0'),
+};
+
+// Those that have one number for the colour of four pixels. If their lines are longer than the picture is wide, as
+// after a multiple of four bytes, Windows does not notice.
+constexpr uint32_t kSharedColors[] = {MKTAG('N', 'V', '1', '2'), MKTAG('Y', 'V', '1', '2'), MKTAG('I', '4', '2', '0'),
+                                      MKTAG('I', 'Y', 'U', 'V')};
+
+// How the sources of Windows call a format that they do not know.
+GUID SubtypeOf(const AVCodecParameters& parameters, Container container) noexcept
+{
+    const bool isMp4 = container == Container::Mp4;
+    const bool isVideo = parameters.codec_type == AVMEDIA_TYPE_VIDEO;
+    GUID subtype = isMp4 ? MFMPEG4Format_Base : isVideo ? MFVideoFormat_Base : MFAudioFormat_Base;
+    subtype.Data1 = isMp4 ? _byteswap_ulong(parameters.codec_tag) : parameters.codec_tag;
+    return subtype;
+}
+
+// The sources of Windows for these containers hand the name of the format on as it is, unless they know it. There are
+// some for which nobody would find a decoder, or the wrong one. If that happens to the sound of a film, most players
+// do not show its pictures either.
+bool HasUnknownName(const AVCodecParameters& parameters, Container container) noexcept
+{
+    const bool isVideo = parameters.codec_type == AVMEDIA_TYPE_VIDEO;
+    const bool isMp4 = container == Container::Mp4;
+    const uint32_t name = parameters.codec_tag;
+    if (name == 0 || !FindCodec(parameters.codec_id) || (isMp4 && Contains(kWellKnownInMp4, name)))
+    {
+        return false;
+    }
+    if (parameters.codec_id == AV_CODEC_ID_RAWVIDEO)
+    {
+        return container == Container::Avi && !Contains(kWellKnownPixels, name);
+    }
+    const Subtype* known = FindSubtype(isVideo ? MediaKind::Video : MediaKind::Audio, SubtypeOf(parameters, container));
+    // Flash took the name of H.263 for something else.
+    return !known || (isMp4 && known->codec->avCodecId != parameters.codec_id);
+}
+
+// These have headers that a decoder needs before the first frame, and MP4 files have a place for them. If there are
+// none, the source of Windows leaves the stream out, or does not say what it is. FFmpeg finds them in the stream.
+bool LacksHeaders(const AVCodecParameters& parameters) noexcept
+{
+    constexpr AVCodecID kWithHeaders[] = {AV_CODEC_ID_H264, AV_CODEC_ID_HEVC, AV_CODEC_ID_MPEG4, AV_CODEC_ID_AAC};
+    return Contains(kWithHeaders, parameters.codec_id) && parameters.extradata_size == 0;
+}
+
+// Cameras leave the headers of AVC-Intra out, because there are only a few kinds. FFmpeg knows them by heart.
+bool IsAvcIntra(const AVCodecParameters& parameters) noexcept
+{
+    return parameters.codec_id == AV_CODEC_ID_H264 && (parameters.codec_tag & 0xffff) == MKTAG('a', 'i', 0, 0);
+}
+
 bool FailsInWindows(const AVStream& stream, const File& file) noexcept
 {
     const AVCodecParameters& parameters = *stream.codecpar;
     const AVCodecID codec = parameters.codec_id;
     const uint32_t name = parameters.codec_tag;
+    if (IsRare(codec, file.container))
+    {
+        return true;
+    }
     switch (file.container)
     {
     case Container::Matroska:
@@ -171,7 +262,8 @@ bool FailsInWindows(const AVStream& stream, const File& file) noexcept
         const bool isBigEndian =
             codec == AV_CODEC_ID_PCM_S16BE || codec == AV_CODEC_ID_PCM_S24BE || codec == AV_CODEC_ID_PCM_S32BE;
         const bool isSurroundAlac = codec == AV_CODEC_ID_ALAC && parameters.ch_layout.nb_channels > 2;
-        if (isBigEndian || isSurroundAlac || HasBareVc1Headers(parameters) || Contains(kNamelessInMatroska, codec))
+        if (isBigEndian || isSurroundAlac || HasBareVc1Headers(parameters) || Contains(kNamelessInMatroska, codec) ||
+            codec == kNoiseInWindows || HasUnknownName(parameters, file.container))
         {
             return true;
         }
@@ -189,7 +281,8 @@ bool FailsInWindows(const AVStream& stream, const File& file) noexcept
         const bool isQuickTime = file.brand == "qt  ";
         const bool isVerboseAlac = codec == AV_CODEC_ID_ALAC && !isQuickTime && !file.brand.starts_with("M4");
         if (isPcm || isPicture || isVerboseAlac || Contains(kNamelessInMp4, codec) || Contains(kCutUpInMp4, codec) ||
-            (isQuickTime && Contains(kRefusedInQuickTime, codec)))
+            (isQuickTime && Contains(kRefusedInQuickTime, codec)) || LacksHeaders(parameters) ||
+            IsAvcIntra(parameters) || HasUnknownName(parameters, file.container))
         {
             return true;
         }
@@ -220,12 +313,18 @@ bool FailsInWindows(const AVStream& stream, const File& file) noexcept
         }
         break;
     case Container::Avi:
-        // Windows does not find the frames of FLAC, and waits for them forever.
-        if (codec == AV_CODEC_ID_FLAC || HasBareVc1Headers(parameters))
+    {
+        // Windows does not find the frames of FLAC, and waits for them forever. Uncompressed pictures begin a new line
+        // after a multiple of four bytes, which its converters forget sometimes.
+        const bool isCrooked = codec == AV_CODEC_ID_RAWVIDEO && name == 0 && parameters.bits_per_coded_sample == 24 &&
+                               parameters.width % 4 != 0;
+        if (codec == AV_CODEC_ID_FLAC || codec == kNoiseInWindows || isCrooked || HasBareVc1Headers(parameters) ||
+            HasUnknownName(parameters, file.container))
         {
             return true;
         }
         break;
+    }
     default:
         break;
     }
@@ -242,16 +341,26 @@ bool FailsInWindows(const AVStream& stream, const File& file) noexcept
 
 // The headers do not tell everything. MP4 files and broadcasts have one name for MP3 and its predecessor MP2. Windows
 // always takes it for MP3 in the first, and in short ones of the others for MP2. Only the pictures of MPEG-2 say how
-// much chroma they have, and those of H.264 whether some are predicted from later ones. And in broadcasts the headers
-// are in the stream, where they are repeated for those who have just switched on.
+// much chroma they have, those of H.264 whether some are predicted from later ones, and those of Motion JPEG of what
+// kind they are. And in broadcasts the headers are in the stream, where they are repeated for those who have just
+// switched on.
 bool HasToBeRead(const AVCodecParameters& parameters, const File& file) noexcept
 {
+    const bool isMp4 = file.container == Container::Mp4;
+    const bool isBroadcast = file.container == Container::TransportStream;
     switch (parameters.codec_id)
     {
     case AV_CODEC_ID_MPEG2VIDEO:
         return true;
+    case AV_CODEC_ID_MJPEG:
+        return isMp4 || file.container == Container::Avi || file.container == Container::Matroska;
+    case AV_CODEC_ID_RAWVIDEO:
+        return file.container == Container::Avi && Contains(kSharedColors, uint32_t{parameters.codec_tag});
+    case AV_CODEC_ID_MP1:
+    case AV_CODEC_ID_MP2:
+        return isBroadcast && !file.isShort;
     case AV_CODEC_ID_MP3:
-        return file.container == Container::Mp4 || (file.container == Container::TransportStream && file.isShort);
+        return isMp4 || isBroadcast;
     case AV_CODEC_ID_H264:
         return parameters.extradata_size == 0 || file.container == Container::Avi;
     case AV_CODEC_ID_HEVC:
@@ -285,20 +394,79 @@ bool IsPredictedFromLater(std::span<const uint8_t> picture) noexcept
     return !slice.empty() && ((slice[1] & 0xf0) == 0xa0 || (slice[1] & 0xfc) == 0x9c);
 }
 
-// The same for the data of such a stream. Nothing when they do not tell yet.
-std::optional<bool> FailsInWindows(AVCodecID codec, std::span<const uint8_t> data, Container container) noexcept
+// The source of Windows takes everything in the private streams of a broadcast for Dolby Digital, also AAC.
+bool IsPrivateAac(const AVCodecParameters& parameters, const AVPacket& packet) noexcept
 {
+    constexpr uint8_t kPrivateStream = 0xbd;
+    const uint8_t* stream = av_packet_get_side_data(&packet, AV_PKT_DATA_MPEGTS_STREAM_ID, nullptr);
+    return parameters.codec_id == AV_CODEC_ID_AAC && stream && *stream == kPrivateStream;
+}
+
+// Whether the decoder of Windows cannot do anything with a picture of Motion JPEG. It does not know those that come
+// into view little by little, as on web pages, those without colours, and those in the four of a printer. If there are
+// two fields in a picture, one after the other, it only shows the first. Nothing when this is not the beginning of a
+// picture.
+std::optional<bool> IsUnusualJpeg(std::span<const uint8_t> picture, int height) noexcept
+{
+    constexpr uint8_t kMark = 0xff;
+    constexpr uint8_t kOtherTables[] = {0xc4, 0xc8, 0xcc};
+    constexpr size_t kNeeded = 17; // up to the third component
+    for (size_t i = 2; i + kNeeded <= picture.size();)
+    {
+        const uint8_t kind = picture[i + 1];
+        if (picture[i] != kMark || kind == kMark)
+        {
+            ++i; // something is in between
+            continue;
+        }
+        if (kind < 0xc0 || kind > 0xcf || Contains(kOtherTables, kind))
+        {
+            const bool isAlone = kind == 0 || kind == 1 || (kind >= 0xd0 && kind <= 0xd9);
+            i += isAlone ? 2 : size_t{2} + (picture[i + 2] << 8 | picture[i + 3]);
+            continue;
+        }
+        const auto frame = picture.subspan(i + 4);
+        const int lines = frame[1] << 8 | frame[2];
+        const int components = frame[5];
+        const bool isSequential = kind <= 0xc1 && frame[0] == 8;
+        const bool isRgb = components == 3 && frame[6] == 'R' && frame[9] == 'G' && frame[12] == 'B';
+        return !isSequential || isRgb || components != 3 || lines * 3 / 2 < height;
+    }
+    return std::nullopt;
+}
+
+// The same for the data of such a stream. Nothing when they do not tell yet.
+std::optional<bool> FailsInWindows(const AVCodecParameters& parameters, std::span<const uint8_t> data,
+                                   const File& file) noexcept
+{
+    const AVCodecID codec = parameters.codec_id;
+    const bool isBroadcast = file.container == Container::TransportStream;
     switch (codec)
     {
+    case AV_CODEC_ID_MP1:
+    case AV_CODEC_ID_MP2:
     case AV_CODEC_ID_MP3:
     {
         // Every frame begins with eleven bits that are set. The layers are counted backwards.
-        if (data.size() < 2 || data[0] != 0xff || (data[1] & 0xe0) != 0xe0)
+        const bool isFrame = data.size() >= 2 && data[0] == 0xff && (data[1] & 0xe0) == 0xe0;
+        if (isBroadcast && !file.isShort)
+        {
+            // In a recording that begins with half a frame, Windows may take MP2 for MP3, and is silent.
+            return !isFrame;
+        }
+        if (!isFrame)
         {
             return std::nullopt;
         }
         const bool isLayer3 = (data[1] >> 1 & 3) == 1;
-        return isLayer3 == (container == Container::TransportStream);
+        return isLayer3 == isBroadcast;
+    }
+    case AV_CODEC_ID_MJPEG:
+        return IsUnusualJpeg(data, parameters.height);
+    case AV_CODEC_ID_RAWVIDEO:
+    {
+        const int size = av_image_get_buffer_size(AV_PIX_FMT_YUV420P, parameters.width, parameters.height, 1);
+        return size > 0 && data.size() != static_cast<size_t>(size);
     }
     case AV_CODEC_ID_AAC:
         // Every frame begins with twelve bits that are set. The layout is three bits, 23 bits later.
@@ -309,7 +477,7 @@ std::optional<bool> FailsInWindows(AVCodecID codec, std::span<const uint8_t> dat
     {
         const auto sequence = FindUnit(data, [](uint8_t unit) { return (unit & 0x1f) == 7; });
         const bool isUnusual = !sequence.empty() && IsUnusualProfile(codec, sequence[1]);
-        if (container == Container::Avi && !isUnusual)
+        if (file.container == Container::Avi && !isUnusual)
         {
             // AVI files do not say when their pictures are to be shown, and Windows takes the order in which they are
             // decoded for it.
@@ -339,28 +507,18 @@ std::optional<bool> FailsInWindows(AVCodecID codec, std::span<const uint8_t> dat
     }
 }
 
-// The source of Windows for broadcasts and DVDs only looks at the first 4 KiB of a file. There have to be ten packets
-// in a row, or a pack. But what was cut out of a recording may begin anywhere, and Video CDs have a lot of nothing in
-// front.
-bool IsRecognized(const AVFormatContext& context, Container container)
+// The older kind is a Windows Media file, and only the name of its pictures is different.
+bool IsFromMediaCenter(const AVFormatContext& context) noexcept
 {
-    std::array<uint8_t, 4096> data{};
-    const int64_t place = avio_tell(context.pb);
-    const int count =
-        avio_seek(context.pb, 0, SEEK_SET) == 0 ? avio_read(context.pb, data.data(), static_cast<int>(data.size())) : 0;
-    avio_seek(context.pb, place, SEEK_SET);
-    const std::span<const uint8_t> beginning(data.data(), static_cast<size_t>(std::max(count, 0)));
-    if (container == Container::ProgramStream)
-    {
-        constexpr std::array<uint8_t, 4> kPack{0, 0, 1, 0xba};
-        return !std::ranges::search(beginning, kPack).empty();
-    }
-    constexpr size_t kLongest = PacketLayout::kSize + 4; // It does not know those with something against damage.
-    const auto layout = FindPackets(beginning);
-    return layout && layout->distance <= kLongest && layout->first + 10 * layout->distance <= data.size();
+    const std::string_view name = context.iformat->name;
+    const auto isRecorded = [](const AVStream* stream) {
+        return stream->codecpar->codec_tag == MKTAG('D', 'V', 'R', ' ');
+    };
+    return name == "wtv" ||
+           (name == "asf" && std::ranges::any_of(std::span(context.streams, context.nb_streams), isRecorded));
 }
 
-File Describe(const AVFormatContext& context)
+File Describe(const AVFormatContext& context, bool isSlow)
 {
     const std::string_view name = context.iformat->name;
     const AVDictionaryEntry* brand = av_dict_get(context.metadata, "major_brand", nullptr, 0);
@@ -370,19 +528,47 @@ File Describe(const AVFormatContext& context)
                      : name == "mpegts"           ? Container::TransportStream
                      : name == "mpeg"             ? Container::ProgramStream
                      : name == "avi"              ? Container::Avi
+                     : name == "wav"              ? Container::Wave
+                     : IsFromMediaCenter(context) ? Container::MediaCenter
+                     : name == "asf"              ? Container::WindowsMedia
                                                   : Container::Other,
         .brand = brand ? brand->value : std::string_view(),
     };
-    if (file.container == Container::TransportStream)
+    switch (file.container)
+    {
+    case Container::Matroska:
+        file.isUnreadable = IsUnusualMatroska(context);
+        break;
+    case Container::Mp4:
+        file.isUnreadable = IsUnusualMp4(context);
+        break;
+    case Container::TransportStream:
     {
         // Some receivers leave out the tables, and Windows refuses the file. Or they leave out the clock, and it plays
         // nothing.
         file.announcements = ReadAnnouncements(context);
-        file.isUnreadable = file.announcements.empty() || !HasClock(context) || !IsRecognized(context, file.container);
+        const TableChanges changes = isSlow ? TableChanges{} : FindTableChanges(context);
+        file.isUnreadable = file.announcements.empty() || !HasClock(context) || IsUnusualBroadcast(context) ||
+                            changes.hasOtherPrograms || changes.pictures > 0;
+        break;
     }
-    if (file.container == Container::ProgramStream)
-    {
-        file.isUnreadable = !IsRecognized(context, file.container);
+    case Container::ProgramStream:
+        file.isUnreadable = IsUnusualDvd(context, isSlow);
+        break;
+    case Container::Avi:
+        file.isUnreadable = IsUnusualAvi(context, isSlow);
+        break;
+    case Container::Wave:
+        file.isUnreadable = IsUnusualWave(context);
+        break;
+    case Container::MediaCenter:
+        // The program is gone. What it has left in Windows does not open recordings that were interrupted, and does not
+        // find the pictures in some of the others.
+        file.isUnreadable = true;
+        break;
+    case Container::WindowsMedia:
+    case Container::Other:
+        break;
     }
     // How far the sources of Windows read to find out what there is. That for broadcasts needs all of it.
     constexpr int64_t kSearchedInBroadcasts = 257 * 1024;
@@ -400,7 +586,7 @@ bool FitsName(const AVInputFormat& format, Container container, const wchar_t* u
     const auto isOneOf = [&](std::initializer_list<const wchar_t*> names) {
         return std::ranges::any_of(names, [&](const wchar_t* name) { return _wcsicmp(name, extension) == 0; });
     };
-    if (isOneOf({L".mp4", L".m4v", L".m4a", L".mov"}))
+    if (isOneOf({L".mp4", L".m4v", L".m4a", L".mov", L".3gp", L".3gpp", L".3g2", L".3gp2"}))
     {
         return container == Container::Mp4;
     }
@@ -415,6 +601,18 @@ bool FitsName(const AVInputFormat& format, Container container, const wchar_t* u
     if (isOneOf({L".ts", L".m2ts", L".mts", L".m2t", L".tod", L".mpg", L".mpeg", L".vob", L".mod"}))
     {
         return container == Container::TransportStream || container == Container::ProgramStream;
+    }
+    if (isOneOf({L".wmv", L".asf", L".wma"}))
+    {
+        return container == Container::WindowsMedia;
+    }
+    if (isOneOf({L".wtv", L".dvr-ms"}))
+    {
+        return container == Container::MediaCenter;
+    }
+    if (isOneOf({L".wav"}))
+    {
+        return container == Container::Wave;
     }
     if (isOneOf({L".aac", L".adts"}))
     {
@@ -490,18 +688,124 @@ bool LosesSubtitles(const AVFormatContext& context, std::span<AVStream* const> s
     });
 }
 
+// Whether somebody else has installed a decoder for a format.
+bool HasDecoder(const AVCodecParameters& parameters, Container container)
+{
+    const bool isVideo = parameters.codec_type == AVMEDIA_TYPE_VIDEO;
+    const MFT_REGISTER_TYPE_INFO input{isVideo ? MFMediaType_Video : MFMediaType_Audio,
+                                       SubtypeOf(parameters, container)};
+    wil::unique_cotaskmem_array_ptr<wil::com_ptr<IMFActivate>> decoders;
+    const HRESULT result =
+        MFTEnumEx(isVideo ? MFT_CATEGORY_VIDEO_DECODER : MFT_CATEGORY_AUDIO_DECODER, MFT_ENUM_FLAG_ALL, &input, nullptr,
+                  decoders.put(), decoders.size_address<UINT32>());
+    return SUCCEEDED(result) && !decoders.empty();
+}
+
+// Players show nothing at all of a film whose sound nobody can decode, and the other way round. With several sounds,
+// Windows takes one that it knows, and leaves out what has no name in a Matroska file.
+bool HasOnlyUnknown(std::span<AVStream* const> streams, Container container)
+{
+    if (container != Container::Avi && container != Container::Mp4 && container != Container::WindowsMedia)
+    {
+        return false;
+    }
+    bool isSomethingKnown = false;
+    bool isSomethingUnknown = false;
+    for (const AVMediaType kind : {AVMEDIA_TYPE_VIDEO, AVMEDIA_TYPE_AUDIO})
+    {
+        const auto isOfKind = [&](const AVStream* stream) {
+            return IsPlayed(*stream) && stream->codecpar->codec_type == kind;
+        };
+        const auto isKnown = [&](const AVStream* stream) {
+            const AVCodecParameters& parameters = *stream->codecpar;
+            return isOfKind(stream) &&
+                   (FindCodec(parameters.codec_id) || av_get_bits_per_sample(parameters.codec_id) > 0 ||
+                    HasDecoder(parameters, container));
+        };
+        const bool hasKnown = std::ranges::any_of(streams, isKnown);
+        isSomethingKnown = isSomethingKnown || hasKnown;
+        isSomethingUnknown = isSomethingUnknown || (!hasKnown && std::ranges::any_of(streams, isOfKind));
+    }
+    return isSomethingKnown && isSomethingUnknown;
+}
+
+// How many bits a sound has in a second. The headers of uncompressed sound do not say it. Zero if nobody knows.
+int64_t RateOf(const AVCodecParameters& sound) noexcept
+{
+    const int64_t bits = av_get_bits_per_sample(sound.codec_id);
+    return bits > 0 ? bits * sound.sample_rate * sound.ch_layout.nb_channels : sound.bit_rate;
+}
+
+// Files in several languages say which one is meant for most people, and people have told Windows which ones they
+// understand. Its sources do not look at that. Most play the first sound, and the one for MP4 files that with the most
+// data, or the last of those with as much. In the recordings of large cameras, nothing was connected to that one.
+bool PlaysAnotherSound(std::span<AVStream* const> streams, Container container)
+{
+    std::vector<const AVCodecParameters*> sounds;
+    std::vector<Demuxer::Stream> descriptions;
+    for (const AVStream* stream : streams)
+    {
+        if (stream->codecpar->codec_type == AVMEDIA_TYPE_AUDIO)
+        {
+            sounds.push_back(stream->codecpar);
+            descriptions.push_back(Demuxer::Describe(*stream));
+        }
+    }
+    if (sounds.size() < 2 || DoesWindowsKnowMore(streams))
+    {
+        return false;
+    }
+    const size_t best = DefaultStream(descriptions, MediaKind::Audio, PreferredLanguages()).value_or(0);
+    if (container != Container::Mp4)
+    {
+        return best > 0 && (container == Container::Matroska || container == Container::TransportStream);
+    }
+    const auto maybeWins = [&](size_t i) {
+        const bool isSimilar = sounds[i]->codec_id == sounds[best]->codec_id &&
+                               sounds[i]->ch_layout.nb_channels == sounds[best]->ch_layout.nb_channels;
+        const bool isTranslated = descriptions[i].language != descriptions[best].language;
+        const int64_t rate = RateOf(*sounds[i]);
+        const bool hasEnough = rate == 0 || rate * 10 > RateOf(*sounds[best]) * 9; // its numbers may be a bit different
+        return i != best && hasEnough && (isSimilar || isTranslated); // others may be for better amplifiers
+    };
+    return std::ranges::any_of(std::views::iota(size_t{0}, sounds.size()), maybeWins);
+}
+
+// Recordings that nobody has finished. Windows shows them without a length, or with a wrong one, and then nobody can
+// jump to a place in them.
+bool HasWrongLength(const AVFormatContext& context, const File& file)
+{
+    switch (file.container)
+    {
+    case Container::Mp4:
+        return HasFragments(context);
+    case Container::Matroska:
+        return ClusterFinder::Create(context).has_value();
+    case Container::WindowsMedia:
+        return WasLive(context);
+    default:
+        return std::string_view(context.iformat->name) == "flac" && context.nb_streams > 0 &&
+               context.streams[0]->duration == AV_NOPTS_VALUE;
+    }
+}
+
+// What was cut out of a film, or recorded from a station, may have the times it had there. Some sources of Windows hand
+// them on, and players show nothing until then, also if that takes days.
+bool StartsLate(const AVPacket& first, const AVStream& stream) noexcept
+{
+    constexpr int64_t kPatience = 2; // seconds
+    const int64_t time = first.pts != AV_NOPTS_VALUE ? first.pts : first.dts;
+    return time != AV_NOPTS_VALUE && av_compare_ts(time, stream.time_base, kPatience, {1, 1}) > 0;
+}
+
 } // namespace
 
 bool NeedsRescue(InputStream& input, const wchar_t* url, bool onlyName)
 {
     const FormatContextPtr context = OpenContainer(input, url);
-    const File file = Describe(*context);
+    const File file = Describe(*context, input.IsSlow());
     const auto streams = [&] { return PlayedStreams(*context); }; // there may be more later
-    const bool isProtected = std::ranges::any_of(streams(), [](const AVStream* stream) {
-        const uint32_t name = stream->codecpar->codec_tag;
-        return name == MKTAG('e', 'n', 'c', 'v') || name == MKTAG('e', 'n', 'c', 'a');
-    });
-    if (isProtected)
+    if (IsLocked(*context) || std::ranges::any_of(streams(), [](const AVStream* stream) { return IsLocked(*stream); }))
     {
         return false;
     }
@@ -517,7 +821,8 @@ bool NeedsRescue(InputStream& input, const wchar_t* url, bool onlyName)
     // and sound in them.
     const bool isProgramStream = file.container == Container::ProgramStream;
     const auto losesSubtitles = [&] { return LosesSubtitles(*context, streams(), file.container); };
-    if (hasFailing() || (isProgramStream && file.isShort) || (!isProgramStream && losesSubtitles()))
+    if (hasFailing() || (isProgramStream && file.isShort) || (!isProgramStream && losesSubtitles()) ||
+        PlaysAnotherSound(streams(), file.container) || HasOnlyUnknown(streams(), file.container))
     {
         return true;
     }
@@ -535,19 +840,25 @@ bool NeedsRescue(InputStream& input, const wchar_t* url, bool onlyName)
     const auto isPicture = [](const AVStream* stream) {
         return Contains(kPicturesInProgramStreams, stream->codecpar->codec_id);
     };
+    const bool mayStartLate = file.container == Container::Matroska || file.container == Container::WindowsMedia;
     const PacketPtr packet = AllocatePacket();
     const int maxPackets = file.container == Container::Avi ? 100 : 300;
     for (int i = 0; i < maxPackets; ++i)
     {
         // The streams of a DVD only turn up while it is being read.
         const bool isWaiting = isProgramStream && std::ranges::none_of(streams(), isPicture);
-        if ((!isWaiting && std::ranges::none_of(streams(), hasToBeRead)) ||
+        const bool isFirst = i == 0 && mayStartLate && !DoesWindowsKnowMore(streams());
+        if ((!isFirst && !isWaiting && std::ranges::none_of(streams(), hasToBeRead)) ||
             av_read_frame(context.get(), packet.get()) < 0)
         {
             break;
         }
         const auto unref = wil::scope_exit([&] { av_packet_unref(packet.get()); });
         const AVStream* stream = context->streams[packet->stream_index];
+        if (isFirst && StartsLate(*packet, *stream))
+        {
+            return true;
+        }
         if ((isBroadcast || isProgramStream) && hasFailing()) // FFmpeg may know more now, not only about this one
         {
             return true;
@@ -561,9 +872,8 @@ bool NeedsRescue(InputStream& input, const wchar_t* url, bool onlyName)
         {
             continue;
         }
-        const auto fails = FailsInWindows(stream->codecpar->codec_id, {packet->data, static_cast<size_t>(packet->size)},
-                                          file.container);
-        if (fails.value_or(false))
+        const auto fails = FailsInWindows(*stream->codecpar, {packet->data, static_cast<size_t>(packet->size)}, file);
+        if (fails.value_or(false) || IsPrivateAac(*stream->codecpar, *packet))
         {
             return true;
         }
@@ -572,7 +882,8 @@ bool NeedsRescue(InputStream& input, const wchar_t* url, bool onlyName)
             judged.insert(stream->index);
         }
     }
-    return (isProgramStream && losesSubtitles()) || (!DoesWindowsKnowMore(streams()) && ClockStartsOver(*context));
+    return (isProgramStream && losesSubtitles()) ||
+           (!DoesWindowsKnowMore(streams()) && (ClockStartsOver(*context) || HasWrongLength(*context, file)));
 }
 
 } // namespace lc

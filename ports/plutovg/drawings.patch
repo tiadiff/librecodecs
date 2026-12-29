@@ -1,0 +1,46 @@
+diff --git a/source/plutovg-ft-raster.c b/source/plutovg-ft-raster.c
+index 47c1db7..082c006 100644
+--- a/source/plutovg-ft-raster.c
++++ b/source/plutovg-ft-raster.c
+@@ -78,6 +78,7 @@ typedef ptrdiff_t  PVG_FT_PtrDist;
+ #include <limits.h>
+ 
+ #define PVG_FT_MINIMUM_POOL_SIZE (1024 * 8)
++#define PVG_FT_LARGE_POOL_SIZE   (1024 * 1024)
+ #define PVG_FT_MAXIMUM_POOL_SIZE (1024 * 1024 * 8)
+ 
+ #define RAS_ARG   PWorker  worker
+@@ -1875,7 +1876,18 @@ void PVG_FT_Outline_Get_CBox(const PVG_FT_Outline* outline, PVG_FT_BBox* acbox)
+       TWorker worker;
+       worker.skip_spans = 0;
+       int rendered_spans = 0;
+-      int error = gray_raster_render(&worker, stack, length, params);
++      int error;
++
++      /* The raster goes through the whole outline again for every part of the picture that the pool has room for. */
++      const PVG_FT_Outline* outline = (const PVG_FT_Outline*)params->source;
++      void* large = outline && outline->n_points > 256 ? malloc(PVG_FT_LARGE_POOL_SIZE) : NULL;
++      if(large) {
++          length = PVG_FT_LARGE_POOL_SIZE;
++          error = gray_raster_render(&worker, large, length, params);
++          free(large);
++      } else {
++          error = gray_raster_render(&worker, stack, length, params);
++      }
+       while(error == ErrRaster_OutOfMemory) {
+           length *= 2;
+           if(length > PVG_FT_MAXIMUM_POOL_SIZE)
+diff --git a/source/plutovg-surface.c b/source/plutovg-surface.c
+index 056bf16..bfc53b9 100644
+--- a/source/plutovg-surface.c
++++ b/source/plutovg-surface.c
+@@ -7,6 +7,9 @@
+ 
+ #define STB_IMAGE_STATIC
+ #define STB_IMAGE_IMPLEMENTATION
++#define STBI_ONLY_JPEG /* the standard for SVG asks for these two */
++#define STBI_ONLY_PNG
++#define STBI_MAX_DIMENSIONS 8192
+ #include "plutovg-stb-image.h"
+ 
+ static plutovg_surface_t* plutovg_surface_create_uninitialized(size_t width, size_t height)

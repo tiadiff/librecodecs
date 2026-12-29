@@ -56,6 +56,7 @@ using BufferPtr = std::unique_ptr<AVBufferRef, FreeThroughAddress<av_buffer_unre
 using CodecContextPtr = std::unique_ptr<AVCodecContext, FreeThroughAddress<avcodec_free_context>>;
 using FramePtr = std::unique_ptr<AVFrame, FreeThroughAddress<av_frame_free>>;
 using PacketPtr = std::unique_ptr<AVPacket, FreeThroughAddress<av_packet_free>>;
+using ParametersPtr = std::unique_ptr<AVCodecParameters, FreeThroughAddress<avcodec_parameters_free>>;
 using ParserPtr = std::unique_ptr<AVCodecParserContext, FreeDirectly<av_parser_close>>;
 using ResamplerPtr = std::unique_ptr<SwrContext, FreeThroughAddress<swr_free>>;
 using ScalerPtr = std::unique_ptr<SwsContext, FreeThroughAddress<sws_free_context>>;
@@ -72,6 +73,20 @@ PacketPtr AllocatePacket();
 
 // A new reference to the data of an existing packet.
 PacketPtr ClonePacket(const AVPacket& packet);
+
+// Goes back to where a file was before.
+class PlaceKeeper
+{
+public:
+    explicit PlaceKeeper(AVIOContext* file) noexcept : m_file(file), m_place(avio_tell(file)) {}
+    ~PlaceKeeper() { avio_seek(m_file, m_place, SEEK_SET); }
+    PlaceKeeper(const PlaceKeeper&) = delete;
+    PlaceKeeper& operator=(const PlaceKeeper&) = delete;
+
+private:
+    AVIOContext* m_file;
+    int64_t m_place;
+};
 
 // swscale takes pictures without colour for full range, whatever they say. This gives those with limited range the
 // colour grey, so that they are treated like all others. Returns null for a picture that does not need it.

@@ -12,6 +12,7 @@ echo.
 echo This installs the codecs for everyone who uses this computer:
 echo  - its files go to %ProgramW6432%\LibreCodecs
 echo  - its decoders are entered in the registry, where programs look for them
+echo  - once a day, Windows looks for a new version on GitHub and installs it
 echo Windows asks for permission first. To remove the codecs later, use Settings ^> Apps.
 echo.
 "%~dp0lcctl.exe" install --all-users

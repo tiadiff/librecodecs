@@ -1,6 +1,7 @@
 #include "pch.h"
 
 #include "source/media_source.h"
+#include "codecs/packet_reader.h"
 #include "common/log.h"
 #include "source/language.h"
 
@@ -72,6 +73,7 @@ wil::com_ptr<IMFSample> CreateSample(const AVPacket& packet)
         THROW_IF_FAILED(sample->SetSampleDuration(packet.duration));
     }
     THROW_IF_FAILED(sample->SetUINT32(MFSampleExtension_CleanPoint, (packet.flags & AV_PKT_FLAG_KEY) != 0));
+    WriteSideData(packet, sample.get());
     return sample;
 }
 
