@@ -17,12 +17,12 @@ Matrice dei confronti video con ingresso, riferimento, risoluzione, numero di im
 
 Qui convivono media sintetici, programmi che li producono e riferimenti per il confronto dei fotogrammi decodificati. Non sono tre copie equivalenti del contenuto. Per riprodurre una regressione conservare sia i parametri di generazione sia il flusso originale e il riferimento effettivamente usato dal test. Il nome del codec non basta: contenitore, profilo e formato d’uscita cambiano il tratto di codice attraversato.
 
-Il vettore `kVideoCases` di [decode_test](../decode_test.cpp) contiene **67 ingressi**, di cui 37 richiedono la sorgente interna. Per 46 è indicato `isExact`. Sono presenti 80 riferimenti con il relativo input. La differenza riguarda campioni esterni a questo vettore: non indica file mancanti né casi falliti.
+Il vettore `kVideoCases` di [decode_test](../decode_test.cpp) contiene **71 ingressi**, di cui 41 richiedono la sorgente interna. Per 50 è indicato `isExact`. Sono presenti 84 riferimenti con il relativo input. La differenza riguarda campioni esterni a questo vettore: non indica file mancanti né casi falliti.
 
 | Uscita MF | Formato prodotto dal generatore | Significato | Casi |
 | --- | --- | --- | --- |
-| NV12 | nv12 | 4:2:0 a 8 bit, luminanza e UV intercalate | 37 |
-| P010 | p010le | 4:2:0 a 10 bit in parole a 16 bit | 3 |
+| NV12 | nv12 | 4:2:0 a 8 bit, luminanza e UV intercalate | 40 |
+| P010 | p010le | 4:2:0 a 10 bit in parole a 16 bit | 4 |
 | YUY2 | yuyv422 | 4:2:2 a 8 bit impacchettato | 8 |
 | Y210 | y210le | 4:2:2 a 10 bit impacchettato | 8 |
 | RGB32 | bgr0 | RGB a 8 bit per componente, un byte non usato | 11 |
@@ -34,7 +34,7 @@ Il vettore `kVideoCases` di [decode_test](../decode_test.cpp) contiene **67 ingr
 Gli estremi in pixel e le righe video provengono dai riferimenti salvati, non da una nuova decodifica. **Interna** significa che il test richiede la sorgente di questo progetto. **Percorso ordinario** non impone un particolare decoder. La colonna `isExact` è la scelta del codice per il caso, non il risultato del confronto né una misura di fedeltà visiva.
 
 <details>
-<summary>Apri le 80 coppie input–riferimento</summary>
+<summary>Apri le 84 coppie input–riferimento</summary>
 
 | Ingresso | Dati attesi | Pixel | Frame di riferimento | Uscita | Sorgente nel test | isExact |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -44,6 +44,10 @@ Gli estremi in pixel e le righe video provengono dai riferimenti salvati, non da
 | [av1-main.mp4](av1-main.mp4) | [riferimento](av1-main.mp4.framemd5) | 320 × 180 | 30 | NV12 | Percorso ordinario | Sì |
 | [av1-main10.mp4](av1-main10.mp4) | [riferimento](av1-main10.mp4.framemd5) | 320 × 180 | 30 | P010 | Percorso ordinario | Sì |
 | [av1-small.mp4](av1-small.mp4) | [riferimento](av1-small.mp4.framemd5) | 256 × 144 | 6 | — | Fuori da kVideoCases | — |
+| [av2-cropped.ivf](av2-cropped.ivf) | [riferimento](av2-cropped.ivf.framemd5) | 304 × 168 | 30 | NV12 | Interna | Sì |
+| [av2-main.ivf](av2-main.ivf) | [riferimento](av2-main.ivf.framemd5) | 320 × 180 | 30 | NV12 | Interna | Sì |
+| [av2-main10.mp4](av2-main10.mp4) | [riferimento](av2-main10.mp4.framemd5) | 320 × 180 | 30 | P010 | Interna | Sì |
+| [av2-stereo.obu](av2-stereo.obu) | [riferimento](av2-stereo.obu.framemd5) | 320 × 180 | 30 | NV12 | Interna | Sì |
 | [cinepak.avi](cinepak.avi) | [riferimento](cinepak.avi.framemd5) | 320 × 180 | 6 | RGB32 | Percorso ordinario | Sì |
 | [dirac.mkv](dirac.mkv) | [riferimento](dirac.mkv.framemd5) | 320 × 180 | 3 | YUY2 | Interna | Sì |
 | [dnxhr-hq.mov](dnxhr-hq.mov) | [riferimento](dnxhr-hq.mov.framemd5) | 320 × 180 | 6 | — | Fuori da kVideoCases | — |
@@ -163,6 +167,8 @@ I filmati con sottotitoli vengono dal [generatore dedicato](generate_subtitles.p
 I filmati Dolby Vision vengono da un [altro generatore](generate_dolby_vision.py), che richiede NumPy e un `ffmpeg` con libx265 e libaom. Nessun codificatore libero produce il profilo 5: lo script disegna l’immagine, la converte nello spazio colore giusto e scrive nel flusso le istruzioni per tornare indietro.
 
 La musica la scrive byte per byte il [suo generatore](generate_music.py), che non richiede altro che Python: così nella repository non ce n’è di nessun altro.
+
+I filmati AV2 vengono dal [loro generatore](generate_av2.py), che richiede due programmi della Alliance for Open Media da compilare: `svtav2` e `av2_mux`. Il riferimento non viene da un secondo decoder, ma dalle immagini che il codificatore stesso si aspetta di veder uscire. In `av2-main.ivf` metà delle immagini non ha un pacchetto proprio, `av2-cropped.ivf` è lo stesso filmato con un bordo da non mostrare, e `av2-stereo.obu` è per due occhi: si deve vedere solo il primo.
 
 Neppure per il VC-1 esiste un codificatore libero: il [suo generatore](generate_vc1.py) fa comprimere il motivo di prova a Windows, poi con `ffmpeg` riporta il flusso alla forma che ha su un disco.
 

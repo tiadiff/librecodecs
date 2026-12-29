@@ -22,7 +22,7 @@ the media player of Windows 11, Photos, Explorer, Firefox and other programs tha
 
 | | Formats |
 |---|---|
-| **Video** | HEVC (H.265) and AV1, also with HDR10, HLG and Dolby Vision, VVC (H.266), H.264 with 10 bits, VP8, VP9, MPEG-1, MPEG-2, VC-1, AVS+, Theora, VP3 to VP7, Flash, RealVideo, Cinepak, Indeo, … |
+| **Video** | HEVC (H.265) and AV1, also with HDR10, HLG and Dolby Vision, their successors VVC (H.266) and AV2, H.264 with 10 bits, VP8, VP9, MPEG-1, MPEG-2, VC-1, AVS+, Theora, VP3 to VP7, Flash, RealVideo, Cinepak, Indeo, … |
 | **Video production** | H.264, HEVC and MPEG-2 with 4:2:2 as cameras record them, ProRes, also RAW, DNxHD, DNxHR and DNxUncompressed, CineForm, DV and DVCPRO, FFV1, HuffYUV, Ut Video, MagicYUV, Lagarith, JPEG 2000, Hap, Dirac, APV, … |
 | **Pictures** | HEIC, HEIF, AVIF, JPEG XL, JPEG 2000, drawings (`.svg`), Photoshop (`.psd`, `.psb`), OpenEXR, Radiance HDR, Targa, QOI, PCX, Netpbm, DPX, SGI and Sun raster, FITS, Photo CD, PICT, IFF, XPM, …, with thumbnails in Explorer |
 | **Audio** | Dolby Digital, Dolby Digital Plus, AC-4, TrueHD, DTS and DTS-HD, Opus and AAC with more channels than Windows supports, PCM in `.mkv` files, Vorbis, Monkey's Audio, WavPack, TTA, TAK, Musepack, DSD, dictation machines, … |
@@ -40,9 +40,10 @@ the media player of Windows 11, Photos, Explorer, Firefox and other programs tha
   over if Windows would fail with it or not see its subtitles. Where a format depends on an extension from the Store,
   LibreCodec steps in when that is gone. Removing LibreCodec leaves nothing behind.
 - **Self-contained.** One library with [FFmpeg](https://ffmpeg.org),
-  [dav1d](https://code.videolan.org/videolan/dav1d), [libjxl](https://github.com/libjxl/libjxl) and
-  [some smaller ones](THIRD-PARTY-NOTICES.txt) inside, reduced to decoding. It only runs while a program uses it and has
-  no code for the network: only `lcctl`, which looks for new versions, goes online.
+  [dav1d](https://code.videolan.org/videolan/dav1d), [dav2d](https://code.videolan.org/videolan/dav2d),
+  [libjxl](https://github.com/libjxl/libjxl) and [some smaller ones](THIRD-PARTY-NOTICES.txt) inside, reduced to
+  decoding. It only runs while a program uses it and has no code for the network: only `lcctl`, which looks for new
+  versions, goes online.
 - **Tested.** The test suite plays files in the important formats, also with the media engine that the media player of
   Windows 11 uses. It compares the pictures bit by bit with an independent decoder, the sound with the tones that went
   in, and tries hundreds of damaged files. LibreCodec has also been tried with 3912 films and sounds from the collection
@@ -208,6 +209,8 @@ Stream 0: video, HEVC (H.265), 3840x2160
 - Dolby Vision is shown as HDR10 or HLG. What it says about adapting every scene to a darker screen is not used. If the
   HEVC extension from the Store is installed, that one is asked first, and films in profile 5 look purple and green
   without the one for Dolby Vision.
+- AV2 has only just come out. No graphics card decodes it yet, and its decoder for processors is still becoming faster.
+  A film in Full HD with 10 bits and more than 30 pictures per second is too much for most computers.
 - Pictures have 8 bits per colour in the end. OpenEXR, Radiance HDR and pictures with high dynamic range are adapted to
   an ordinary screen. OpenEXR files with several values per pixel and depth, or with colours in a lower resolution, do
   not open. Neither do Photoshop files in the mode *Multichannel*.
@@ -237,7 +240,7 @@ flowchart LR
     A -- Media Foundation --> S & T
     B -- Windows Imaging Component --> I
     C -- shell extension --> N
-    S & T & I & N --> F[FFmpeg, dav1d, libjxl and others] --> G[GPU or CPU]
+    S & T & I & N --> F[FFmpeg, dav1d, dav2d, libjxl and others] --> G[GPU or CPU]
 ```
 
 [Architecture](docs/architecture.md) explains the parts, and what we had to find out about Windows.

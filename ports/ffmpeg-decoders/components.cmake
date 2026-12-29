@@ -11,7 +11,7 @@
 
 set(LC_VIDEO_DECODERS
     # Current delivery formats
-    hevc av1 libdav1d vvc vp9 vp8 vp7
+    hevc av1 libdav1d libdav2d vvc vp9 vp8 vp7
     # MPEG and H.26x family
     mpeg1video mpeg2video mpeg4 msmpeg4v1 msmpeg4v2 msmpeg4v3
     h261 h263 h263i h263p h264 flv mjpeg mjpegb amv sp5x cavs
@@ -105,7 +105,7 @@ set(LC_HWACCELS
 
 set(LC_DEMUXERS
     # Containers
-    matroska mov avi flv ogg mpegts mpegps mxf gxf rm nut nsv wtv dv ivf obu av1
+    matroska mov avi flv ogg mpegts mpegps mxf gxf rm nut nsv wtv dv ivf obu av1 av2
     # Elementary video streams
     hevc h264 vvc h261 h263 m4v mpegvideo mjpeg cavsvideo yuv4mpegpipe
     # Audio
@@ -134,7 +134,7 @@ set(LC_DEMUXERS
 )
 
 set(LC_PARSERS
-    aac aac_latm ac3 ac4 amr av1 cavsvideo cook dca dnxhd dvaudio dvbsub dvdsub ffv1 flac g723_1 g729 gsm
+    aac aac_latm ac3 ac4 amr av1 av2 cavsvideo cook dca dnxhd dvaudio dvbsub dvdsub ffv1 flac g723_1 g729 gsm
     h261 h263 h264 hevc jpeg2000 mjpeg mlp mpeg4video mpegaudio mpegvideo opus prores
     rv34 sipr tak vc1 vorbis vp3 vp8 vp9 vvc
     # For the formats of games, telephones and studios

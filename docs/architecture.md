@@ -308,7 +308,8 @@ rarely more than six. [Another patch](../ports/ffmpeg-decoders/hevc-surfaces.pat
 **Choosing CPU workers.** The automatic caps are four up to 720p, eight up to 1920 by 1088 and sixteen above
 that, never more than the reported number of logical processors. CineForm allocates a large working set per frame,
 so cap it at four workers. JPEG 2000 above 1920 by 1088 gets twelve: with sixteen, nothing is left for the conversion
-of the pictures. In 32-bit programs it gets six, because a film of the cinema in 4K needs up to 140 MB for each. An
+of the pictures. In 32-bit programs it gets six, because a film of the cinema in 4K needs up to 140 MB for each. AV2 gets
+sixteen above 720p, since every one of them counts as long as dav2d has little assembly for 10 bits. An
 explicit positive worker count supplied by the application is not subject to these automatic caps. This does not
 change the number of threads of GPU decoders.
 
@@ -319,6 +320,26 @@ and leaves the others to the code that was there. It keeps the state of four sam
 word, puts the picture together row by row, and holds in memory only the tile that a thread is working on. The
 pictures are the same bit by bit. That was compared for 647 files with all 64 styles of code-blocks, for 3000 damaged
 ones, and with the checksums that FFmpeg has for the conformance streams of ISO/IEC 15444-4.
+
+**AV2** is decoded by [dav2d](https://code.videolan.org/videolan/dav2d), which is made by the people who have made dav1d.
+FFmpeg does not have it yet, so [a patch](../ports/ffmpeg-decoders/av2.patch) of ours connects the two and teaches
+FFmpeg to find AV2 in files. When FFmpeg has something like it, that takes its place.
+
+- **Half of the pictures have no packet.** Encoders send some pictures long before they are shown, because others refer
+  to them. In AV1 there is a tiny packet later that says when it is their turn. In AV2 they just wait until all before
+  them have been shown, and nothing in the file says when that is. But each has a number, and these count in the order in
+  which the pictures are shown. So the time of one without a packet follows from the last two that had one. In 88 films
+  of the Alliance for Open Media, all 19,343 pictures came out exactly when they should.
+- A stream without a container has no times at all, and ours are those at which the pictures are decoded. The source says
+  so with `MT_HAS_DECODING_TIMES`, and then `PictureTimes` hands them out in the order in which the pictures come.
+- The number of pictures in an `.ivf` file is of no use: some programs count the pictures and others the packets.
+- A film may consist of layers: one for each eye, or one that says what can be seen through. Only the lowest is shown.
+- A border that is not meant to be seen is up to the patch, because dav2d leaves that to others.
+- The names in MP4 files (`av02` with `av2C`, `au02` with `au2C`) are those of a
+  [draft](https://aomediacodec.github.io/av2-isobmff) from December 2026. Windows knows none of them, so
+  `RescueHandler` takes all files with AV2.
+
+The pictures of 163 films and streams have the same checksums as those of the reference decoder.
 
 **A second card helps.** If the player's device refuses large 4:2:2 pictures or HEVC Main 12 pictures in 4:2:0,
 `VideoDecoder` may find another card in the same computer. This is for pictures larger than 1920 by 1088 pixels
@@ -908,8 +929,10 @@ The library parses files from anywhere inside the processes of others. Therefore
   with which a damaged file could end the whole program, and others in the libraries for drawings and for the music of
   consoles. The newest version of the latter had just corrected most of them. That is why the ports of these libraries
   are our own.
-- So are the tags and covers of films and music, since Explorer shows them. They are read in
-  [processes of their own](#file-properties), and were tried with 64 000 damaged files.
+- dav2d is young, so AV2 got the same treatment in version 0.16.0: 68 000 damaged streams and files, some of which were
+  put together from several. Nothing was found.
+- The tags and covers of films and music were tried as well, since Explorer shows them. They are read in
+  [processes of their own](#file-properties), and there were 64 000 damaged files.
 - Everything is compiled with Control Flow Guard and marked as compatible with shadow stacks. Imported libraries are
   only loaded from `System32`.
 - Exceptions never leave a COM method. Damaged data leads to missing frames or an error, not to the end of the
@@ -922,6 +945,6 @@ The library parses files from anywhere inside the processes of others. Therefore
 
 ## Dependencies
 
-FFmpeg, dav1d, libjxl, Little CMS and the libraries for music and drawings are linked statically, with the static C
-runtime. A program that brings its own FFmpeg does not notice, and there is nothing to go missing. The versions are
+FFmpeg, dav1d, dav2d, libjxl, Little CMS and the libraries for music and drawings are linked statically, with the static
+C runtime. A program that brings its own FFmpeg does not notice, and there is nothing to go missing. The versions are
 pinned by the baseline in `vcpkg-configuration.json` and by our own `ports`.

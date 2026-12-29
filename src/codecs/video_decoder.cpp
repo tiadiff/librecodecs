@@ -121,6 +121,10 @@ int VideoDecoderOptions::ThreadCountFor(AVCodecID codec, int width, int height, 
         // need 140 MB for a film of the cinema in 4K, and a 32-bit program only has room for a few.
         useful = sizeof(void*) == 4 ? 6 : 12;
     }
+    else if (codec == AV_CODEC_ID_AV2 && useful == 8)
+    {
+        useful = 16; // for pictures with 10 bits, dav2d has hardly any assembly yet
+    }
     return std::clamp(available, 1, useful);
 }
 
@@ -315,6 +319,10 @@ void VideoDecoder::Decode(IMFSample* sample)
     const auto clear = wil::scope_exit([&] { m_packets.clear(); });
     for (const PacketPtr& packet : m_packets)
     {
+        if (m_format.hasDecodingTimes)
+        {
+            packet->pts = AV_NOPTS_VALUE;
+        }
         Submit(packet.get());
     }
 }

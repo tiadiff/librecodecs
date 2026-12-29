@@ -27,6 +27,8 @@ sorveglianza, GoPro e vecchi videogiochi, i messaggi dei dittafoni, i file MIDI 
 `.kar`, `.rmi`), la musica dei *tracker* (`.mod`, `.xm`, `.s3m`, `.it`) e quella delle console (`.nsf`, `.spc`, `.vgm`,
 `.gbs`): in tutto [oltre 280 tipi di file](src/setup/containers.cpp), più quelli che Windows apre già da sé.
 
+C'è anche l'AV2, il successore dell'AV1 uscito quest'anno: i primi programmi che lo producono sono appena arrivati.
+
 I MIDI li suona il lettore multimediale di Windows 11, che da solo non li apre, con gli strumenti che ogni Windows ha già.
 Se contengono le parole, si possono scegliere come sottotitoli: in grassetto quello che si canta, sotto il verso dopo.
 
@@ -184,6 +186,8 @@ Store e le immagini HEIC, dopo un nuovo accesso: Windows lo gestisce separatamen
 - Dolby Vision viene mostrato come HDR10 o HLG: le indicazioni per adattare ogni scena a uno schermo meno luminoso non
   vengono usate. Se è installata l'estensione HEVC dello Store, viene interpellata per prima, e senza quella per Dolby
   Vision i filmati in profilo 5 appaiono viola e verdi.
+- L'AV2 è appena nato. Nessuna scheda grafica lo decodifica ancora, e il decoder per il processore sta diventando più
+  veloce di mese in mese. Il Full HD a 10 bit con più di 30 immagini al secondo è troppo per quasi tutti i computer.
 - Le immagini alla fine hanno 8 bit per colore: OpenEXR, Radiance HDR e quelle ad alta gamma dinamica vengono adattate a
   uno schermo normale. Non si aprono gli OpenEXR con più valori di profondità per pixel o con i colori a risoluzione
   ridotta, né i file di Photoshop in modalità *Multicanale*.

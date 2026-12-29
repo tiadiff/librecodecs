@@ -86,6 +86,8 @@ TEST(VideoTransform, BoundsAutomaticWorkersForWaveletCodecs)
     EXPECT_EQ(options.ThreadCountFor(AV_CODEC_ID_HEVC, 3840, 2160, 16), 16);
     EXPECT_EQ(options.ThreadCountFor(AV_CODEC_ID_HEVC, 1920, 1080, 16), 8);
     EXPECT_EQ(options.ThreadCountFor(AV_CODEC_ID_HEVC, 3840, 2160, 0), 1);
+    EXPECT_EQ(options.ThreadCountFor(AV_CODEC_ID_AV2, 1920, 1080, 16), 16);
+    EXPECT_EQ(options.ThreadCountFor(AV_CODEC_ID_AV2, 1280, 720, 16), 4);
     options.threads = 11;
     EXPECT_EQ(options.ThreadCountFor(AV_CODEC_ID_CFHD, 3840, 2160, 16), 11);
     EXPECT_EQ(options.ThreadCountFor(AV_CODEC_ID_JPEG2000, 3840, 2160, 16), 11);

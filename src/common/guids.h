@@ -76,6 +76,10 @@ inline constexpr GUID MT_PIXEL_FORMAT = {0xaccecf3d, 0x7b81, 0x422b, 0x95, 0x1a,
 // {27B0E4C5-59E3-4EF0-9F9D-4B8C22A9D0E6}
 inline constexpr GUID MT_VIDEO_DELAY = {0x27b0e4c5, 0x59e3, 0x4ef0, 0x9f, 0x9d, 0x4b, 0x8c, 0x22, 0xa9, 0xd0, 0xe6};
 
+// UINT32 media type attribute: whether the times of the samples only say in which order they are decoded.
+// {A6FCC863-BF16-4A74-88D9-4B028B57CFA6}
+inline constexpr GUID MT_HAS_DECODING_TIMES = {0xa6fcc863, 0xbf16, 0x4a74, 0x88, 0xd9, 0x4b, 0x02, 0x8b, 0x57, 0xcf, 0xa6};
+
 // Blob sample attribute: what FFmpeg says about a packet besides its data. Every part of it begins with a number of
 // AVPacketSideDataType and its size, both with 32 bits.
 // {89ABC196-A78D-4284-9ADD-9B402A7F89D8}

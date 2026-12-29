@@ -16,7 +16,7 @@ BEGIN
             VALUE "FileDescription",  "@LC_FILE_DESCRIPTION@"
             VALUE "FileVersion",      "@LC_VERSION@"
             VALUE "InternalName",     "@LC_FILE_NAME@"
-            VALUE "LegalCopyright",   "MIT License. Contains FFmpeg (LGPL 2.1) and dav1d (BSD)."
+            VALUE "LegalCopyright",   "MIT License. Contains FFmpeg (LGPL 2.1), dav1d and dav2d (BSD)."
             VALUE "OriginalFilename", "@LC_FILE_NAME@"
             VALUE "ProductName",      "@LC_PRODUCT_NAME@"
             VALUE "ProductVersion",   "@LC_VERSION@"

@@ -9,9 +9,10 @@ Please do not open a public issue. Use
 [a private report](https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/security/advisories/new) and include
 a file that shows the problem if you can. You will get an answer within a week.
 
-Problems in FFmpeg or dav1d are best reported to their developers
-([FFmpeg](https://ffmpeg.org/security.html), [dav1d](https://code.videolan.org/videolan/dav1d)). Tell us as well if the
-version used here is affected, so that we can update it.
+Problems in FFmpeg, dav1d or dav2d are best reported to their developers
+([FFmpeg](https://ffmpeg.org/security.html), [dav1d](https://code.videolan.org/videolan/dav1d),
+[dav2d](https://code.videolan.org/videolan/dav2d)). Tell us as well if the version used here is affected, so that we can
+update it.
 
 ## Supported versions
 

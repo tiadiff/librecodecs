@@ -3,7 +3,20 @@
 The format follows [Keep a Changelog](https://keepachangelog.com), the versions
 [Semantic Versioning](https://semver.org).
 
-## [0.16.0-alpha.1] - 2026-12-29
+## [0.16.0-alpha.1] - 2026-12-30
+
+### Films in AV2
+
+- **Films in AV2, the successor of AV1, play in the media player of Windows 11**: in `.mp4`, `.mkv`, `.webm` and `.ivf`
+  files, and without a container (`.obu`, `.av2`). The format was finished this year, and the first programs that make
+  such films have just come out. They have thumbnails and a length in Explorer, like all others.
+- The pictures are the right ones to the last bit, and each comes at the right time. That is not a matter of course:
+  half of them are not in the file one after the other, but come together with others and wait for their turn. This was
+  tried with 88 films of the Alliance for Open Media, with 75 from the developers of the decoder, and with new ones.
+- Films for two eyes show what the left one sees.
+- No graphics card decodes AV2 yet. A processor from the last years manages Full HD, but with 10 bits not much more than
+  30 pictures per second. The decoder, [dav2d](https://code.videolan.org/videolan/dav2d), is becoming faster from month
+  to month.
 
 ### Music from MIDI files
 

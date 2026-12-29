@@ -278,9 +278,11 @@ void CorrectDuration(AVFormatContext& context)
     if (std::string_view(context.iformat->name) == "ivf")
     {
         // It counts the pictures, and FFmpeg takes that for units of time. Often they are the same, but not always. If
-        // nobody has written the number, it is far too large.
+        // nobody has written the number, it is far too large. With AV2 there can be several pictures in a packet, and
+        // some programs count these and others those.
         constexpr int64_t kFrameHeader = 12;
-        const bool isCounted = stream.nb_frames > 0 && stream.nb_frames < size / kFrameHeader;
+        const bool isCounted = stream.nb_frames > 0 && stream.nb_frames < size / kFrameHeader &&
+                               stream.codecpar->codec_id != AV_CODEC_ID_AV2;
         const bool isMeasured = stream.avg_frame_rate.num > 0 && stream.avg_frame_rate.den > 0;
         const AVRational rate = isMeasured ? stream.avg_frame_rate : av_guess_frame_rate(&context, &stream, nullptr);
         const bool isKnown = isCounted && rate.num > 0 && rate.den > 0;

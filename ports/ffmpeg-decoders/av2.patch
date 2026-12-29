@@ -1,0 +1,1238 @@
+AV2, the successor of AV1, decoded by dav2d.
+
+FFmpeg does not have it yet. The decoder follows the one for AV1, which uses the library of the same people, and the one
+of https://github.com/timsoret/deckard-ffmpeg (LGPL). The names in MP4 files are those of the draft of December 2026
+(https://aomediacodec.github.io/av2-isobmff), and the one in Matroska files is what everybody expects it to be.
+
+diff --git a/configure b/configure
+index dd25f4cab66825eb5f05c19f0285f77f9319af50..5c4ccfd00478528103c0a5e455e8db095c611b46 100644
+--- a/configure
++++ b/configure
+@@ -227,6 +227,7 @@ External library support:
+   --enable-libcdio         enable audio CD grabbing with libcdio [no]
+   --enable-libcodec2       enable codec2 en/decoding using libcodec2 [no]
+   --enable-libdav1d        enable AV1 decoding via libdav1d [no]
++  --enable-libdav2d        enable AV2 decoding via libdav2d [no]
+   --enable-libdavs2        enable AVS2 decoding via libdavs2 [no]
+   --enable-libdc1394       enable IIDC-1394 grabbing using libdc1394
+                            and libraw1394 [no]
+@@ -2061,6 +2062,7 @@ EXTERNAL_LIBRARY_LIST="
+     libcaca
+     libcodec2
+     libdav1d
++    libdav2d
+     libdc1394
+     libflite
+     libfontconfig
+@@ -3798,6 +3800,8 @@ libcodec2_decoder_deps="libcodec2"
+ libcodec2_encoder_deps="libcodec2"
+ libdav1d_decoder_deps="libdav1d"
+ libdav1d_decoder_select="itut_t35"
++libdav2d_decoder_deps="libdav2d"
++libdav2d_decoder_select="itut_t35"
+ libdavs2_decoder_deps="libdavs2"
+ libdavs2_decoder_select="avs2_parser"
+ libfdk_aac_decoder_deps="libfdk_aac"
+@@ -7240,6 +7244,7 @@ enabled libcaca           && require_pkg_config libcaca caca caca.h caca_create_
+ enabled libcodec2         && require libcodec2 codec2/codec2.h codec2_create -lcodec2
+ enabled libcurl           && check_pkg_config libcurl "libcurl >= 7.88.0" curl/curl.h curl_easy_init
+ enabled libdav1d          && require_pkg_config libdav1d "dav1d >= 1.0.0" "dav1d/dav1d.h" dav1d_version
++enabled libdav2d          && require_pkg_config libdav2d "dav2d >= 0.0.1" "dav2d/dav2d.h" dav2d_version
+ enabled libdavs2          && require_pkg_config libdavs2 "davs2 >= 1.6.0" davs2.h davs2_decoder_open
+ enabled libdc1394         && require_pkg_config libdc1394 libdc1394-2 dc1394/dc1394.h dc1394_new
+ enabled libdrm            && check_pkg_config libdrm libdrm xf86drm.h drmGetVersion
+diff --git a/libavcodec/Makefile b/libavcodec/Makefile
+index 3330724249a9d9b547080b1fb1b61390a682f1b7..74fe814b9ed8486ad0778014b27dcc37a3ad26a3 100644
+--- a/libavcodec/Makefile
++++ b/libavcodec/Makefile
+@@ -1193,6 +1193,7 @@ OBJS-$(CONFIG_LIBASTCENC_DECODER)         += libastcdec.o
+ OBJS-$(CONFIG_LIBCODEC2_DECODER)          += libcodec2.o
+ OBJS-$(CONFIG_LIBCODEC2_ENCODER)          += libcodec2.o
+ OBJS-$(CONFIG_LIBDAV1D_DECODER)           += libdav1d.o av1_parse.o
++OBJS-$(CONFIG_LIBDAV2D_DECODER)           += libdav2d.o
+ OBJS-$(CONFIG_LIBDAVS2_DECODER)           += libdavs2.o
+ OBJS-$(CONFIG_LIBFDK_AAC_DECODER)         += libfdk-aacdec.o
+ OBJS-$(CONFIG_LIBFDK_AAC_ENCODER)         += libfdk-aacenc.o
+@@ -1263,6 +1264,7 @@ OBJS-$(CONFIG_AHX_PARSER)              += ahx_parser.o
+ OBJS-$(CONFIG_AMR_PARSER)              += amr_parser.o
+ OBJS-$(CONFIG_APV_PARSER)              += apv_parser.o
+ OBJS-$(CONFIG_AV1_PARSER)              += av1_parser.o av1_parse.o
++OBJS-$(CONFIG_AV2_PARSER)              += av2_parser.o
+ OBJS-$(CONFIG_AVS2_PARSER)             += avs2.o avs2_parser.o
+ OBJS-$(CONFIG_AVS3_PARSER)             += avs3_parser.o
+ OBJS-$(CONFIG_BMP_PARSER)              += bmp_parser.o
+diff --git a/libavcodec/allcodecs.c b/libavcodec/allcodecs.c
+index b12dcc405aaa8b996ae37e22c81ccc39d125ad1d..d2be4740f1171481ec632c54ce085d02fbf2bfe2 100644
+--- a/libavcodec/allcodecs.c
++++ b/libavcodec/allcodecs.c
+@@ -783,6 +783,7 @@ extern const FFCodec ff_libastcenc_decoder;
+ extern const FFCodec ff_libcodec2_encoder;
+ extern const FFCodec ff_libcodec2_decoder;
+ extern const FFCodec ff_libdav1d_decoder;
++extern const FFCodec ff_libdav2d_decoder;
+ extern const FFCodec ff_libdavs2_decoder;
+ extern const FFCodec ff_libfdk_aac_encoder;
+ extern const FFCodec ff_libfdk_aac_decoder;
+diff --git a/libavcodec/av2_obu.h b/libavcodec/av2_obu.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..15781f9d1d695323a60d9cf61b26926ace0dde53
+--- /dev/null
++++ b/libavcodec/av2_obu.h
+@@ -0,0 +1,87 @@
++/*
++ * The units of an AV2 stream
++ * Copyright (c) 2026 The LibreCodecs contributors
++ *
++ * This file is part of FFmpeg.
++ *
++ * FFmpeg is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU Lesser General Public
++ * License as published by the Free Software Foundation; either
++ * version 2.1 of the License, or (at your option) any later version.
++ *
++ * FFmpeg is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
++ * Lesser General Public License for more details.
++ *
++ * You should have received a copy of the GNU Lesser General Public
++ * License along with FFmpeg; if not, write to the Free Software
++ * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
++ */
++
++#ifndef AVCODEC_AV2_OBU_H
++#define AVCODEC_AV2_OBU_H
++
++#include <limits.h>
++#include <stdint.h>
++
++#include "libavutil/error.h"
++
++enum AV2OBUType {
++    AV2_OBU_SEQUENCE_HEADER            = 1,
++    AV2_OBU_TEMPORAL_DELIMITER         = 2,
++    AV2_OBU_MULTI_FRAME_HEADER         = 3,
++    AV2_OBU_CLOSED_LOOP_KEY            = 4,
++    AV2_OBU_OPEN_LOOP_KEY              = 5,
++    AV2_OBU_LEADING_TILE_GROUP         = 6,
++    AV2_OBU_REGULAR_TILE_GROUP         = 7,
++    AV2_OBU_METADATA_SHORT             = 8,
++    AV2_OBU_METADATA_GROUP             = 9,
++    AV2_OBU_SWITCH                     = 10,
++    AV2_OBU_LEADING_SEF                = 11,
++    AV2_OBU_REGULAR_SEF                = 12,
++    AV2_OBU_LEADING_TIP                = 13,
++    AV2_OBU_REGULAR_TIP                = 14,
++    AV2_OBU_BUFFER_REMOVAL_TIMING      = 15,
++    AV2_OBU_LAYER_CONFIGURATION_RECORD = 16,
++    AV2_OBU_ATLAS_SEGMENT              = 17,
++    AV2_OBU_OPERATING_POINT_SET        = 18,
++    AV2_OBU_BRIDGE_FRAME               = 19,
++    AV2_OBU_MSDO                       = 20,
++    AV2_OBU_RAS_FRAME                  = 21,
++    AV2_OBU_QUANTIZATION_MATRIX        = 22,
++    AV2_OBU_FILM_GRAIN                 = 23,
++    AV2_OBU_CONTENT_INTERPRETATION     = 24,
++    AV2_OBU_PADDING                    = 25,
++};
++
++/* The length of a unit, and the first byte of its header. */
++#define AV2_MAX_OBU_START 9
++
++/**
++ * Read the beginning of a unit. It starts with the number of bytes that follow,
++ * and those with a header that says of which kind the unit is.
++ *
++ * @param data where the unit begins
++ * @param size how many bytes there are
++ * @param type set to the kind of the unit
++ * @return the size of the whole unit, which can be more than there is, or
++ *         AVERROR_INVALIDDATA
++ */
++static inline int ff_av2_read_obu_start(const uint8_t *data, int size, int *type)
++{
++    uint64_t length = 0;
++    int i = 0;
++
++    do {
++        if (i >= size || i >= AV2_MAX_OBU_START - 1)
++            return AVERROR_INVALIDDATA;
++        length |= (uint64_t)(data[i] & 0x7f) << (7 * i);
++    } while (data[i++] & 0x80);
++    if (i >= size || !length || length > INT_MAX - AV2_MAX_OBU_START)
++        return AVERROR_INVALIDDATA;
++    *type = data[i] >> 2 & 0x1f;
++    return i + (int)length;
++}
++
++#endif /* AVCODEC_AV2_OBU_H */
+diff --git a/libavcodec/av2_parser.c b/libavcodec/av2_parser.c
+new file mode 100644
+index 0000000000000000000000000000000000000000..8e1ac05c5328696fad86f2f6601eb64b407a2a2f
+--- /dev/null
++++ b/libavcodec/av2_parser.c
+@@ -0,0 +1,83 @@
++/*
++ * AV2 parser
++ * Copyright (c) 2026 The LibreCodecs contributors
++ *
++ * This file is part of FFmpeg.
++ *
++ * FFmpeg is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU Lesser General Public
++ * License as published by the Free Software Foundation; either
++ * version 2.1 of the License, or (at your option) any later version.
++ *
++ * FFmpeg is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
++ * Lesser General Public License for more details.
++ *
++ * You should have received a copy of the GNU Lesser General Public
++ * License along with FFmpeg; if not, write to the Free Software
++ * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
++ */
++
++/**
++ * @file
++ * Finds out which packets begin with a key frame. They hold whole temporal
++ * units, so there is nothing to split.
++ */
++
++#include "av2_obu.h"
++#include "avcodec.h"
++#include "parser_internal.h"
++
++static int av2_parse(AVCodecParserContext *ctx, AVCodecContext *avctx,
++                     const uint8_t **out_data, int *out_size,
++                     const uint8_t *data, int size)
++{
++    *out_data = data;
++    *out_size = size;
++
++    ctx->key_frame         = -1;
++    ctx->pict_type         = AV_PICTURE_TYPE_NONE;
++    ctx->picture_structure = AV_PICTURE_STRUCTURE_UNKNOWN;
++
++    /* The first picture decides. */
++    for (int pos = 0; pos < size && ctx->key_frame < 0;) {
++        int type;
++        const int length = ff_av2_read_obu_start(data + pos, size - pos, &type);
++
++        if (length < 0)
++            break;
++        switch (type) {
++        case AV2_OBU_CLOSED_LOOP_KEY:
++        case AV2_OBU_OPEN_LOOP_KEY:
++            ctx->key_frame = 1;
++            ctx->pict_type = AV_PICTURE_TYPE_I;
++            break;
++        case AV2_OBU_LEADING_TILE_GROUP:
++        case AV2_OBU_REGULAR_TILE_GROUP:
++        case AV2_OBU_SWITCH:
++        case AV2_OBU_LEADING_SEF:
++        case AV2_OBU_REGULAR_SEF:
++        case AV2_OBU_LEADING_TIP:
++        case AV2_OBU_REGULAR_TIP:
++        case AV2_OBU_BRIDGE_FRAME:
++        case AV2_OBU_RAS_FRAME:
++            ctx->key_frame = 0;
++            ctx->pict_type = AV_PICTURE_TYPE_P;
++            break;
++        default:
++            break;
++        }
++        if (length > size - pos)
++            break;
++        pos += length;
++    }
++    if (ctx->key_frame >= 0)
++        ctx->picture_structure = AV_PICTURE_STRUCTURE_FRAME;
++    return size;
++}
++
++const FFCodecParser ff_av2_parser = {
++    PARSER_CODEC_LIST(AV_CODEC_ID_AV2),
++    .parse = av2_parse,
++};
+diff --git a/libavcodec/codec_desc.c b/libavcodec/codec_desc.c
+index 70d8df71f0b676e3824c7934f09aa7c38b53631c..07b05da82b575635e137c5fe69f1f5f1e05c8435 100644
+--- a/libavcodec/codec_desc.c
++++ b/libavcodec/codec_desc.c
+@@ -2016,6 +2016,13 @@ static const AVCodecDescriptor codec_descriptors[] = {
+         .long_name = NULL_IF_CONFIG_SMALL("Infinity IMM6"),
+         .props     = AV_CODEC_PROP_LOSSY | AV_CODEC_PROP_REORDER,
+     },
++    {
++        .id        = AV_CODEC_ID_AV2,
++        .type      = AVMEDIA_TYPE_VIDEO,
++        .name      = "av2",
++        .long_name = NULL_IF_CONFIG_SMALL("Alliance for Open Media AV2"),
++        .props     = AV_CODEC_PROP_LOSSY | AV_CODEC_PROP_LOSSLESS | AV_CODEC_PROP_REORDER,
++    },
+ 
+     /* various PCM "codecs" */
+     {
+diff --git a/libavcodec/codec_id.h b/libavcodec/codec_id.h
+index a4e8e30dfd9f8d70ab1d2fca3f988e5ab3b8c3ff..bcadcb70b27719c45a1c661d21da5e609398ac77 100644
+--- a/libavcodec/codec_id.h
++++ b/libavcodec/codec_id.h
+@@ -327,6 +327,7 @@ enum AVCodecID {
+     AV_CODEC_ID_ASTC,
+     AV_CODEC_ID_RW2,
+     AV_CODEC_ID_IMM6,
++    AV_CODEC_ID_AV2,
+ 
+     /* various PCM "codecs" */
+     AV_CODEC_ID_FIRST_AUDIO = 0x10000,     ///< A dummy id pointing at the start of audio codecs
+diff --git a/libavcodec/libdav2d.c b/libavcodec/libdav2d.c
+new file mode 100644
+index 0000000000000000000000000000000000000000..e4d27e371148fa52d8bd7897c6dbad0c720bdf1d
+--- /dev/null
++++ b/libavcodec/libdav2d.c
+@@ -0,0 +1,703 @@
++/*
++ * AV2 decoding with dav2d
++ * Copyright (c) 2018 Ronald S. Bultje <rsbultje gmail com>
++ * Copyright (c) 2018 James Almer <jamrial gmail com>
++ * Copyright (c) 2026 Deckard Player / Deckard FFmpeg contributors
++ * Copyright (c) 2026 The LibreCodecs contributors
++ *
++ * This file is part of FFmpeg.
++ *
++ * FFmpeg is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU Lesser General Public
++ * License as published by the Free Software Foundation; either
++ * version 2.1 of the License, or (at your option) any later version.
++ *
++ * FFmpeg is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
++ * Lesser General Public License for more details.
++ *
++ * You should have received a copy of the GNU Lesser General Public
++ * License along with FFmpeg; if not, write to the Free Software
++ * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
++ */
++
++#include <dav2d/dav2d.h>
++
++#include "libavutil/avassert.h"
++#include "libavutil/common.h"
++#include "libavutil/imgutils.h"
++#include "libavutil/mastering_display_metadata.h"
++#include "libavutil/mathematics.h"
++#include "libavutil/mem.h"
++#include "libavutil/opt.h"
++
++#include "av2_obu.h"
++#include "avcodec.h"
++#include "codec_internal.h"
++#include "decode.h"
++#include "internal.h"
++#include "itut35.h"
++#include "mathops.h"
++
++/* Tells when the pictures are shown whose time is not in the file. */
++typedef struct Clock {
++    int64_t pts;       // of the last picture whose time is
++    int number;        // and which one that was
++    int64_t distance;  // to the one before that had a time
++    int pictures;      // which was so many pictures earlier
++    int64_t latest;    // the time of the last picture
++} Clock;
++
++typedef struct Libdav2dContext {
++    AVClass *class;
++    Dav2dContext *c;
++    AVBufferPool *pool;
++    size_t pool_size;
++
++    AVPacket *pkt;     // the one that is being decoded
++    int pos;           // how much of it the decoder has got
++    Dav2dData data;    // what the decoder gets next
++    Clock clock;
++    int is_draining;
++
++    uint8_t *header;   // from the container
++    int header_size;
++    int needs_header;  // at the beginning, and after a jump
++
++    int max_frame_delay;
++    int apply_grain;
++    int operating_point;
++    int all_layers;
++} Libdav2dContext;
++
++static const enum AVPixelFormat pix_fmt[][3] = {
++    [DAV2D_PIXEL_LAYOUT_I400] = { AV_PIX_FMT_GRAY8,   AV_PIX_FMT_GRAY10,    AV_PIX_FMT_GRAY12 },
++    [DAV2D_PIXEL_LAYOUT_I420] = { AV_PIX_FMT_YUV420P, AV_PIX_FMT_YUV420P10, AV_PIX_FMT_YUV420P12 },
++    [DAV2D_PIXEL_LAYOUT_I422] = { AV_PIX_FMT_YUV422P, AV_PIX_FMT_YUV422P10, AV_PIX_FMT_YUV422P12 },
++    [DAV2D_PIXEL_LAYOUT_I444] = { AV_PIX_FMT_YUV444P, AV_PIX_FMT_YUV444P10, AV_PIX_FMT_YUV444P12 },
++};
++
++static const enum AVPixelFormat pix_fmt_rgb[3] = {
++    AV_PIX_FMT_GBRP, AV_PIX_FMT_GBRP10, AV_PIX_FMT_GBRP12,
++};
++
++static const AVRational aspect_ratios[] = {
++    [DAV2D_SAR_UNKNOWN] = {   0,  1 },
++    [DAV2D_SAR_1_1]     = {   1,  1 },
++    [DAV2D_SAR_12_11]   = {  12, 11 },
++    [DAV2D_SAR_10_11]   = {  10, 11 },
++    [DAV2D_SAR_16_11]   = {  16, 11 },
++    [DAV2D_SAR_40_33]   = {  40, 33 },
++    [DAV2D_SAR_24_11]   = {  24, 11 },
++    [DAV2D_SAR_20_11]   = {  20, 11 },
++    [DAV2D_SAR_32_11]   = {  32, 11 },
++    [DAV2D_SAR_80_33]   = {  80, 33 },
++    [DAV2D_SAR_18_11]   = {  18, 11 },
++    [DAV2D_SAR_15_11]   = {  15, 11 },
++    [DAV2D_SAR_64_33]   = {  64, 33 },
++    [DAV2D_SAR_160_99]  = { 160, 99 },
++    [DAV2D_SAR_4_3]     = {   4,  3 },
++    [DAV2D_SAR_3_2]     = {   3,  2 },
++    [DAV2D_SAR_2_1]     = {   2,  1 },
++};
++
++static void log_callback(void *opaque, const char *fmt, va_list vl)
++{
++    AVCodecContext *c = opaque;
++
++    av_vlog(c, AV_LOG_ERROR, fmt, vl);
++}
++
++static int allocate_picture(Dav2dPicture *p, void *cookie)
++{
++    Libdav2dContext *dav2d = cookie;
++    const int has_chroma = p->p.layout != DAV2D_PIXEL_LAYOUT_I400;
++    const int is_halved  = p->p.layout == DAV2D_PIXEL_LAYOUT_I420;
++    const int is_narrow  = p->p.layout != DAV2D_PIXEL_LAYOUT_I444;
++    const int height     = FFALIGN(p->p.h, 128);
++    int stride, chroma_stride;
++    size_t luma_size, chroma_size, size;
++    uint8_t *data;
++    AVBufferRef *buf;
++
++    if (av_image_check_size2(p->p.w, p->p.h, INT64_MAX, pix_fmt[p->p.layout][p->seq_hdr->hbd], 0, NULL) < 0)
++        return DAV2D_ERR(EINVAL);
++
++    /* Rows that begin at multiples of a kilobyte get in each other's way in the
++     * cache. dav2d does the same with its own pictures. */
++    stride        = FFALIGN(p->p.w, 128) << (p->p.bpc > 8);
++    chroma_stride = has_chroma ? stride >> is_narrow : 0;
++    if (!(stride & 1023))
++        stride += DAV2D_PICTURE_ALIGNMENT;
++    if (has_chroma && !(chroma_stride & 1023))
++        chroma_stride += DAV2D_PICTURE_ALIGNMENT;
++
++    luma_size   = (size_t)stride * height;
++    chroma_size = (size_t)chroma_stride * (height >> is_halved);
++    size        = luma_size + 2 * chroma_size;
++    if (size != dav2d->pool_size) {
++        av_buffer_pool_uninit(&dav2d->pool);
++        dav2d->pool_size = 0;
++        // Twice as much padding as necessary, because the beginning has to be aligned.
++        dav2d->pool = av_buffer_pool_init(size + DAV2D_PICTURE_ALIGNMENT * 2, NULL);
++        if (!dav2d->pool)
++            return DAV2D_ERR(ENOMEM);
++        dav2d->pool_size = size;
++    }
++    buf = av_buffer_pool_get(dav2d->pool);
++    if (!buf)
++        return DAV2D_ERR(ENOMEM);
++
++    data = (uint8_t *)FFALIGN((uintptr_t)buf->data, DAV2D_PICTURE_ALIGNMENT);
++    p->data[0]        = data;
++    p->data[1]        = has_chroma ? data + luma_size : NULL;
++    p->data[2]        = has_chroma ? data + luma_size + chroma_size : NULL;
++    p->stride[0]      = stride;
++    p->stride[1]      = chroma_stride;
++    p->allocator_data = buf;
++    return 0;
++}
++
++static void release_picture(Dav2dPicture *p, void *cookie)
++{
++    AVBufferRef *buf = p->allocator_data;
++
++    av_buffer_unref(&buf);
++}
++
++/* What the stream says about itself. The other headers may be missing. */
++static void read_params(AVCodecContext *c, const Dav2dSequenceHeader *seq,
++                        const Dav2dContentInterpretation *ci)
++{
++    c->profile = seq->profile;
++    c->level   = seq->level;
++
++    if (ci && ci->chroma_sample_position_present) {
++        static const enum AVChromaLocation locations[] = {
++            [DAV2D_CHR_LEFT]       = AVCHROMA_LOC_LEFT,
++            [DAV2D_CHR_CENTER]     = AVCHROMA_LOC_CENTER,
++            [DAV2D_CHR_TOPLEFT]    = AVCHROMA_LOC_TOPLEFT,
++            [DAV2D_CHR_TOP]        = AVCHROMA_LOC_TOP,
++            [DAV2D_CHR_BOTTOMLEFT] = AVCHROMA_LOC_BOTTOMLEFT,
++            [DAV2D_CHR_BOTTOM]     = AVCHROMA_LOC_BOTTOM,
++        };
++        const unsigned location = ci->chr[0];
++        if (location < FF_ARRAY_ELEMS(locations))
++            c->chroma_sample_location = locations[location];
++    }
++    if (ci && ci->color_description_present) {
++        c->colorspace      = (enum AVColorSpace) ci->color.mtrx;
++        c->color_primaries = (enum AVColorPrimaries) ci->color.pri;
++        c->color_trc       = (enum AVColorTransferCharacteristic) ci->color.trc;
++        c->color_range     = ci->color.range ? AVCOL_RANGE_JPEG : AVCOL_RANGE_MPEG;
++    }
++    if (ci && ci->timing_info_present && ci->timing.equal_elemental_interval &&
++        ci->timing.time_scale && ci->timing.num_units_in_display_tick &&
++        ci->timing.num_ticks_per_elemental_duration) {
++        const uint64_t ticks = (uint64_t)ci->timing.num_units_in_display_tick *
++                               ci->timing.num_ticks_per_elemental_duration;
++        if (ticks <= INT64_MAX)
++            av_reduce(&c->framerate.num, &c->framerate.den,
++                      ci->timing.time_scale, ticks, INT_MAX);
++    }
++
++    if (seq->layout == DAV2D_PIXEL_LAYOUT_I444 && c->colorspace == AVCOL_SPC_RGB)
++        c->pix_fmt = pix_fmt_rgb[seq->hbd];
++    else
++        c->pix_fmt = pix_fmt[seq->layout][seq->hbd];
++}
++
++typedef struct Edges {
++    int left, right, top, bottom;
++} Edges;
++
++static int scale_edge(unsigned pixels, int size, int max_size)
++{
++    return FFMIN((uint64_t)pixels * size / max_size, INT_MAX / 2);
++}
++
++/* What is not meant to be seen. The stream says that for a picture of the full
++ * size, and smaller ones lose less. */
++static Edges read_edges(const Dav2dSequenceHeader *seq, int width, int height)
++{
++    Edges edges = { 0 };
++
++    if (seq->crop.enabled) {
++        edges.left   = scale_edge(seq->crop.left,   width,  seq->max_width);
++        edges.right  = scale_edge(seq->crop.right,  width,  seq->max_width);
++        edges.top    = scale_edge(seq->crop.top,    height, seq->max_height);
++        edges.bottom = scale_edge(seq->crop.bottom, height, seq->max_height);
++        if (edges.left + edges.right >= width || edges.top + edges.bottom >= height)
++            edges = (Edges) { 0 };
++    }
++    return edges;
++}
++
++static int set_dimensions(AVCodecContext *c, int width, int height, const Edges *edges)
++{
++    const int seen_width  = width  - edges->left - edges->right;
++    const int seen_height = height - edges->top  - edges->bottom;
++
++    if (c->coded_width != width || c->coded_height != height ||
++        c->width != seen_width || c->height != seen_height) {
++        const int res = ff_set_dimensions(c, width, height);
++        if (res < 0)
++            return res;
++        c->width  = seen_width;
++        c->height = seen_height;
++    }
++    return 0;
++}
++
++/* The container has the headers of the stream, or leaves them where they are.
++ * In MP4 files a version comes first, which is zero, and the number of units. */
++static int read_header(AVCodecContext *c, const uint8_t *data, size_t size)
++{
++    Libdav2dContext *dav2d = c->priv_data;
++    Dav2dSequenceHeader seq;
++    Edges edges;
++
++    if (size >= 2 && !data[0]) {
++        data += 2;
++        size -= 2;
++    }
++    if (!size || size > INT_MAX || dav2d_parse_sequence_header(&seq, data, size) < 0)
++        return 0;
++
++    av_freep(&dav2d->header);
++    dav2d->header_size = 0;
++    dav2d->header = av_memdup(data, size);
++    if (!dav2d->header)
++        return AVERROR(ENOMEM);
++    dav2d->header_size  = size;
++    dav2d->needs_header = 1;
++
++    read_params(c, &seq, NULL);
++    edges = read_edges(&seq, seq.max_width, seq.max_height);
++    return set_dimensions(c, seq.max_width, seq.max_height, &edges);
++}
++
++static av_cold int libdav2d_init(AVCodecContext *c)
++{
++    Libdav2dContext *dav2d = c->priv_data;
++    Dav2dSettings s;
++    int res;
++
++    av_log(c, AV_LOG_VERBOSE, "libdav2d %s\n", dav2d_version());
++
++    dav2d->clock.pts = AV_NOPTS_VALUE;
++
++    dav2d_default_settings(&s);
++    s.logger.cookie                      = c;
++    s.logger.callback                    = log_callback;
++    s.allocator.cookie                   = dav2d;
++    s.allocator.alloc_picture_callback   = allocate_picture;
++    s.allocator.release_picture_callback = release_picture;
++    s.frame_size_limit                   = FFMIN(c->max_pixels, UINT_MAX);
++    s.apply_grain                        = dav2d->apply_grain;
++    s.all_layers                         = dav2d->all_layers;
++    s.operating_point                    = dav2d->operating_point;
++    s.strict_std_compliance              = c->strict_std_compliance > 0;
++    s.n_threads                          = FFMAX(c->thread_count, 0);
++    s.max_frame_delay                    = c->flags & AV_CODEC_FLAG_LOW_DELAY ? 1 : dav2d->max_frame_delay;
++
++    if (c->skip_frame >= AVDISCARD_NONKEY)
++        s.decode_frame_type = DAV2D_DECODEFRAMETYPE_KEY;
++    else if (c->skip_frame >= AVDISCARD_NONINTRA)
++        s.decode_frame_type = DAV2D_DECODEFRAMETYPE_INTRA;
++    else if (c->skip_frame >= AVDISCARD_NONREF)
++        s.decode_frame_type = DAV2D_DECODEFRAMETYPE_REFERENCE;
++
++    if (c->extradata_size > 0) {
++        res = read_header(c, c->extradata, c->extradata_size);
++        if (res < 0)
++            return res;
++    }
++
++    res = dav2d_open(&dav2d->c, &s);
++    if (res < 0)
++        return AVERROR(ENOMEM);
++    res = dav2d_get_frame_delay(&s);
++    if (res < 0) // Should not happen
++        return AVERROR_EXTERNAL;
++    // One means that there is no delay at all.
++    c->delay = res > 1 ? res : 0;
++    return 0;
++}
++
++static void libdav2d_flush(AVCodecContext *c)
++{
++    Libdav2dContext *dav2d = c->priv_data;
++
++    dav2d_data_unref(&dav2d->data);
++    av_packet_free(&dav2d->pkt);
++    dav2d->pos          = 0;
++    dav2d->clock        = (Clock) { .pts = AV_NOPTS_VALUE };
++    dav2d->is_draining  = 0;
++    dav2d->needs_header = 1;
++    dav2d_flush(dav2d->c);
++}
++
++static void free_packet(const uint8_t *data, void *opaque)
++{
++    AVPacket *pkt = opaque;
++
++    av_packet_free(&pkt);
++}
++
++/* Fetches the next packet, if there is one. */
++static int read_packet(AVCodecContext *c)
++{
++    Libdav2dContext *dav2d = c->priv_data;
++    const uint8_t *header;
++    size_t size;
++    int res;
++
++    dav2d->pos = 0;
++    dav2d->pkt = av_packet_alloc();
++    if (!dav2d->pkt)
++        return AVERROR(ENOMEM);
++
++    res = ff_decode_get_packet(c, dav2d->pkt);
++    if (res < 0 || !dav2d->pkt->size) {
++        av_packet_free(&dav2d->pkt);
++        if (res == AVERROR_EOF) {
++            dav2d->is_draining = 1;
++            dav2d_send_data(dav2d->c, NULL);
++            return 0;
++        }
++        return res < 0 ? res : AVERROR(EAGAIN);
++    }
++
++    header = av_packet_get_side_data(dav2d->pkt, AV_PKT_DATA_NEW_EXTRADATA, &size);
++    return header ? read_header(c, header, size) : 0;
++}
++
++/* Prepares the next temporal unit of the packet for the decoder. Mostly there is
++ * only one, but some programs put all pictures into a packet that the next one
++ * to be shown depends on. MP4 files have no delimiters, and their headers are
++ * somewhere else. */
++static int prepare_unit(AVCodecContext *c)
++{
++    static const uint8_t delimiter[] = { 1, AV2_OBU_TEMPORAL_DELIMITER << 2 };
++    Libdav2dContext *dav2d = c->priv_data;
++    const uint8_t *data = dav2d->pkt->data + dav2d->pos;
++    int left = dav2d->pkt->size - dav2d->pos;
++    int size, type, header_size, res;
++    uint8_t *unit;
++
++    res = ff_av2_read_obu_start(data, left, &type);
++    if (res >= 0 && res < left && type == AV2_OBU_TEMPORAL_DELIMITER) {
++        data += res;
++        left -= res;
++    }
++    for (size = 0; size < left; size += res) {
++        res = ff_av2_read_obu_start(data + size, left - size, &type);
++        if (res >= 0 && size && type == AV2_OBU_TEMPORAL_DELIMITER)
++            break;
++        if (res < 0 || res > left - size)
++            res = left - size; // it is damaged, and the decoder says what it thinks about it
++    }
++
++    header_size = dav2d->needs_header ? dav2d->header_size : 0;
++    unit = dav2d_data_create(&dav2d->data, sizeof(delimiter) + header_size + (size_t)size);
++    if (!unit)
++        return AVERROR(ENOMEM);
++    memcpy(unit, delimiter, sizeof(delimiter));
++    if (header_size)
++        memcpy(unit + sizeof(delimiter), dav2d->header, header_size);
++    memcpy(unit + sizeof(delimiter) + header_size, data, size);
++    dav2d->needs_header = 0;
++    dav2d->pos = dav2d->pkt->size - (left - size);
++
++    if (size == left) {
++        // The time of a packet is that of the last picture in it.
++        AVPacket *pkt = dav2d->pkt;
++
++        dav2d->pkt = NULL;
++        av_buffer_unref(&pkt->buf);
++        pkt->data = NULL;
++        pkt->size = 0;
++        res = dav2d_data_wrap_user_data(&dav2d->data, (const uint8_t *)pkt, free_packet, pkt);
++        if (res < 0) {
++            av_packet_free(&pkt);
++            dav2d_data_unref(&dav2d->data);
++            return res;
++        }
++    }
++    return 0;
++}
++
++/* Feeds the decoder until it has a picture. A packet can lead to several ones, so
++ * it is asked before it gets more. */
++static int receive_picture(AVCodecContext *c, Dav2dPicture *p)
++{
++    Libdav2dContext *dav2d = c->priv_data;
++
++    for (;;) {
++        int res = dav2d_get_picture(dav2d->c, p);
++
++        if (res >= 0) {
++            // What comes in the layers above is for the other eye, tells what can be
++            // seen through, or how far away something is.
++            if (dav2d->all_layers || !p->frame_hdr->mlayer_id)
++                return 0;
++            dav2d_picture_unref(p);
++            continue;
++        }
++        if (res == DAV2D_EOF || res == DAV2D_ERR(EAGAIN) && dav2d->is_draining)
++            return AVERROR_EOF;
++        if (res != DAV2D_ERR(EAGAIN))
++            return res == DAV2D_ERR(EINVAL) ? AVERROR_INVALIDDATA : res;
++
++        if (!dav2d->data.sz) {
++            res = dav2d->pkt ? 0 : read_packet(c);
++            if (res >= 0 && dav2d->pkt)
++                res = prepare_unit(c);
++            if (res < 0)
++                return res;
++        }
++        if (dav2d->data.sz) {
++            res = dav2d_send_data(dav2d->c, &dav2d->data);
++            if (res < 0 && res != DAV2D_ERR(EAGAIN)) {
++                dav2d_data_unref(&dav2d->data);
++                return res == DAV2D_ERR(EINVAL) ? AVERROR_INVALIDDATA : res;
++            }
++        }
++    }
++}
++
++/* Many pictures wait in the decoder until those before them have been shown.
++ * Only the last one in a packet has a time, but all of them have a number, and
++ * these count in the order in which they are shown. */
++static void set_time(Clock *clock, AVFrame *frame, const Dav2dPicture *p)
++{
++    const int bits   = p->seq_hdr->order_hint_n_bits;
++    const int number = p->frame_hdr->frame_offset;
++    const int passed = bits ? sign_extend(number - (unsigned)clock->number, bits) : 0;
++    // The numbers start over at a key frame.
++    const int is_key = p->frame_hdr->frame_type == DAV2D_FRAME_TYPE_KEY;
++
++    if (p->m.user_data.data) {
++        if (frame->pts != AV_NOPTS_VALUE) {
++            if (!is_key && passed > 0 && clock->pts != AV_NOPTS_VALUE && frame->pts > clock->pts) {
++                clock->distance = frame->pts - clock->pts;
++                clock->pictures = passed;
++            }
++            clock->pts    = frame->pts;
++            clock->number = number;
++        }
++    } else if (clock->pictures) {
++        if (is_key) {
++            clock->pts    = clock->latest + av_rescale(1, clock->distance, clock->pictures);
++            clock->number = number;
++            frame->pts    = clock->pts;
++        } else if (passed > 0) {
++            frame->pts = clock->pts + av_rescale(passed, clock->distance, clock->pictures);
++        }
++        frame->duration = av_rescale(1, clock->distance, clock->pictures);
++    }
++    clock->latest = frame->pts != AV_NOPTS_VALUE ? frame->pts : clock->latest;
++}
++
++static int read_itut_t35(AVCodecContext *c, AVFrame *frame, const Dav2dITUTT35 *message)
++{
++    FFITUTT35 itut35 = { .country_code = message->country_code };
++    uint8_t *payload;
++    int res;
++
++    // dav2d does not add the padding that the bitstream reader needs.
++    payload = av_mallocz(message->payload_size + AV_INPUT_BUFFER_PADDING_SIZE);
++    if (!payload)
++        return AVERROR(ENOMEM);
++    memcpy(payload, message->payload, message->payload_size);
++
++    res = ff_itut_t35_parse_buffer(&itut35, payload, message->payload_size,
++                                   FF_ITUT_T35_FLAG_COUNTRY_CODE);
++    if (res > 0)
++        res = ff_itut_t35_parse_payload_to_frame(&itut35, NULL, c, frame);
++
++    av_free(payload);
++    // A damaged message is no reason to lose the picture.
++    return res == AVERROR(ENOMEM) ? res : 0;
++}
++
++static int add_side_data(AVCodecContext *c, AVFrame *frame, const Dav2dPicture *p)
++{
++    int res;
++
++    if (p->mastering_display) {
++        const Dav2dMasteringDisplay *source = p->mastering_display;
++        AVMasteringDisplayMetadata *mastering;
++
++        res = ff_decode_mastering_display_new(c, frame, &mastering);
++        if (res < 0)
++            return res;
++        if (mastering) {
++            for (int i = 0; i < 3; i++) {
++                mastering->display_primaries[i][0] = av_make_q(source->primaries[i][0], 1 << 16);
++                mastering->display_primaries[i][1] = av_make_q(source->primaries[i][1], 1 << 16);
++            }
++            mastering->white_point[0] = av_make_q(source->white_point[0], 1 << 16);
++            mastering->white_point[1] = av_make_q(source->white_point[1], 1 << 16);
++            mastering->max_luminance  = av_make_q(source->max_luminance, 1 << 8);
++            mastering->min_luminance  = av_make_q(source->min_luminance, 1 << 14);
++            mastering->has_primaries  = 1;
++            mastering->has_luminance  = 1;
++        }
++    }
++    if (p->content_light) {
++        AVContentLightMetadata *light;
++
++        res = ff_decode_content_light_new(c, frame, &light);
++        if (res < 0)
++            return res;
++        if (light) {
++            light->MaxCLL  = p->content_light->max_content_light_level;
++            light->MaxFALL = p->content_light->max_frame_average_light_level;
++        }
++    }
++    for (size_t i = 0; p->itut_t35 && i < p->n_itut_t35; i++) {
++        res = read_itut_t35(c, frame, &p->itut_t35[i]);
++        if (res < 0)
++            return res;
++    }
++    return 0;
++}
++
++static int libdav2d_receive_frame(AVCodecContext *c, AVFrame *frame)
++{
++    Libdav2dContext *dav2d = c->priv_data;
++    Dav2dPicture pic = { 0 }, *p = &pic;
++    Edges edges;
++    int res;
++
++    res = receive_picture(c, p);
++    if (res < 0)
++        return res;
++
++    av_assert0(p->data[0] && p->allocator_data);
++
++    // This requires the custom allocator above
++    frame->buf[0] = av_buffer_ref(p->allocator_data);
++    if (!frame->buf[0]) {
++        res = AVERROR(ENOMEM);
++        goto fail;
++    }
++    for (int i = 0; i < 3; i++) {
++        frame->data[i]     = p->data[i];
++        frame->linesize[i] = p->stride[i > 0];
++    }
++
++    read_params(c, p->seq_hdr, p->ci);
++    edges = read_edges(p->seq_hdr, p->p.w, p->p.h);
++    res = set_dimensions(c, p->p.w, p->p.h, &edges);
++    if (res < 0)
++        goto fail;
++    if (p->ci && p->ci->aspect_ratio_info_present) {
++        AVRational aspect = { 0, 1 };
++
++        if (p->ci->sar.type == DAV2D_SAR_EXPLICIT)
++            av_reduce(&aspect.num, &aspect.den, p->ci->sar.w, p->ci->sar.h, INT_MAX);
++        else if (p->ci->sar.type < FF_ARRAY_ELEMS(aspect_ratios))
++            aspect = aspect_ratios[p->ci->sar.type];
++        if (aspect.num)
++            ff_set_sar(c, aspect);
++    }
++
++    res = ff_decode_frame_props(c, frame);
++    if (res < 0)
++        goto fail;
++    frame->width       = p->p.w;
++    frame->height      = p->p.h;
++    frame->crop_left   = edges.left;
++    frame->crop_right  = edges.right;
++    frame->crop_top    = edges.top;
++    frame->crop_bottom = edges.bottom;
++
++    if (p->m.user_data.data) {
++        res = ff_decode_frame_props_from_pkt(c, frame, (const AVPacket *)p->m.user_data.data);
++        if (res < 0)
++            goto fail;
++    }
++    set_time(&dav2d->clock, frame, p);
++    // The packet that has made this picture come out is not the one it was in.
++    frame->pkt_dts = AV_NOPTS_VALUE;
++
++    switch (p->frame_hdr->frame_type) {
++    case DAV2D_FRAME_TYPE_KEY:
++        frame->flags |= AV_FRAME_FLAG_KEY;
++        // fall-through
++    case DAV2D_FRAME_TYPE_INTRA:
++        frame->pict_type = AV_PICTURE_TYPE_I;
++        break;
++    case DAV2D_FRAME_TYPE_INTER:
++        frame->pict_type = AV_PICTURE_TYPE_P;
++        break;
++    case DAV2D_FRAME_TYPE_SWITCH:
++        frame->pict_type = AV_PICTURE_TYPE_SP;
++        break;
++    default:
++        res = AVERROR_INVALIDDATA;
++        goto fail;
++    }
++
++    res = add_side_data(c, frame, p);
++    if (res < 0)
++        goto fail;
++    res = ff_attach_decode_data(c, frame);
++
++fail:
++    dav2d_picture_unref(p);
++    if (res < 0)
++        av_frame_unref(frame);
++    return res;
++}
++
++static av_cold int libdav2d_close(AVCodecContext *c)
++{
++    Libdav2dContext *dav2d = c->priv_data;
++
++    dav2d_data_unref(&dav2d->data);
++    dav2d_close(&dav2d->c);
++    av_buffer_pool_uninit(&dav2d->pool);
++    av_packet_free(&dav2d->pkt);
++    av_freep(&dav2d->header);
++    return 0;
++}
++
++#define OFFSET(x) offsetof(Libdav2dContext, x)
++#define VD AV_OPT_FLAG_VIDEO_PARAM | AV_OPT_FLAG_DECODING_PARAM
++static const AVOption libdav2d_options[] = {
++    { "max_frame_delay", "Max frame delay", OFFSET(max_frame_delay), AV_OPT_TYPE_INT, { .i64 = 0 }, 0, 256, VD },
++    { "filmgrain", "Apply Film Grain", OFFSET(apply_grain), AV_OPT_TYPE_BOOL, { .i64 = 1 }, 0, 1, VD },
++    { "oppoint", "Select an operating point of the scalable bitstream", OFFSET(operating_point), AV_OPT_TYPE_INT, { .i64 = 0 }, 0, 31, VD },
++    { "alllayers", "Output all spatial layers", OFFSET(all_layers), AV_OPT_TYPE_BOOL, { .i64 = 0 }, 0, 1, VD },
++    { NULL }
++};
++
++static const AVClass libdav2d_class = {
++    .class_name = "libdav2d decoder",
++    .item_name  = av_default_item_name,
++    .option     = libdav2d_options,
++    .version    = LIBAVUTIL_VERSION_INT,
++};
++
++const FFCodec ff_libdav2d_decoder = {
++    .p.name         = "libdav2d",
++    CODEC_LONG_NAME("dav2d AV2 decoder by VideoLAN"),
++    .p.type         = AVMEDIA_TYPE_VIDEO,
++    .p.id           = AV_CODEC_ID_AV2,
++    .priv_data_size = sizeof(Libdav2dContext),
++    .init           = libdav2d_init,
++    .close          = libdav2d_close,
++    .flush          = libdav2d_flush,
++    FF_CODEC_RECEIVE_FRAME_CB(libdav2d_receive_frame),
++    .p.capabilities = AV_CODEC_CAP_DELAY | AV_CODEC_CAP_OTHER_THREADS,
++    .caps_internal  = FF_CODEC_CAP_SETS_FRAME_PROPS |
++                      FF_CODEC_CAP_AUTO_THREADS |
++                      FF_CODEC_CAP_INIT_CLEANUP,
++    .p.priv_class   = &libdav2d_class,
++    .p.wrapper_name = "libdav2d",
++};
+diff --git a/libavcodec/parsers.c b/libavcodec/parsers.c
+index 263b606407ebea24e86fffd5dd3846fccfa53754..d82fa1d4f12c8b26db30b07bd205a101443641cb 100644
+--- a/libavcodec/parsers.c
++++ b/libavcodec/parsers.c
+@@ -29,6 +29,7 @@ extern const FFCodecParser ff_ahx_parser;
+ extern const FFCodecParser ff_amr_parser;
+ extern const FFCodecParser ff_apv_parser;
+ extern const FFCodecParser ff_av1_parser;
++extern const FFCodecParser ff_av2_parser;
+ extern const FFCodecParser ff_avs2_parser;
+ extern const FFCodecParser ff_avs3_parser;
+ extern const FFCodecParser ff_bmp_parser;
+diff --git a/libavformat/Makefile b/libavformat/Makefile
+index 6c3fa879e7111428cdd229df3f185656904eea81..768d8160c8223feb297566538b37907247f1f32b 100644
+--- a/libavformat/Makefile
++++ b/libavformat/Makefile
+@@ -441,6 +441,7 @@ OBJS-$(CONFIG_NUT_DEMUXER)               += nutdec.o nut.o
+ OBJS-$(CONFIG_NUT_MUXER)                 += nutenc.o nut.o
+ OBJS-$(CONFIG_NUV_DEMUXER)               += nuv.o
+ OBJS-$(CONFIG_AV1_DEMUXER)               += av1dec.o
++OBJS-$(CONFIG_AV2_DEMUXER)               += av2dec.o
+ OBJS-$(CONFIG_OBU_DEMUXER)               += av1dec.o
+ OBJS-$(CONFIG_OBU_MUXER)                 += rawenc.o
+ OBJS-$(CONFIG_OGG_DEMUXER)               += oggdec.o         \
+diff --git a/libavformat/allformats.c b/libavformat/allformats.c
+index a4e859da333629a0d8bde81c8b7e560b565cd513..03eca91507f0a43417074dee7a96015b6d85cac3 100644
+--- a/libavformat/allformats.c
++++ b/libavformat/allformats.c
+@@ -92,6 +92,7 @@ extern const FFOutputFormat ff_astc_muxer;
+ extern const FFInputFormat  ff_au_demuxer;
+ extern const FFOutputFormat ff_au_muxer;
+ extern const FFInputFormat  ff_av1_demuxer;
++extern const FFInputFormat  ff_av2_demuxer;
+ extern const FFInputFormat  ff_avi_demuxer;
+ extern const FFOutputFormat ff_avi_muxer;
+ extern const FFOutputFormat ff_avif_muxer;
+diff --git a/libavformat/av2dec.c b/libavformat/av2dec.c
+new file mode 100644
+index 0000000000000000000000000000000000000000..04d7de023d6a5d9cfa89a68eeafc8f02f8c33596
+--- /dev/null
++++ b/libavformat/av2dec.c
+@@ -0,0 +1,150 @@
++/*
++ * AV2 streams without a container
++ * Copyright (c) 2026 The LibreCodecs contributors
++ *
++ * This file is part of FFmpeg.
++ *
++ * FFmpeg is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU Lesser General Public
++ * License as published by the Free Software Foundation; either
++ * version 2.1 of the License, or (at your option) any later version.
++ *
++ * FFmpeg is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
++ * Lesser General Public License for more details.
++ *
++ * You should have received a copy of the GNU Lesser General Public
++ * License along with FFmpeg; if not, write to the Free Software
++ * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
++ */
++
++#include "libavutil/opt.h"
++
++#include "libavcodec/av2_obu.h"
++
++#include "avformat.h"
++#include "avio_internal.h"
++#include "demux.h"
++#include "internal.h"
++
++typedef struct AV2DemuxContext {
++    const AVClass *class;
++    AVRational framerate;
++} AV2DemuxContext;
++
++/* Every stream begins with a delimiter and its headers. The first picture is a
++ * key frame. */
++static int av2_probe(const AVProbeData *p)
++{
++    int has_header = 0;
++
++    for (int pos = 0; pos < p->buf_size;) {
++        int type;
++        const int size = ff_av2_read_obu_start(p->buf + pos, p->buf_size - pos, &type);
++
++        if (size < 0 || (pos == 0) != (type == AV2_OBU_TEMPORAL_DELIMITER))
++            return 0;
++        switch (type) {
++        case AV2_OBU_TEMPORAL_DELIMITER:
++            if (size > 3)
++                return 0; // there is nothing in it
++            break;
++        case AV2_OBU_SEQUENCE_HEADER:
++            has_header = 1;
++            break;
++        case AV2_OBU_CLOSED_LOOP_KEY:
++        case AV2_OBU_OPEN_LOOP_KEY:
++            return has_header ? AVPROBE_SCORE_EXTENSION + 1 : 0;
++        case AV2_OBU_MSDO:
++        case AV2_OBU_LAYER_CONFIGURATION_RECORD:
++        case AV2_OBU_OPERATING_POINT_SET:
++        case AV2_OBU_ATLAS_SEGMENT:
++        case AV2_OBU_METADATA_SHORT:
++        case AV2_OBU_METADATA_GROUP:
++        case AV2_OBU_MULTI_FRAME_HEADER:
++        case AV2_OBU_BUFFER_REMOVAL_TIMING:
++        case AV2_OBU_QUANTIZATION_MATRIX:
++        case AV2_OBU_FILM_GRAIN:
++        case AV2_OBU_CONTENT_INTERPRETATION:
++        case AV2_OBU_PADDING:
++            break;
++        default:
++            return 0;
++        }
++        if (size > p->buf_size - pos)
++            break;
++        pos += size;
++    }
++    return 0;
++}
++
++static int av2_read_header(AVFormatContext *s)
++{
++    const AV2DemuxContext *const c = s->priv_data;
++    AVStream *st = avformat_new_stream(s, NULL);
++
++    if (!st)
++        return AVERROR(ENOMEM);
++    st->codecpar->codec_type = AVMEDIA_TYPE_VIDEO;
++    st->codecpar->codec_id   = AV_CODEC_ID_AV2;
++    ffstream(st)->need_parsing = AVSTREAM_PARSE_HEADERS;
++    st->avg_frame_rate = c->framerate;
++    // taken from rawvideo demuxers
++    avpriv_set_pts_info(st, 64, 1, 1200000);
++    return 0;
++}
++
++/* Everything up to the next delimiter. */
++static int av2_read_packet(AVFormatContext *s, AVPacket *pkt)
++{
++    for (int is_first = 1;; is_first = 0) {
++        uint8_t start[AV2_MAX_OBU_START];
++        int type, size, ret = ffio_ensure_seekback(s->pb, sizeof(start));
++
++        if (ret < 0)
++            return ret;
++        ret = avio_read(s->pb, start, sizeof(start));
++        if (ret <= 0)
++            return is_first ? (ret < 0 ? ret : AVERROR_EOF) : 0;
++        avio_seek(s->pb, -ret, SEEK_CUR);
++        size = ff_av2_read_obu_start(start, ret, &type);
++        if (size < 0) {
++            av_log(s, AV_LOG_ERROR, "Damaged data at %"PRId64"\n", avio_tell(s->pb));
++            return is_first ? size : 0;
++        }
++        if (!is_first && type == AV2_OBU_TEMPORAL_DELIMITER)
++            return 0;
++        ret = av_append_packet(s->pb, pkt, size);
++        if (ret < 0)
++            return is_first ? ret : 0;
++        if (ret < size)
++            return 0; // the end is missing
++    }
++}
++
++#define DEC AV_OPT_FLAG_DECODING_PARAM
++#define OFFSET(x) offsetof(AV2DemuxContext, x)
++static const AVOption av2_options[] = {
++    { "framerate", "", OFFSET(framerate), AV_OPT_TYPE_VIDEO_RATE, {.str = "25"}, 0, INT_MAX, DEC },
++    { NULL },
++};
++
++static const AVClass av2_demuxer_class = {
++    .class_name = "AV2 OBU demuxer",
++    .item_name  = av_default_item_name,
++    .option     = av2_options,
++    .version    = LIBAVUTIL_VERSION_INT,
++};
++
++const FFInputFormat ff_av2_demuxer = {
++    .p.name         = "av2",
++    .p.long_name    = NULL_IF_CONFIG_SMALL("AV2 OBU"),
++    .p.extensions   = "av2,obu",
++    .p.flags        = AVFMT_GENERIC_INDEX | AVFMT_NO_BYTE_SEEK | AVFMT_NOTIMESTAMPS,
++    .p.priv_class   = &av2_demuxer_class,
++    .priv_data_size = sizeof(AV2DemuxContext),
++    .read_probe     = av2_probe,
++    .read_header    = av2_read_header,
++    .read_packet    = av2_read_packet,
++};
+diff --git a/libavformat/isom_tags.c b/libavformat/isom_tags.c
+index 06166c0fa8883baf26fd99b91acf9fd5fb191690..ea3805fcafe3817300aa55d1a0b61294294bcfe3 100644
+--- a/libavformat/isom_tags.c
++++ b/libavformat/isom_tags.c
+@@ -156,6 +156,8 @@ const AVCodecTag ff_codec_movvideo_tags[] = {
+     { AV_CODEC_ID_VP9,  MKTAG('v', 'p', '0', '9') }, /* VP9 */
+     { AV_CODEC_ID_AV1,  MKTAG('a', 'v', '0', '1') }, /* AV1 */
+     { AV_CODEC_ID_AV1,  MKTAG('d', 'a', 'v', '1') }, /* AV1-related Dolby Vision */
++    { AV_CODEC_ID_AV2,  MKTAG('a', 'v', '0', '2') }, /* AV2 with its headers in av2C */
++    { AV_CODEC_ID_AV2,  MKTAG('a', 'u', '0', '2') }, /* AV2 with its headers in the stream */
+ 
+     { AV_CODEC_ID_MPEG1VIDEO, MKTAG('m', '1', 'v', ' ') },
+     { AV_CODEC_ID_MPEG1VIDEO, MKTAG('m', '1', 'v', '1') }, /* Apple MPEG-1 Camcorder */
+diff --git a/libavformat/matroska.c b/libavformat/matroska.c
+index 60584e268731d2855a6da4e5646fb607a46d556d..8ed9746dc588fd708b7cc7a4a0bf621abc81fe69 100644
+--- a/libavformat/matroska.c
++++ b/libavformat/matroska.c
+@@ -78,6 +78,7 @@ const CodecTags ff_mkv_codec_tags[]={
+     {"S_ARIBSUB"        , AV_CODEC_ID_ARIB_CAPTION},
+ 
+     {"V_AV1"            , AV_CODEC_ID_AV1},
++    {"V_AV2"            , AV_CODEC_ID_AV2},
+     {"V_AVS2"           , AV_CODEC_ID_AVS2},
+     {"V_AVS3"           , AV_CODEC_ID_AVS3},
+     {"V_DIRAC"          , AV_CODEC_ID_DIRAC},
+diff --git a/libavformat/mov.c b/libavformat/mov.c
+index cfa4ea3320583219654932c3cc01f5c4e32afe25..ba1eacace5fa95a3fe6409c7d2abb066910719be 100644
+--- a/libavformat/mov.c
++++ b/libavformat/mov.c
+@@ -10315,6 +10315,8 @@ static const MOVParseTableEntry mov_default_parse_table[] = {
+ { MKTAG('A','R','E','S'), mov_read_ares },
+ { MKTAG('a','v','s','s'), mov_read_avss },
+ { MKTAG('a','v','1','C'), mov_read_glbl },
++{ MKTAG('a','v','2','C'), mov_read_glbl },
++{ MKTAG('a','u','2','C'), mov_read_glbl },
+ { MKTAG('c','h','p','l'), mov_read_chpl },
+ { MKTAG('c','o','6','4'), mov_read_stco },
+ { MKTAG('c','o','l','r'), mov_read_colr },
+diff --git a/libavformat/riff.c b/libavformat/riff.c
+index 50c14ecb6617c4276715201a27ff563a9792e3d3..553f901f2dbc2e25649065eeb05534d9dbdece9e 100644
+--- a/libavformat/riff.c
++++ b/libavformat/riff.c
+@@ -483,6 +483,7 @@ const AVCodecTag ff_codec_bmp_tags[] = {
+     { AV_CODEC_ID_SCPR,         MKTAG('S', 'C', 'P', 'R') },
+     { AV_CODEC_ID_CLEARVIDEO,   MKTAG('U', 'C', 'O', 'D') },
+     { AV_CODEC_ID_AV1,          MKTAG('A', 'V', '0', '1') },
++    { AV_CODEC_ID_AV2,          MKTAG('A', 'V', '0', '2') },
+     { AV_CODEC_ID_MSCC,         MKTAG('M', 'S', 'C', 'C') },
+     { AV_CODEC_ID_SRGC,         MKTAG('S', 'R', 'G', 'C') },
+     { AV_CODEC_ID_IMM4,         MKTAG('I', 'M', 'M', '4') },

@@ -338,6 +338,9 @@ const std::vector<Row>& RareRows()
 {
     // clang-format off
     static const std::vector<Row> rows = {
+        // --- What has only just begun --------------------------------------------------------------------
+        {.codec = {"av2", "AV2", Video, AV_CODEC_ID_AV2, false}, .riff = "AV02|av02", .mp4 = "av02|au02"},
+
         // --- Editing programs, capture cards and cameras of the past -------------------------------------
         // The programs of Intel gave the pictures in AVI files a name of their own, and Windows does not see them.
         {.codec = {"indeo5", "Intel Indeo 5", Video, AV_CODEC_ID_INDEO5, false}, .riff = "IV50|iv50"},
