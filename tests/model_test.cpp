@@ -459,6 +459,214 @@ std::string MakeStep()
     return file.Finish();
 }
 
+// 3D Studio: pieces with a number and a length, which can have others in them
+std::string MakeStudio()
+{
+    const auto piece = [](int kind, const std::string& content) {
+        return Bytes(static_cast<uint16_t>(kind)) + Bytes(static_cast<uint32_t>(content.size() + 6)) + content;
+    };
+    std::string materials;
+    std::string points;
+    std::string faces;
+    std::string groups;
+    for (uint16_t i = 0; i < kCube.size(); ++i)
+    {
+        const uint32_t color = kCube[i].color;
+        const std::string name = std::format("side {}", i) + "\0"s;
+        const std::string channels = {static_cast<char>(color >> 16), static_cast<char>(color >> 8),
+                                      static_cast<char>(color)};
+        materials += piece(0xafff, piece(0xa000, name) + piece(0xa010, piece(0x0011, "\x40\x40\x40"s)) +
+                                       piece(0xa020, piece(0x0011, channels)) + piece(0xa050, piece(0x0030, "\0\0"s)));
+        for (const Point& corner : kCube[i].corners)
+        {
+            points += Bytes(corner[0]) + Bytes(corner[1]) + Bytes(corner[2]);
+        }
+        for (size_t corner = 0; corner < kCorners.size(); ++corner)
+        {
+            faces += Bytes(static_cast<uint16_t>(4 * i + kCorners[corner])) + (corner % 3 == 2 ? "\7\0"s : ""s);
+        }
+        groups += piece(0x4130, name + Bytes(uint16_t{2}) + Bytes(static_cast<uint16_t>(2 * i)) +
+                                    Bytes(static_cast<uint16_t>(2 * i + 1)));
+    }
+    const std::string mesh = piece(0x4110, Bytes(uint16_t{24}) + points) +
+                             piece(0x4120, Bytes(uint16_t{12}) + faces + groups + piece(0x4150, std::string(48, '\1')));
+    return piece(0x4d4d,
+                 piece(0x0002, Bytes(3u)) + piece(0x3d3d, materials + piece(0x4000, "cube\0"s + piece(0x4100, mesh))));
+}
+
+std::string MakeOff(bool isFace)
+{
+    std::string points;
+    std::string faces;
+    int count = 0;
+    for (const Side& side : kCube)
+    {
+        const std::string color = std::format("{} {} {}", side.color >> 16, side.color >> 8 & 0xff, side.color & 0xff);
+        for (const Point& corner : side.corners)
+        {
+            points += Text(corner) + (isFace ? "" : " " + color + " 255") + "\n";
+        }
+        faces += std::format("4 {} {} {} {} ", count, count + 1, count + 2, count + 3) + (isFace ? color : "") + "\n";
+        count += 4;
+    }
+    return "# a cube\n"s + (isFace ? "OFF" : "COFF") + "\n24 6 0 # and nothing else\n\n" + points + faces;
+}
+
+std::string MakeAmf()
+{
+    std::string points;
+    std::string volumes;
+    std::string materials;
+    for (size_t i = 0; i < kCube.size(); ++i)
+    {
+        for (const Point& corner : kCube[i].corners)
+        {
+            points += std::format("<vertex><coordinates><x>{}</x><y>{}</y><z>{}</z></coordinates></vertex>", corner[0],
+                                  corner[1], corner[2]);
+        }
+        const size_t first = 4 * i;
+        volumes += std::format("<volume materialid=\"{0}\"><triangle><v1>{1}</v1><v2>{2}</v2><v3>{3}</v3></triangle>"
+                               "<triangle><v1>{1}</v1><v2>{3}</v2><v3>{4}</v3></triangle></volume>",
+                               i + 1, first, first + 1, first + 2, first + 3);
+        const uint32_t color = kCube[i].color;
+        materials += std::format("<material id=\"{}\"><color><r>{}</r><g>{}</g><b>{}</b></color></material>", i + 1,
+                                 (color >> 16) / 255.0, (color >> 8 & 0xff) / 255.0, (color & 0xff) / 255.0);
+    }
+    return "<?xml version=\"1.0\"?>\n<amf unit=\"millimeter\"><object id=\"0\"><mesh><vertices>" + points +
+           "</vertices>" + volumes + "</mesh></object>" + materials + "</amf>";
+}
+
+// A cube of cubes. It lies on its side in the file, and the scene puts it up again.
+std::string MakeVoxels(bool isTurned)
+{
+    const auto piece = [](const std::string& kind, const std::string& content) {
+        return kind + Bytes(static_cast<uint32_t>(content.size())) + Bytes(0u) + content;
+    };
+    constexpr int kSize = 5;
+    std::string cubes;
+    uint32_t count = 0;
+    for (int i = 0; i < kSize * kSize * kSize; ++i)
+    {
+        const int x = i % kSize;
+        const int y = i / kSize % kSize;
+        const int z = i / kSize / kSize;
+        const int color = z == kSize - 1 ? 3 : y == 0 ? 1 : x == kSize - 1 ? 2 : 4;
+        const std::array<int, 3> place = isTurned ? std::array{y, z, x} : std::array{x, y, z};
+        cubes += {static_cast<char>(place[0]), static_cast<char>(place[1]), static_cast<char>(place[2]),
+                  static_cast<char>(color)};
+        ++count;
+    }
+    std::string file = "VOX " + Bytes(150u) + piece("MAIN", "") + piece("SIZE", Bytes(5u) + Bytes(5u) + Bytes(5u)) +
+                       piece("XYZI", Bytes(count) + cubes);
+    if (isTurned)
+    {
+        const auto text = [](const std::string& word) { return Bytes(static_cast<uint32_t>(word.size())) + word; };
+        const auto node = [&](uint32_t number, uint32_t child, const std::string& frame) {
+            return piece("nTRN", Bytes(number) + Bytes(0u) + Bytes(child) + Bytes(-1) + Bytes(0) + Bytes(1u) + frame);
+        };
+        // The first row has its 1 in the third column, and the second one in the first.
+        file += node(0, 1, Bytes(0u)) + piece("nGRP", Bytes(1u) + Bytes(0u) + Bytes(1u) + Bytes(2u)) +
+                node(2, 3, Bytes(2u) + text("_r") + text("2") + text("_t") + text("7 -3 12")) +
+                piece("nSHP", Bytes(3u) + Bytes(0u) + Bytes(1u) + Bytes(0u) + Bytes(0u));
+    }
+    return file + piece("RGBA", "\xff\0\0\xff"s + "\0\xff\0\xff"s + "\0\0\xff\xff"s + std::string(4 * 253, '\xff'));
+}
+
+// The second axis goes up, unless the file says something else.
+std::string MakeCollada(bool isLying)
+{
+    std::string points;
+    std::string shapes;
+    std::string effects;
+    std::string materials;
+    std::string looks;
+    for (size_t i = 0; i < kCube.size(); ++i)
+    {
+        for (const Point& corner : kCube[i].corners)
+        {
+            points += Text(isLying ? Lie(corner) : corner) + " ";
+        }
+        const size_t first = 4 * i;
+        shapes +=
+            i % 2 == 0
+                ? std::format("<triangles material=\"look{0}\" count=\"2\"><input semantic=\"VERTEX\" "
+                              "source=\"#cube-vertices\" offset=\"0\"/><input semantic=\"TEXCOORD\" source=\"#x\" "
+                              "offset=\"1\"/><p>{1} 0 {2} 1 {3} 2 {1} 0 {3} 2 {4} 3</p></triangles>",
+                              i, first, first + 1, first + 2, first + 3)
+                : std::format("<polylist material=\"look{0}\" count=\"1\"><input semantic=\"VERTEX\" "
+                              "source=\"#cube-vertices\" offset=\"0\"/><vcount>4</vcount><p>{1} {2} {3} {4}</p>"
+                              "</polylist>",
+                              i, first, first + 1, first + 2, first + 3);
+        const uint32_t color = kCube[i].color;
+        effects += std::format("<effect id=\"effect{}\"><profile_COMMON><technique><phong><diffuse><color>{} {} {} 1"
+                               "</color></diffuse></phong></technique></profile_COMMON></effect>",
+                               i, (color >> 16) / 255.0, (color >> 8 & 0xff) / 255.0, (color & 0xff) / 255.0);
+        materials += std::format("<material id=\"material{0}\"><instance_effect url=\"#effect{0}\"/></material>", i);
+        looks += std::format("<instance_material symbol=\"look{0}\" target=\"#material{0}\"/>", i);
+    }
+    // Two movements that undo each other
+    return "<?xml version=\"1.0\"?>\n<COLLADA version=\"1.4.1\"><asset>"s + (isLying ? "" : "<up_axis>Z_UP</up_axis>") +
+           "</asset><library_effects>" + effects + "</library_effects><library_materials>" + materials +
+           "</library_materials><library_geometries><geometry id=\"cube\"><mesh><source id=\"places\"><float_array "
+           "id=\"array\" count=\"72\">" +
+           points +
+           "</float_array><technique_common><accessor source=\"#array\" count=\"24\" stride=\"3\"/></technique_common>"
+           "</source><vertices id=\"cube-vertices\"><input semantic=\"POSITION\" source=\"#places\"/></vertices>" +
+           shapes +
+           "</mesh></geometry></library_geometries><library_visual_scenes><visual_scene id=\"scene\"><node>"
+           "<translate>5 0 0</translate><rotate>0 0 1 90</rotate><node><matrix>0 1 0 0 -1 0 0 0 0 0 1 0 0 0 0 "
+           "1</matrix>"
+           "<instance_geometry url=\"#cube\"><bind_material><technique_common>" +
+           looks +
+           "</technique_common></bind_material></instance_geometry></node></node></visual_scene></"
+           "library_visual_scenes>"
+           "<scene><instance_visual_scene url=\"#scene\"/></scene></COLLADA>";
+}
+
+// Here the second axis goes up as well.
+std::string MakeVrml()
+{
+    std::string shapes = "#VRML V2.0 utf8\n# a cube\nDEF Nothing Group { }\nTransform { translation 1 2 3 "
+                         "rotation 0 1 0 1.5707963 scale 2 2 2 children [ Transform { rotation 0 1 0 -1.5707963\n"
+                         "children [\n";
+    for (const Side& side : kCube)
+    {
+        shapes +=
+            std::format("Shape {{ appearance Appearance {{ material Material {{ diffuseColor {} {} {} }} }}\n",
+                        (side.color >> 16) / 255.0, (side.color >> 8 & 0xff) / 255.0, (side.color & 0xff) / 255.0);
+        shapes += "geometry IndexedFaceSet { solid FALSE coord Coordinate { point [";
+        for (const Point& corner : side.corners)
+        {
+            shapes += Text(Lie(corner)) + ", ";
+        }
+        shapes += "] } coordIndex [0, 1, 2, 3, -1] } }\n";
+    }
+    return shapes + "USE Nothing ] } ] }\nROUTE a.b TO c.d\n";
+}
+
+std::string MakeX3d()
+{
+    std::string points;
+    std::string corners;
+    std::string colors;
+    int count = 0;
+    for (const Side& side : kCube)
+    {
+        for (const Point& corner : side.corners)
+        {
+            points += Text(Lie(corner)) + ", ";
+            corners += std::format("{} ", count++);
+        }
+        corners += "-1 ";
+        colors += std::format("{} {} {} ", (side.color >> 16) / 255.0, (side.color >> 8 & 0xff) / 255.0,
+                              (side.color & 0xff) / 255.0);
+    }
+    return "<?xml version='1.0'?>\n<!DOCTYPE X3D>\n<X3D version='3.3'><head/><Scene><Shape><IndexedFaceSet "
+           "colorPerVertex='false' coordIndex='" +
+           corners + "'><Coordinate point='" + points + "'/><Color color='" + colors +
+           "'/></IndexedFaceSet></Shape></Scene></X3D>";
+}
+
 const std::vector<std::pair<std::string, std::function<std::string()>>> kFormats = {
     {"STL", MakeStl},
     {"OBJ", MakeObj},
@@ -471,6 +679,17 @@ const std::vector<std::pair<std::string, std::function<std::string()>>> kFormats
     {"glTF", [] { return MakeGltf(true, false); }},
     {"FBX", MakeFbx},
     {"STEP", MakeStep},
+    {"3D Studio", MakeStudio},
+    {"OFF with colours of faces", [] { return MakeOff(true); }},
+    {"OFF with colours of points", [] { return MakeOff(false); }},
+    {"AMF", MakeAmf},
+    {"AMF in an archive", [] { return MakeArchive({{"cube.amf", MakeAmf()}}); }},
+    {"MagicaVoxel", [] { return MakeVoxels(false); }},
+    {"MagicaVoxel with a scene", [] { return MakeVoxels(true); }},
+    {"COLLADA", [] { return MakeCollada(false); }},
+    {"COLLADA for the screen", [] { return MakeCollada(true); }},
+    {"VRML", MakeVrml},
+    {"X3D", MakeX3d},
 };
 
 TEST(Model, LooksTheSameInEveryFormat)
@@ -691,6 +910,45 @@ TEST(Model, MayConsistOfPoints)
 }
 
 // PLY does not say which axis goes up. But a pyramid stands on its bottom.
+// Shapes that only have a name and a size, and what goes along a line
+TEST(Model, MayConsistOfSolids)
+{
+    const auto draw = [](const std::string& geometry) {
+        return Draw(
+            "#VRML V2.0 utf8\nShape { appearance Appearance { material Material { diffuseColor 1 0 0 } } geometry " +
+            geometry + " }");
+    };
+    const auto covered = [](const lc::Picture& picture) {
+        size_t count = 0;
+        for (size_t i = 3; i < picture.pixels.size(); i += 4)
+        {
+            count += picture.pixels[i] > 128 ? 1 : 0;
+        }
+        return static_cast<double>(count) / (picture.width * picture.height);
+    };
+    constexpr double kRound = 3.14159 / 4 * 0.94 * 0.94;
+    EXPECT_NEAR(covered(draw("Sphere { radius 3 }")), kRound, 0.01);
+    const double box = covered(draw("Box { size 1 2 3 }"));
+    EXPECT_NEAR(covered(draw("Extrusion { crossSection [1.5 .5 -1.5 .5 -1.5 -.5 1.5 -.5 1.5 .5] spine [0 0 0, 0 2 0] "
+                             "orientation 0 1 0 1.5707963 }")),
+                box, 0.01);
+    EXPECT_NEAR(
+        covered(draw("IndexedFaceSet { creaseAngle 1 coord Coordinate { point [-.5 -1 -1.5, .5 -1 -1.5, .5 1 -1.5, "
+                     "-.5 1 -1.5, -.5 -1 1.5, .5 -1 1.5, .5 1 1.5, -.5 1 1.5] } coordIndex [0 1 2 3 -1 4 5 6 7 -1 "
+                     "0 1 5 4 -1 3 2 6 7 -1 0 3 7 4 -1 1 2 6 5] }")),
+        box, 0.01);
+    const lc::Picture cylinder = draw("Cylinder { radius 1 height 2 }");
+    const lc::Picture cone = draw("Cone { bottomRadius 1 height 2 }");
+    EXPECT_GT(covered(cylinder), 0.5);
+    EXPECT_GT(covered(cone), 0.3);
+    EXPECT_EQ(HueAt(cone, 128, 160), kRed);
+    EXPECT_EQ(HueAt(cone, 30, 30), 0u);
+    EXPECT_EQ(HueAt(draw("ElevationGrid { xDimension 3 zDimension 3 height [0 0 0 0 1 0 0 0 0] }"), 128, 128), kRed);
+    EXPECT_THROW(draw("ElevationGrid { xDimension 100000 zDimension 100000 height [0 0 0 0 1 0 0 0 0] }"),
+                 wil::ResultException);
+    EXPECT_THROW(draw("Text { string \"} ] {\" }"), wil::ResultException);
+}
+
 TEST(Model, StandsOnItsBottom)
 {
     const auto makePyramid = [](bool isLying, bool isStl) {

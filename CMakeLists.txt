@@ -158,12 +158,16 @@ add_library(lc_core STATIC
     src/common/tags.h
     src/common/text.cpp
     src/common/text.h
+    src/common/xml.cpp
+    src/common/xml.h
     src/image/blend.cpp
     src/image/blend.h
     src/image/camera_look.cpp
     src/image/camera_look.h
     src/image/codec_picture_reader.cpp
     src/image/codec_picture_reader.h
+    src/image/collada_file.cpp
+    src/image/collada_file.h
     src/image/color_matrix.cpp
     src/image/color_matrix.h
     src/image/color_profile.cpp
@@ -205,6 +209,8 @@ add_library(lc_core STATIC
     src/image/jxl_reader.h
     src/image/light.cpp
     src/image/light.h
+    src/image/model_builder.cpp
+    src/image/model_builder.h
     src/image/model_file.cpp
     src/image/model_file.h
     src/image/model_reader.cpp
@@ -234,6 +240,8 @@ add_library(lc_core STATIC
     src/image/raw_tile.h
     src/image/sensor_photo.cpp
     src/image/sensor_photo.h
+    src/image/simple_models.cpp
+    src/image/simple_models.h
     src/image/step_file.cpp
     src/image/step_file.h
     src/image/step_geometry.h
@@ -249,6 +257,8 @@ add_library(lc_core STATIC
     src/image/vc5.h
     src/image/tiff_file.cpp
     src/image/tiff_file.h
+    src/image/vrml_file.cpp
+    src/image/vrml_file.h
     src/image/xcf_file.cpp
     src/image/xcf_file.h
     src/image/xcf_reader.cpp

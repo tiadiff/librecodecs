@@ -497,6 +497,12 @@ private:
             m_layer = to.z;
         }
         ++m_lines;
+        constexpr double kFarAway = 1e7;
+        if (!(std::max({std::abs(from.x), std::abs(from.y), std::abs(to.x), std::abs(to.y), std::abs(to.z)}) <
+              kFarAway))
+        {
+            return;
+        }
         const Bead bead{
             .from = {static_cast<float>(from.x), static_cast<float>(from.y)},
             .to = {static_cast<float>(to.x), static_cast<float>(to.y)},

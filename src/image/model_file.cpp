@@ -2,9 +2,12 @@
 
 #include "image/model_file.h"
 #include "common/tags.h"
+#include "image/collada_file.h"
 #include "image/fbx_file.h"
 #include "image/gltf_file.h"
+#include "image/simple_models.h"
 #include "image/step_file.h"
+#include "image/vrml_file.h"
 #include "image/zip_file.h"
 
 #include <algorithm>
@@ -878,6 +881,15 @@ private:
     Model m_model;
 };
 
+// Some programs only pack a file in another format, to make it smaller.
+const ZipFile::Entry* FindPackedModel(const ZipFile& archive) noexcept
+{
+    const auto found = std::ranges::find_if(archive.Entries(), [](const ZipFile::Entry& entry) {
+        return entry.name.ends_with(".amf") || entry.name.ends_with(".dae");
+    });
+    return found != archive.Entries().end() ? &*found : nullptr;
+}
+
 // --- All of them ---------------------------------------------------------------------------------------------------
 
 std::vector<uint8_t> ReadBeginning(AVIOContext* file, int64_t length)
@@ -924,7 +936,11 @@ std::optional<Model> ReadModel(InputStream& input)
     const bool isGltf = IsGltf(beginning);
     const bool isFbx = IsFbx(beginning);
     const bool isStep = IsStep(beginning);
-    const bool isKnown = isBinaryStl || isTextStl || isPly || isGltf || isFbx || isStep;
+    const bool isCollada = IsCollada(beginning);
+    const bool isVrml = IsVrml(beginning);
+    const bool isSimple = IsSimpleModel(beginning);
+    const bool isKnown =
+        isBinaryStl || isTextStl || isPly || isGltf || isFbx || isStep || isCollada || isVrml || isSimple;
     if (!isKnown && !IsObj(text, size <= kEnough))
     {
         return std::nullopt;
@@ -936,17 +952,25 @@ std::optional<Model> ReadModel(InputStream& input)
            : isGltf    ? ReadGltf(all)
            : isFbx     ? ReadFbx(all)
            : isStep    ? ReadStep(all)
+           : isCollada ? ReadCollada(all)
+           : isVrml    ? ReadVrml(all)
+           : isSimple  ? ReadSimpleModel(all)
            : isPly     ? PlyFile(ToText(all)).Read()
                        : ReadObj(ToText(all));
 }
 
 bool HasModel(const ZipFile& archive) noexcept
 {
-    return FindModel(archive) != nullptr;
+    return FindModel(archive) || FindPackedModel(archive);
 }
 
 Model ReadModel(const ZipFile& archive)
 {
+    if (const ZipFile::Entry* entry = FindPackedModel(archive))
+    {
+        const std::vector<uint8_t> file = archive.Extract(*entry);
+        return IsCollada(file) ? ReadCollada(file) : ReadSimpleModel(file);
+    }
     return ModelArchive(archive).Read();
 }
 

@@ -1088,6 +1088,10 @@ std::unique_ptr<PictureReader> OpenPreview(InputStream& input, const wchar_t* na
     {
         return OpenDxf(ReadAll(input.Context()));
     }
+    if (auto model = ReadModel(input))
+    {
+        return OpenModel(std::move(*model));
+    }
     if (IsToolPath(beginning, name))
     {
         const Bytes picture = FindInInstructions(input.Context());
@@ -1100,10 +1104,6 @@ std::unique_ptr<PictureReader> OpenPreview(InputStream& input, const wchar_t* na
     if (IsEmbroidery(beginning, name))
     {
         return OpenEmbroidery(ReadAll(input.Context()), name);
-    }
-    if (auto model = ReadModel(input))
-    {
-        return OpenModel(std::move(*model));
     }
     avio_seek(input.Context(), 0, SEEK_SET); // for others, if it is a film
     const std::string_view text = ToText(beginning);
@@ -1121,7 +1121,7 @@ std::unique_ptr<PictureReader> OpenPreview(InputStream& input, const wchar_t* na
         const ZipFile archive(input.Context());
         const auto map = std::ranges::find_if(archive.Entries(),
                                               [](const ZipFile::Entry& entry) { return entry.name.ends_with(".kml"); });
-        if (map != archive.Entries().end())
+        if (map != archive.Entries().end() && !HasModel(archive))
         {
             return OpenTrack(archive.Extract(*map));
         }
