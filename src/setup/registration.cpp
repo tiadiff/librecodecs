@@ -556,21 +556,31 @@ void RegisterFileType(const View& view, const wchar_t* extension, const wchar_t*
     }
     const std::wstring key = Join({kClassesKey, extension});
     view.SetText(key, L"PerceivedType", kind);
-    view.SetText(key, L"Content Type", mimeType);
+    // Of some, Windows knows what they are called, but not what they are.
+    const bool hasName = !TextOfClass(extension, L"Content Type").empty() || !view.Text(key, L"Content Type").empty();
+    if (!hasName)
+    {
+        view.SetText(key, L"Content Type", mimeType);
+    }
     // Remembered for the removal: the type may be changed by another program later.
-    view.SetText(Join({kProductKey, L"FileTypes"}), extension, mimeType);
+    view.SetText(Join({kProductKey, L"FileTypes"}), extension, hasName ? kind : mimeType);
 }
 
 void UnregisterFileTypes(const View& view)
 {
-    for (const auto& [extension, mimeType] : ValuesOf(view, Join({kProductKey, L"FileTypes"})))
+    for (const auto& [extension, ours] : ValuesOf(view, Join({kProductKey, L"FileTypes"})))
     {
         const std::wstring path = Join({kClassesKey, extension});
-        if (const wil::unique_hkey key = view.Open(path, KEY_READ | KEY_WRITE);
-            key && wil::reg::try_get_value_string(key.get(), L"Content Type") == mimeType)
+        const bool hasName = view.Text(path, L"Content Type") == ours;
+        const bool hasKind = view.Text(path, L"PerceivedType") == ours;
+        if (hasName || hasKind)
         {
-            RegDeleteValueW(key.get(), L"Content Type");
+            const wil::unique_hkey key = view.Open(path, KEY_READ | KEY_WRITE);
             RegDeleteValueW(key.get(), L"PerceivedType");
+            if (hasName)
+            {
+                RegDeleteValueW(key.get(), L"Content Type");
+            }
         }
         view.DeleteIfEmpty(path);
     }

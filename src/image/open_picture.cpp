@@ -5,6 +5,7 @@
 #include "image/dds_reader.h"
 #include "image/dicom_reader.h"
 #include "image/heif_reader.h"
+#include "image/illustrator_reader.h"
 #include "image/jxl_reader.h"
 #include "image/painting_reader.h"
 #include "image/psd_reader.h"
@@ -61,6 +62,8 @@ std::unique_ptr<PictureReader> OpenPicture(const PictureFormat& format, std::uni
         return std::make_unique<PaintingReader>(std::move(input));
     case PictureKind::Dds:
         return std::make_unique<DdsReader>(std::move(input));
+    case PictureKind::Illustrator:
+        return std::make_unique<IllustratorReader>(std::move(input));
     case PictureKind::Codec:
         break;
     }

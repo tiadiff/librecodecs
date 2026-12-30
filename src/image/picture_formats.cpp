@@ -262,6 +262,11 @@ const std::vector<ImagingClass>& ImagingClasses()
                          {Exactly("<svg"), Exactly("<?xml"), Exactly("<!DOCTYPE svg"), Exactly("<!--"),
                           Exactly("\xef\xbb\xbf<svg"), Exactly("\xef\xbb\xbf<?xml"), Exactly("\x1f\x8b\x08")},
                          AV_CODEC_ID_SVG},
+                        {{L".ai"},
+                         {L"application/vnd.adobe.illustrator"},
+                         {Exactly("%PDF-")},
+                         AV_CODEC_ID_NONE,
+                         PictureKind::Illustrator},
                         // Games
                         {{L".dds"},
                          {L"image/vnd.ms-dds"},

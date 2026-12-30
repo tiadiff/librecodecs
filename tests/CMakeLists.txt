@@ -10,6 +10,7 @@ add_executable(lc_tests
     frame_writer_test.cpp
     graphics_card_test.cpp
     heif_test.cpp
+    illustrator_test.cpp
     image_test.cpp
     lateness_test.cpp
     midi_test.cpp

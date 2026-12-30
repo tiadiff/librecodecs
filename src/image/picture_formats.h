@@ -27,6 +27,7 @@ enum class PictureKind : uint8_t
     Xcf,
     Painting, // in an archive
     Dds,
+    Illustrator,
 };
 
 struct PictureFormat

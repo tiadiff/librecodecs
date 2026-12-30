@@ -173,6 +173,8 @@ add_library(lc_core STATIC
     src/image/heif_reader.h
     src/image/image_decoder.cpp
     src/image/image_decoder.h
+    src/image/illustrator_reader.cpp
+    src/image/illustrator_reader.h
     src/image/jxl_reader.cpp
     src/image/jxl_reader.h
     src/image/light.cpp
@@ -312,7 +314,7 @@ target_link_libraries(lc_core
     PRIVATE dxguid
     PUBLIC FFmpeg::decoders
     PRIVATE lc_jxl lcms2::lcms2 lunasvg::lunasvg
-    PRIVATE d3d11 dwrite dxgi mf mfplat mfuuid strmiids propsys shell32 shlwapi windowscodecs gdi32 advapi32 ole32 oleaut32
+    PRIVATE d3d11 dwrite dxgi mf mfplat mfuuid strmiids propsys shcore shell32 shlwapi windowscodecs gdi32 advapi32 ole32 oleaut32
     PRIVATE runtimeobject # the class factories of WRL, and the runtime classes of Windows
 )
 

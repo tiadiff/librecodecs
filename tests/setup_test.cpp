@@ -273,9 +273,14 @@ TEST_F(RegistrationTest, RespectsOtherPrograms)
     {
         wil::reg::set_value_string(HKEY_CURRENT_USER, key, nullptr, value);
     }
+    // Windows knows what these are called, but not that they are pictures.
+    const wchar_t drawing[] = L"Software\\Classes\\.ai";
+    wil::reg::set_value_string(HKEY_CURRENT_USER, drawing, L"Content Type", L"application/postscript");
     const auto before = Dump(root.get());
     lc::Register(lc::Scope::CurrentUser, Everything());
+    EXPECT_EQ(wil::reg::try_get_value_string(HKEY_CURRENT_USER, drawing, L"PerceivedType"), L"image");
     lc::Unregister(lc::Scope::CurrentUser);
+    EXPECT_FALSE(wil::reg::try_get_value_string(HKEY_CURRENT_USER, drawing, L"PerceivedType"));
     const auto after = Dump(root.get());
     for (const auto& [name, value] : before)
     {
