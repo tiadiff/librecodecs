@@ -59,11 +59,12 @@ program is responsible for them.
 documents changes that, and Edge does not.
 
 **Models look like what they are**: those for 3D printers (`.stl`, `.3mf`), those of scanners (`.ply`), and those for
-the screen (`.obj`, `.glb`), which many websites give away and most programs for models exchange. They are seen from the
-front, from the right and from above, with their colours, the pictures on their surfaces, and what is behind glass. Of
-271 models from the collections of three projects for such programs, all are shown that have something in them, except for
-one that is packed in a special way and two whose parts are in other files. One with 5 million triangles takes less than
-a second.
+the screen (`.obj`, `.glb`, `.fbx`), which many websites give away and most programs for models exchange. They are seen
+from the front, from the right and from above, with their colours, the pictures on their surfaces, and what is behind
+glass. Of 271 models from the collections of three projects for such programs, all are shown that have something in them,
+except for one that is packed in a special way and two whose parts are in other files. Another collection has models for
+games in every version of their format, and all 656 that have a surface are shown. One with 5 million triangles takes
+less than a second. Windows itself only shows `.3mf` files into which somebody has put a picture.
 
 **Many programs put a small picture of what is inside into their files. But Explorer only shows it on computers that
 have the program**, and everybody else sees white sheets. Now it does so for more than 60 kinds of files:

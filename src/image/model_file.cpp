@@ -2,6 +2,7 @@
 
 #include "image/model_file.h"
 #include "common/tags.h"
+#include "image/fbx_file.h"
 #include "image/gltf_file.h"
 #include "image/zip_file.h"
 
@@ -920,7 +921,8 @@ std::optional<Model> ReadModel(InputStream& input)
     const bool isTextStl = !isBinaryStl && text.starts_with("solid"sv) && text.find("facet"sv) != text.npos;
     const bool isPly = text.starts_with("ply\n"sv) || text.starts_with("ply\r"sv);
     const bool isGltf = IsGltf(beginning);
-    if (!isBinaryStl && !isTextStl && !isPly && !isGltf && !IsObj(text, size <= kEnough))
+    const bool isFbx = IsFbx(beginning);
+    if (!isBinaryStl && !isTextStl && !isPly && !isGltf && !isFbx && !IsObj(text, size <= kEnough))
     {
         return std::nullopt;
     }
@@ -929,6 +931,7 @@ std::optional<Model> ReadModel(InputStream& input)
     return isBinaryStl ? ReadBinaryStl(all)
            : isTextStl ? ReadTextStl(ToText(all))
            : isGltf    ? ReadGltf(all)
+           : isFbx     ? ReadFbx(all)
            : isPly     ? PlyFile(ToText(all)).Read()
                        : ReadObj(ToText(all));
 }

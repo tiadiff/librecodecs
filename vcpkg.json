@@ -19,6 +19,7 @@
     "libjxl",
     "libraw",
     "lunasvg",
+    "ufbx",
     "wil",
     "zstd"
   ],

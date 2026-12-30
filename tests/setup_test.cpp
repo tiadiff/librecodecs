@@ -412,6 +412,26 @@ TEST_F(RegistrationTest, ShowsWhatIsInTheFilesOfOtherPrograms)
     EXPECT_GT(count, 30) << "or there are many programs on this computer";
 }
 
+// Windows does so itself with models for 3D printers, but only if they have a picture. It gets them back in the end.
+TEST_F(RegistrationTest, ShowsMoreModelsThanWindows)
+{
+    constexpr wchar_t kPlace[] = L"Software\\Classes\\.3mf\\ShellEx\\{E357FCCD-A995-4576-B01F-234630154E96}";
+    constexpr wchar_t kWindows[] = L"{E64164EB-1AE0-4C50-BAEF-A413C2B3A4BC}";
+    const auto here = wil::reg::try_get_value_string(HKEY_CLASSES_ROOT,
+                                                     L".3mf\\ShellEx\\{E357FCCD-A995-4576-B01F-234630154E96}", nullptr);
+    if (here.value_or(kWindows) != kWindows)
+    {
+        GTEST_SKIP() << "A program for models is installed, or LibreCodecs";
+    }
+    wchar_t ours[39] = {};
+    ASSERT_NE(StringFromGUID2(lc::CLSID_ThumbnailProvider, ours, ARRAYSIZE(ours)), 0);
+    wil::reg::set_value_string(HKEY_CURRENT_USER, kPlace, nullptr, kWindows);
+    lc::Register(lc::Scope::CurrentUser, Everything());
+    EXPECT_EQ(wil::reg::try_get_value_string(HKEY_CURRENT_USER, kPlace, nullptr), ours);
+    lc::Unregister(lc::Scope::CurrentUser);
+    EXPECT_EQ(wil::reg::try_get_value_string(HKEY_CURRENT_USER, kPlace, nullptr), kWindows);
+}
+
 class SharedRegistrationTest : public RegistrationTest
 {
 protected:

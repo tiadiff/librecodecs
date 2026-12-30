@@ -927,21 +927,23 @@ std::unique_ptr<PictureReader> OpenPainting(InputStream& input)
 std::unique_ptr<PictureReader> OpenPreview(InputStream& input)
 {
     const Bytes beginning = Read(input.Context(), 0, kBeginning);
+    if (auto model = ReadModel(input))
+    {
+        return OpenModel(std::move(*model));
+    }
     avio_seek(input.Context(), 0, SEEK_SET); // for others, if it is a film
     const std::string_view text = ToText(beginning);
     const auto kind = std::ranges::find_if(kKinds, [&](const Kind& each) {
         return text.size() > each.position && text.substr(each.position).starts_with(each.beginning) &&
                text.find(each.soon) != text.npos;
     });
-    if (kind != std::end(kKinds))
+    if (kind == std::end(kKinds))
     {
-        const Bytes picture = kind->find(input.Context());
-        const bool isArchive = kind->find == FindInArchive;
-        return picture.empty() && isArchive ? OpenModel(ReadModel(ZipFile(input.Context()))) : OpenPicture(picture);
+        return nullptr;
     }
-    auto model = ReadModel(input);
-    avio_seek(input.Context(), 0, SEEK_SET);
-    return model ? OpenModel(std::move(*model)) : nullptr;
+    const Bytes picture = kind->find(input.Context());
+    const bool isArchive = kind->find == FindInArchive;
+    return picture.empty() && isArchive ? OpenModel(ReadModel(ZipFile(input.Context()))) : OpenPicture(picture);
 }
 
 } // namespace lc

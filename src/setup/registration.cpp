@@ -39,6 +39,8 @@ constexpr wchar_t kOldThumbnailInterface[] = L"{BB2E617C-0920-11D1-9A0B-00C04FC2
 
 // The one of Windows for photos. It takes all colours for sRGB, and always decodes the whole picture.
 constexpr wchar_t kPhotoThumbnails[] = L"{C7657C4A-9F68-40FA-A4DF-96BC08EB3551}";
+// Of .3mf files, this one only shows those that somebody has put a picture into.
+constexpr wchar_t kModelThumbnails[] = L"{E64164EB-1AE0-4C50-BAEF-A413C2B3A4BC}";
 
 // What tells Explorer how large a photo is, and when it was taken. It comes with Windows and asks our decoders.
 constexpr wchar_t kPhotoProperties[] = L"{A38B883C-1682-497E-97B0-0A3A9E801682}";
@@ -523,7 +525,7 @@ bool HasOtherThumbnailsAt(const std::wstring& place, const wchar_t* interfaceId)
 {
     const std::wstring provider = TextOfClass(Join({place, L"ShellEx", interfaceId}));
     return !provider.empty() && !IsSame(provider, ToText(kThumbnailProvider.clsid, true)) &&
-           !IsSame(provider, kPhotoThumbnails);
+           !IsSame(provider, kPhotoThumbnails) && !IsSame(provider, kModelThumbnails);
 }
 
 // Whether Windows or another program makes the thumbnails of a file type, and does it better than we could.

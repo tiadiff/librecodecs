@@ -1,0 +1,14 @@
+{
+  "name": "ufbx",
+  "version": "0.25.0",
+  "description": "Reads the models of the format FBX, in all of its versions.",
+  "homepage": "https://github.com/ufbx/ufbx",
+  "license": "MIT OR Unlicense",
+  "supports": "windows & static",
+  "dependencies": [
+    {
+      "name": "vcpkg-cmake",
+      "host": true
+    }
+  ]
+}

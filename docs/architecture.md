@@ -706,8 +706,9 @@ If the program is installed, its own thumbnails stay.
 
 Models have no picture, but they can be drawn. [`ReadModel()`](../src/image/model_file.cpp) makes a list of triangles
 from what is in `.stl`, `.obj`, `.ply` and `.3mf` files, and [`ReadGltf()`](../src/image/gltf_file.cpp) does so with
-`.glb` files, whose surfaces also have pictures and may be glass. [`ModelReader`](../src/image/model_reader.cpp) draws
-them without the graphics card, which takes some hundredths of a second for most, and gives the same result everywhere.
+`.glb` files, whose surfaces also have pictures and may be glass. For the many versions of `.fbx` files, there is
+[ufbx](https://github.com/ufbx/ufbx). [`ModelReader`](../src/image/model_reader.cpp) draws all of them without the
+graphics card, which takes some hundredths of a second for most, and gives the same result everywhere.
 Every spot of a canvas that is three times as fine as the thumbnail remembers what is closest there. In the end, edges
 become darker, as in a drawing.
 
@@ -1083,6 +1084,6 @@ The library parses files from anywhere inside the processes of others. Therefore
 
 ## Dependencies
 
-FFmpeg, dav1d, dav2d, libjxl, Little CMS, bcdec, libarchive, Zstandard and the libraries for music and drawings are
-linked statically, with the static C runtime. A program that brings its own FFmpeg does not notice, and there is nothing
-to go missing. The versions are pinned by the baseline in `vcpkg-configuration.json` and by our own `ports`.
+FFmpeg, dav1d, dav2d, libjxl, Little CMS, bcdec, libarchive, ufbx, Zstandard and the libraries for music and drawings
+are linked statically, with the static C runtime. A program that brings its own FFmpeg does not notice, and there is
+nothing to go missing. The versions are pinned by the baseline in `vcpkg-configuration.json` and by our own `ports`.

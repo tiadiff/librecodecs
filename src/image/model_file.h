@@ -1,7 +1,7 @@
 #pragma once
 
 // Reads models: what 3D printers get and scanners make, which are .stl, .obj, .ply and .3mf files, and those for the
-// screen in .glb files. All of them only describe a surface, which consists of triangles.
+// screen, .glb and .fbx files. All of them only describe a surface, which consists of triangles.
 
 #include "common/input_stream.h"
 #include "image/picture.h"

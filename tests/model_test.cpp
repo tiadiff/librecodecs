@@ -274,6 +274,45 @@ std::string MakeGltf(bool isText, bool hasBone)
     return isText ? json : MakeGlb(json, numbers);
 }
 
+// The scene says that its third axis goes up, and that its front looks against the second one.
+std::string MakeFbx()
+{
+    std::string places;
+    std::string corners;
+    std::string looks;
+    std::string materials;
+    std::string connections = "C: \"OO\",2,0\nC: \"OO\",1,2\n";
+    for (size_t i = 0; i < kCube.size(); ++i)
+    {
+        const std::string comma = i > 0 ? "," : "";
+        for (const auto& [x, y, z] : kCube[i].corners)
+        {
+            places += std::format("{}{},{},{}", places.empty() ? "" : ",", x, y, z);
+        }
+        corners += comma + std::format("{},{},{},{}", 4 * i, 4 * i + 1, 4 * i + 2, -4 * static_cast<int>(i) - 4);
+        looks += comma + std::to_string(i);
+        const uint32_t color = kCube[i].color;
+        materials +=
+            std::format("Material: {0}, \"Material::m{0}\", \"\" {{\nShadingModel: \"lambert\"\nProperties70: {{\n"
+                        "P: \"DiffuseColor\", \"Color\", \"\", \"A\",{1},{2},{3}\n}}\n}}\n",
+                        10 + i, color >> 16 & 1, color >> 8 & 1, color & 1);
+        connections += std::format("C: \"OO\",{},2\n", 10 + i);
+    }
+    return "; FBX 7.4.0 project file\nFBXHeaderExtension: {\nFBXHeaderVersion: 1003\nFBXVersion: 7400\n}\n"
+           "GlobalSettings: {\nVersion: 1000\nProperties70: {\n"
+           "P: \"UpAxis\", \"int\", \"Integer\", \"\",2\nP: \"UpAxisSign\", \"int\", \"Integer\", \"\",1\n"
+           "P: \"FrontAxis\", \"int\", \"Integer\", \"\",1\nP: \"FrontAxisSign\", \"int\", \"Integer\", \"\",-1\n"
+           "P: \"CoordAxis\", \"int\", \"Integer\", \"\",0\nP: \"CoordAxisSign\", \"int\", \"Integer\", \"\",1\n"
+           "}\n}\nObjects: {\nGeometry: 1, \"Geometry::cube\", \"Mesh\" {\nVertices: *72 {\na: " +
+           places + "\n}\nPolygonVertexIndex: *24 {\na: " + corners +
+           "\n}\nLayerElementMaterial: 0 {\nVersion: 101\nName: \"\"\nMappingInformationType: \"ByPolygon\"\n"
+           "ReferenceInformationType: \"IndexToDirect\"\nMaterials: *6 {\na: " +
+           looks +
+           "\n}\n}\nLayer: 0 {\nVersion: 100\nLayerElement: {\nType: \"LayerElementMaterial\"\nTypedIndex: 0\n}\n}\n}\n"
+           "Model: 2, \"Model::cube\", \"Mesh\" {\nVersion: 232\n}\n" +
+           materials + "}\nConnections: {\n" + connections + "}\n";
+}
+
 const std::vector<std::pair<std::string, std::function<std::string()>>> kFormats = {
     {"STL", MakeStl},
     {"OBJ", MakeObj},
@@ -284,6 +323,7 @@ const std::vector<std::pair<std::string, std::function<std::string()>>> kFormats
     {"GLB", [] { return MakeGltf(false, false); }},
     {"GLB with a bone", [] { return MakeGltf(false, true); }},
     {"glTF", [] { return MakeGltf(true, false); }},
+    {"FBX", MakeFbx},
 };
 
 TEST(Model, LooksTheSameInEveryFormat)

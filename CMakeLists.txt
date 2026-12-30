@@ -56,6 +56,8 @@ find_package(zstd CONFIG REQUIRED)
 find_path(LIBRECODECS_BCDEC bcdec.h REQUIRED)
 find_path(LIBRECODECS_LIBRAW libraw/libraw.h REQUIRED)
 find_library(LIBRECODECS_LIBRAW_LIBRARY raw REQUIRED)
+find_path(LIBRECODECS_UFBX ufbx.h REQUIRED)
+find_library(LIBRECODECS_UFBX_LIBRARY ufbx REQUIRED)
 
 # libjxl does not come with a description for CMake. The libraries it needs follow those that need them.
 add_library(lc_jxl INTERFACE)
@@ -180,6 +182,8 @@ add_library(lc_core STATIC
     src/image/exif.h
     src/image/exr_header.cpp
     src/image/exr_header.h
+    src/image/fbx_file.cpp
+    src/image/fbx_file.h
     src/image/gltf_file.cpp
     src/image/gltf_file.h
     src/image/half.h
@@ -344,7 +348,7 @@ target_link_libraries(lc_core
     PRIVATE dxguid
     PUBLIC FFmpeg::decoders
     PRIVATE lc_jxl lcms2::lcms2 LibArchive::LibArchive lunasvg::lunasvg zstd::libzstd_static
-    PRIVATE "${LIBRECODECS_LIBRAW_LIBRARY}"
+    PRIVATE "${LIBRECODECS_LIBRAW_LIBRARY}" "${LIBRECODECS_UFBX_LIBRARY}"
     PRIVATE d3d11 dwrite dxgi mf mfplat mfuuid strmiids propsys shcore shell32 shlwapi windowscodecs gdi32 advapi32 ole32 oleaut32
     PRIVATE runtimeobject # the class factories of WRL, and the runtime classes of Windows
 )
