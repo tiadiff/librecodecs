@@ -44,6 +44,8 @@ add_executable(lc_tests
     support/player.h
     support/teletext_writer.cpp
     support/teletext_writer.h
+    support/usd_writer.cpp
+    support/usd_writer.h
 )
 target_include_directories(lc_tests PRIVATE . "${PROJECT_SOURCE_DIR}/src")
 target_precompile_headers(lc_tests PRIVATE "${PROJECT_SOURCE_DIR}/src/pch.h")

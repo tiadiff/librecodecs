@@ -6,6 +6,7 @@
 #include "common/json.h"
 #include "image/previews.h"
 #include "support/made_files.h"
+#include "support/usd_writer.h"
 
 #include <gtest/gtest.h>
 
@@ -756,6 +757,162 @@ std::string MakeX3d()
            "'/></IndexedFaceSet></Shape></Scene></X3D>";
 }
 
+std::string InBrackets(const Point& point)
+{
+    return std::format("({}, {}, {})", point[0], point[1], point[2]);
+}
+
+// The second axis goes up here as well, and something turns the cube: its place, or a bone that moves.
+std::string MakeUsda(bool hasBones)
+{
+    std::string points;
+    std::string corners;
+    std::string colors;
+    for (size_t i = 0; i < kCube.size(); ++i)
+    {
+        for (const Point& corner : kCube[i].corners)
+        {
+            points += InBrackets(corner) + ", ";
+        }
+        corners += std::format("{}, {}, {}, {}, ", 4 * i, 4 * i + 1, 4 * i + 2, 4 * i + 3);
+        const uint32_t color = kCube[i].color;
+        colors += std::format("({}, {}, {}), ", color >> 16 & 1, color >> 8 & 1, color & 1);
+    }
+    const std::string mesh =
+        "        int[] faceVertexCounts = [4, 4, 4, 4, 4, 4]\n        int[] faceVertexIndices = [" + corners +
+        "]\n        point3f[] points = [" + points + "]\n        color3f[] primvars:displayColor = [" + colors +
+        "] (\n            interpolation = \"uniform\"\n        )\n"
+        "        uniform token subdivisionScheme = \"none\"\n";
+    const std::string beginning =
+        "#usda 1.0\n(\n    defaultPrim = \"World\"\n    doc = \"\"\"A \"cube\" (\"\"\"\n)\n\n";
+    if (!hasBones)
+    {
+        return beginning +
+               "def Xform \"World\"\n{\n    # What is first in the list comes last.\n"
+               "    double3 xformOp:translate.timeSamples = {\n        0: (1, 2, 3),\n        10: (4, 5, 6),\n    }\n"
+               "    quatf xformOp:orient = (0.70710678, -0.70710678, 0, 0)\n"
+               "    float3 xformOp:translate:pivot = (7, 8, 9)\n    float3 xformOp:rotateXYZ = (90, 0, 90)\n"
+               "    float3 xformOp:scale = (3, 3, 3)\n    float3 xformOp:rotateZYX = (90, 0, 90)\n"
+               "    uniform token[] xformOpOrder = [\"xformOp:translate\", \"xformOp:translate:pivot\", "
+               "\"xformOp:orient\", \"xformOp:rotateXYZ\", \"!invert!xformOp:rotateXYZ\", \"xformOp:scale\", "
+               "\"!invert!xformOp:translate:pivot\"]\n\n    def Mesh \"Cube\"\n    {\n" +
+               mesh +
+               "    }\n\n    def Sphere \"Hidden\"\n    {\n        double radius = 100\n"
+               "        token visibility = \"invisible\"\n    }\n\n    over \"Nothing\"\n    {\n"
+               "        def Sphere \"Ball\"\n        {\n            double radius = 100\n        }\n    }\n}\n";
+    }
+    const std::string unit = "( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1) )";
+    const std::string moved = "( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (5, 6, 7, 1) )";
+    return beginning + "def SkelRoot \"World\"\n{\n    rel skel:skeleton = </World/Bones>\n" +
+           "    def Skeleton \"Bones\"\n    {\n        uniform token[] joints = [\"Root\", \"Root/Arm\"]\n" +
+           "        uniform matrix4d[] bindTransforms = [" + unit + ", " + moved + "]\n" +
+           "        uniform matrix4d[] restTransforms = [" + unit + ", " + unit + "]\n" +
+           "        rel skel:animationSource = </World/Moves>\n    }\n\n    def SkelAnimation \"Moves\"\n    {\n" +
+           "        uniform token[] joints = [\"Root/Arm\", \"Root\"]\n" +
+           "        float3[] translations = [(0, 0, 0), (1, 2, 3)]\n" + "        quatf[] rotations.timeSamples = {\n" +
+           "            0: [(1, 0, 0, 0), (0.70710678, -0.70710678, 0, 0)],\n" +
+           "            1: [(1, 0, 0, 0), (1, 0, 0, 0)],\n        }\n" +
+           "        half3[] scales = [(3, 3, 3), (1, 1, 1)]\n    }\n\n    def Mesh \"Cube\"\n    {\n" + mesh +
+           "        matrix4d primvars:skel:geomBindTransform = " + moved + "\n" +
+           "        int[] primvars:skel:jointIndices = [1, 0] (\n            elementSize = 2\n" +
+           "            interpolation = \"constant\"\n        )\n        float[] primvars:skel:jointWeights = [1, 0] "
+           "(\n" +
+           "            elementSize = 2\n            interpolation = \"constant\"\n        )\n    }\n}\n";
+}
+
+// Every side is a thing of its own whose colour is in a picture. Phones show such archives.
+std::string MakeUsdz(bool isInOther)
+{
+    std::string sides;
+    for (size_t i = 0; i < kCube.size(); ++i)
+    {
+        sides += std::format(
+            "    def Mesh \"Side{}\"\n    {{\n        int[] faceVertexCounts = [4]\n"
+            "        int[] faceVertexIndices = [0, 1, 2, 3]\n        point3f[] points = [{}, {}, {}, {}]\n"
+            "        texCoord2f[] primvars:st = [(0, 0), ({}, 0.5)] (\n"
+            "            interpolation = \"faceVarying\"\n        )\n"
+            "        int[] primvars:st:indices = [1, 1, 1, 1]\n    }}\n",
+            i, InBrackets(kCube[i].corners[0]), InBrackets(kCube[i].corners[1]), InBrackets(kCube[i].corners[2]),
+            InBrackets(kCube[i].corners[3]), (static_cast<float>(std::min<size_t>(i, 3)) + 0.5f) / 4);
+    }
+    const std::string part =
+        "#usda 1.0\n\ndef Xform \"Cube\"\n{\n    rel material:binding = </Cube/Look>\n" + sides +
+        "    def Material \"Look\"\n    {\n        asset inputs:picture = @../pictures/colors.png@\n"
+        "        token outputs:surface.connect = </Cube/Look/Surface.outputs:surface>\n\n"
+        "        def Shader \"Surface\"\n        {\n            uniform token info:id = \"UsdPreviewSurface\"\n"
+        "            color3f inputs:diffuseColor = (0.5, 0.5, 0.5)\n"
+        "            color3f inputs:diffuseColor.connect = </Cube/Look/Picture.outputs:rgb>\n"
+        "            token outputs:surface\n        }\n\n        def Shader \"Picture\"\n        {\n"
+        "            uniform token info:id = \"UsdUVTexture\"\n"
+        "            asset inputs:file.connect = </Cube/Look.inputs:picture>\n"
+        "            float2 inputs:st.connect = </Cube/Look/Places.outputs:result>\n"
+        "            float3 outputs:rgb\n        }\n\n        def Shader \"Places\"\n        {\n"
+        "            uniform token info:id = \"UsdPrimvarReader_float2\"\n"
+        "            string inputs:varname = \"st\"\n            float2 outputs:result\n        }\n    }\n}\n";
+    const std::string root =
+        "#usda 1.0\n(\n    defaultPrim = \"World\"\n    upAxis = \"Z\"\n)\n\ndef Xform \"World\" (\n"
+        "    variants = {\n        string size = \"right\"\n    }\n    prepend variantSets = \"size\"\n)\n{\n"
+        "    variantSet \"size\" = {\n        \"wrong\" {\n            def Sphere \"Ball\"\n            {\n"
+        "                double radius = 100\n            }\n        }\n        \"right\" {\n"
+        "            def \"Cube\" (\n                prepend references = @./parts/cube.usda@</Cube>\n            )\n"
+        "            {\n            }\n        }\n    }\n}\n";
+    const std::string archive = MakeArchive({
+        {"scene.usda", root},
+        {"parts/cube.usda", part},
+        {"pictures/colors.png", MakePng({kRed, kGreen, kBlue, kWhite})},
+    });
+    const std::string other =
+        "#usda 1.0\n(\n    upAxis = \"Z\"\n)\ndef \"Scene\" (\n    payload = @0/scene.usdz@\n)\n{\n}\n";
+    return isInOther ? MakeArchive({{"other.usda", other}, {"0/scene.usdz", archive}}) : archive;
+}
+
+// The same with numbers instead of a text. What is copied to a place is said by a variant.
+std::string MakeUsdc()
+{
+    std::vector<float> points;
+    std::vector<float> colors;
+    std::vector<int32_t> corners;
+    for (const Side& side : kCube)
+    {
+        for (const Point& corner : side.corners)
+        {
+            points.insert(points.end(), corner.begin(), corner.end());
+            corners.push_back(static_cast<int32_t>(corners.size()));
+        }
+        for (const int shift : {16, 8, 0})
+        {
+            colors.push_back(static_cast<float>(side.color >> shift & 1));
+        }
+    }
+    UsdWriter file;
+    const uint64_t there = UsdWriter::IsThere();
+    const uint64_t cube = file.AddWord("Mesh");
+    file.Add("/", {{"defaultPrim", file.AddWord("World")},
+                   {"upAxis", file.AddWord("Z")},
+                   {"primChildren", file.AddChildren({"Kinds", "World"})}});
+    file.Add("/Kinds", {{"specifier", there + 2}, {"primChildren", file.AddChildren({"Cube"})}});
+    file.Add("/Kinds/Cube", {{"specifier", there}, {"typeName", cube}});
+    file.Add("/Kinds/Cube.points", {{"default", file.AddPoints(points)}});
+    file.Add("/Kinds/Cube.faceVertexCounts", {{"default", file.AddIntegers({4, 4, 4, 4, 4, 4}, false)}});
+    file.Add("/Kinds/Cube.faceVertexIndices", {{"default", file.AddIntegers(corners, true)}});
+    file.Add("/Kinds/Cube.primvars:displayColor",
+             {{"default", file.AddPoints(colors)}, {"interpolation", file.AddWord("uniform")}});
+    file.Add("/World", {{"specifier", there},
+                        {"typeName", file.AddWord("Xform")},
+                        {"primChildren", file.AddChildren({"Copies"})},
+                        {"variantSelection", file.AddChoice("look", "right")}});
+    file.Add("/World/Copies", {{"specifier", there}, {"typeName", file.AddWord("PointInstancer")}});
+    file.Add("/World/Copies.protoIndices", {{"default", file.AddIntegers({0}, false)}});
+    file.Add("/World/Copies.positions",
+             {{"timeSamples", file.AddFilm({file.AddPoints({5, 6, 7}), file.AddPoints({8, 9, 10})})}});
+    file.Add("/World/{look=other}", {{"primChildren", file.AddChildren({"Ball"})}});
+    file.Add("/World/{look=other}/Ball", {{"specifier", there}, {"typeName", file.AddWord("Sphere")}});
+    file.Add("/World/{look=right}", {{"primChildren", file.AddChildren({"Copies"})}});
+    file.Add("/World/{look=right}/Copies", {{"specifier", there + 1}});
+    file.Add("/World/{look=right}/Copies.prototypes", {{"targetPaths", file.AddFirstPath("/Kinds/Cube")}});
+    return file.Finish();
+}
+
 const std::vector<std::pair<std::string, std::function<std::string()>>> kFormats = {
     {"STL", MakeStl},
     {"OBJ", MakeObj},
@@ -781,6 +938,11 @@ const std::vector<std::pair<std::string, std::function<std::string()>>> kFormats
     {"COLLADA for the screen", [] { return MakeCollada(true); }},
     {"VRML", MakeVrml},
     {"X3D", MakeX3d},
+    {"USD as a text", [] { return MakeUsda(false); }},
+    {"USD with bones", [] { return MakeUsda(true); }},
+    {"USD", MakeUsdc},
+    {"USD in an archive", [] { return MakeUsdz(false); }},
+    {"USD in an archive in another one", [] { return MakeUsdz(true); }},
 };
 
 TEST(Model, LooksTheSameInEveryFormat)
@@ -993,14 +1155,101 @@ TEST(Model, MayBeDamaged)
 // Scanners often only know points, and every one of them becomes a dot.
 TEST(Model, MayConsistOfPoints)
 {
-    const std::string points = "v -1 0 0 1 0 0\nv 1 0 0 0 0 1\n";
-    const lc::Picture picture = Draw(points);
-    EXPECT_EQ(HueAt(picture, 8, 88), kRed);
-    EXPECT_EQ(HueAt(picture, 248, 167), kBlue);
-    EXPECT_EQ(HueAt(picture, 128, 128), 0u);
+    const std::string scene =
+        "#usda 1.0\ndef Points \"Dust\"\n{\n    point3f[] points = [(-1, 0, 0), (1, 0, 0)]\n    color3f[] "
+        "primvars:displayColor = [(1, 0, 0), (0, 0, 1)] (\n        interpolation = \"vertex\"\n    )\n}\n";
+    for (const std::string& points : {"v -1 0 0 1 0 0\nv 1 0 0 0 0 1\n"s, scene})
+    {
+        const lc::Picture picture = Draw(points);
+        EXPECT_EQ(HueAt(picture, 8, 88), kRed) << points;
+        EXPECT_EQ(HueAt(picture, 248, 167), kBlue) << points;
+        EXPECT_EQ(HueAt(picture, 128, 128), 0u) << points;
+    }
 }
 
-// PLY does not say which axis goes up. But a pyramid stands on its bottom.
+// A corner of a square is missing, and there is a hole in another one. The faces are the same as if they were made of
+// triangles, wherever they begin.
+TEST(Model, FacesCanGoInwards)
+{
+    const std::vector<Point> points = {{0, 0, 0}, {2, 0, 0}, {2, 0, 1}, {1, 0, 1}, {1, 0, 2}, {0, 0, 2}, {3, 0, 0},
+                                       {7, 0, 0}, {7, 0, 4}, {3, 0, 4}, {4, 0, 1}, {4, 0, 3}, {6, 0, 3}, {6, 0, 1}};
+    using Faces = std::vector<std::vector<int>>;
+    const Faces triangles = {{0, 1, 2},  {0, 2, 3},   {0, 3, 4},  {0, 4, 5},   {6, 7, 13}, {6, 13, 10},
+                             {7, 8, 12}, {7, 12, 13}, {8, 9, 11}, {8, 11, 12}, {9, 6, 10}, {9, 10, 11}};
+    const Faces whole = {{2, 3, 4, 5, 0, 1}, {7, 8, 9, 6, 10, 11, 12, 13, 10, 6}};
+    const auto join = [](const auto& list, const auto& toText, const std::string& between) {
+        std::string text;
+        for (const auto& item : list)
+        {
+            text += (text.empty() ? "" : between) + toText(item);
+        }
+        return text;
+    };
+    const auto cornersOf = [&](const Faces& faces, const std::string& between, const std::string& end, int first) {
+        return join(
+            faces,
+            [&](const std::vector<int>& face) {
+                return join(face, [&](int corner) { return std::to_string(corner + first); }, between);
+            },
+            end);
+    };
+    const auto sizesOf = [&](const Faces& faces, const std::string& between) {
+        return join(faces, [](const std::vector<int>& face) { return std::to_string(face.size()); }, between);
+    };
+    const auto count = [](const Faces& faces) { return std::to_string(faces.size()); };
+    const std::vector<std::pair<std::string, std::function<std::string(const Faces&)>>> formats = {
+        {"OBJ",
+         [&](const Faces& faces) {
+             return "v " + join(points, Text, "\nv ") + "\nf " + cornersOf(faces, " ", "\nf ", 1) + "\n";
+         }},
+        {"PLY",
+         [&](const Faces& faces) {
+             std::string lines;
+             for (const std::vector<int>& face : faces)
+             {
+                 lines += std::to_string(face.size()) + " " + cornersOf({face}, " ", "", 0) + "\n";
+             }
+             return "ply\nformat ascii 1.0\nelement vertex 14\nproperty float x\nproperty float y\nproperty float z\n"
+                    "element face " +
+                    count(faces) + "\nproperty list uchar int vertex_index\nend_header\n" + join(points, Text, "\n") +
+                    "\n" + lines;
+         }},
+        {"COLLADA",
+         [&](const Faces& faces) {
+             return "<COLLADA><library_geometries><geometry id=\"a\"><mesh><source id=\"b\"><float_array>" +
+                    join(points, Text, " ") +
+                    "</float_array></source><polylist><input semantic=\"POSITION\" source=\"#b\"/><vcount>" +
+                    sizesOf(faces, " ") + "</vcount><p>" + cornersOf(faces, " ", " ", 0) +
+                    "</p></polylist></mesh></geometry></library_geometries></COLLADA>";
+         }},
+        {"VRML",
+         [&](const Faces& faces) {
+             return "#VRML V2.0 utf8\nShape { geometry IndexedFaceSet { solid FALSE coord Coordinate { point [" +
+                    join(points, Text, ", ") + "] } coordIndex [" + cornersOf(faces, " ", " -1 ", 0) + "] } }";
+         }},
+        {"USD",
+         [&](const Faces& faces) {
+             return "#usda 1.0\ndef Mesh \"Sheet\"\n{\n    int[] faceVertexCounts = [" + sizesOf(faces, ", ") +
+                    "]\n    int[] faceVertexIndices = [" + cornersOf(faces, ", ", ", ", 0) +
+                    "]\n    point3f[] points = [" + join(points, InBrackets, ", ") + "]\n}\n";
+         }},
+    };
+    for (const auto& [name, make] : formats)
+    {
+        const lc::Picture expected = Draw(make(triangles));
+        const lc::Picture drawn = Draw(make(whole));
+        int different = 0;
+        int all = 0;
+        for (size_t i = 3; i < expected.pixels.size(); i += 4)
+        {
+            different += std::abs(expected.pixels[i] - drawn.pixels[i]) > 32 ? 1 : 0;
+            all += expected.pixels[i] > 128 ? 1 : 0;
+        }
+        EXPECT_GT(all, 5000) << name;
+        EXPECT_LT(different, 20) << name;
+    }
+}
+
 // Shapes that only have a name and a size, and what goes along a line
 TEST(Model, MayConsistOfSolids)
 {
@@ -1040,6 +1289,7 @@ TEST(Model, MayConsistOfSolids)
     EXPECT_THROW(draw("Text { string \"} ] {\" }"), wil::ResultException);
 }
 
+// PLY does not say which axis goes up. But a pyramid stands on its bottom.
 TEST(Model, StandsOnItsBottom)
 {
     const auto makePyramid = [](bool isLying, bool isStl) {

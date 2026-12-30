@@ -6,8 +6,10 @@
 #include "image/fbx_file.h"
 #include "image/gltf_file.h"
 #include "image/iges_file.h"
+#include "image/model_builder.h"
 #include "image/simple_models.h"
 #include "image/step_file.h"
+#include "image/usd_file.h"
 #include "image/vrml_file.h"
 #include "image/zip_file.h"
 
@@ -27,7 +29,6 @@ namespace
 using namespace std::string_view_literals;
 using Point = Model::Point;
 using Color = Model::Color;
-using Corners = std::array<Point, 3>;
 
 constexpr int64_t kLargestFile = int64_t{256} << 20;
 constexpr size_t kMostTriangles = 8'000'000;
@@ -312,6 +313,8 @@ Model ReadObj(std::string_view text)
     std::vector<Point> points;
     std::vector<Color> colors;
     std::vector<size_t> face;
+    std::vector<Point> corners;
+    FaceSplitter splitter;
     while (!text.empty())
     {
         Words words(TakeLongLine(text));
@@ -331,6 +334,7 @@ Model ReadObj(std::string_view text)
         else if (first == "f"sv)
         {
             face.clear();
+            corners.clear();
             for (std::string_view word = words.Next(); !word.empty(); word = words.Next())
             {
                 if (word == "\\"sv)
@@ -342,11 +346,12 @@ Model ReadObj(std::string_view text)
                 const int64_t index = number < 0 ? static_cast<int64_t>(points.size()) + number : number - 1;
                 Require(index >= 0 && index < static_cast<int64_t>(points.size()));
                 face.push_back(static_cast<size_t>(index));
+                corners.push_back(points[face.back()]);
             }
-            for (size_t i = 2; i < face.size(); ++i)
+            for (const auto& [a, b, c] : splitter.Split(corners))
             {
-                Add(model, {points[face[0]], points[face[i - 1]], points[face[i]]},
-                    Mix(colors[face[0]], colors[face[i - 1]], colors[face[i]]));
+                Add(model, {corners[a], corners[b], corners[c]},
+                    Mix(colors[face[a]], colors[face[b]], colors[face[c]]));
             }
         }
     }
@@ -597,9 +602,15 @@ private:
 
     void AddFace()
     {
-        for (size_t i = 2; i < m_corners.size(); ++i)
+        m_around.clear();
+        for (const double corner : m_corners)
         {
-            AddTriangle(m_corners[0], m_corners[i - 1], m_corners[i]);
+            Require(corner >= 0 && corner < static_cast<double>(m_points.size()));
+            m_around.push_back(m_points[static_cast<size_t>(corner)]);
+        }
+        for (const auto& [a, b, c] : m_splitter.Split(m_around))
+        {
+            AddTriangle(m_corners[a], m_corners[b], m_corners[c]);
         }
     }
 
@@ -666,6 +677,8 @@ private:
     std::vector<Point> m_points;
     std::vector<Color> m_colors;   // of the points
     std::vector<double> m_corners; // of the last face
+    std::vector<Point> m_around;   // where they are
+    FaceSplitter m_splitter;
     Model m_model{.up = Model::Up::MaybeThird};
 };
 
@@ -940,9 +953,10 @@ std::optional<Model> ReadModel(InputStream& input)
     const bool isIges = IsIges(beginning);
     const bool isCollada = IsCollada(beginning);
     const bool isVrml = IsVrml(beginning);
+    const bool isUsd = IsUsd(beginning);
     const bool isSimple = IsSimpleModel(beginning);
-    const bool isKnown =
-        isBinaryStl || isTextStl || isPly || isGltf || isFbx || isStep || isIges || isCollada || isVrml || isSimple;
+    const bool isKnown = isBinaryStl || isTextStl || isPly || isGltf || isFbx || isStep || isIges || isCollada ||
+                         isVrml || isUsd || isSimple;
     if (!isKnown && !IsObj(text, size <= kEnough))
     {
         return std::nullopt;
@@ -957,6 +971,7 @@ std::optional<Model> ReadModel(InputStream& input)
            : isIges    ? ReadIges(all)
            : isCollada ? ReadCollada(all)
            : isVrml    ? ReadVrml(all)
+           : isUsd     ? ReadUsd(all)
            : isSimple  ? ReadSimpleModel(all)
            : isPly     ? PlyFile(ToText(all)).Read()
                        : ReadObj(ToText(all));
@@ -964,7 +979,7 @@ std::optional<Model> ReadModel(InputStream& input)
 
 bool HasModel(const ZipFile& archive) noexcept
 {
-    return FindModel(archive) || FindPackedModel(archive);
+    return FindModel(archive) || FindPackedModel(archive) || HasUsd(archive);
 }
 
 Model ReadModel(const ZipFile& archive)
@@ -974,7 +989,7 @@ Model ReadModel(const ZipFile& archive)
         const std::vector<uint8_t> file = archive.Extract(*entry);
         return IsCollada(file) ? ReadCollada(file) : ReadSimpleModel(file);
     }
-    return ModelArchive(archive).Read();
+    return HasUsd(archive) ? ReadUsd(archive) : ModelArchive(archive).Read();
 }
 
 } // namespace lc

@@ -360,6 +360,19 @@ private:
                     part.colors.push_back({ToByte(color[0]), ToByte(color[1]), ToByte(color[2])});
                 }
             };
+            std::vector<Point> around;
+            FaceSplitter splitter;
+            const auto addFace = [&](const std::vector<size_t>& numbers, size_t begin, size_t end) {
+                around.clear();
+                for (size_t corner = begin; corner < end; ++corner)
+                {
+                    around.push_back(points.At(numbers[corner * stride + places[0]]));
+                }
+                for (const auto& [a, b, c] : splitter.Split(around))
+                {
+                    add(numbers, begin + a, begin + b, begin + c);
+                }
+            };
             const std::vector<size_t> counts = NumbersIn<size_t>(primitive.Find("vcount").Text());
             for (const Xml& element : primitive.Items())
             {
@@ -382,12 +395,13 @@ private:
                     size_t begin = 0;
                     for (const size_t count : counts)
                     {
-                        for (size_t i = 2; i < count && begin + i < corners; ++i)
-                        {
-                            add(numbers, begin, begin + i - 1, begin + i);
-                        }
+                        addFace(numbers, begin, std::min(begin + std::min(count, corners), corners));
                         begin += std::min(count, corners);
                     }
+                }
+                else if (kind == "polygons")
+                {
+                    addFace(numbers, 0, corners);
                 }
                 else
                 {
