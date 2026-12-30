@@ -1398,6 +1398,24 @@ TEST(RescueHandler, TakesUnusualCompression)
     EXPECT_TRUE(IsTaken(file, L"sound.mkv"));
 }
 
+// Phones write two kinds of recordings with the same name. Windows only knows the older one, in which everybody
+// sounds as if he was calling.
+TEST(RescueHandler, TakesTheBetterRecordingsOfPhones)
+{
+    const auto record = [](std::string_view name, uint8_t kind, size_t size) {
+        constexpr int kFrames = 50; // in a second
+        std::vector<uint8_t> file(name.begin(), name.end());
+        for (int i = 0; i < kFrames; ++i)
+        {
+            file.push_back(kind);
+            file.resize(file.size() + size, uint8_t{0x55});
+        }
+        return file;
+    };
+    EXPECT_TRUE(IsTaken(record("#!AMR-WB\n", 0x14, 32), L"voice.amr"));
+    EXPECT_FALSE(IsTaken(record("#!AMR\n", 0x3c, 31), L"voice.amr"));
+}
+
 // The first bits of its header say which kind of AAC it is.
 TEST(RescueHandler, KnowsWhichAacIsUnusual)
 {

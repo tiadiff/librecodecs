@@ -334,6 +334,10 @@ bool FailsInWindows(const AVStream& stream, const File& file) noexcept
         return IsUnusualAac(parameters);
     case AV_CODEC_ID_FLAC:
         return HasMoreThan24Bits({parameters.extradata, static_cast<size_t>(std::max(0, parameters.extradata_size))});
+    case AV_CODEC_ID_AMR_WB:
+        // The source of Windows for the recordings of phones accepts these, and fails at the first sound. It only
+        // knows the older kind.
+        return file.container == Container::Other;
     default:
         return IsUnusualProfile(codec, ProfileInHeaders(parameters));
     }
@@ -617,6 +621,10 @@ bool FitsName(const AVInputFormat& format, Container container, const wchar_t* u
     if (isOneOf({L".aac", L".adts"}))
     {
         return std::string_view(format.name) == "aac";
+    }
+    if (isOneOf({L".amr"}))
+    {
+        return std::string_view(format.name) == "amr";
     }
     return !isOneOf({L".flac"}) || std::string_view(format.name) == "flac";
 }

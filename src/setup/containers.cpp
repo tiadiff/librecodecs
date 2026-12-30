@@ -192,6 +192,7 @@ constexpr Container kContainers[] = {
     {L".gsm", L"audio/x-gsm", L"GSM", false},
     {L".qcp", L"audio/qcelp", L"PureVoice", false},
     {L".mka", L"audio/x-matroska", L"Matroska audio", false},
+    {L".weba", L"audio/webm", L"WebM audio", false}, // Windows plays it, but no program says that it does
     // Files that Windows would open if they had another name
     {L".m4b", L"audio/x-m4b", L"Audiobook", false},
     {L".m4r", L"audio/x-m4r", L"Ringtone", false},
@@ -326,7 +327,7 @@ constexpr const wchar_t* kRescuedTypes[] = {
     L".webm", L"video/webm",
     L".ts", L".m2ts", L".mts", L".m2t", L".tod", L"video/vnd.dlna.mpeg-tts",
     L".mpg", L".mpeg", L".vob", L".mod", L"video/mpeg",
-    L".aac", L".adts", L"audio/aac", L"audio/vnd.dlna.adts",
+    L".aac", L".adts", L"audio/aac", L"audio/vnd.dlna.adts", L".amr",
     L".flac", L"audio/x-flac",
     L".wav", L"audio/wav",
     L".wtv", L"video/x-ms-wtv", L".dvr-ms", L"video/x-ms-dvr",
