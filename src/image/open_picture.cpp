@@ -2,6 +2,7 @@
 
 #include "image/open_picture.h"
 #include "image/codec_picture_reader.h"
+#include "image/dicom_reader.h"
 #include "image/heif_reader.h"
 #include "image/jxl_reader.h"
 #include "image/psd_reader.h"
@@ -57,18 +58,25 @@ const PictureFormat* FindPictureFormat(InputStream& input)
 
 std::unique_ptr<PictureReader> OpenPicture(const PictureFormat& format, std::unique_ptr<InputStream> input)
 {
+    switch (format.kind)
+    {
+    case PictureKind::Heif:
+        return std::make_unique<HeifReader>(std::move(input));
+    case PictureKind::RawPhoto:
+        return std::make_unique<RawPhotoReader>(std::move(input));
+    case PictureKind::Dicom:
+        return std::make_unique<DicomReader>(std::move(input));
+    case PictureKind::Codec:
+        break;
+    }
     switch (format.codec)
     {
-    case AV_CODEC_ID_NONE:
-        return std::make_unique<HeifReader>(std::move(input));
     case AV_CODEC_ID_JPEGXL:
         return std::make_unique<JxlReader>(std::move(input));
     case AV_CODEC_ID_PSD:
         return std::make_unique<PsdReader>(std::move(input));
     case AV_CODEC_ID_SVG:
         return std::make_unique<SvgReader>(std::move(input));
-    case AV_CODEC_ID_TIFF:
-        return std::make_unique<RawPhotoReader>(std::move(input));
     default:
         return std::make_unique<CodecPictureReader>(std::move(input), format.codec);
     }

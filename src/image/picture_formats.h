@@ -17,12 +17,22 @@ struct FilePattern
     std::string mask;
 };
 
+// What is in a file.
+enum class PictureKind : uint8_t
+{
+    Codec, // one that FFmpeg has a name for
+    Heif,  // pictures of many kinds
+    RawPhoto,
+    Dicom,
+};
+
 struct PictureFormat
 {
     std::vector<const wchar_t*> extensions;
     std::vector<const wchar_t*> mimeTypes; // the first one is the most common
     std::vector<FilePattern> patterns;
-    AVCodecID codec = AV_CODEC_ID_NONE; // none for HEIF files, which can hold pictures of many kinds
+    AVCodecID codec = AV_CODEC_ID_NONE;
+    PictureKind kind = PictureKind::Codec;
 };
 
 // What programs see of us that use the Windows Imaging Component: a decoder for one or several formats.

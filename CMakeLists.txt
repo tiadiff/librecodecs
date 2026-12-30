@@ -152,6 +152,10 @@ add_library(lc_core STATIC
     src/image/color_matrix.h
     src/image/color_profile.cpp
     src/image/color_profile.h
+    src/image/dicom_file.cpp
+    src/image/dicom_file.h
+    src/image/dicom_reader.cpp
+    src/image/dicom_reader.h
     src/image/exif.cpp
     src/image/exif.h
     src/image/exr_header.cpp

@@ -197,7 +197,18 @@ const PictureCase kPictures[] = {
     {"picture.raf", false, false, true, 38},
     {"picture.cr3", false, false, true, 38},
     {"picture.crw", false, false, true, 38},
+    {"picture-half-grey-scan.dcm", false, false, false, 60},
+    {"picture-half-grey-negative.dcm", false, false, false, 60},
+    {"picture-half-slices.dcm", false, false, false}, // its palette has 256 colours
+    {"picture-half-runs.dcm", false, false, false, 99},
+    {"picture-half-film.dcm", false, false, false, 36},
+    {"picture-half-swapped.dcm", false, false, false, 99},
 };
+
+bool IsGrey(std::string_view file) noexcept
+{
+    return file.ends_with(".pfm") || file.find("grey") != file.npos;
+}
 
 // What a sample looks like.
 Bitmap ReadOriginalOf(const PictureCase& test)
@@ -206,7 +217,7 @@ Bitmap ReadOriginalOf(const PictureCase& test)
     const Bitmap original = ReadOriginal(test.hasAlpha                    ? "picture-alpha.png"
                                          : file.find("half") != file.npos ? "picture-half.png"
                                                                           : "picture.png");
-    return file.ends_with(".pfm") ? WithoutColors(original) : LayOnPaper(original);
+    return IsGrey(file) ? WithoutColors(original) : LayOnPaper(original);
 }
 
 std::string CaseName(const ::testing::TestParamInfo<PictureCase>& info)
@@ -516,7 +527,10 @@ TEST(PictureFormats, AreWellFormed)
                 EXPECT_TRUE(extensions.insert(extension).second);
             }
             EXPECT_EQ(format.mimeTypes.empty(), format.extensions.empty());
-            EXPECT_TRUE(format.mimeTypes.empty() || std::wstring_view(format.mimeTypes.front()).starts_with(L"image/"));
+            for (const std::wstring_view mimeType : format.mimeTypes)
+            {
+                EXPECT_TRUE(mimeType.starts_with(L"image/") || mimeType == L"application/dicom");
+            }
             ASSERT_FALSE(format.patterns.empty());
             for (const lc::FilePattern& pattern : format.patterns)
             {
@@ -528,6 +542,11 @@ TEST(PictureFormats, AreWellFormed)
                 }
             }
         }
+    }
+    for (const lc::OtherName& name : lc::OtherNames())
+    {
+        EXPECT_TRUE(extensions.insert(name.extension).second);
+        EXPECT_TRUE(std::wstring_view(name.mimeType).starts_with(L"image/"));
     }
 }
 
@@ -700,7 +719,7 @@ TEST(Thumbnail, ShowsThePicture)
             const Bitmap actual = MakeThumbnail(test.file, 128);
             ASSERT_EQ(actual.width, 128u) << test.file;
             ASSERT_EQ(actual.height, 96u) << test.file;
-            const Bitmap expected = std::string_view(test.file).ends_with(".pfm") ? WithoutColors(original) : original;
+            const Bitmap expected = IsGrey(test.file) ? WithoutColors(original) : original;
             EXPECT_GE(Psnr(actual.pixels, expected.pixels), std::min(test.similarity, 28.0)) << test.file;
         }
     }

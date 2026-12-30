@@ -253,7 +253,7 @@ try
         // Many files are not what they are called: that of a JPEG file often ends with .heic.
         const HRESULT result = LOG_CAUGHT_EXCEPTION();
         const PictureFormat* format = FindPictureFormat(*InputStream::Create(m_stream.get()));
-        const bool isForWindows = !format || format->codec == AV_CODEC_ID_TIFF;
+        const bool isForWindows = !format || format->kind == PictureKind::RawPhoto;
         return isForWindows ? AskWindows(m_stream.get(), size, bitmap, alphaType) : result;
     }
 
