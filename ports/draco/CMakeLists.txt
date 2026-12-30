@@ -8,7 +8,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 set(parts attributes compression core mesh metadata point_cloud)
 foreach(part IN LISTS parts)
-    file(GLOB_RECURSE found CONFIGURE_DEPENDS "src/draco/${part}/*.cc")
+    file(GLOB_RECURSE found CONFIGURE_DEPENDS "draco/${part}/*.cc")
     list(APPEND sources ${found})
 endforeach()
 list(FILTER sources EXCLUDE REGEX "_tests?\\.cc$|draco_test")
@@ -27,12 +27,16 @@ file(WRITE "${features}" "#pragma once
 ")
 
 add_library(draco STATIC ${sources})
-target_include_directories(draco PRIVATE src "${CMAKE_CURRENT_BINARY_DIR}/include")
+target_include_directories(draco PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/include")
 target_compile_options(draco PRIVATE /W0 /EHsc /utf-8)
 target_compile_definitions(draco PRIVATE NOMINMAX _CRT_SECURE_NO_WARNINGS)
 
 install(TARGETS draco ARCHIVE DESTINATION lib)
 install(FILES "${features}" DESTINATION include/draco)
+# How the numbers are compressed is nobody else's business.
 foreach(part IN LISTS parts)
-    install(DIRECTORY "src/draco/${part}" DESTINATION include/draco FILES_MATCHING PATTERN "*.h")
+    install(DIRECTORY "draco/${part}" DESTINATION include/draco
+        FILES_MATCHING PATTERN "*.h"
+        PATTERN "compression/attributes" EXCLUDE
+    )
 endforeach()

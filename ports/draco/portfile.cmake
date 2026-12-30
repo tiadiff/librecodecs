@@ -7,9 +7,12 @@ vcpkg_from_github(
     SHA512 32209bdfa9ad350a8a037b23fba3da7957f72e2f3ece9b948eaa4e4da3489e308b7432c7509f89d1d2e5778a30cce3aba9cdbfa81059063c2a24d246f03a08c9
     HEAD_REF main
 )
-file(COPY "${CMAKE_CURRENT_LIST_DIR}/CMakeLists.txt" DESTINATION "${SOURCE_PATH}")
+# The names of some of its files are nearly too long as well, so they need a folder with a short one.
+set(SHORT_PATH "${CURRENT_BUILDTREES_DIR}/s")
+file(REMOVE_RECURSE "${SHORT_PATH}")
+file(COPY "${SOURCE_PATH}/src/draco" "${CMAKE_CURRENT_LIST_DIR}/CMakeLists.txt" DESTINATION "${SHORT_PATH}")
 
-vcpkg_cmake_configure(SOURCE_PATH "${SOURCE_PATH}")
+vcpkg_cmake_configure(SOURCE_PATH "${SHORT_PATH}")
 vcpkg_cmake_install()
 vcpkg_copy_pdbs()
 
