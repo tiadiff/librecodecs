@@ -1,15 +1,8 @@
-<p align="center">
-  <a href="SHOWCASE.md"><strong>🖼️&nbsp;Showcase</strong></a>
-  |
-  <strong>📖&nbsp;README</strong>
-  |
-  <a href="CONTRIBUTING.md"><strong>👥&nbsp;Contributing</strong></a>
-</p>
-
 <p align="center"><img src="docs/logo.svg" width="112" alt=""></p>
 <h1 align="center">HEVC, HEIC, &amp; More LibreCodec</h1>
 <p align="center">Apri più formati video, audio e immagini nelle app di Windows che usi già.</p>
-<p align="center"><a href="README.md">English</a></p>
+<p align="center"><b><a href="SHOWCASE.md">🖼️&nbsp;Showcase</a></b> &ensp;·&ensp;
+  <a href="README.md">English</a></p>
 
 > [!NOTE]
 > **Novità della 0.15.0: LibreCodec si aggiorna da solo.** Una volta al giorno Windows cerca su GitHub l'ultima

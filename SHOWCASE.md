@@ -1,12 +1,4 @@
 <p align="center">
-  <a href="https://tiadiff.github.io/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/"><strong>🖼️&nbsp;Showcase</strong></a>
-  |
-  <a href="README.md"><strong>📖&nbsp;README</strong></a>
-  |
-  <a href="CONTRIBUTING.md"><strong>👥&nbsp;Contributing</strong></a>
-</p>
-
-<p align="center">
   <a
     href="https://tiadiff.github.io/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/#img-01"><img width="9%"
     src="https://raw.githubusercontent.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/536a87c3666edfc67ab5b10cd5ab40f187994d7d/thumbs/01-robot.webp"
