@@ -432,26 +432,50 @@ TEST(RawPhoto, IsShownWhenItsEndIsMissing)
     EXPECT_GE(Psnr(Halve(photo).pixels, ReadOriginal("picture.png").pixels), 34.0);
 }
 
-// Windows opens these itself, but asks us when it does not like something about them.
-TEST(RawPhoto, IsNoOrdinaryTiffFile)
+wil::com_ptr<IStream> WriteTiffFile()
 {
     wil::com_ptr<IStream> stream;
     stream.attach(SHCreateMemStream(nullptr, 0));
     wil::com_ptr<IWICBitmapEncoder> encoder;
-    ASSERT_HRESULT_SUCCEEDED(ImagingFactory()->CreateEncoder(GUID_ContainerFormatTiff, nullptr, &encoder));
-    ASSERT_HRESULT_SUCCEEDED(encoder->Initialize(stream.get(), WICBitmapEncoderNoCache));
+    THROW_IF_FAILED(ImagingFactory()->CreateEncoder(GUID_ContainerFormatTiff, nullptr, &encoder));
+    THROW_IF_FAILED(encoder->Initialize(stream.get(), WICBitmapEncoderNoCache));
     wil::com_ptr<IWICBitmapFrameEncode> frame;
-    ASSERT_HRESULT_SUCCEEDED(encoder->CreateNewFrame(&frame, nullptr));
-    ASSERT_HRESULT_SUCCEEDED(frame->Initialize(nullptr));
-    ASSERT_HRESULT_SUCCEEDED(frame->WriteSource(OpenPicture("picture.heic").get(), nullptr));
-    ASSERT_HRESULT_SUCCEEDED(frame->Commit());
-    ASSERT_HRESULT_SUCCEEDED(encoder->Commit());
+    THROW_IF_FAILED(encoder->CreateNewFrame(&frame, nullptr));
+    THROW_IF_FAILED(frame->Initialize(nullptr));
+    THROW_IF_FAILED(frame->WriteSource(OpenPicture("picture.heic").get(), nullptr));
+    THROW_IF_FAILED(frame->Commit());
+    THROW_IF_FAILED(encoder->Commit());
+    return stream;
+}
 
+// Windows opens these itself, but asks us when it does not like something about them.
+TEST(RawPhoto, IsNoOrdinaryTiffFile)
+{
+    const auto stream = WriteTiffFile();
     const auto decoder = CreateComponent<IWICBitmapDecoder>(lc::CLSID_RawPhotoDecoder);
     DWORD capability = 0;
     EXPECT_EQ(decoder->QueryCapability(stream.get(), &capability), WINCODEC_ERR_UNKNOWNIMAGEFORMAT);
     EXPECT_EQ(capability, 0u);
     EXPECT_EQ(decoder->Initialize(stream.get(), WICDecodeMetadataCacheOnDemand), WINCODEC_ERR_UNKNOWNIMAGEFORMAT);
+}
+
+// Explorer asks us for the thumbnails of all raw photos. Those that we do not know must not lose what they had.
+TEST(RawPhoto, HasTheThumbnailOfWindowsIfWeHaveNone)
+{
+    const auto provider = CreateComponent<IThumbnailProvider>(lc::CLSID_ThumbnailProvider);
+    ASSERT_HRESULT_SUCCEEDED(provider.query<IInitializeWithStream>()->Initialize(WriteTiffFile().get(), STGM_READ));
+    wil::unique_hbitmap thumbnail;
+    WTS_ALPHATYPE type = WTSAT_UNKNOWN;
+    const HRESULT result = provider->GetThumbnail(128, &thumbnail, &type);
+    if (result == REGDB_E_CLASSNOTREG)
+    {
+        GTEST_SKIP() << "This Windows makes no thumbnails";
+    }
+    ASSERT_HRESULT_SUCCEEDED(result);
+    BITMAP bitmap{};
+    ASSERT_NE(GetObjectW(thumbnail.get(), sizeof(bitmap), &bitmap), 0);
+    EXPECT_EQ(bitmap.bmWidth, 128);
+    EXPECT_EQ(std::abs(bitmap.bmHeight), 96);
 }
 
 TEST(ImageDecoder, WorksOnSeveralThreads)
