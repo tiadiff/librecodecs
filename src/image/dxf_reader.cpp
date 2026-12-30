@@ -1,6 +1,7 @@
 #include "pch.h"
 
 #include "image/dxf_reader.h"
+#include "image/drawing.h"
 #include "image/model_reader.h"
 #include "image/step_geometry.h"
 
@@ -17,15 +18,10 @@ namespace
 {
 
 using namespace std::string_view_literals;
-using Color = std::array<uint8_t, 3>; // red, green and blue
+using Color = Drawing::Color;
+using Place = Drawing::Place;
 
 constexpr double kTurn = step::kTurn;
-
-struct Place
-{
-    double x = 0;
-    double y = 0;
-};
 
 // Where the two axes and the middle of something go
 struct Move
@@ -151,6 +147,23 @@ Color FromPalette(int number) noexcept
     return {channel(0), channel(2), channel(4)};
 }
 
+// These programs have a black background, but paper is white. So what is white becomes black, and yellow darker.
+Color OnPaper(const Color& color) noexcept
+{
+    constexpr int kBrightest = 170;
+    const int luma = (77 * color[0] + 150 * color[1] + 29 * color[2]) / 256;
+    if (luma > 230)
+    {
+        return {0, 0, 0};
+    }
+    Color darker = color;
+    for (uint8_t& channel : darker)
+    {
+        channel = luma > kBrightest ? static_cast<uint8_t>(channel * kBrightest / luma) : channel;
+    }
+    return darker;
+}
+
 // The numbers of one line, circle or whatever it is
 class Entity
 {
@@ -227,7 +240,7 @@ public:
     }
 
     // Everything at its place, with its colour
-    std::vector<Stroke> Draw()
+    std::vector<Drawing::Stroke> Draw()
     {
         for (const Block* sheet : {&m_whole, &m_paper})
         {
@@ -782,10 +795,14 @@ private:
         {
             m_places += stroke.places.size();
             THROW_HR_IF(HRESULT_FROM_WIN32(ERROR_FILE_TOO_LARGE), m_places > kMostPlaces);
-            Stroke& drawn = m_drawn.emplace_back(stroke);
-            std::ranges::transform(drawn.places, drawn.places.begin(), move);
-            drawn.width *= std::hypot(move.up.x, move.up.y);
-            drawn.paint = stroke.paint.value_or(usual);
+            Drawing::Stroke& drawn = m_drawn.emplace_back();
+            drawn.places.resize(stroke.places.size());
+            std::ranges::transform(stroke.places, drawn.places.begin(), move);
+            drawn.color = OnPaper(stroke.paint.value_or(usual));
+            drawn.width = stroke.width * std::hypot(move.up.x, move.up.y);
+            drawn.opacity = stroke.isPale ? 0.2 : 1;
+            drawn.isArea = stroke.isArea;
+            drawn.ends = stroke.ends;
         }
         for (const Insert& insert : block.inserts)
         {
@@ -815,239 +832,10 @@ private:
     bool m_isLineClosed = false;
     bool m_isLineMirrored = false;
     bool m_isInBlock = false;
-    std::vector<Stroke> m_drawn;
+    std::vector<Drawing::Stroke> m_drawn;
     size_t m_inserts = 0;
     size_t m_places = 0;
     Model m_model;
-};
-
-// --- Drawing -------------------------------------------------------------------------------------------------------
-
-class DxfReader final : public PictureReader
-{
-public:
-    explicit DxfReader(std::vector<Stroke> strokes) : m_strokes(std::move(strokes))
-    {
-        THROW_HR_IF(WINCODEC_ERR_BADIMAGE, m_strokes.empty());
-        FindEdges();
-        const double longer = std::max({m_most.x - m_least.x, m_most.y - m_least.y, 1e-12});
-        // Not even a single line should become narrower than this.
-        constexpr double kNarrowest = 0.25;
-        m_width = static_cast<int>(kSize * std::max((m_most.x - m_least.x) / longer, kNarrowest));
-        m_height = static_cast<int>(kSize * std::max((m_most.y - m_least.y) / longer, kNarrowest));
-    }
-
-    int Width() const noexcept override { return m_width; }
-    int Height() const noexcept override { return m_height; }
-    bool HasAlpha() const noexcept override { return false; }
-
-    Picture Decode(int maxSize) override
-    {
-        const double share = maxSize > 0 && maxSize < kSize ? static_cast<double>(maxSize) / kSize : 1;
-        Picture picture{
-            .width = std::max(1, static_cast<int>(std::lround(m_width * share))),
-            .height = std::max(1, static_cast<int>(std::lround(m_height * share))),
-        };
-        picture.pixels.assign(size_t{4} * picture.width * picture.height, 255);
-        constexpr double kFilled = 0.92;
-        const double wide = std::max(m_most.x - m_least.x, 1e-12);
-        const double high = std::max(m_most.y - m_least.y, 1e-12);
-        const double scale = kFilled * std::min(picture.width / wide, picture.height / high);
-        const auto toPixel = [&](const Place& place) {
-            constexpr double kFar = 1e6;
-            const double x = picture.width / 2.0 + (place.x - (m_least.x + m_most.x) / 2) * scale;
-            const double y = picture.height / 2.0 - (place.y - (m_least.y + m_most.y) / 2) * scale;
-            return Place{std::clamp(x, -kFar, kFar), std::clamp(y, -kFar, kFar)};
-        };
-        const double thinnest = std::max(1.0, std::max(picture.width, picture.height) / 500.0);
-        // Areas would hide the lines.
-        for (const bool isArea : {true, false})
-        {
-            for (const Stroke& stroke : m_strokes)
-            {
-                if (stroke.isArea != isArea)
-                {
-                    continue;
-                }
-                std::vector<Place> places(stroke.places.size());
-                std::ranges::transform(stroke.places, places.begin(), toPixel);
-                const Color color = OnPaper(*stroke.paint);
-                if (isArea)
-                {
-                    FillArea(picture, places, stroke.ends, color, stroke.isPale ? 0.2 : 1);
-                    continue;
-                }
-                const double width = std::max(stroke.width * scale, thinnest);
-                for (size_t i = 1; i < places.size(); ++i)
-                {
-                    DrawLine(picture, places[i - 1], places[i], width, color);
-                }
-            }
-        }
-        return picture;
-    }
-
-private:
-    static constexpr int kSize = 1024;
-
-    // These programs have a black background, but paper is white. So what is white becomes black, and yellow darker.
-    static Color OnPaper(const Color& color) noexcept
-    {
-        constexpr int kBrightest = 170;
-        const int luma = (77 * color[0] + 150 * color[1] + 29 * color[2]) / 256;
-        if (luma > 230)
-        {
-            return {0, 0, 0};
-        }
-        Color darker = color;
-        for (uint8_t& channel : darker)
-        {
-            channel = luma > kBrightest ? static_cast<uint8_t>(channel * kBrightest / luma) : channel;
-        }
-        return darker;
-    }
-
-    // The box around everything, unless a few things are so far away that nothing of the others would be seen.
-    void FindEdges()
-    {
-        std::array<std::vector<double>, 4> sides;
-        for (const Stroke& stroke : m_strokes)
-        {
-            const auto [left, right] = std::ranges::minmax(stroke.places, {}, &Place::x);
-            const auto [low, high] = std::ranges::minmax(stroke.places, {}, &Place::y);
-            sides[0].push_back(left.x);
-            sides[1].push_back(right.x);
-            sides[2].push_back(low.y);
-            sides[3].push_back(high.y);
-        }
-        std::array<double, 4> all{};
-        std::array<double, 4> most{};
-        for (size_t i = 0; i < sides.size(); ++i)
-        {
-            std::ranges::sort(sides[i]);
-            const size_t few = sides[i].size() / 50;
-            const bool isLeast = i % 2 == 0;
-            all[i] = isLeast ? sides[i].front() : sides[i].back();
-            most[i] = isLeast ? sides[i][few] : sides[i][sides[i].size() - 1 - few];
-        }
-        constexpr double kFar = 15;
-        const double usual = std::max(most[1] - most[0], most[3] - most[2]);
-        for (size_t i = 0; i < 4 && usual > 0; i += 2)
-        {
-            if (all[i + 1] - all[i] > kFar * usual)
-            {
-                all[i] = most[i] - 0.05 * usual;
-                all[i + 1] = most[i + 1] + 0.05 * usual;
-            }
-        }
-        m_least = {all[0], all[2]};
-        m_most = {all[1], all[3]};
-    }
-
-    static void Blend(Picture& picture, int x, int y, const Color& color, double share) noexcept
-    {
-        uint8_t* const pixel = &picture.pixels[size_t{4} * (size_t{1} * y * picture.width + x)];
-        for (size_t channel = 0; channel < 3; ++channel)
-        {
-            uint8_t& target = pixel[2 - channel];
-            target = static_cast<uint8_t>(target + (color[channel] - target) * std::clamp(share, 0.0, 1.0) + 0.5);
-        }
-    }
-
-    // Goes along the longer side. How much of a pixel is covered says how dark it becomes.
-    static void DrawLine(Picture& picture, Place from, Place to, double width, const Color& color) noexcept
-    {
-        const bool isSteep = std::abs(to.y - from.y) > std::abs(to.x - from.x);
-        if (isSteep)
-        {
-            std::swap(from.x, from.y);
-            std::swap(to.x, to.y);
-        }
-        if (from.x > to.x)
-        {
-            std::swap(from, to);
-        }
-        // A dot also is something.
-        const double missing = std::max(1 - (to.x - from.x), 0.0) / 2;
-        const double slope = to.x > from.x ? (to.y - from.y) / (to.x - from.x) : 0;
-        const double begin = from.x - missing;
-        const double end = to.x + missing;
-        const double half = width / 2 * std::sqrt(1 + slope * slope);
-        const int length = isSteep ? picture.height : picture.width;
-        const int other = isSteep ? picture.width : picture.height;
-        const int last = static_cast<int>(std::min(std::floor(end), length - 1.0));
-        for (int x = static_cast<int>(std::max(std::floor(begin), 0.0)); x <= last; ++x)
-        {
-            const double inside = std::min(end, x + 1.0) - std::max(begin, static_cast<double>(x));
-            const double middle = from.y + (std::clamp(x + 0.5, begin, end) - from.x) * slope;
-            const int lowest = static_cast<int>(std::clamp(std::ceil(middle + half), 0.0, other - 1.0));
-            for (int y = static_cast<int>(std::clamp(std::floor(middle - half), 0.0, other * 1.0)); y <= lowest; ++y)
-            {
-                const double covered = std::min(y + 1.0, middle + half) - std::max<double>(y, middle - half);
-                if (covered > 0)
-                {
-                    Blend(picture, isSteep ? y : x, isSteep ? x : y, color, inside * covered);
-                }
-            }
-        }
-    }
-
-    // What is inside of an odd number of lines
-    static void FillArea(Picture& picture, const std::vector<Place>& places, const std::vector<size_t>& ends,
-                         const Color& color, double opacity)
-    {
-        constexpr int kFiner = 3; // rows in a pixel
-        std::vector<double> crossings;
-        std::vector<double> shares(static_cast<size_t>(picture.width)); // of the pixels in a row
-        const auto [top, bottom] = std::ranges::minmax(places, {}, &Place::y);
-        const int first = static_cast<int>(std::clamp(top.y, 0.0, picture.height * 1.0)) * kFiner;
-        const int last = static_cast<int>(std::clamp(bottom.y + 1, 0.0, picture.height * 1.0)) * kFiner;
-        for (int row = first; row < last; ++row)
-        {
-            const double y = (row + 0.5) / kFiner;
-            crossings.clear();
-            for (size_t i = 0, begin = 0, path = 0; i < places.size(); ++i)
-            {
-                const size_t end = path < ends.size() ? ends[path] : places.size();
-                if (i >= end)
-                {
-                    begin = i;
-                    ++path;
-                }
-                const size_t stop = path < ends.size() ? ends[path] : places.size();
-                const Place& from = places[i];
-                const Place& to = places[i + 1 < stop ? i + 1 : begin];
-                if ((from.y <= y) != (to.y <= y))
-                {
-                    crossings.push_back(from.x + (y - from.y) * (to.x - from.x) / (to.y - from.y));
-                }
-            }
-            std::ranges::sort(crossings);
-            for (size_t i = 1; i < crossings.size(); i += 2)
-            {
-                const double left = std::clamp(crossings[i - 1], 0.0, picture.width * 1.0);
-                const double right = std::clamp(crossings[i], 0.0, picture.width * 1.0);
-                for (int x = static_cast<int>(left); x < right && x < picture.width; ++x)
-                {
-                    shares[x] += (std::min(x + 1.0, right) - std::max<double>(x, left)) / kFiner;
-                }
-            }
-            for (int x = 0; x < picture.width && row % kFiner == kFiner - 1; ++x)
-            {
-                if (shares[x] > 0)
-                {
-                    Blend(picture, x, row / kFiner, color, std::min(shares[x], 1.0) * opacity);
-                    shares[x] = 0;
-                }
-            }
-        }
-    }
-
-    std::vector<Stroke> m_strokes;
-    Place m_least;
-    Place m_most;
-    int m_width = 0;
-    int m_height = 0;
 };
 
 } // namespace
@@ -1067,13 +855,13 @@ bool IsDxf(std::span<const uint8_t> beginning) noexcept
 std::unique_ptr<PictureReader> OpenDxf(std::span<const uint8_t> data)
 {
     DxfFile file({reinterpret_cast<const char*>(data.data()), data.size()});
-    std::vector<Stroke> strokes = file.Draw();
+    std::vector<Drawing::Stroke> strokes = file.Draw();
     Model model = file.TakeModel();
     if (strokes.empty() || model.triangles.size() > strokes.size())
     {
         return std::make_unique<ModelReader>(std::move(model));
     }
-    return std::make_unique<DxfReader>(std::move(strokes));
+    return std::make_unique<DrawingReader>(Drawing{.strokes = std::move(strokes)});
 }
 
 } // namespace lc

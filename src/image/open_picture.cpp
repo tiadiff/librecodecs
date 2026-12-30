@@ -20,6 +20,31 @@
 namespace lc
 {
 
+// Drawings are written in the same language as many other files, such as books. What the first element is called says
+// what it is.
+static bool IsOtherText(std::string_view text) noexcept
+{
+    for (size_t place = text.find('<'); place != text.npos; place = text.find('<', place + 1))
+    {
+        const std::string_view rest = text.substr(place + 1);
+        if (rest.starts_with("!--"))
+        {
+            place = text.find("-->", place);
+        }
+        else if (!rest.starts_with('?') && !rest.starts_with('!'))
+        {
+            const size_t end = rest.find_first_of(" \t\r\n/>");
+            const std::string_view name = rest.substr(0, end);
+            return end != rest.npos && name.substr(name.find(':') + 1) != "svg";
+        }
+        if (place == text.npos)
+        {
+            break;
+        }
+    }
+    return false; // There are only remarks until now.
+}
+
 const PictureFormat* FindPictureFormat(std::span<const PictureFormat> formats, InputStream& input)
 {
     std::array<uint8_t, 2064> beginning{}; // Photo CDs say what they are after 2048 bytes
@@ -34,9 +59,8 @@ const PictureFormat* FindPictureFormat(std::span<const PictureFormat> formats, I
     {
         return nullptr;
     }
-    // Some books are written in the same language as drawings.
     const std::string_view text(reinterpret_cast<const char*>(data.data()), data.size());
-    const bool isDrawing = (data[0] != 0x1f || IsCompressedText(data)) && text.find("<FictionBook") == text.npos;
+    const bool isDrawing = data[0] == 0x1f ? IsCompressedText(data) : !IsOtherText(text);
     return found->codec != AV_CODEC_ID_SVG || isDrawing ? &*found : nullptr;
 }
 

@@ -19,6 +19,9 @@ public:
     bool HasAlpha() const noexcept override { return true; }
     Picture Decode(int maxSize = 0) override;
 
+    // Where somebody stands who looks at a model whose third axis goes up
+    static Model::Point TowardsViewer() noexcept;
+
 private:
     static constexpr int kSize = 1024;
 

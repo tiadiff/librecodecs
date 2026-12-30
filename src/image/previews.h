@@ -13,6 +13,7 @@ namespace lc
 std::unique_ptr<PictureReader> OpenPainting(InputStream& input);
 
 // The picture in the file of another program. Null if nobody knows what kind of file it is. Throws when there is none.
-std::unique_ptr<PictureReader> OpenPreview(InputStream& input);
+// Some kinds can only be told apart by the name of the file.
+std::unique_ptr<PictureReader> OpenPreview(InputStream& input, const wchar_t* name = nullptr);
 
 } // namespace lc

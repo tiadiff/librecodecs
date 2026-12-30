@@ -113,6 +113,7 @@ public:
     {
         return {Dot(m_axes[0], point), Dot(m_axes[1], point), Dot(m_axes[2], point)};
     }
+    const Point& Towards() const noexcept { return m_axes[2]; }
 
 private:
     std::array<Point, 3> m_axes{};
@@ -381,6 +382,11 @@ float BrightnessOf(const Canvas& canvas, int x, int y) noexcept
 ModelReader::ModelReader(Model model) : m_model(std::move(model))
 {
     THROW_HR_IF(WINCODEC_ERR_BADIMAGE, m_model.triangles.empty());
+}
+
+Model::Point ModelReader::TowardsViewer() noexcept
+{
+    return View(2).Towards();
 }
 
 Picture ModelReader::Decode(int maxSize)

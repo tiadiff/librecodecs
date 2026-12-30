@@ -136,7 +136,7 @@ Picture CreateThumbnail(IStream* stream, const wchar_t* name, int size)
 {
     auto input = InputStream::Create(stream);
     const PictureFormat* const format = FindPictureFormat(*input);
-    if (const auto reader = format ? OpenPicture(*format, std::move(input), size) : OpenPreview(*input))
+    if (const auto reader = format ? OpenPicture(*format, std::move(input), size) : OpenPreview(*input, name))
     {
         Picture picture = reader->Decode(size);
         if (!reader->IccProfile().empty())

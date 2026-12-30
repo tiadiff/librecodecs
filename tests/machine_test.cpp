@@ -1,0 +1,758 @@
+// Files for machines that sew, print, mill or cut something. The tests make them: two patches in every format of
+// embroidery machines, and the same shapes in different words for those that get a text.
+
+#include "pch.h"
+
+#include "image/open_picture.h"
+#include "image/previews.h"
+#include "support/made_files.h"
+#include "support/media.h"
+
+#include <gtest/gtest.h>
+
+#include <format>
+#include <functional>
+
+namespace lctest
+{
+namespace
+{
+
+using namespace std::string_literals;
+
+lc::Picture Draw(const std::string& file, const wchar_t* name, int size = 256)
+{
+    const auto reader = lc::OpenPreview(*lc::InputStream::Create(ToStream(file).get()), name);
+    THROW_HR_IF_NULL(E_FAIL, reader);
+    return reader->Decode(size);
+}
+
+bool IsRefused(const std::string& file, const wchar_t* name)
+{
+    try
+    {
+        Draw(file, name);
+        return false;
+    }
+    catch (const wil::ResultException&)
+    {
+        return true;
+    }
+}
+
+using Color = std::array<int, 3>; // red, green and blue
+
+// x and y go from 0 to 1, to the right and down.
+Color ColorAt(const lc::Picture& picture, double x, double y)
+{
+    const auto column = static_cast<size_t>(x * picture.width);
+    const auto row = static_cast<size_t>(y * picture.height);
+    const uint8_t* const pixel = &picture.pixels[4 * (row * picture.width + column)];
+    return {pixel[2], pixel[1], pixel[0]};
+}
+
+// Is there something at this place, or beside it?
+bool HasLineAt(const lc::Picture& picture, double x, double y)
+{
+    for (const int row : {-1, 0, 1})
+    {
+        for (const int column : {-1, 0, 1})
+        {
+            const Color color = ColorAt(picture, x + static_cast<double>(column) / picture.width,
+                                        y + static_cast<double>(row) / picture.height);
+            if (std::ranges::min(color) < 200)
+            {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+// Threads shine, and models have a light. So only the relation between the three counts.
+bool IsLike(const Color& actual, uint32_t expected)
+{
+    const Color wanted = {static_cast<int>(expected >> 16), static_cast<int>(expected >> 8 & 0xff),
+                          static_cast<int>(expected & 0xff)};
+    const double bright = std::ranges::max(actual) / static_cast<double>(std::ranges::max(wanted));
+    constexpr double kTolerance = 14;
+    for (size_t i = 0; i < 3; ++i)
+    {
+        if (std::abs(actual[i] - bright * wanted[i]) > kTolerance)
+        {
+            return false;
+        }
+    }
+    return bright > 0.4;
+}
+
+std::string ToHex(const Color& color)
+{
+    return std::format("{:02x}{:02x}{:02x}", color[0], color[1], color[2]);
+}
+
+constexpr uint32_t kPaper = 0xffffff;
+
+// --- Embroidery ----------------------------------------------------------------------------------------------------
+
+enum class Do
+{
+    Stitch,
+    Jump,
+    Change,
+    End,
+};
+
+// In tenths of a millimetre, to the right and up
+struct Step
+{
+    int x = 0;
+    int y = 0;
+    Do order = Do::Stitch;
+};
+
+// A square, and another one of half the size in another colour, which is to the right of its upper half.
+std::vector<Step> MakePatches()
+{
+    std::vector<Step> steps = {{0, 0, Do::Stitch}};
+    const auto fill = [&](int side) {
+        constexpr int kRow = 4;
+        for (int y = 0; y < side; y += 2 * kRow)
+        {
+            steps.insert(steps.end(), {{side, 0}, {0, kRow}, {-side, 0}, {0, kRow}});
+        }
+    };
+    fill(96);
+    steps.push_back({0, 0, Do::Change});
+    steps.insert(steps.end(), {{70, 0, Do::Jump}, {74, -48, Do::Jump}, {0, 0, Do::Stitch}});
+    fill(48);
+    steps.push_back({0, 0, Do::End});
+    return steps;
+}
+
+void ExpectPatches(const std::string& file, const wchar_t* name, uint32_t first, uint32_t second)
+{
+    const lc::Picture picture = Draw(file, name);
+    ASSERT_EQ(picture.width, 256);
+    ASSERT_NEAR(picture.height, 128, 2);
+    std::string where;
+    std::transform(name, name + wcslen(name), std::back_inserter(where),
+                   [](wchar_t letter) { return static_cast<char>(letter); });
+    where += " ";
+    EXPECT_TRUE(IsLike(ColorAt(picture, 0.25, 0.5), first)) << where << ToHex(ColorAt(picture, 0.25, 0.5));
+    EXPECT_TRUE(IsLike(ColorAt(picture, 0.85, 0.25), second)) << where << ToHex(ColorAt(picture, 0.85, 0.25));
+    EXPECT_TRUE(IsLike(ColorAt(picture, 0.85, 0.75), kPaper)) << where << ToHex(ColorAt(picture, 0.85, 0.75));
+    EXPECT_TRUE(IsLike(ColorAt(picture, 0.62, 0.25), kPaper)) << where << ToHex(ColorAt(picture, 0.62, 0.25));
+}
+
+template <typename Number>
+std::string BigBytes(Number number)
+{
+    const std::string bytes = Bytes(number);
+    return {bytes.rbegin(), bytes.rend()};
+}
+
+std::string Byte(int number)
+{
+    return std::string(1, static_cast<char>(number));
+}
+
+// Every length consists of 1, 3, 9, 27 and 81, each of them once, in one of both directions.
+std::string EncodeTajima(const std::vector<Step>& steps)
+{
+    std::string file = "LA:patches         \rST:      1\r";
+    file.resize(512, ' ');
+    for (const Step& step : steps)
+    {
+        uint32_t bits = step.order == Do::End      ? 0xf3
+                        : step.order == Do::Change ? 0xc3
+                        : step.order == Do::Jump   ? 0x83
+                                                   : 0x03;
+        const auto add = [&](int length, const std::array<int, 5>& places, int other) {
+            int value = 81;
+            for (size_t i = places.size(); i > 0; --i, value /= 3)
+            {
+                const int most = value / 2; // what the smaller ones can still do
+                const int part = length > most ? 1 : length < -most ? -1 : 0;
+                bits |= part == 0 ? 0 : 1u << (places[i - 1] + (part < 0 ? other : 0));
+                length -= part * value;
+            }
+            EXPECT_EQ(length, 0);
+        };
+        add(step.x, {16, 8, 18, 10, 2}, 1);
+        add(step.y, {23, 15, 21, 13, 5}, -1);
+        file += Byte(bits >> 16) + Byte(bits >> 8) + Byte(bits);
+    }
+    return file;
+}
+
+// One byte says what to do, and in which directions the lengths in the two others go.
+std::string EncodeLarge(const std::vector<Step>& steps, bool isOrderLast, int left, int down,
+                        const std::function<int(Do, int)>& toOrder)
+{
+    std::string file;
+    int thread = 0;
+    for (const Step& step : steps)
+    {
+        thread += step.order == Do::Change ? 1 : 0;
+        const int order = toOrder(step.order, thread) | (step.x < 0 ? left : 0) | (step.y < 0 ? down : 0);
+        const std::string x = Byte(std::abs(step.x));
+        const std::string y = Byte(std::abs(step.y));
+        file += isOrderLast ? y + x + Byte(order) : Byte(order) + y + x;
+    }
+    return file;
+}
+
+// Two bytes, or a sign, what to do, and two bytes
+std::string EncodePairs(const std::vector<Step>& steps, const std::function<int(Do)>& toOrder)
+{
+    std::string file;
+    for (const Step& step : steps)
+    {
+        file += step.order == Do::Stitch ? "" : "\x80"s + Byte(toOrder(step.order));
+        file += Byte(step.x) + Byte(step.y);
+    }
+    return file;
+}
+
+constexpr uint32_t kUsualFirst = 0x1d4e9e; // if nobody knows the colours
+constexpr uint32_t kUsualSecond = 0xc8102e;
+
+TEST(Embroidery, OfLargeMachines)
+{
+    const std::vector<Step> steps = MakePatches();
+    ExpectPatches(EncodeTajima(steps), L"patches.dst", kUsualFirst, kUsualSecond);
+
+    std::string header = "LA:patches";
+    header.resize(512, ' ');
+    const std::string barudan = EncodeLarge(steps, false, 0x20, 0x40, [](Do order, int thread) {
+        return order == Do::End ? 0xf8 : order == Do::Change ? 0xe9 + thread : order == Do::Jump ? 0x81 : 0x80;
+    });
+    ExpectPatches(header + barudan, L"patches.dsb", kUsualFirst, kUsualSecond);
+    const std::string zsk = EncodeLarge(steps, true, 0x40, 0x20, [](Do order, int thread) {
+        return order == Do::End ? 0x9f : order == Do::Change ? 0x83 + 2 * thread : order == Do::Jump ? 0x81 : 0x80;
+    });
+    // Everything behind the last stitch is something else, so it has to end there.
+    ExpectPatches(header + zsk.substr(0, zsk.size() - 3), L"patches.dsz", kUsualFirst, kUsualSecond);
+    const std::string newBarudan = EncodeLarge(steps, false, 0x20, 0x40, [](Do order, int thread) {
+        return order == Do::End ? 0xf8 : order == Do::Change ? 0x89 + thread : order == Do::Jump ? 0x81 : 0x80;
+    });
+    ExpectPatches(std::string(256, '0') + newBarudan, L"patches.u01", kUsualFirst, kUsualSecond);
+    ExpectPatches(header + newBarudan, L"patches.dsb", kUsualFirst, kUsualSecond);
+    const std::string toyota = EncodeLarge(steps, false, 0x20, 0x40, [](Do order, int) {
+        return order == Do::End ? 0x87 : order == Do::Change ? 0x85 : order == Do::Jump ? 0x90 : 0x80;
+    });
+    ExpectPatches(toyota, L"patches.10o", kUsualFirst, kUsualSecond);
+
+    // The needle has to be lowered before it goes on.
+    std::string industry(512, '\0');
+    for (const Step& step : steps)
+    {
+        const int signs = (step.x < 0 ? 0x40 : 0) | (step.y < 0 ? 0x20 : 0);
+        const std::string way = Byte(std::abs(step.y)) + Byte(std::abs(step.x));
+        industry += step.order == Do::End      ? "\0\0\x08"s
+                    : step.order == Do::Change ? "\0\0\x0c"s
+                    : step.x == 74             ? way + Byte(signs) + "\0\0\x17"s
+                                               : way + Byte(signs);
+    }
+    ExpectPatches(industry, L"patches.ksm", kUsualFirst, kUsualSecond);
+}
+
+TEST(Embroidery, OfMachinesForTheHome)
+{
+    const std::vector<Step> steps = MakePatches();
+    constexpr uint32_t kRed = 0xc02020;
+    constexpr uint32_t kGreen = 0x20a040;
+
+    // The end of a file for Bernina is where nothing comes any more.
+    const std::string melco =
+        EncodePairs({steps.begin(), steps.end() - 1}, [](Do order) { return order == Do::Change ? 1 : 4; });
+    ExpectPatches(melco, L"patches.EXP", kUsualFirst, kUsualSecond);
+    EXPECT_TRUE(IsRefused("\x64\x86"s + melco, L"library.exp")) << "for a linker";
+    EXPECT_TRUE(IsRefused("Something that somebody has exported, which is a text", L"report.exp"));
+
+    const std::string janome = EncodePairs(steps, [](Do order) {
+        return order == Do::End ? 0x10 : order == Do::Change ? 1 : 2;
+    });
+    std::string jef = Bytes(0x74u + 8) + Bytes(0x14u) + "20261230120000\0\0"s + Bytes(2u);
+    jef.resize(0x74, '\0');
+    ExpectPatches(jef + Bytes(10u) + Bytes(12u) + janome, L"patches.jef", 0xff0000, 0x0b2f84);
+    std::string sew = Bytes(uint16_t{2}) + Bytes(uint16_t{10}) + Bytes(uint16_t{12});
+    sew.resize(0x1d78, '\0');
+    ExpectPatches(sew + janome, L"patches.sew", 0xff0000, 0x0000f0);
+
+    std::string singer(0x100, '\0');
+    singer[0x27] = 2;
+    for (const Step& step : steps)
+    {
+        singer += step.order == Do::Stitch   ? ""s
+                  : step.order == Do::Change ? "\x7f\x08"s
+                  : step.order == Do::Jump   ? "\x7f\x01"s
+                                             : "\x7f\x7f"s;
+        singer += Byte(step.x) + Byte(step.y);
+    }
+    ExpectPatches(singer + "\0\0"s + BigBytes(kRed) + BigBytes(kGreen), L"patches.xxx", kRed, kGreen);
+
+    // Places instead of ways, in another unit
+    std::string pfaff = "2\x03"s + Bytes(uint16_t{2}) + BigBytes(kRed << 8) + BigBytes(kGreen << 8) + "\0\0"s;
+    std::array<int, 2> place{};
+    for (const Step& step : steps)
+    {
+        place = {place[0] + step.x, place[1] + step.y};
+        const auto encode = [](int number) { return "\0"s + Bytes(number * 3 / 5).substr(0, 3); };
+        pfaff += encode(place[0]) + encode(place[1]) +
+                 Byte(step.order == Do::Change ? 1
+                      : step.order == Do::Jump ? 4
+                      : step.order == Do::End  ? 0x10
+                                               : 0);
+    }
+    ExpectPatches(pfaff, L"patches.pcs", kRed, kGreen);
+}
+
+// Three numbers for a stitch, or five if it is long. The colours can be numbers, or be chosen by somebody.
+std::string EncodeBrother(const std::vector<Step>& steps, const std::array<int, 2>& threads)
+{
+    std::string section = "LA:patches";
+    section.resize(48, ' ');
+    section += Byte(1) + Byte(threads[0]) + Byte(threads[1]);
+    section.resize(528, ' ');
+    for (const Step& step : steps)
+    {
+        if (step.order == Do::End)
+        {
+            section += "\xff\0"s;
+        }
+        else if (step.order == Do::Change)
+        {
+            section += "\xfe\xb0\x02"s;
+        }
+        else
+        {
+            for (const int length : {step.x, -step.y}) // Down is more.
+            {
+                const bool isLong = length < -64 || length > 63 || step.order == Do::Jump;
+                const int number = (length & 0xfff) | 0x8000 | (step.order == Do::Jump ? 0x2000 : 0);
+                section += isLong ? Byte(number >> 8) + Byte(number) : Byte(length & 0x7f);
+            }
+        }
+    }
+    return section;
+}
+
+TEST(Embroidery, OfBrother)
+{
+    const std::string section = EncodeBrother(MakePatches(), {5, 37});
+    constexpr uint32_t kRed = 0xed171f;
+    constexpr uint32_t kGreen = 0x66ba49;
+    ExpectPatches("#PEC0001" + section, L"patches.pec", kRed, kGreen);
+    ExpectPatches("#PES0001" + Bytes(20u) + "somethin" + section, L"patches.pes", kRed, kGreen);
+
+    struct Version
+    {
+        const char* name;
+        std::vector<size_t> gaps; // before the hoop, the picture, and the fills
+    };
+    for (const Version& version : std::vector<Version>{{"0050", {24, 24}},
+                                                       {"0060", {36, 24}},
+                                                       {"0080", {38, 26}},
+                                                       {"0090", {14, 30, 34}},
+                                                       {"0100", {14, 38, 34}}})
+    {
+        std::string header = std::string(4, '\0') + "\4name" + std::string(4, '\0');
+        for (size_t i = 0; i < version.gaps.size(); ++i)
+        {
+            header += std::string(version.gaps[i], '\0') + (i + 1 < version.gaps.size() ? "\3abc" : "");
+        }
+        header += std::string(6, '\0') + Bytes(uint16_t{2});
+        for (const char* color : {"\xc0\x20\x20", "\x20\x40\xb0"})
+        {
+            header += "\2"
+                      "17"s +
+                      color + std::string(5, '\0') + "\3red\0\5chart"s;
+        }
+        ExpectPatches("#PES"s + version.name + Bytes(static_cast<uint32_t>(12 + header.size())) + header + section,
+                      L"patches.pes", 0xc02020, 0x2040b0);
+    }
+}
+
+TEST(Embroidery, OfHusqvarnaViking)
+{
+    const std::vector<Step> steps = MakePatches();
+    constexpr uint32_t kRed = 0xc02020;
+    constexpr uint32_t kGreen = 0x20a040;
+    const auto text = [](const std::string& content) {
+        return BigBytes(static_cast<uint16_t>(content.size())) + content;
+    };
+    std::array<int, 2> place{};
+    std::array<std::string, 2> parts;
+    std::array<std::array<int, 2>, 2> begins{};
+    size_t part = 0;
+    for (const Step& step : steps)
+    {
+        place = {place[0] + step.x, place[1] + step.y};
+        if (step.order == Do::Change)
+        {
+            ++part;
+        }
+        else if (step.order == Do::Jump)
+        {
+            begins[part] = place;
+        }
+        else if (step.order == Do::Stitch)
+        {
+            parts[part] += Byte(step.x) + Byte(-step.y);
+        }
+    }
+    std::string vp3 = "%vsm%\0"s + text("Produced by a test") + std::string(7, '\0') + text("") +
+                      std::string(40 + 27, '\0') + text("") + std::string(24, '\0') + text("") + BigBytes(uint16_t{2});
+    for (size_t i = 0; i < parts.size(); ++i)
+    {
+        const std::string block = BigBytes(100 * begins[i][0]) + BigBytes(100 * begins[i][1]) + "\1\0"s +
+                                  BigBytes((i == 0 ? kRed : kGreen) << 8).substr(0, 3) + "\0\0\0"s + "\5\x28"s +
+                                  text("1") + text("red") + text("somebody") + std::string(18, '\0') + parts[i];
+        vp3 += "\0\5\0"s + BigBytes(static_cast<uint32_t>(block.size())) + block;
+    }
+    ExpectPatches(vp3, L"patches.vp3", kRed, kGreen);
+    ExpectPatches(vp3.substr(0, vp3.size() - 4), L"patches.vp3", kRed, kGreen); // Some of it is missing.
+
+    // The machine counts the stitches to know when it needs another thread.
+    std::string designer(0x56, 'x');
+    designer += "\3abc\2\3"s + std::string(4 + 4, '\0') + "\2"s + std::string(18, '\0');
+    std::string stitches;
+    std::array<uint32_t, 2> counts{};
+    part = 0;
+    for (const Step& step : steps)
+    {
+        part += step.order == Do::Change ? 1 : 0;
+        if (step.order == Do::Jump)
+        {
+            stitches += "\x80\1"s + BigBytes(static_cast<int16_t>(step.x)) + BigBytes(static_cast<int16_t>(-step.y)) +
+                        "\x80\2"s;
+            counts[part] += 4;
+        }
+        else if (step.order == Do::Stitch)
+        {
+            stitches += Byte(step.x) + Byte(-step.y);
+            ++counts[part];
+        }
+    }
+    designer += BigBytes(counts[0]) + "\3"s + std::string(9, '\0') + BigBytes(counts[1]) + "\2"s +
+                std::string(7, '\0') + stitches;
+    ExpectPatches(designer, L"patches.shv", 0xff0000, 0x33cc66);
+}
+
+// Every byte becomes nine bits, and what repeats is there only once.
+std::string PackStitches(const std::string& data)
+{
+    std::string bits;
+    const auto add = [&](size_t number, int count) {
+        for (int i = count - 1; i >= 0; --i)
+        {
+            bits += (number >> i & 1) != 0 ? '1' : '0';
+        }
+    };
+    add(0xffff, 16); // that many signs until there are other codes
+    add(0, 5);       // All codes
+    add(9 + 2, 5);   // are nine bits long,
+    add(511, 9);     // and there are 511 of them.
+    add(0, 5);       // All distances
+    add(0, 5);       // are 1.
+    for (size_t i = 0; i < data.size();)
+    {
+        size_t same = 0;
+        while (i > 0 && i + same < data.size() && data[i + same] == data[i - 1] && same < 200)
+        {
+            ++same;
+        }
+        add(same >= 3 ? 256 + same - 3 : static_cast<uint8_t>(data[i]), 9);
+        i += same >= 3 ? same : 1;
+    }
+    add(510, 9); // the end
+    std::string packed;
+    for (size_t i = 0; i < bits.size(); i += 8)
+    {
+        packed += Byte(std::stoi((bits.substr(i, 8) + "0000000").substr(0, 8), nullptr, 2));
+    }
+    return packed;
+}
+
+TEST(Embroidery, IsUnpacked)
+{
+    const std::vector<Step> steps = MakePatches();
+    std::string orders;
+    std::string right;
+    std::string up;
+    for (const Step& step : steps)
+    {
+        orders += step.order == Do::End      ? "\x90"
+                  : step.order == Do::Change ? "\x84"
+                  : step.order == Do::Jump   ? "\x81"
+                                             : "\x80";
+        right += Byte(step.x);
+        up += Byte(step.y);
+    }
+    const std::array<std::string, 3> parts = {PackStitches(orders), PackStitches(right), PackStitches(up)};
+    const auto makeFile = [&](const std::string& beginning, const std::string& colors) {
+        const auto begin = static_cast<uint32_t>(42 + colors.size());
+        const auto second = static_cast<uint32_t>(begin + parts[0].size());
+        const auto third = static_cast<uint32_t>(second + parts[1].size());
+        return beginning + Bytes(static_cast<uint32_t>(steps.size())) + Bytes(2u) + std::string(8, '\0') +
+               Bytes(begin) + Bytes(second) + Bytes(third) + std::string(10, '\0') + colors + parts[0] + parts[1] +
+               parts[2];
+    };
+    for (const std::string& beginning : {"\x5b\xaf\xc8\0"s, "\x5d\xfc\xc8\0"s})
+    {
+        ExpectPatches(makeFile(beginning, Bytes(uint16_t{3}) + Bytes(uint16_t{2})), L"patches.hus", 0xff0000, 0x00c600);
+    }
+    // The colours are mixed with a table, and with what comes before.
+    const std::array<uint8_t, 8> secret = {0x2e, 0x82, 0xe4, 0x6f, 0x38, 0xa9, 0xdc, 0xc6};
+    const std::array<uint8_t, 8> colors = {0xc0, 0x20, 0x20, 0, 0x20, 0xa0, 0x40, 0};
+    std::string mixed;
+    for (size_t i = 0; i < colors.size(); ++i)
+    {
+        mixed += Byte(colors[i] ^ secret[i] ^ (i > 0 ? static_cast<uint8_t>(mixed[i - 1]) : 0));
+    }
+    ExpectPatches(makeFile("\x5d\xfc\x90\x01"s, std::string(4, '\0') + mixed), L"patches.vip", 0xc02020, 0x20a040);
+}
+
+TEST(Embroidery, HasDarkClothBehindWhiteThreads)
+{
+    std::string white = "2\x03"s + Bytes(uint16_t{1}) + "\xff\xff\xff\0\0\0"s;
+    for (int i = 0; i < 30; ++i)
+    {
+        const int x = i % 2 == 0 ? 0 : 60;
+        white += "\0"s + Bytes(x).substr(0, 3) + "\0"s + Bytes(2 * i).substr(0, 3) + "\0"s;
+    }
+    const Color cloth = ColorAt(Draw(white, L"white.pcs"), 0.01, 0.01);
+    EXPECT_LT(std::ranges::max(cloth), 100);
+}
+
+// --- Texts for machines --------------------------------------------------------------------------------------------
+
+// How much of the picture is covered
+double Covered(const lc::Picture& picture)
+{
+    size_t count = 0;
+    for (size_t i = 0; i < picture.pixels.size(); i += 4)
+    {
+        const bool isPaper = std::min({picture.pixels[i], picture.pixels[i + 1], picture.pixels[i + 2]}) > 250;
+        count += picture.pixels[i + 3] > 128 && !isPaper ? 1 : 0;
+    }
+    return 4.0 * static_cast<double>(count) / static_cast<double>(picture.pixels.size());
+}
+
+// A tower with walls, made layer after layer
+std::string MakeTower(bool isRelative, double scale = 1)
+{
+    std::string text;
+    double fed = 0;
+    const auto print = [&](double x, double y, double length) {
+        fed = isRelative ? length : fed + length;
+        text += std::format("G1 X{:.4f} Y{:.4f} E{:.4f}\n", scale * x, scale * y, scale * fed);
+    };
+    for (int layer = 1; layer <= 60; ++layer)
+    {
+        text += std::format("G1 E{:.4f}\nG0 X{:.4f} Y{:.4f} Z{:.4f}\nG1 E{:.4f}\n", scale * (isRelative ? -1 : fed - 1),
+                            scale * 100, scale * 100, scale * 0.4 * layer, scale * (isRelative ? 1 : fed));
+        print(120, 100, 1);
+        print(120, 120, 1);
+        print(100, 120, 1);
+        print(100, 100, 1);
+    }
+    return text;
+}
+
+TEST(ToolPath, IsWhatAPrinterMakes)
+{
+    const std::string clean = "G28\nG1 Z0.3\nG92 E0\nG1 X1 Y190 E15 F1500\nG1 X2 Y5 E30\nG92 E0\nM205 X8 Y8\n";
+    const lc::Picture picture = Draw("; a slicer\nG21\nG90\nM82\n" + clean + MakeTower(false), L"tower.gcode");
+    EXPECT_EQ(picture.width, 256);
+    EXPECT_TRUE(picture.hasAlpha);
+    EXPECT_EQ(picture.pixels[3], 0); // Nothing is in the corner.
+    EXPECT_GT(Covered(picture), 0.4) << "The line that cleans the nozzle is a part of the picture.";
+    EXPECT_TRUE(IsLike(ColorAt(picture, 0.7, 0.6), 0x8eaacc)) << ToHex(ColorAt(picture, 0.7, 0.6));
+
+    // The same in other words
+    const std::string inches = "G20\nG90\nM83\n" + MakeTower(true, 1 / 25.4);
+    const std::string remarks = "M83\n;TYPE:Custom\nG1 X1 Y190 Z0.3 E15\nG1 X2 Y5 E15\n;TYPE:External perimeter\n" +
+                                MakeTower(true) + ";TYPE:Skirt/Brim\nG1 X300 Y300 E9\n";
+    for (const std::string& text : {inches, remarks, "N1 " + MakeTower(false) + "M117 Done X1 Y2\n"})
+    {
+        const lc::Picture same = Draw(text, L"tower.gcode");
+        EXPECT_NEAR(Covered(same), Covered(picture), 0.01) << text.substr(0, 40);
+    }
+    const std::string colored = MakeTower(false) + "; filament_colour = #C02020;#20A040\n";
+    EXPECT_TRUE(IsLike(ColorAt(Draw(colored, L"tower.gcode"), 0.7, 0.6), 0xcb4747)); // not that dark
+}
+
+TEST(ToolPath, IsWhatAMillCuts)
+{
+    // The middle of the picture is empty, although the machine goes across it.
+    const auto expectSquare = [](const std::string& text, const wchar_t* name) {
+        const lc::Picture picture = Draw(text, name);
+        EXPECT_EQ(picture.width, picture.height) << text;
+        EXPECT_FALSE(HasLineAt(picture, 0.5, 0.5)) << text;
+        EXPECT_TRUE(HasLineAt(picture, 0.04, 0.5)) << text;
+        EXPECT_TRUE(HasLineAt(picture, 0.5, 0.96)) << text;
+        EXPECT_LT(Covered(picture), 0.05) << text;
+    };
+    expectSquare(
+        "%\nO1 (a square)\nG21 G90 G17\nG0 Z5\nG0 X10 Y10\nG1 Z-1 F100\nX60\nY60\nX10\nY10\nG0 Z5\nG0 X60 Y60\n",
+        L"square.nc");
+    expectSquare("g91 g21\ng0 z5\ng0x10y10\ng1z-6\nx+50\ny50\nx-50\ny-50\ng0z6\ng0x50y50\n", L"square.ngc");
+    expectSquare("G1 X60 Y60 Z5\nG1 Z-1\nG1 X60 Y10\nG1 X10 Y10\nG1 X10 Y60\nG1 X60 Y60\nG1 Z5\nG1 X10 Y10\n",
+                 L"square.tap");
+    expectSquare("M4 S0\nG1 X50 Y50 S0\nG1 X50 Y0 S800\nG1 X0 Y0\nG1 X0 Y50\nG1 X50 Y50\nG1 X0 Y0 S0\n",
+                 L"laser.gcode");
+    expectSquare("M5\nG1 X50 Y50\nM3\nG1 X50 Y0\nG1 X0 Y0\nG1 X0 Y50\nG1 X50 Y50\nM5\nG1 X0 Y0\n", L"plasma.cnc");
+    expectSquare("#<deep> = 3\nG0 Z5\nG0 X9 Y9\nG1 Z#<deep>\nX59\nY59\nX9\nY9\nG0 Z5\nG0 X59 Y59\n", L"square.ngc");
+    EXPECT_TRUE(IsRefused("Dear reader,\n\nthis is a letter.\n", L"letter.nc"));
+    EXPECT_TRUE(IsRefused("CDF\1\0\0\0\0"s, L"weather.nc"));
+}
+
+TEST(ToolPath, GoesAroundCircles)
+{
+    const std::vector<std::string> circles = {
+        "G0 X10 Y0\nG3 X10 Y0 I-10 J0\n",
+        "G0 X10 Y0\nG2 X10 Y0 I-10 J0\n",
+        "G0 X10 Y0\nG3 X-10 Y0 R10\nG3 X10 Y0 R10\n",
+        "G0 X10 Y0\nG3 X0 Y-10 R-10\nG3 X10 Y0 R10\n",
+        "G90.1\nG0 X10 Y0\nG3 X10 Y0 I0 J0\n",
+    };
+    for (const std::string& text : circles)
+    {
+        const lc::Picture picture = Draw(text, L"circle.nc");
+        EXPECT_NEAR(picture.width, picture.height, 2) << text;
+        EXPECT_TRUE(HasLineAt(picture, 0.5, 0.04)) << text;
+        EXPECT_TRUE(HasLineAt(picture, 0.96, 0.5)) << text;
+        EXPECT_TRUE(HasLineAt(picture, 0.5 - 0.325, 0.5 + 0.325)) << text;
+        EXPECT_FALSE(HasLineAt(picture, 0.1, 0.1)) << text;
+    }
+}
+
+TEST(ToolPath, IsAPhotoForALaser)
+{
+    std::string text = "G21\nM4 S0\n";
+    for (int row = 0; row < 200; ++row)
+    {
+        text += std::format("G0 X0 Y{:.1f}\nG1 X10 S900\nG1 X20 S300\nG1 X30 S0\n", 0.1 * row);
+    }
+    const lc::Picture picture = Draw(text, L"photo.gcode");
+    const int dark = ColorAt(picture, 0.3, 0.5)[1];
+    const int bright = ColorAt(picture, 0.7, 0.5)[1];
+    EXPECT_LT(dark, 60);
+    EXPECT_NEAR(bright, 168, 30);
+}
+
+TEST(ToolPath, IsTheShapeOfALathe)
+{
+    // Along the axis to the right, and the distance from it up
+    const lc::Picture picture = Draw("G0 X20 Z0\nG1 Z-10\nG1 X40\nG1 Z-60\nG0 X50\n", L"axle.nc");
+    EXPECT_GT(picture.width, 2 * picture.height);
+    EXPECT_TRUE(HasLineAt(picture, 0.4, 0.04));
+    EXPECT_TRUE(HasLineAt(picture, 0.9, 0.96));
+}
+
+TEST(ToolPath, HasHoles)
+{
+    std::string holes = "G0 Z5\n";
+    std::string cycle = "G98 G81 X10 Y10 Z-3 R2\nX90\nY90\nX10\nG80\n";
+    for (const auto& [x, y] : {std::pair{10, 10}, std::pair{90, 10}, std::pair{90, 90}, std::pair{10, 90}})
+    {
+        holes += std::format("G0 X{} Y{}\nG1 Z-3\nG0 Z5\n", x, y);
+    }
+    for (const std::string& text : {holes, cycle})
+    {
+        const lc::Picture picture = Draw(text, L"holes.tap");
+        EXPECT_TRUE(HasLineAt(picture, 0.04, 0.04)) << text;
+        EXPECT_TRUE(HasLineAt(picture, 0.96, 0.96)) << text;
+        EXPECT_LT(Covered(picture), 0.02) << text;
+    }
+    EXPECT_TRUE(IsRefused("G0 X10 Y10\nG1 Z-3\nG0 Z5\n", L"hole.tap"));
+}
+
+// --- Pictures for the display of a printer --------------------------------------------------------------------------
+
+uint32_t FirstPixel(const std::string& file, const wchar_t* name)
+{
+    const Color color = ColorAt(Draw(file, name), 0, 0);
+    return static_cast<uint32_t>(color[0] << 16 | color[1] << 8 | color[2]);
+}
+
+TEST(PrinterPreview, IsInPackedInstructions)
+{
+    const auto makeBlock = [](int kind, const std::string& parameters, const std::string& data) {
+        return Bytes(static_cast<uint16_t>(kind)) + Bytes(uint16_t{0}) + Bytes(static_cast<uint32_t>(data.size())) +
+               parameters + data;
+    };
+    const auto size = [](int format, int width, int height) {
+        return Bytes(static_cast<uint16_t>(format)) + Bytes(static_cast<uint16_t>(width)) +
+               Bytes(static_cast<uint16_t>(height));
+    };
+    const std::string packed = "\3\0\1\0"s + Bytes(100u) + Bytes(5u) + "\0\0"s + "12345";
+    for (const std::string& sum : {""s, "\1\2\3\4"s})
+    {
+        const std::string file = "GCDE"s + Bytes(1u) + Bytes(static_cast<uint16_t>(sum.empty() ? 0 : 1)) +
+                                 makeBlock(0, "\0\0"s, "Producer=a slicer") + sum + packed + sum +
+                                 makeBlock(5, size(0, 16, 16), MakePng(0x0000ff)) + sum +
+                                 makeBlock(5, size(0, 300, 200), MakePng(0xff0000)) + sum +
+                                 makeBlock(5, size(2, 640, 480), "qoif") + sum;
+        EXPECT_EQ(FirstPixel(file, L"tower.bgcode"), 0xff0000u);
+    }
+}
+
+TEST(PrinterPreview, IsInLayersOfResin)
+{
+    constexpr uint16_t kRed = 0xf800;
+    constexpr uint16_t kBlue = 0x001f;
+
+    std::string chitu = "\x86\0\xfd\x12"s + std::string(0x3c - 4, '\0') + Bytes(0x50u);
+    chitu.resize(0x50, '\0');
+    chitu += Bytes(4u) + Bytes(2u) + Bytes(0x70u) + Bytes(6u);
+    chitu.resize(0x70, '\0');
+    chitu += Bytes(static_cast<uint16_t>(kRed | 0x20)) + Bytes(uint16_t{0x3006}) + Bytes(kBlue);
+    const lc::Picture picture = Draw(chitu + "\0\0"s, L"tower.ctb");
+    EXPECT_EQ(picture.width, 4);
+    EXPECT_EQ(picture.height, 2);
+    EXPECT_EQ(ColorAt(picture, 0.6, 0.9), (Color{255, 0, 0}));
+    EXPECT_EQ(ColorAt(picture, 0.9, 0.9), (Color{0, 0, 255}));
+
+    std::string elegoo = "V3.0\7\0\0\0DLP\0"s;
+    elegoo.resize(194, ' ');
+    elegoo += std::string(size_t{2} * 116 * 116, '\0') + "\r\n";
+    for (int i = 0; i < 290 * 290; ++i)
+    {
+        elegoo += BigBytes(kRed);
+    }
+    EXPECT_EQ(FirstPixel(elegoo, L"tower.goo"), 0xff0000u);
+
+    const std::string anycubic = "ANYCUBIC\0\0\0\0"s + std::string(60, '\1') + "PREVIEW\0\0\0\0\0"s + Bytes(20u) +
+                                 Bytes(1u) + "x\0\0\0"s + Bytes(2u) + Bytes(kBlue) + Bytes(kRed);
+    EXPECT_EQ(FirstPixel(anycubic, L"tower.pwmx"), 0x0000ffu);
+}
+
+TEST(PrinterPreview, IsInProjectsForALaser)
+{
+    const std::string picture = EncodeBase64(MakePng(0xff0000));
+    EXPECT_EQ(FirstPixel("<?xml version=\"1.0\"?>\n<LightBurnProject AppVersion=\"1.7\">\n<Thumbnail Source=\"" +
+                             picture + "\"/>\n</LightBurnProject>",
+                         L"sign.lbrn2"),
+              0xff0000u);
+}
+
+// Drawings are written in the same language as many other files.
+TEST(PrinterPreview, IsNoDrawing)
+{
+    const auto isDrawing = [](const std::string& text) {
+        const lc::PictureFormat* format = lc::FindPictureFormat(*lc::InputStream::Create(ToStream(text).get()));
+        return format && format->codec == AV_CODEC_ID_SVG;
+    };
+    EXPECT_TRUE(isDrawing("<svg xmlns=\"http://www.w3.org/2000/svg\"/>"));
+    EXPECT_TRUE(isDrawing("<?xml version=\"1.0\"?><!-- <a> --><!DOCTYPE svg [<!ENTITY a \"b\">]>\n<svg:svg/>"));
+    EXPECT_TRUE(isDrawing("<?xml version=\"1.0\"?><!-- " + std::string(5000, '-')));
+    EXPECT_FALSE(isDrawing("<?xml version=\"1.0\"?><!-- <svg> --><LightBurnProject>"));
+    EXPECT_FALSE(isDrawing("<?xml version=\"1.0\"?>\n<gpx version=\"1.1\"><svg>"));
+}
+
+} // namespace
+} // namespace lctest

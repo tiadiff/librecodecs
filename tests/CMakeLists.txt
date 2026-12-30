@@ -13,6 +13,7 @@ add_executable(lc_tests
     illustrator_test.cpp
     image_test.cpp
     lateness_test.cpp
+    machine_test.cpp
     midi_test.cpp
     model_test.cpp
     packet_history_test.cpp

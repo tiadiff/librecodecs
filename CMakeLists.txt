@@ -176,10 +176,14 @@ add_library(lc_core STATIC
     src/image/dicom_file.h
     src/image/dicom_reader.cpp
     src/image/dicom_reader.h
+    src/image/drawing.cpp
+    src/image/drawing.h
     src/image/dxf_reader.cpp
     src/image/dxf_reader.h
     src/image/embedded_picture_reader.cpp
     src/image/embedded_picture_reader.h
+    src/image/embroidery_reader.cpp
+    src/image/embroidery_reader.h
     src/image/exif.cpp
     src/image/exif.h
     src/image/exr_header.cpp
@@ -237,6 +241,8 @@ add_library(lc_core STATIC
     src/image/svg_reader.h
     src/image/thumbnail_provider.cpp
     src/image/thumbnail_provider.h
+    src/image/toolpath_reader.cpp
+    src/image/toolpath_reader.h
     src/image/vc5.cpp
     src/image/vc5.h
     src/image/tiff_file.cpp

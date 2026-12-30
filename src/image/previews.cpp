@@ -5,8 +5,10 @@
 #include "common/text.h"
 #include "image/comic_file.h"
 #include "image/dxf_reader.h"
+#include "image/embroidery_reader.h"
 #include "image/model_reader.h"
 #include "image/open_picture.h"
+#include "image/toolpath_reader.h"
 #include "image/zip_file.h"
 
 #include <charconv>
@@ -277,7 +279,11 @@ Bytes FindInArchive(AVIOContext* file)
              "thumbnail.png"sv,           // Figma and others
              "Metadata/plate_1.png"sv,    // models for 3D printers
              "Metadata/thumbnail.png"sv,
-             "previews/thumbnail.png"sv, // CorelDRAW
+             "/Metadata/thumbnail.png"sv, // what 3D printers of UltiMaker and MakerBot get
+             "isometric_thumbnail_640x640.png"sv,
+             "thumbnail_320x200.png"sv,
+             "thumbnail/thumbnail400x400.png"sv, // and those with resin by Prusa
+             "previews/thumbnail.png"sv,         // CorelDRAW
              "metadata/thumbnails/thumbnail.bmp"sv,
              "Thumbnails/thumbnail.png"sv, // OpenDocument, FreeCAD and XMind
              "docProps/thumbnail.jpeg"sv,  // Office
@@ -687,6 +693,148 @@ Bytes FindInInstructions(AVIOContext* file)
     return DecodeBase64(found);
 }
 
+// --- Printers ------------------------------------------------------------------------------------------------------
+
+// Newer printers by Prusa get their instructions packed, in blocks that say what they are. See
+// https://github.com/prusa3d/libbgcode/blob/main/doc/specifications.md.
+Bytes FindInPackedInstructions(AVIOContext* file)
+{
+    constexpr int64_t kEnough = 8 * 1024 * 1024;
+    constexpr int kPicture = 5;
+    constexpr int kQoi = 2; // the one that the display of the printer needs, and Windows does not know
+    const Bytes data = Read(file, 0, kEnough);
+    const size_t sum = data.size() > 10 && AV_RL16(&data[8]) != 0 ? 4 : 0;
+    std::span<const uint8_t> best;
+    int64_t most = 0;
+    for (size_t place = 10; place + 18 <= data.size();)
+    {
+        const int kind = AV_RL16(&data[place]);
+        const bool isPacked = AV_RL16(&data[place + 2]) != 0;
+        const size_t parameters = place + (isPacked ? 12 : 8);
+        const size_t length = AV_RL32(&data[parameters - 4]);
+        const size_t begin = parameters + (kind == kPicture ? 6 : 2);
+        if (length > data.size() - begin)
+        {
+            break;
+        }
+        const int64_t pixels = int64_t{AV_RL16(&data[parameters + 2])} * AV_RL16(&data[parameters + 4]);
+        const int64_t worth = AV_RL16(&data[parameters]) == kQoi ? 1 : pixels + 1;
+        if (kind == kPicture && !isPacked && worth > most)
+        {
+            most = worth;
+            best = std::span(data).subspan(begin, length);
+        }
+        place = begin + length + sum;
+    }
+    return {best.begin(), best.end()};
+}
+
+// Displays of printers get two bytes for every pixel: five bits for red, six for green, and five for blue.
+Bytes FromShortPixels(std::span<const uint16_t> pixels, int width, int height)
+{
+    THROW_HR_IF(WINCODEC_ERR_BADIMAGE, pixels.size() != size_t{1} * width * height);
+    const BITMAPINFOHEADER header{
+        .biSize = sizeof(header), .biWidth = width, .biHeight = -height, .biPlanes = 1, .biBitCount = 32};
+    Bytes bitmap(sizeof(header));
+    memcpy(bitmap.data(), &header, sizeof(header));
+    bitmap.reserve(bitmap.size() + 4 * pixels.size());
+    for (const uint16_t pixel : pixels)
+    {
+        const auto wider = [](int value, int bits) {
+            return static_cast<uint8_t>(value << (8 - bits) | value >> (2 * bits - 8));
+        };
+        const std::array<uint8_t, 4> channels = {wider(pixel & 0x1f, 5), wider(pixel >> 5 & 0x3f, 6),
+                                                 wider(pixel >> 11, 5), 255};
+        bitmap.insert(bitmap.end(), channels.begin(), channels.end());
+    }
+    return ToBitmapFile(bitmap);
+}
+
+constexpr uint32_t kLongestPreview = 2048;
+
+// Printers with resin whose layers were made with ChiTuBox. The fifth bit of green says that the pixel is repeated.
+Bytes FindInChituBox(AVIOContext* file)
+{
+    constexpr int64_t kEnough = 16 * 1024 * 1024;
+    constexpr uint16_t kRepeated = 0x20;
+    const Bytes data = Read(file, 0, kEnough);
+    const size_t place = data.size() > 0x40 ? AV_RL32(&data[0x3c]) : 0;
+    if (place == 0 || place + 16 > data.size())
+    {
+        return {};
+    }
+    const uint32_t width = AV_RL32(&data[place]);
+    const uint32_t height = AV_RL32(&data[place + 4]);
+    const size_t begin = AV_RL32(&data[place + 8]);
+    const size_t length = AV_RL32(&data[place + 12]);
+    THROW_HR_IF(WINCODEC_ERR_BADIMAGE, width == 0 || height == 0 || width > kLongestPreview ||
+                                           height > kLongestPreview || begin > data.size() ||
+                                           length > data.size() - begin);
+    std::vector<uint16_t> pixels;
+    const size_t count = size_t{width} * height;
+    for (size_t i = begin; i + 2 <= begin + length && pixels.size() < count; i += 2)
+    {
+        const uint16_t pixel = AV_RL16(&data[i]);
+        size_t times = 1;
+        if ((pixel & kRepeated) != 0 && i + 4 <= begin + length)
+        {
+            i += 2;
+            times += AV_RL16(&data[i]) & 0xfff;
+        }
+        pixels.insert(pixels.end(), std::min(times, count - pixels.size()), pixel & ~kRepeated);
+    }
+    pixels.resize(count);
+    return FromShortPixels(pixels, static_cast<int>(width), static_cast<int>(height));
+}
+
+// Those by Elegoo. The larger one of two pictures is always at the same place.
+Bytes FindInElegoo(AVIOContext* file)
+{
+    constexpr int kSide = 290;
+    constexpr int64_t kPlace = 194 + 2 * 116 * 116 + 2;
+    const Bytes data = Read(file, kPlace, 2 * kSide * kSide);
+    std::vector<uint16_t> pixels(data.size() / 2);
+    for (size_t i = 0; i < pixels.size(); ++i)
+    {
+        pixels[i] = AV_RB16(&data[2 * i]);
+    }
+    return FromShortPixels(pixels, kSide, kSide);
+}
+
+// Those by Anycubic
+Bytes FindInAnycubic(AVIOContext* file)
+{
+    constexpr int64_t kEnough = 4 * 1024 * 1024;
+    constexpr size_t kHeader = 28;
+    const Bytes data = Read(file, 0, kEnough);
+    const size_t place = ToText(data).find("PREVIEW\0\0\0\0\0"sv);
+    if (place == std::string_view::npos || place + kHeader > data.size())
+    {
+        return {};
+    }
+    const uint32_t width = AV_RL32(&data[place + 16]);
+    const uint32_t height = AV_RL32(&data[place + 24]);
+    THROW_HR_IF(WINCODEC_ERR_BADIMAGE, width == 0 || height == 0 || width > kLongestPreview ||
+                                           height > kLongestPreview ||
+                                           size_t{2} * width * height > data.size() - place - kHeader);
+    std::vector<uint16_t> pixels(size_t{width} * height);
+    for (size_t i = 0; i < pixels.size(); ++i)
+    {
+        pixels[i] = AV_RL16(&data[place + kHeader + 2 * i]);
+    }
+    return FromShortPixels(pixels, static_cast<int>(width), static_cast<int>(height));
+}
+
+// What a laser is to cut or engrave, made with LightBurn
+Bytes FindInLightBurn(AVIOContext* file)
+{
+    constexpr std::string_view kBegin = "<Thumbnail Source=\"";
+    const Bytes data = ReadAll(file);
+    const std::string_view text = ToText(data);
+    const size_t place = text.find(kBegin);
+    return place == text.npos ? Bytes() : DecodeBase64(Between(text, place + kBegin.size(), "\""));
+}
+
 // --- Databases -----------------------------------------------------------------------------------------------------
 
 // A number whose length is not fixed. Moves the place behind it.
@@ -896,7 +1044,14 @@ constexpr Kind kKinds[] = {
     {"BLENDER"sv, 0, FindInBlender},
     {"\x28\xb5\x2f\xfd"sv, 0, FindInBlender},
     {"\x1f\x8b\x08"sv, 0, FindInBlender},
-    {";"sv, 0, FindInInstructions},
+    {"GCDE"sv, 0, FindInPackedInstructions},
+    {"\x19\0\xfd\x12"sv, 0, FindInChituBox},
+    {"\x86\0\xfd\x12"sv, 0, FindInChituBox},
+    {"\6\1\xfd\x12"sv, 0, FindInChituBox},
+    {"\7\0\0\0DLP\0"sv, 4, FindInElegoo},
+    {"ANYCUBIC\0\0\0\0"sv, 0, FindInAnycubic},
+    {"<?xml"sv, 0, FindInLightBurn, "<LightBurnProject"sv},
+    {"<LightBurnProject"sv, 0, FindInLightBurn},
     {"BOOKMOBI"sv, 60, FindInKindle},
     {"<?xml"sv, 0, FindInFictionBook, "<FictionBook"sv},
     {"\xef\xbb\xbf<?xml"sv, 0, FindInFictionBook, "<FictionBook"sv},
@@ -925,12 +1080,21 @@ std::unique_ptr<PictureReader> OpenPainting(InputStream& input)
     THROW_HR(WINCODEC_ERR_BADIMAGE);
 }
 
-std::unique_ptr<PictureReader> OpenPreview(InputStream& input)
+std::unique_ptr<PictureReader> OpenPreview(InputStream& input, const wchar_t* name)
 {
     const Bytes beginning = Read(input.Context(), 0, kBeginning);
     if (IsDxf(beginning))
     {
         return OpenDxf(ReadAll(input.Context()));
+    }
+    if (IsToolPath(beginning, name))
+    {
+        const Bytes picture = FindInInstructions(input.Context());
+        return picture.empty() ? OpenToolPath(ReadAll(input.Context())) : OpenPicture(picture);
+    }
+    if (IsEmbroidery(beginning, name))
+    {
+        return OpenEmbroidery(ReadAll(input.Context()), name);
     }
     if (auto model = ReadModel(input))
     {
