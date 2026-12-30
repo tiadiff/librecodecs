@@ -3,6 +3,7 @@ include(GoogleTest)
 
 add_executable(lc_tests
     audio_test.cpp
+    dds_test.cpp
     decode_test.cpp
     dolby_vision_test.cpp
     format_test.cpp

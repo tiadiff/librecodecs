@@ -6,6 +6,7 @@
   "license": "MIT",
   "supports": "windows & (x64 | x86)",
   "dependencies": [
+    "bcdec",
     "ffmpeg-decoders",
     "lcms",
     "libjxl",

@@ -77,7 +77,76 @@ std::vector<FilePattern> PortableMapPatterns()
     return patterns;
 }
 
+// A texture with some more bytes at certain places of its description.
+struct TexturePart
+{
+    size_t position = 0;
+    std::string bytes;
+    std::string mask;
+};
+
+FilePattern Texture(const std::vector<TexturePart>& parts)
+{
+    FilePattern pattern = Exactly("DDS |\0\0\0"s);
+    for (const TexturePart& part : parts)
+    {
+        pattern.bytes.resize(std::max(pattern.bytes.size(), part.position + part.bytes.size()));
+        pattern.mask.resize(pattern.bytes.size());
+        std::ranges::copy(part.bytes, pattern.bytes.begin() + static_cast<ptrdiff_t>(part.position));
+        std::ranges::copy(part.mask, pattern.mask.begin() + static_cast<ptrdiff_t>(part.position));
+    }
+    return pattern;
+}
+
+// Windows opens DXT1 to DXT5, which are called BC1 to BC3 now. Its decoder does not work any more if another one was
+// asked before, even if that has refused. So what these patterns leave out is not for us.
+std::vector<FilePattern> TexturesUnknownToWindows()
+{
+    constexpr size_t kFlags = 80;
+    constexpr size_t kLetters = 84;
+    constexpr size_t kSides = 113;
+    constexpr size_t kNumber = 128; // comes after the letters "DX10"
+    constexpr size_t kNewSides = 136;
+    const TexturePart isNew{kLetters, "DX10", "\xff\xff\xff\xff"};
+    std::vector<FilePattern> patterns = {
+        Texture({{kFlags, "\0"s, "\x04"}}), // no letters
+        Texture({{kLetters, "ATI", "\xff\xff\xff"}}),
+        Texture({{kLetters, "BC", "\xff\xff"}}),
+        Texture({{kSides, "\x02", "\x02"}}), // cubes, of which Windows only shows one side
+        Texture({isNew, {kNewSides, "\x04", "\x04"}}),
+    };
+    // 36, 110 to 115 and 116 are numbers instead of letters.
+    for (const auto& [number, mask] : {std::pair{'\x24', '\xff'}, std::pair{'\x6e', '\xfe'}, std::pair{'\x70', '\xf8'}})
+    {
+        patterns.push_back(Texture({{kLetters, {number, '\0'}, {mask, '\xff'}}}));
+    }
+    // All new numbers but 70 to 78: those without the bit for 64, those with the one for 16 or 32, and what is left.
+    for (const auto& [number, mask] : {std::pair{'\x00', '\x40'}, std::pair{'\x10', '\x10'}, std::pair{'\x20', '\x20'},
+                                       std::pair{'\x40', '\xfc'}, std::pair{'\x44', '\xfe'}, std::pair{'\x4f', '\xff'}})
+    {
+        patterns.push_back(Texture({isNew, {kNumber, {number}, {mask}}}));
+    }
+    return patterns;
+}
+
 } // namespace
+
+bool Matches(const FilePattern& pattern, std::span<const uint8_t> beginning) noexcept
+{
+    if (beginning.size() < pattern.position + pattern.bytes.size())
+    {
+        return false;
+    }
+    for (size_t i = 0; i < pattern.bytes.size(); ++i)
+    {
+        const int difference = beginning[pattern.position + i] ^ static_cast<uint8_t>(pattern.bytes[i]);
+        if ((difference & static_cast<uint8_t>(pattern.mask[i])) != 0)
+        {
+            return false;
+        }
+    }
+    return true;
+}
 
 const std::vector<ImagingClass>& ImagingClasses()
 {
@@ -193,6 +262,13 @@ const std::vector<ImagingClass>& ImagingClasses()
                          {Exactly("<svg"), Exactly("<?xml"), Exactly("<!DOCTYPE svg"), Exactly("<!--"),
                           Exactly("\xef\xbb\xbf<svg"), Exactly("\xef\xbb\xbf<?xml"), Exactly("\x1f\x8b\x08")},
                          AV_CODEC_ID_SVG},
+                        // Games
+                        {{L".dds"},
+                         {L"image/vnd.ms-dds"},
+                         {Exactly("DDS |\0\0\0"s)},
+                         AV_CODEC_ID_NONE,
+                         PictureKind::Dds,
+                         TexturesUnknownToWindows()},
                         // Krita and other painting programs. The first thing in these archives says what they are.
                         // Some have it compressed, but in a way that leaves the text alone.
                         {{L".kra"},

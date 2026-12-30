@@ -360,7 +360,7 @@ void RegisterImageDecoder(const View& view, const ImagingClass& type)
     DWORD index = 0;
     for (const PictureFormat& format : type.formats)
     {
-        for (const FilePattern& pattern : format.patterns)
+        for (const FilePattern& pattern : format.unknownToWindows.empty() ? format.patterns : format.unknownToWindows)
         {
             const wil::unique_hkey patternKey = view.Create(Join({path, L"Patterns", std::to_wstring(index++)}));
             wil::reg::set_value_dword(patternKey.get(), L"Position", pattern.position);

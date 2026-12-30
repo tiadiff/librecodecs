@@ -280,8 +280,8 @@ int64_t PixelsWithoutUs(IStream* stream)
         SUCCEEDED(CoCreateInstance(kRawDecoder, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&decoder))) &&
         SUCCEEDED(stream->Seek({}, STREAM_SEEK_SET, nullptr)) &&
         SUCCEEDED(decoder->QueryCapability(stream, &capability)) &&
-        (capability &
-         (WICBitmapDecoderCapabilityCanDecodeAllImages | WICBitmapDecoderCapabilityCanDecodeSomeImages)) != 0;
+        (capability & (WICBitmapDecoderCapabilityCanDecodeAllImages | WICBitmapDecoderCapabilityCanDecodeSomeImages)) !=
+            0;
     return canOpen ? INT64_MAX : 0;
 }
 

@@ -51,6 +51,8 @@ find_package(lcms2 CONFIG REQUIRED)
 find_package(lunasvg CONFIG REQUIRED)
 find_package(wil CONFIG REQUIRED)
 
+find_path(LIBRECODECS_BCDEC bcdec.h REQUIRED)
+
 # libjxl does not come with a description for CMake. The libraries it needs follow those that need them.
 add_library(lc_jxl INTERFACE)
 foreach(name IN ITEMS jxl jxl_threads jxl_cms hwy brotlidec brotlicommon)
@@ -154,6 +156,8 @@ add_library(lc_core STATIC
     src/image/color_matrix.h
     src/image/color_profile.cpp
     src/image/color_profile.h
+    src/image/dds_reader.cpp
+    src/image/dds_reader.h
     src/image/dicom_file.cpp
     src/image/dicom_file.h
     src/image/dicom_reader.cpp
@@ -162,6 +166,7 @@ add_library(lc_core STATIC
     src/image/exif.h
     src/image/exr_header.cpp
     src/image/exr_header.h
+    src/image/half.h
     src/image/heif_file.cpp
     src/image/heif_file.h
     src/image/heif_reader.cpp
@@ -299,6 +304,7 @@ lc_add_shader(lc_core src/transforms/dolby_vision.hlsl ps_4_0 ReshapeChroma)
 lc_add_shader(lc_core src/transforms/dolby_vision.hlsl ps_4_0 ConvertLuma)
 lc_add_shader(lc_core src/transforms/dolby_vision.hlsl ps_4_0 ConvertChroma)
 target_include_directories(lc_core PUBLIC src PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+target_include_directories(lc_core SYSTEM PRIVATE "${LIBRECODECS_BCDEC}")
 target_precompile_headers(lc_core PRIVATE src/pch.h)
 target_link_libraries(lc_core
     PUBLIC lc_options WIL::WIL

@@ -2,6 +2,7 @@
 
 #include "image/xcf_reader.h"
 #include "image/color_profile.h"
+#include "image/half.h"
 
 #include <atomic>
 #include <cmath>
@@ -18,16 +19,6 @@ namespace
 {
 
 constexpr int kPassThrough = 61; // The members of a group are treated as if there was no group.
-
-float HalfToFloat(uint16_t half) noexcept
-{
-    const int exponent = half >> 10 & 0x1f;
-    const auto fraction = static_cast<float>(half & 0x3ff);
-    const float value = exponent == 0    ? std::ldexp(fraction, -24)
-                        : exponent == 31 ? 0.0f // nothing that can be shown
-                                         : std::ldexp(fraction + 1024, exponent - 25);
-    return (half & 0x8000) != 0 ? -value : value;
-}
 
 // Whether nothing behind a layer can be seen.
 bool IsOpaque(const XcfLayer& layer, int width, int height) noexcept

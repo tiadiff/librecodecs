@@ -26,6 +26,7 @@ enum class PictureKind : uint8_t
     Dicom,
     Xcf,
     Painting, // in an archive
+    Dds,
 };
 
 struct PictureFormat
@@ -35,7 +36,10 @@ struct PictureFormat
     std::vector<FilePattern> patterns;
     AVCodecID codec = AV_CODEC_ID_NONE;
     PictureKind kind = PictureKind::Codec;
+    std::vector<FilePattern> unknownToWindows; // if it opens the others itself, and must not ask us about them
 };
+
+bool Matches(const FilePattern& pattern, std::span<const uint8_t> beginning) noexcept;
 
 // What programs see of us that use the Windows Imaging Component: a decoder for one or several formats.
 struct ImagingClass

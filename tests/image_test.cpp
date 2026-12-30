@@ -210,6 +210,12 @@ const PictureCase kPictures[] = {
     {"picture-half-palette.xcf", false, false, false},
     {"picture.kra", false, false, false, 99},
     {"picture-alpha.ora", true, false, false, 99},
+    {"picture-alpha.dds", true, false, false, 38},
+    {"picture-half-blocks.dds", false, false, false, 45},
+    {"picture-half-dull.dds", false, false, false, 38},
+    {"picture-half-light.dds", false, false, false, 44},
+    {"picture-half-grey.dds", false, false, false, 50},
+    {"picture-half-masks.dds", false, false, false, 39},
 };
 
 bool IsGrey(std::string_view file) noexcept
@@ -566,13 +572,16 @@ TEST(PictureFormats, AreWellFormed)
                 EXPECT_TRUE(mimeType.starts_with(L"image/") || mimeType.starts_with(L"application/"));
             }
             ASSERT_FALSE(format.patterns.empty());
-            for (const lc::FilePattern& pattern : format.patterns)
+            for (const std::vector<lc::FilePattern>& patterns : {format.patterns, format.unknownToWindows})
             {
-                EXPECT_FALSE(pattern.bytes.empty());
-                ASSERT_EQ(pattern.bytes.size(), pattern.mask.size());
-                for (size_t i = 0; i < pattern.bytes.size(); ++i)
+                for (const lc::FilePattern& pattern : patterns)
                 {
-                    EXPECT_EQ(pattern.bytes[i] & ~pattern.mask[i], 0) << "a bit that does not matter is set";
+                    EXPECT_FALSE(pattern.bytes.empty());
+                    ASSERT_EQ(pattern.bytes.size(), pattern.mask.size());
+                    for (size_t i = 0; i < pattern.bytes.size(); ++i)
+                    {
+                        EXPECT_EQ(pattern.bytes[i] & ~pattern.mask[i], 0) << "a bit that does not matter is set";
+                    }
                 }
             }
         }

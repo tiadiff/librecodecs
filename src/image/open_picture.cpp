@@ -2,6 +2,7 @@
 
 #include "image/open_picture.h"
 #include "image/codec_picture_reader.h"
+#include "image/dds_reader.h"
 #include "image/dicom_reader.h"
 #include "image/heif_reader.h"
 #include "image/jxl_reader.h"
@@ -20,28 +21,14 @@ const PictureFormat* FindPictureFormat(std::span<const PictureFormat> formats, I
     avio_seek(input.Context(), 0, SEEK_SET);
     const int read = avio_read(input.Context(), beginning.data(), static_cast<int>(beginning.size()));
     avio_seek(input.Context(), 0, SEEK_SET);
-    const auto matches = [&](const FilePattern& pattern) {
-        if (read < static_cast<int>(pattern.position + pattern.bytes.size()))
-        {
-            return false;
-        }
-        for (size_t i = 0; i < pattern.bytes.size(); ++i)
-        {
-            const int difference = beginning[pattern.position + i] ^ static_cast<uint8_t>(pattern.bytes[i]);
-            if ((difference & static_cast<uint8_t>(pattern.mask[i])) != 0)
-            {
-                return false;
-            }
-        }
-        return true;
-    };
+    const std::span<const uint8_t> data(beginning.data(), static_cast<size_t>(std::max(read, 0)));
+    const auto matches = [&](const FilePattern& pattern) { return Matches(pattern, data); };
     const auto found = std::ranges::find_if(
         formats, [&](const PictureFormat& format) { return std::ranges::any_of(format.patterns, matches); });
     if (found == formats.end())
     {
         return nullptr;
     }
-    const std::span<const uint8_t> data(beginning.data(), static_cast<size_t>(std::max(read, 0)));
     const bool isDrawing = data[0] != 0x1f || IsCompressedText(data);
     return found->codec != AV_CODEC_ID_SVG || isDrawing ? &*found : nullptr;
 }
@@ -72,6 +59,8 @@ std::unique_ptr<PictureReader> OpenPicture(const PictureFormat& format, std::uni
         return std::make_unique<XcfReader>(std::move(input));
     case PictureKind::Painting:
         return std::make_unique<PaintingReader>(std::move(input));
+    case PictureKind::Dds:
+        return std::make_unique<DdsReader>(std::move(input));
     case PictureKind::Codec:
         break;
     }

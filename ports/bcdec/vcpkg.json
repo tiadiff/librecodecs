@@ -1,0 +1,7 @@
+{
+  "name": "bcdec",
+  "version": "0.985",
+  "description": "Unpacks the compressed textures of graphics cards, from BC1 to BC7.",
+  "homepage": "https://github.com/iOrange/bcdec",
+  "license": "MIT OR Unlicense"
+}
