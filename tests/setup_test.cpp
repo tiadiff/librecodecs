@@ -309,7 +309,11 @@ TEST_F(RegistrationTest, MakesThumbnailsWhenNobodyElseDoes)
             other = providerIn(HKEY_LOCAL_MACHINE, L"Software\\Classes\\SystemFileAssociations\\");
         }
         const bool hasOther = !other.empty() && other != ours; // LibreCodecs may be installed on this computer
-        EXPECT_EQ(providerIn(HKEY_CURRENT_USER, L"Software\\Classes\\"), hasOther || container.isShared ? L"" : ours)
+        // Not every .amf file is music. The others are for 3D printers, and these are shown.
+        const bool isPreview = std::ranges::any_of(
+            lc::PreviewExtensions(), [&](std::wstring_view extension) { return extension == container.extension; });
+        const bool isLeftOut = hasOther || (container.isShared && !isPreview);
+        EXPECT_EQ(providerIn(HKEY_CURRENT_USER, L"Software\\Classes\\"), isLeftOut ? L"" : ours)
             << std::filesystem::path(container.extension).string();
     }
     lc::Unregister(lc::Scope::CurrentUser);
