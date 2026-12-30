@@ -29,7 +29,7 @@ ecografie, da guardare ma non per una diagnosi.
 **Esplora file mostra che cosa c'è nei file dei programmi che non hai**, invece di un foglio bianco: disegni di AutoCAD
 (`.dwg`), modelli di SolidWorks, Inventor, Fusion, Rhino, SketchUp, 3ds Max, Blender e FreeCAD, `.3mf` e `.gcode` per le
 stampanti 3D, CorelDRAW (`.cdr`), InDesign (`.indd`), `.eps`, Affinity, Sketch e Procreate, i documenti del Mac
-(`.pages`, `.numbers`, `.key`), di Office e di LibreOffice, e le copertine di libri (`.epub`) e fumetti (`.cbz`). È
+(`.pages`, `.numbers`, `.key`), di PowerPoint e di LibreOffice, e le copertine di libri (`.epub`) e fumetti (`.cbz`). È
 l'immagine che il programma ha messo nel file quando l'ha salvato: per vederlo tutto serve il programma.
 
 **Si aprono anche le foto RAW**: quelle di Canon, Nikon, Sony, Fujifilm, Panasonic, Olympus, Pentax, Samsung, Leica e Sigma

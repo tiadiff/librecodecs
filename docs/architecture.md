@@ -678,7 +678,7 @@ is easy to find, because it is a PNG file or a bitmap:
   one names the next. That is all we read of SQLite.
 - Blender and Rhino store the pixels without any format, Rhino packed.
 
-This was tried with 399 files of 29 programs that others have put on GitHub: 318 have such a picture, and it is shown.
+This was tried with 459 files of 35 programs that others have put on GitHub: 366 have such a picture, and it is shown.
 If the program is installed, its own thumbnails stay.
 
 ## File properties
@@ -1025,7 +1025,8 @@ The library parses files from anywhere inside the processes of others. Therefore
   are our own.
 - dav2d is young, so AV2 got the same treatment in version 0.16.0: 68 000 damaged streams and files, some of which were
   put together from several. Nothing was found.
-- So did the readers for medical devices, GIMP, Krita and the textures of games, with 320 000 damaged files, and the
+- So did the readers for medical devices, GIMP, Krita and the textures of games, with 320 000 damaged files, the one for
+  [previews of other programs](#previews-of-other-programs) with 300 000, and the
   words of karaoke files with 10 000. The drawings of Illustrator are read by a component of Windows, which gets its
   corrections from Microsoft.
 - The tags and covers of films and music were tried as well, since Explorer shows them. They are read in

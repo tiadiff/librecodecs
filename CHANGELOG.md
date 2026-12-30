@@ -58,11 +58,12 @@ have the program**, and everybody else sees white sheets. Now it does so for alm
   and what 3D printers get (`.3mf`, `.gcode`).
 - **Design and painting:** CorelDRAW (`.cdr`), InDesign (`.indd`), PostScript (`.eps`), Affinity, Sketch, Adobe XD,
   Procreate, Clip Studio Paint, paint.net and PaintShop Pro.
-- **Documents, books and comics:** what comes from a Mac (`.pages`, `.numbers`, `.key`), Office and LibreOffice, and the
-  covers of `.epub` and `.cbz` files.
+- **Documents, books and comics:** what comes from a Mac (`.pages`, `.numbers`, `.key`), PowerPoint, LibreOffice, music
+  from MuseScore, and the covers of `.epub` and `.cbz` files.
 
 Nothing else changes for these files: a double click opens the same program as before. Where the program itself makes
-such pictures, they stay. Some files have none, because it can be switched off, and in FreeCAD it has to be switched on.
+such pictures, they stay. Some files have none, because it can be switched off, and in Word, Excel and FreeCAD it has to
+be switched on.
 
 ### Films in AV2
 

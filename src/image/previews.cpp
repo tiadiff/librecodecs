@@ -284,29 +284,40 @@ Bytes FindCoverOfBook(const ZipFile& archive)
     return archive.Extract(*entry);
 }
 
-// A comic is an archive with nothing but its pages.
+// A comic is an archive with nothing but its pages, and maybe a description.
 Bytes FindFirstPage(const ZipFile& archive)
 {
-    const auto isPicture = [](const ZipFile::Entry& entry) {
-        const size_t dot = entry.name.rfind('.');
-        return dot != entry.name.npos &&
-               av_match_name(entry.name.c_str() + dot + 1, "jpg,jpeg,png,gif,bmp,webp,avif,jxl,tif,tiff") != 0;
+    constexpr int kMostOthers = 3;
+    const auto isPicture = [](const std::string& name) {
+        const size_t dot = name.rfind('.');
+        return dot != name.npos && av_match_name(name.c_str() + dot + 1, "jpg,jpeg,png,gif,bmp,webp,avif,jxl,tif,tiff");
+    };
+    // A Mac adds a second file to every one that has something to say about it.
+    const auto isIgnored = [](const std::string& name) {
+        return name.ends_with('/') || name.starts_with("__MACOSX/") || name.find("/._") != name.npos;
     };
     const ZipFile::Entry* first = nullptr;
-    int64_t pages = 0;
+    int others = 0;
     for (const ZipFile::Entry& entry : archive.Entries())
     {
-        if (isPicture(entry))
+        if (isIgnored(entry.name))
         {
-            ++pages;
-            // Page 2 comes before page 10.
-            const bool isBefore =
-                !first || StrCmpLogicalW(std::wstring(entry.name.begin(), entry.name.end()).c_str(),
-                                         std::wstring(first->name.begin(), first->name.end()).c_str()) < 0;
-            first = isBefore ? &entry : first;
+            continue;
         }
+        if (!isPicture(entry.name))
+        {
+            ++others;
+            continue;
+        }
+        // Page 2 comes before page 10.
+        const bool isBefore =
+            !first || StrCmpLogicalW(std::wstring(entry.name.begin(), entry.name.end()).c_str(),
+                                     std::wstring(first->name.begin(), first->name.end()).c_str()) < 0;
+        first = isBefore ? &entry : first;
     }
-    THROW_HR_IF(WINCODEC_ERR_BADIMAGE, 2 * pages <= static_cast<int64_t>(archive.Entries().size()));
+    // Pictures inside of a document say nothing about it.
+    const bool isDocument = others > kMostOthers || archive.Find("[Content_Types].xml") || archive.Find("mimetype");
+    THROW_HR_IF(WINCODEC_ERR_BADIMAGE, !first || isDocument);
     return archive.Extract(*first);
 }
 

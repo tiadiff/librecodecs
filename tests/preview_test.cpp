@@ -180,7 +180,10 @@ TEST(Preview, IsInTheArchivesOfManyPrograms)
     EXPECT_EQ(ColorOf(MakeArchive({{"docProps/thumbnail.jpeg", MakePng(kBlue)}, {"preview.jpg", MakePng(kRed)}})),
               kRed);
     // Pictures inside of a document say nothing about it.
-    EXPECT_EQ(ColorOf(MakeArchive({{"word/document.xml", "text"}, {"word/media/image1.png", MakePng(kRed)}})), 0u);
+    EXPECT_EQ(ColorOf(MakeArchive({{"[Content_Types].xml", "text"},
+                                   {"word/media/image1.png", MakePng(kRed)},
+                                   {"word/media/image2.png", MakePng(kRed)}})),
+              0u);
 }
 
 TEST(Preview, IsTheCoverOfABook)
@@ -209,6 +212,7 @@ TEST(Preview, IsTheFirstPageOfAComic)
     EXPECT_EQ(ColorOf(MakeArchive({{"page10.png", MakePng(kBlue)},
                                    {"page2.png", MakePng(kRed)},
                                    {"page11.png", MakePng(kBlue)},
+                                   {"__MACOSX/._page1.png", "remarks of a Mac"},
                                    {"ComicInfo.xml", "text"}})),
               kRed);
 }
