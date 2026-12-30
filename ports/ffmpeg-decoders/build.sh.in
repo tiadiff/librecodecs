@@ -10,5 +10,8 @@ cd "@BUILD_DIR@"
 # English compiler. The build directory is always fresh, so dependency files are not needed at all.
 no_depfiles=(CC_DEPFLAGS= CXX_DEPFLAGS= OBJCC_DEPFLAGS= AS_DEPFLAGS= HOSTCC_DEPFLAGS=)
 
+# One of the generated files does not wait until its directory is there.
+mkdir -p libswscale/x86
+
 make -j@VCPKG_CONCURRENCY@ "${no_depfiles[@]}"
 make install "${no_depfiles[@]}"
