@@ -203,6 +203,8 @@ add_library(lc_core STATIC
     src/image/heif_file.h
     src/image/heif_reader.cpp
     src/image/heif_reader.h
+    src/image/iges_file.cpp
+    src/image/iges_file.h
     src/image/image_decoder.cpp
     src/image/image_decoder.h
     src/image/illustrator_reader.cpp

@@ -459,6 +459,95 @@ std::string MakeStep()
     return file.Finish();
 }
 
+// Lines with 80 letters, as on punched cards. Either every side has edges of its own, or all of them are a body.
+std::string MakeIges(bool isBody)
+{
+    struct Entity
+    {
+        int kind = 0;
+        int color = 0; // the number of another one
+        std::string numbers;
+    };
+    std::vector<Entity> entities;
+    const auto add = [&](int kind, const std::string& numbers, int color = 0) {
+        entities.push_back({kind, color, std::format("{},{};", kind, numbers)});
+        return static_cast<int>(2 * entities.size() - 1);
+    };
+    const auto text = [](const Point& point) {
+        return std::format("{:.1f},{:.1f},{:.1f}", point[0], point[1], point[2]);
+    };
+    std::string corners;
+    std::string edges;
+    std::vector<std::pair<int, int>> planes; // and their colours
+    std::vector<std::vector<int>> lines;
+    for (const Side& side : kCube)
+    {
+        const auto share = [&](int shift) { return (side.color >> shift & 0xff) / 2.55; };
+        const int color = add(314, std::format("{:.3f},{:.3f},{:.3f}", share(16), share(8), share(0)));
+        const auto& [a, b, c, d] = side.corners;
+        const Point normal = {(a[0] + c[0]) / 2, (a[1] + c[1]) / 2, (a[2] + c[2]) / 2};
+        const int plane = isBody ? add(190, std::format("{},{}", add(116, text(normal) + ",0"), add(123, text(normal))))
+                                 : add(108, text(normal) + ",1.0D0,0");
+        planes.emplace_back(plane, color);
+        lines.emplace_back();
+        for (size_t i = 0; i < 4; ++i)
+        {
+            lines.back().push_back(add(110, text(side.corners[i]) + "," + text(side.corners[(i + 1) % 4])));
+            corners += "," + text(side.corners[i]);
+        }
+    }
+    std::string faces;
+    const int points = isBody ? add(502, "24" + corners) : 0;
+    for (size_t i = 0; i < 24 && isBody; ++i)
+    {
+        const size_t next = i % 4 == 3 ? i - 3 : i + 1;
+        edges += std::format(",{},{},{},{},{}", lines[i / 4][i % 4], points, i + 1, points, next + 1);
+    }
+    const int edgeList = isBody ? add(504, "24" + edges) : 0;
+    for (size_t side = 0; side < kCube.size(); ++side)
+    {
+        const auto& [plane, color] = planes[side];
+        if (isBody)
+        {
+            std::string loop = "4";
+            for (size_t i = 0; i < 4; ++i)
+            {
+                loop += std::format(",0,{},{},1,0", edgeList, 4 * side + i + 1);
+            }
+            faces += std::format(",{},1", add(510, std::format("{},1,1,{}", plane, add(508, loop)), -color));
+            continue;
+        }
+        const std::string all =
+            std::format("4,{},{},{},{}", lines[side][0], lines[side][1], lines[side][2], lines[side][3]);
+        const int edge = add(142, std::format("0,{},0,{},2", plane, add(102, all)));
+        add(144, std::format("{},1,0,{}", plane, edge), -color);
+    }
+    if (isBody)
+    {
+        add(186, std::format("{},1,0", add(514, "6" + faces)));
+    }
+
+    std::string directory;
+    std::string numbers;
+    int line = 0;
+    for (size_t i = 0; i < entities.size(); ++i)
+    {
+        const Entity& entity = entities[i];
+        const int first = line + 1;
+        for (size_t place = 0; place < entity.numbers.size(); place += 64)
+        {
+            numbers += std::format("{:<64}{:>8}P{:>7}\n", entity.numbers.substr(place, 64), 2 * i + 1, ++line);
+        }
+        directory += std::format("{:>8}{:>8}{:>8}{:>8}{:>8}{:>8}{:>8}{:>8}00000000D{:>7}\n", entity.kind, first, 0, 0,
+                                 0, 0, 0, 0, 2 * i + 1);
+        directory += std::format("{:>8}{:>8}{:>8}{:>8}{:>8}{:>8}{:>8}{:>8}{:>8}D{:>7}\n", entity.kind, 0, entity.color,
+                                 line - first + 1, 0, "", "", "CUBE", 0, 2 * i + 2);
+    }
+    return std::format("{:<72}S{:>7}\n{:<72}G{:>7}\n", "A cube", 1, "1H,,1H;,4Hcube,8Hcube.igs;", 1) + directory +
+           numbers +
+           std::format("{:<72}T{:>7}\n", std::format("S{:>7}G{:>7}D{:>7}P{:>7}", 1, 1, 2 * entities.size(), line), 1);
+}
+
 // 3D Studio: pieces with a number and a length, which can have others in them
 std::string MakeStudio()
 {
@@ -679,6 +768,8 @@ const std::vector<std::pair<std::string, std::function<std::string()>>> kFormats
     {"glTF", [] { return MakeGltf(true, false); }},
     {"FBX", MakeFbx},
     {"STEP", MakeStep},
+    {"IGES", [] { return MakeIges(false); }},
+    {"IGES with a body", [] { return MakeIges(true); }},
     {"3D Studio", MakeStudio},
     {"OFF with colours of faces", [] { return MakeOff(true); }},
     {"OFF with colours of points", [] { return MakeOff(false); }},

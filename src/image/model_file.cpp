@@ -5,6 +5,7 @@
 #include "image/collada_file.h"
 #include "image/fbx_file.h"
 #include "image/gltf_file.h"
+#include "image/iges_file.h"
 #include "image/simple_models.h"
 #include "image/step_file.h"
 #include "image/vrml_file.h"
@@ -936,11 +937,12 @@ std::optional<Model> ReadModel(InputStream& input)
     const bool isGltf = IsGltf(beginning);
     const bool isFbx = IsFbx(beginning);
     const bool isStep = IsStep(beginning);
+    const bool isIges = IsIges(beginning);
     const bool isCollada = IsCollada(beginning);
     const bool isVrml = IsVrml(beginning);
     const bool isSimple = IsSimpleModel(beginning);
     const bool isKnown =
-        isBinaryStl || isTextStl || isPly || isGltf || isFbx || isStep || isCollada || isVrml || isSimple;
+        isBinaryStl || isTextStl || isPly || isGltf || isFbx || isStep || isIges || isCollada || isVrml || isSimple;
     if (!isKnown && !IsObj(text, size <= kEnough))
     {
         return std::nullopt;
@@ -952,6 +954,7 @@ std::optional<Model> ReadModel(InputStream& input)
            : isGltf    ? ReadGltf(all)
            : isFbx     ? ReadFbx(all)
            : isStep    ? ReadStep(all)
+           : isIges    ? ReadIges(all)
            : isCollada ? ReadCollada(all)
            : isVrml    ? ReadVrml(all)
            : isSimple  ? ReadSimpleModel(all)
