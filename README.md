@@ -1,7 +1,8 @@
 <p align="center"><img src="docs/logo.svg" width="112" alt=""></p>
 <h1 align="center">HEVC, HEIC, &amp; More LibreCodec</h1>
 <p align="center">Free, open source HEVC, HEIC and AV1 codecs for Windows 11 and 10.<br>Open more videos, photos and audio files in the apps you already use.</p>
-<p align="center"><b><a href="SHOWCASE.md">🖼️&nbsp;Showcase</a></b> &ensp;·&ensp;
+<p align="center"><b><a href="#installation">Installation</a></b> &ensp;·&ensp;
+  <b><a href="SHOWCASE.md">🖼️&nbsp;Showcase</a></b> &ensp;·&ensp;
   <b><a href="https://tiadiff.github.io/librecodec/">Website and guides</a></b>, also in
   <a href="https://tiadiff.github.io/librecodec/it/">Italiano</a>, <a href="https://tiadiff.github.io/librecodec/de/">Deutsch</a>, <a href="https://tiadiff.github.io/librecodec/es/">Español</a>,
   <a href="https://tiadiff.github.io/librecodec/fr/">Français</a> and <a href="https://tiadiff.github.io/librecodec/pt/">Português</a></p>
@@ -20,6 +21,12 @@
 LibreCodec teaches Windows 10 and 11 to open HEVC and HEIC, AV1, MPEG-2, ProRes, DTS and many other
 formats. It is not a player. It adds decoders to the places where Windows programs look for them, so that
 the media player of Windows 11, Photos, Explorer, Firefox and other programs that rely on Windows simply work.
+
+**Do you need HEVC?** An iPhone can send a photo as a JPEG, and an MP4 video can use H.264 instead of HEVC.
+[Check the photo or video format in your browser](https://tiadiff.github.io/librecodec/check-file-format/).
+The file stays on your device. If Windows cannot open it, see how to
+[open HEIC photos](https://tiadiff.github.io/librecodec/heic-windows-11/) or
+[play HEVC videos](https://tiadiff.github.io/librecodec/hevc-windows-11/).
 
 <img width="2572" height="1536" alt="LibreCodec 0.14.0 compared with 0.13.0 on 4K video in HEVC, H.264 Intra and ProRes 422 HQ: more frames per second and less processor time" src="https://github.com/user-attachments/assets/9de7e773-e761-4c56-928f-f0ab17db5559" />
 
