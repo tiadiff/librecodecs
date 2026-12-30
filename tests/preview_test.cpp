@@ -15,6 +15,7 @@
 
 #include <format>
 #include <set>
+#include <sstream>
 
 namespace lctest
 {
@@ -332,6 +333,44 @@ TEST(Preview, DrawsLines)
     // Nobody would see white on white.
     const lc::Picture white = draw(MakeDxf("0 LINE 62 7 10 0 20 50 11 100 21 50"));
     EXPECT_LT(white.pixels[4 * (size_t{128} * 256 + 128)], 150);
+}
+
+// The same drawing as numbers instead of a text
+TEST(Preview, DrawsLinesOfComputers)
+{
+    const std::string text =
+        MakeDxf("0 CIRCLE 62 1 10 50 20 50.25 40 30 0 LINE 62 1 10 10 20 50 11 90 21 -50 "
+                "0 LWPOLYLINE 62 1 90 2 70 0 10 20 20 50 42 1 10 80 20 50 310 00FF 290 1 420 16711680");
+    const auto convert = [&](bool isOld) {
+        std::string file = "AutoCAD Binary DXF\r\n\x1a\0"s;
+        std::istringstream groups(text);
+        for (std::string code, value; std::getline(groups, code) && std::getline(groups, value);)
+        {
+            const int number = std::stoi(code);
+            file += isOld ? std::string(1, static_cast<char>(number > 254 ? 255 : number)) : std::string();
+            file += !isOld || number > 254 ? Bytes(static_cast<int16_t>(number)) : std::string();
+            file += number < 10     ? value + "\0"s
+                    : number < 60   ? Bytes(std::stod(value))
+                    : number < 80   ? Bytes(static_cast<int16_t>(std::stoi(value)))
+                    : number == 290 ? std::string(1, '\1')
+                    : number == 310 ? "\2\0\xff"s
+                                    : Bytes(static_cast<int32_t>(std::stoi(value)));
+        }
+        return file;
+    };
+    const auto draw = [](const std::string& file) {
+        return lc::OpenPreview(*lc::InputStream::Create(ToStream(file).get()))->Decode(256).pixels;
+    };
+    const std::vector<uint8_t> expected = draw(text);
+    for (const bool isOld : {false, true})
+    {
+        const std::string file = convert(isOld);
+        EXPECT_EQ(draw(file), expected) << isOld;
+        for (size_t length = 0; length < file.size(); length += 7)
+        {
+            EXPECT_NO_FATAL_FAILURE(ColorOf(file.substr(0, length)));
+        }
+    }
 }
 
 TEST(Preview, IsInDrawings)

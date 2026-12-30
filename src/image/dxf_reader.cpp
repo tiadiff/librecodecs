@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <charconv>
 #include <cmath>
+#include <format>
 #include <map>
 
 #include <wincodec.h>
@@ -838,11 +839,114 @@ private:
     Model m_model;
 };
 
+// --- Without text --------------------------------------------------------------------------------------------------
+
+constexpr std::string_view kBinary = "AutoCAD Binary DXF\r\n\x1a\0"sv;
+
+// The same groups can be written with the numbers as a computer has them. They become the usual text.
+std::string ToText(std::span<const uint8_t> data)
+{
+    enum class Kind : uint8_t
+    {
+        Text,
+        Real,
+        Byte,
+        Short,
+        Long,
+        LongLong,
+        Bytes,
+    };
+    const auto kindOf = [](int code) {
+        struct Range
+        {
+            int first;
+            int last;
+            Kind kind;
+        };
+        constexpr Range kRanges[] = {
+            {10, 59, Kind::Real},       {60, 79, Kind::Short},     {90, 99, Kind::Long},     {110, 149, Kind::Real},
+            {160, 169, Kind::LongLong}, {170, 179, Kind::Short},   {210, 239, Kind::Real},   {270, 289, Kind::Short},
+            {290, 299, Kind::Byte},     {310, 319, Kind::Bytes},   {370, 389, Kind::Short},  {400, 409, Kind::Short},
+            {420, 429, Kind::Long},     {440, 459, Kind::Long},    {460, 469, Kind::Real},   {1004, 1004, Kind::Bytes},
+            {1010, 1059, Kind::Real},   {1060, 1070, Kind::Short}, {1071, 1071, Kind::Long},
+        };
+        const auto found = std::ranges::find_if(
+            kRanges, [&](const Range& range) { return code >= range.first && code <= range.last; });
+        return found != std::end(kRanges) ? found->kind : Kind::Text;
+    };
+    std::string text;
+    size_t place = kBinary.size();
+    // In old versions, the number of a group has only one byte.
+    const bool isOld = place + 1 < data.size() && data[place + 1] != 0;
+    const auto has = [&](size_t length) { return length <= data.size() - place; };
+    const auto take = [&]<typename Number>(Number) {
+        Number number{};
+        memcpy(&number, &data[place], sizeof(number));
+        place += sizeof(number);
+        return number;
+    };
+    while (has(isOld ? 1 : 2))
+    {
+        int code = isOld ? data[place] : 0;
+        place += isOld ? 1 : 0;
+        if (!isOld || code == 255)
+        {
+            if (!has(2))
+            {
+                break;
+            }
+            code = take(int16_t{});
+        }
+        const Kind kind = kindOf(code);
+        constexpr std::array<size_t, 7> kLengths = {0, 8, 1, 2, 4, 8, 1};
+        if (!has(kLengths[static_cast<size_t>(kind)]))
+        {
+            break;
+        }
+        std::string value;
+        switch (kind)
+        {
+        case Kind::Text:
+        {
+            const auto rest = data.subspan(place);
+            const auto end = std::ranges::find(rest, uint8_t{0});
+            value.assign(rest.begin(), end);
+            place += std::min(value.size() + 1, rest.size());
+            break;
+        }
+        case Kind::Real:
+            value = std::format("{}", take(double{}));
+            break;
+        case Kind::Byte:
+            value = std::to_string(take(uint8_t{}));
+            break;
+        case Kind::Short:
+            value = std::to_string(take(int16_t{}));
+            break;
+        case Kind::Long:
+            value = std::to_string(take(int32_t{}));
+            break;
+        case Kind::LongLong:
+            value = std::to_string(take(int64_t{}));
+            break;
+        case Kind::Bytes:
+            place += std::min<size_t>(size_t{1} + data[place], data.size() - place); // pictures and the like
+            break;
+        }
+        text += std::to_string(code) + "\n" + value + "\n";
+    }
+    return text;
+}
+
 } // namespace
 
 bool IsDxf(std::span<const uint8_t> beginning) noexcept
 {
     std::string_view text(reinterpret_cast<const char*>(beginning.data()), beginning.size());
+    if (text.starts_with(kBinary))
+    {
+        return true;
+    }
     constexpr int kRemark = 999;
     Group group = TakeGroup(text);
     for (int i = 0; i < 100 && group.code == kRemark; ++i)
@@ -854,7 +958,9 @@ bool IsDxf(std::span<const uint8_t> beginning) noexcept
 
 std::unique_ptr<PictureReader> OpenDxf(std::span<const uint8_t> data)
 {
-    DxfFile file({reinterpret_cast<const char*>(data.data()), data.size()});
+    std::string_view text(reinterpret_cast<const char*>(data.data()), data.size());
+    const std::string converted = text.starts_with(kBinary) ? ToText(data) : std::string();
+    DxfFile file(converted.empty() ? text : std::string_view(converted));
     std::vector<Drawing::Stroke> strokes = file.Draw();
     Model model = file.TakeModel();
     if (strokes.empty() || model.triangles.size() > strokes.size())
