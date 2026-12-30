@@ -9,7 +9,9 @@
 #include "support/media.h"
 
 #include <gtest/gtest.h>
+#include <zlib.h>
 
+#include <filesystem>
 #include <format>
 #include <functional>
 
@@ -860,6 +862,160 @@ TEST(Track, HasAreasAndPlaces)
     const lc::Picture places =
         Draw("<gpx><wpt lat=\"45\" lon=\"7\"/><wpt lat=\"45.1\" lon=\"7.1\"/></gpx>", L"places.gpx");
     EXPECT_TRUE(HasColorNear(places, 0.06, 0.94, 0x1862b2));
+}
+
+// --- Plotters ------------------------------------------------------------------------------------------------------
+
+TEST(Plot, IsDrawnWithPens)
+{
+    // A square in red, and nothing where the pen is up. The same in four ways.
+    for (const std::string& text :
+         {"IN;SP2;PU10,10;PD1010,10,1010,1010,10,1010,10,10;PU1010,1010;"s,
+          "\x1b.(;\x1b%0BIN;DF;SP2;PA10,10;PD;PR1000,0;PR0,1000;PR-1000,0;PR0,-1000;PU;PA500,500;"s,
+          "IN SP2 PU10 10 PD1010 10 PD1010 1010 PD10 1010 PD10 10 PU LBa text; PD0,0\3;PU500 500"s,
+          "IN;SP2;PU10,10;ea1010,1010;PU;"s,
+          // 10 and 1000 to the right or up, as six or five bits in every letter
+          "\x1b%0BBPINSP2PE<=\xd3\xd3O\xde\xbf\xbfO\xdeP\xde\xbf\xbfP\xde;PU500,500"s,
+          "BPINSP2PE7<=ssO]`__O]`P]`__P]`;PU"s})
+    {
+        const lc::Picture picture = Draw(text, L"square.plt", 1024);
+        EXPECT_EQ(picture.width, picture.height) << text;
+        EXPECT_TRUE(HasColorNear(picture, 0.04, 0.5, 0xcd1e1e)) << text;
+        EXPECT_TRUE(HasColorNear(picture, 0.5, 0.96, 0xcd1e1e)) << text;
+        EXPECT_FALSE(HasLineAt(picture, 0.5, 0.5)) << text;
+        EXPECT_LT(Covered(picture), 0.05) << text;
+    }
+    const lc::Picture round = Draw("IN;SP1;PU500,500;CI300;PU500,500;PM0;CI100;PM2;FP;", L"round.hpgl");
+    EXPECT_TRUE(HasLineAt(round, 0.5, 0.04));
+    EXPECT_TRUE(HasLineAt(round, 0.5, 0.5));
+    EXPECT_FALSE(HasLineAt(round, 0.5, 0.2));
+    // The paper is turned: this is wide in the file.
+    const lc::Picture turned = Draw("IN;RO90;SP1;PU0,0;PD2000,0,2000,1000,0,1000,0,0;", L"turned.plt");
+    EXPECT_GT(turned.height, turned.width);
+    EXPECT_TRUE(IsRefused("Include the plot of today, please.", L"letter.plt"));
+}
+
+// --- Figures for games ---------------------------------------------------------------------------------------------
+
+std::string MakeSprite(int width, int height, int depth, const std::vector<std::pair<int, std::string>>& pieces)
+{
+    std::string frame;
+    for (const auto& [kind, content] : pieces)
+    {
+        frame += Bytes(static_cast<uint32_t>(content.size() + 6)) + Bytes(static_cast<uint16_t>(kind)) + content;
+    }
+    frame = Bytes(static_cast<uint32_t>(frame.size() + 16)) + "\xfa\xf1"s + Bytes(uint16_t{1}) + std::string(8, '\0') +
+            frame;
+    std::string header = Bytes(static_cast<uint32_t>(frame.size() + 128)) + "\xe0\xa5"s + Bytes(uint16_t{1}) +
+                         Bytes(static_cast<uint16_t>(width)) + Bytes(static_cast<uint16_t>(height)) +
+                         Bytes(static_cast<uint16_t>(depth));
+    header.resize(128, '\0');
+    return header + frame;
+}
+
+std::string MakeLayer(int flags, int kind, int depth, int mode, int opacity)
+{
+    return Bytes(static_cast<uint16_t>(flags)) + Bytes(static_cast<uint16_t>(kind)) +
+           Bytes(static_cast<uint16_t>(depth)) + Bytes(0u) + Bytes(static_cast<uint16_t>(mode)) + Byte(opacity) +
+           "\0\0\0\1\0x"s;
+}
+
+std::string MakeCel(int layer, int x, int y, int width, int height, const std::string& pixels, bool isPacked)
+{
+    return Bytes(static_cast<uint16_t>(layer)) + Bytes(static_cast<int16_t>(x)) + Bytes(static_cast<int16_t>(y)) +
+           "\xff"s + Bytes(static_cast<uint16_t>(isPacked ? 2 : 0)) + std::string(7, '\0') +
+           Bytes(static_cast<uint16_t>(width)) + Bytes(static_cast<uint16_t>(height)) +
+           (isPacked ? Pack(pixels, MAX_WBITS) : pixels);
+}
+
+TEST(Sprite, HasLargePixels)
+{
+    const std::string red = "\xff\0\0\xff"s;
+    const std::string white = "\xff\xff\xff\xff"s;
+    const std::string grey = "\x80\x80\x80\xff"s;
+    const std::string nothing(4, '\0');
+    for (const bool isPacked : {false, true})
+    {
+        // Two pixels, and one more to the right in the second layer, which also makes one of the others darker
+        const std::string file = MakeSprite(4, 2, 32,
+                                            {{0x2004, MakeLayer(1, 0, 0, 0, 255)},
+                                             {0x2004, MakeLayer(0, 1, 0, 0, 255)}, // a group that is hidden
+                                             {0x2004, MakeLayer(1, 0, 1, 0, 255)}, // and what is in it
+                                             {0x2004, MakeLayer(1, 0, 0, 1, 255)},
+                                             {0x2005, MakeCel(0, 0, 0, 2, 2, red + white + nothing + white, isPacked)},
+                                             {0x2005, MakeCel(2, 0, 0, 1, 1, white, isPacked)},
+                                             {0x2005, MakeCel(3, 1, 0, 3, 1, grey + nothing + red, isPacked)}});
+        const lc::Picture picture = Draw(file, L"figure.aseprite");
+        ASSERT_EQ(picture.width, 256);
+        ASSERT_EQ(picture.height, 128);
+        EXPECT_EQ(ColorAt(picture, 0.01, 0.01), (Color{255, 0, 0}));
+        EXPECT_EQ(ColorAt(picture, 0.249, 0.49), (Color{255, 0, 0})) << "the edge is sharp";
+        EXPECT_EQ(ColorAt(picture, 0.26, 0.01), (Color{128, 128, 128}));
+        EXPECT_EQ(ColorAt(picture, 0.26, 0.99), (Color{255, 255, 255}));
+        EXPECT_EQ(ColorAt(picture, 0.99, 0.01), (Color{255, 0, 0}));
+        const auto alphaAt = [&](int x, int y) { return picture.pixels[size_t{4} * (size_t{1} * y * 256 + x) + 3]; };
+        EXPECT_EQ(alphaAt(10, 100), 0);
+        EXPECT_EQ(alphaAt(150, 10), 0);
+        EXPECT_EQ(alphaAt(250, 10), 255);
+    }
+    // Numbers of a palette, of which one means that nothing is there
+    const std::string palette =
+        Bytes(256u) + Bytes(1u) + Bytes(2u) + std::string(8, '\0') + "\0\0\0\xff\0\xff"s + "\1\0\0\0\xff\xff\1\0a"s;
+    std::string indexed = MakeSprite(
+        3, 1, 8,
+        {{0x2019, palette}, {0x2004, MakeLayer(1, 0, 0, 0, 255)}, {0x2005, MakeCel(0, 0, 0, 3, 1, "\1\2\0"s, true)}});
+    const lc::Picture picture = Draw(indexed, L"figure.ase");
+    EXPECT_EQ(ColorAt(picture, 0.1, 0.5), (Color{0, 255, 0}));
+    EXPECT_EQ(ColorAt(picture, 0.5, 0.5), (Color{0, 0, 255}));
+    EXPECT_EQ(picture.pixels[size_t{4} * (picture.width - 1) + 3], 0);
+    EXPECT_TRUE(IsRefused(indexed.substr(0, 200), L"figure.ase"));
+}
+
+// --- Fonts for websites --------------------------------------------------------------------------------------------
+
+// The same tables as in the font of Windows, with another list of them
+std::string MakeWebFont(const std::filesystem::path& path)
+{
+    const std::vector<uint8_t> data = ReadFile(path);
+    const std::string font(data.begin(), data.end());
+    const int count = static_cast<uint8_t>(font[5]);
+    std::string list;
+    std::string tables;
+    for (int i = 0; i < count; ++i)
+    {
+        const std::string entry = font.substr(12 + 16 * i, 16); // the name, a sum, the place and the length
+        const auto numberAt = [&](size_t place) {
+            uint32_t number = 0;
+            for (size_t byte = 0; byte < 4; ++byte)
+            {
+                number = number << 8 | static_cast<uint8_t>(entry[place + byte]);
+            }
+            return number;
+        };
+        const std::string place = BigBytes(static_cast<uint32_t>(44 + 20 * count + tables.size()));
+        list += entry.substr(0, 4) + place + entry.substr(12, 4) + entry.substr(12, 4) + entry.substr(4, 4);
+        tables += font.substr(numberAt(8), numberAt(12));
+        tables.resize((tables.size() + 3) / 4 * 4, '\0');
+    }
+    return "wOFF" + font.substr(0, 4) + BigBytes(static_cast<uint32_t>(44 + list.size() + tables.size())) +
+           BigBytes(static_cast<uint16_t>(count)) + "\0\0"s + BigBytes(static_cast<uint32_t>(font.size())) +
+           std::string(24, '\0') + list + tables;
+}
+
+TEST(WebFont, ShowsItsLetters)
+{
+    std::array<wchar_t, MAX_PATH> windows{};
+    ASSERT_NE(GetWindowsDirectoryW(windows.data(), MAX_PATH), 0u);
+    const std::filesystem::path fonts = std::filesystem::path(windows.data()) / L"Fonts";
+    const std::string file = MakeWebFont(fonts / L"arial.ttf");
+    const lc::Picture letters = Draw(file, L"arial.woff");
+    EXPECT_EQ(letters.width, 256);
+    EXPECT_EQ(letters.height, 256);
+    EXPECT_GT(Covered(letters), 0.08);
+    EXPECT_LT(Covered(letters), 0.4);
+    EXPECT_FALSE(HasLineAt(letters, 0.5, 0.1)); // It is one row in the middle.
+    EXPECT_TRUE(IsRefused(file.substr(0, 1000), L"arial.woff"));
+    EXPECT_TRUE(IsRefused("wOF2" + file.substr(4), L"arial.woff2"));
 }
 
 } // namespace

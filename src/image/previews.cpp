@@ -6,8 +6,11 @@
 #include "image/comic_file.h"
 #include "image/dxf_reader.h"
 #include "image/embroidery_reader.h"
+#include "image/font_reader.h"
 #include "image/model_reader.h"
 #include "image/open_picture.h"
+#include "image/plotter_reader.h"
+#include "image/sprite_reader.h"
 #include "image/toolpath_reader.h"
 #include "image/track_reader.h"
 #include "image/zip_file.h"
@@ -1096,6 +1099,18 @@ std::unique_ptr<PictureReader> OpenPreview(InputStream& input, const wchar_t* na
     {
         const Bytes picture = FindInInstructions(input.Context());
         return picture.empty() ? OpenToolPath(ReadAll(input.Context())) : OpenPicture(picture);
+    }
+    if (IsWebFont(beginning))
+    {
+        return OpenWebFont(ReadAll(input.Context()));
+    }
+    if (IsSprite(beginning))
+    {
+        return OpenSprite(ReadAll(input.Context()));
+    }
+    if (IsPlot(beginning))
+    {
+        return OpenPlot(ReadAll(input.Context()));
     }
     if (IsTrack(beginning, name))
     {

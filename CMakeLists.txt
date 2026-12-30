@@ -194,6 +194,8 @@ add_library(lc_core STATIC
     src/image/exr_header.h
     src/image/fbx_file.cpp
     src/image/fbx_file.h
+    src/image/font_reader.cpp
+    src/image/font_reader.h
     src/image/gltf_file.cpp
     src/image/gltf_file.h
     src/image/half.h
@@ -226,6 +228,8 @@ add_library(lc_core STATIC
     src/image/picture_formats.cpp
     src/image/picture_formats.h
     src/image/picture_reader.h
+    src/image/plotter_reader.cpp
+    src/image/plotter_reader.h
     src/image/portable_map.cpp
     src/image/portable_map.h
     src/image/previews.cpp
@@ -242,6 +246,8 @@ add_library(lc_core STATIC
     src/image/sensor_photo.h
     src/image/simple_models.cpp
     src/image/simple_models.h
+    src/image/sprite_reader.cpp
+    src/image/sprite_reader.h
     src/image/step_file.cpp
     src/image/step_file.h
     src/image/step_geometry.h
