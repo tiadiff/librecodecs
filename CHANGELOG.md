@@ -63,6 +63,10 @@ documents changes that, and Edge does not.
 from SolidWorks, Inventor, Fusion, Creo, NX, Solid Edge, Onshape, FreeCAD, KiCad and others, 302 are shown, and the last
 one only has lines. A circuit board with all of its parts, whose file has 57 megabytes, takes two seconds.
 
+**So are drawings in the format DXF** (`.dxf`), which every program for drawings knows, and with which laser cutters and
+milling machines work: on white paper, in their colours, with dimensions, areas and the parts that are used several times.
+Of 265 files from 35 years, 262 open.
+
 **Models look like what they are**: those for 3D printers (`.stl`, `.3mf`), those of scanners (`.ply`), and those for
 the screen (`.obj`, `.glb`, `.fbx`), which many websites give away and most programs for models exchange. They are seen
 from the front, from the right and from above, with their colours, the pictures on their surfaces, and what is behind

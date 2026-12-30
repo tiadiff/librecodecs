@@ -176,6 +176,8 @@ add_library(lc_core STATIC
     src/image/dicom_file.h
     src/image/dicom_reader.cpp
     src/image/dicom_reader.h
+    src/image/dxf_reader.cpp
+    src/image/dxf_reader.h
     src/image/embedded_picture_reader.cpp
     src/image/embedded_picture_reader.h
     src/image/exif.cpp

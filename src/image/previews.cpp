@@ -4,6 +4,7 @@
 #include "common/tags.h"
 #include "common/text.h"
 #include "image/comic_file.h"
+#include "image/dxf_reader.h"
 #include "image/model_reader.h"
 #include "image/open_picture.h"
 #include "image/zip_file.h"
@@ -927,6 +928,10 @@ std::unique_ptr<PictureReader> OpenPainting(InputStream& input)
 std::unique_ptr<PictureReader> OpenPreview(InputStream& input)
 {
     const Bytes beginning = Read(input.Context(), 0, kBeginning);
+    if (IsDxf(beginning))
+    {
+        return OpenDxf(ReadAll(input.Context()));
+    }
     if (auto model = ReadModel(input))
     {
         return OpenModel(std::move(*model));

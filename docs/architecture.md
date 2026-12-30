@@ -721,6 +721,11 @@ thumbnail, so this does not need one of the large libraries for construction. A 
 which is better than nothing. How the parts are put together is described by a chain of five other things, and some
 programs write down the two ends of it the other way round.
 
+**DXF** files consist of lines, circles and splines with the numbers of a palette as colours.
+[`DxfReader`](../src/image/dxf_reader.cpp) puts them on white paper. What is white there becomes black, because the
+programs have a black background. Parts that are used several times are only written down once, also in each other.
+Letters are too small to be read in a thumbnail, so there are bars instead of them.
+
 - STL and OBJ do not say what they are. A binary STL file is one if its length fits the number of triangles, and an OBJ
   file if its first lines begin with the right words. Compilers call their files `.obj` as well.
 - For printers, the third axis goes up, and for the screen, mostly the second one. PLY files have both, and nothing in

@@ -223,6 +223,117 @@ TEST(Preview, IsInFictionBooks)
     EXPECT_EQ(ColorOf(R"(<?xml version="1.0"?><other/>)"), 0u);
 }
 
+// A drawing consists of numbers and values in turns.
+std::string MakeDxf(const std::string& things, const std::string& blocks = "")
+{
+    // One layer is switched off. A blue frame goes from 0 to 100.
+    std::string text = "0 SECTION 2 TABLES 0 LAYER 2 seen 70 0 62 3 0 LAYER 2 hidden 70 0 62 -1 0 ENDSEC "
+                       "0 SECTION 2 BLOCKS " +
+                       blocks +
+                       "0 ENDSEC 0 SECTION 2 ENTITIES 0 LWPOLYLINE 8 0 62 5 90 4 70 1 "
+                       "10 0 20 0 10 100 20 0 10 100 20 100 10 0 20 100 " +
+                       things + " 0 ENDSEC 0 EOF";
+    std::ranges::replace(text, ' ', '\n');
+    return text;
+}
+
+TEST(Preview, DrawsLines)
+{
+    struct Case
+    {
+        const char* name;
+        std::string things;
+        std::vector<std::pair<int, int>> places;
+        std::vector<std::pair<int, int>> empty;
+        std::string blocks;
+    };
+    const std::string block = "0 BLOCK 2 part 10 5 20 0 0 LINE 8 0 62 0 10 5 20 0 11 15 21 0 0 ENDBLK ";
+    const Case cases[] = {
+        {"line", "0 LINE 62 1 10 10 20 50 11 90 21 50", {{50, 50}, {20, 50}}, {{50, 55}, {95, 50}}, ""},
+        {"circle", "0 CIRCLE 62 1 10 50 20 50 40 30", {{80, 50}, {50, 80}, {20, 50}}, {{50, 50}}, ""},
+        {"arc", "0 ARC 62 1 10 50 20 50 40 30 50 270 51 90", {{80, 50}, {71, 71}, {71, 29}}, {{20, 50}}, ""},
+        {"arc from behind", "0 ARC 62 1 10 -50 20 50 40 30 50 270 51 90 230 -1", {{20, 50}}, {{80, 50}}, ""},
+        {"bend", "0 LWPOLYLINE 62 1 90 2 70 0 10 20 20 50 42 1 10 80 20 50", {{50, 20}}, {{50, 80}, {50, 50}}, ""},
+        {"old line",
+         "0 POLYLINE 62 1 66 1 70 1 0 VERTEX 10 20 20 20 0 VERTEX 10 80 20 20 42 -1 0 VERTEX 10 80 20 60 0 SEQEND",
+         {{50, 20}, {50, 40}, {60, 40}},
+         {{98, 40}, {50, 60}},
+         ""},
+        {"ellipse",
+         "0 ELLIPSE 62 1 10 50 20 50 11 0 21 40 40 0.5 41 0 42 6.283185",
+         {{50, 90}, {70, 50}},
+         {{85, 50}},
+         ""},
+        {"spline",
+         "0 SPLINE 62 1 71 3 40 0 40 0 40 0 40 0 40 1 40 1 40 1 40 1 "
+         "10 20 20 20 10 20 20 80 10 80 20 80 10 80 20 20",
+         {{50, 65}, {20, 21}},
+         {{50, 80}},
+         ""},
+        {"block", "0 INSERT 2 part 62 1 10 50 20 50 41 3 42 3 50 90", {{50, 55}, {50, 78}}, {{65, 50}}, block},
+        {"blocks",
+         "0 INSERT 2 part 62 1 10 10 20 20 70 2 71 2 44 50 45 40",
+         {{15, 20}, {65, 20}, {15, 60}, {65, 60}},
+         {{40, 20}},
+         block},
+        {"area",
+         "0 HATCH 62 1 70 1 91 2 92 2 72 0 73 1 93 4 10 20 20 20 10 80 20 20 10 80 20 80 10 20 20 80 "
+         "92 0 93 1 72 2 10 50 20 50 40 15 50 0 51 360 73 1 97 0",
+         {{25, 25}, {50, 30}, {70, 70}},
+         {{50, 50}, {90, 50}},
+         ""},
+        {"four corners",
+         "0 SOLID 62 1 10 20 20 20 11 80 21 20 12 20 22 60 13 80 23 60",
+         {{50, 40}, {75, 55}},
+         {{50, 70}},
+         ""},
+        {"letters", "0 TEXT 62 1 10 20 20 45 40 10 1 letters", {{50, 50}, {25, 50}}, {{50, 70}}, ""},
+        {"hidden", "0 LINE 8 hidden 62 1 10 10 20 50 11 90 21 50", {}, {{50, 50}}, ""},
+    };
+    const auto draw = [](const std::string& file) {
+        const auto reader = lc::OpenPreview(*lc::InputStream::Create(ToStream(file).get()));
+        THROW_HR_IF_NULL(E_FAIL, reader);
+        return reader->Decode(256);
+    };
+    for (const Case& each : cases)
+    {
+        std::string file = MakeDxf(each.things, each.blocks);
+        const lc::Picture picture = draw(file);
+        ASSERT_EQ(picture.width, 256) << each.name;
+        ASSERT_EQ(picture.height, 256) << each.name;
+        // Of the reddest pixel around this place
+        const auto rednessAt = [&](const std::pair<int, int>& place) {
+            const double scale = 0.92 * 256 / 100;
+            int most = 0;
+            for (int i = 0; i < 9; ++i)
+            {
+                const int x = static_cast<int>(128 + (place.first - 50) * scale) + i % 3 - 1;
+                const int y = static_cast<int>(128 - (place.second - 50) * scale) + i / 3 - 1;
+                const uint8_t* const pixel = &picture.pixels[4 * (static_cast<size_t>(y) * picture.width + x)];
+                most = std::max(most, pixel[2] - pixel[1]);
+            }
+            return most;
+        };
+        for (const auto& place : each.places)
+        {
+            EXPECT_GT(rednessAt(place), 100) << each.name << " " << place.first << " " << place.second;
+        }
+        for (const auto& place : each.empty)
+        {
+            EXPECT_LT(rednessAt(place), 20) << each.name << " " << place.first << " " << place.second;
+        }
+        for (size_t length = 0; length < file.size(); length += 7)
+        {
+            ColorOf(file.substr(0, length)); // Whatever is missing, it must not fail.
+        }
+        std::ranges::replace(file, '\n', '\r'); // as on an old Mac
+        EXPECT_EQ(draw(file).pixels, picture.pixels) << each.name;
+    }
+    // Nobody would see white on white.
+    const lc::Picture white = draw(MakeDxf("0 LINE 62 7 10 0 20 50 11 100 21 50"));
+    EXPECT_LT(white.pixels[4 * (size_t{128} * 256 + 128)], 150);
+}
+
 TEST(Preview, IsInDrawings)
 {
     const auto makeAutoCad = [](uint8_t kind, const std::string& picture) {

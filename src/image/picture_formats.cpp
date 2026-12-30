@@ -395,6 +395,7 @@ std::span<const wchar_t* const> PreviewExtensions() noexcept
         // Construction and models
         L".dwg",
         L".dwt",
+        L".dxf",
         L".sldprt",
         L".sldasm",
         L".slddrw",
