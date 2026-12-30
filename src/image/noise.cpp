@@ -160,19 +160,35 @@ Levels Measure(const AVFrame& photo)
                     classes[static_cast<size_t>(square)] =
                         isMeasurable ? std::min(static_cast<int>(brightness * kClasses / 256), kClasses - 1) : -1;
                 }
+                std::array<std::vector<float>, kScales> bright; // the details of the brightness
                 for (size_t plane = 0; plane < kPlanes; ++plane)
                 {
                     rest = part.planes[plane];
                     for (int scale = 0; scale < kScales; ++scale)
                     {
                         Smooth(rest, next, between, kWhole, kWhole, 1 << scale);
+                        std::vector<float> details(rest.size());
+                        std::ranges::transform(rest, next, details.begin(), std::minus());
+                        const std::vector<float>& same = bright[static_cast<size_t>(scale)];
                         std::array<float, kSquares> found{};
                         for (int square = 0; square < kSquares; ++square)
                         {
-                            found[static_cast<size_t>(square)] = std::sqrt(averageOf(square, [&](size_t place) {
-                                const float detail = rest[place] - next[place];
-                                return detail * detail;
-                            }));
+                            float power =
+                                averageOf(square, [&](size_t place) { return details[place] * details[place]; });
+                            if (plane > 0)
+                            {
+                                // Something with a colour of its own has more of it where it is brighter.
+                                const float together =
+                                    averageOf(square, [&](size_t place) { return details[place] * same[place]; });
+                                const float alone =
+                                    averageOf(square, [&](size_t place) { return same[place] * same[place]; });
+                                power -= together * together / std::max(alone, 1e-6f);
+                            }
+                            found[static_cast<size_t>(square)] = std::sqrt(std::max(power, 0.0f));
+                        }
+                        if (plane == 0)
+                        {
+                            bright[static_cast<size_t>(scale)] = std::move(details);
                         }
                         const std::scoped_lock lock(mutex);
                         for (int square = 0; square < kSquares; ++square)
@@ -238,7 +254,7 @@ float AmountFor(float level, float hardlyVisible, float clearlyVisible) noexcept
 
 } // namespace
 
-FramePtr ReduceNoise(const AVFrame& photo)
+FramePtr ReduceNoise(const AVFrame& photo, float* strongest)
 {
     THROW_HR_IF(E_INVALIDARG, photo.format != AV_PIX_FMT_BGR0);
     constexpr int kSmallest = 400;
@@ -247,12 +263,22 @@ FramePtr ReduceNoise(const AVFrame& photo)
         return nullptr;
     }
     const Levels levels = Measure(photo);
-    // A bit of grain looks natural, but not in colour.
+    if (strongest)
+    {
+        *strongest = std::ranges::max(levels[0][0]);
+    }
+    // A bit of grain looks natural, but not in colour. That a single pixel has another one is never seen in such a
+    // photo.
     constexpr std::array<float, kScales> kForBrightness = {1.2f, 1.0f, 0.7f, 0.0f};
-    constexpr std::array<float, kScales> kForColors = {4.0f, 4.0f, 4.0f, 3.5f};
+    constexpr std::array<float, kScales> kForColors = {16.0f, 5.0f, 4.0f, 3.5f};
     const float brightnessAmount = AmountFor(std::ranges::max(levels[0][0]), 2.5f, 4.5f);
-    const float colorAmount =
-        AmountFor(std::max(std::ranges::max(levels[1][0]), std::ranges::max(levels[2][0])), 2.5f, 4.0f);
+    float mostInColor = 0;
+    for (const size_t plane : {size_t{1}, size_t{2}})
+    {
+        mostInColor =
+            std::max({mostInColor, std::ranges::max(levels[plane][0]), std::ranges::max(levels[plane][1]) * 1.3f});
+    }
+    const float colorAmount = AmountFor(mostInColor, 1.2f, 3.4f);
     if (brightnessAmount == 0 && colorAmount == 0)
     {
         return nullptr;

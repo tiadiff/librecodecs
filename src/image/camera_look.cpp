@@ -155,6 +155,11 @@ float ToScreen(float light) noexcept
     return inside <= 0.0031308f ? inside * 12.92f : 1.055f * std::pow(inside, 1 / 2.4f) - 0.055f;
 }
 
+float ToLight(float number) noexcept
+{
+    return number <= 0.04045f ? number / 12.92f : std::pow((number + 0.055f) / 1.055f, 2.4f);
+}
+
 float OnCurve(std::span<const float> curve, float light) noexcept
 {
     const float place = std::clamp(light, 0.0f, 1.0f) * static_cast<float>(curve.size() - 1);
@@ -232,6 +237,52 @@ size_t StepOf(float light) noexcept
     return std::min(static_cast<size_t>(std::clamp(light, 0.0f, 1.0f) * kSteps), kSteps - 1);
 }
 
+// What is known about a curve may contradict itself, because a camera does not treat all colours in the same way. Then
+// there are steps in it, and in a sky with a little noise, everybody would see them. This makes slopes of them.
+std::vector<float> WithoutSteps(const std::vector<float>& curve)
+{
+    // As it looks on a screen
+    constexpr int kLevels = 256;
+    constexpr double kWidth = 8;
+    constexpr int kReach = 3 * static_cast<int>(kWidth);
+    std::array<float, kLevels> seen{};
+    for (int i = 0; i < kLevels; ++i)
+    {
+        seen[static_cast<size_t>(i)] = ToScreen(OnCurve(curve, ToLight(static_cast<float>(i) / (kLevels - 1))));
+    }
+    // Black and white stay what they are.
+    const auto at = [&](int level) {
+        const auto inside = static_cast<size_t>(level < 0          ? -level
+                                                : level >= kLevels ? 2 * (kLevels - 1) - level
+                                                                   : level);
+        return level < 0          ? 2 * seen.front() - seen[inside]
+               : level >= kLevels ? 2 * seen.back() - seen[inside]
+                                  : seen[inside];
+    };
+    std::array<float, kLevels> smooth{};
+    for (int i = 0; i < kLevels; ++i)
+    {
+        double sum = 0;
+        double weights = 0;
+        for (int j = -kReach; j <= kReach; ++j)
+        {
+            const double weight = std::exp(-0.5 * j * j / (kWidth * kWidth));
+            sum += weight * at(i + j);
+            weights += weight;
+        }
+        smooth[static_cast<size_t>(i)] = static_cast<float>(sum / weights);
+    }
+    std::vector<float> result(curve.size());
+    for (size_t i = 0; i < result.size(); ++i)
+    {
+        const float light = static_cast<float>(i) / static_cast<float>(result.size() - 1);
+        result[i] = std::clamp(ToLight(OnCurve(smooth, ToScreen(light))), 0.0f, 1.0f);
+    }
+    result.front() = curve.front();
+    result.back() = curve.back();
+    return result;
+}
+
 // A curve through some points, in even steps. The points have to be in order, and nothing becomes darker when there is
 // more light.
 std::vector<float> CurveThrough(const std::vector<std::pair<float, float>>& known)
@@ -260,7 +311,7 @@ std::vector<float> CurveThrough(const std::vector<std::pair<float, float>>& know
         const auto& [x1, y1] = points[next];
         curve[i] = std::clamp(y0 + (y1 - y0) * (light - x0) / (x1 - x0), 0.0f, 1.0f);
     }
-    return curve;
+    return WithoutSteps(curve);
 }
 
 // If the darkest tenth of both pictures belongs together, and the next one, and so on, this is what has happened to the

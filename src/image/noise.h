@@ -9,7 +9,7 @@ namespace lc
 {
 
 // The photo has four bytes for every pixel: blue, green, red and one that is not used. Returns null when there is no
-// grain worth mentioning, which is usual.
-FramePtr ReduceNoise(const AVFrame& photo);
+// grain worth mentioning, which is usual. `strongest` becomes how strong it was, in steps of which a screen has 256.
+FramePtr ReduceNoise(const AVFrame& photo, float* strongest = nullptr);
 
 } // namespace lc

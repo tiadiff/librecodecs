@@ -191,6 +191,7 @@ const PictureCase kPictures[] = {
     {"picture-half-linear.dng", false, false, true, 45}, // the rest was not developed by anybody yet
     {"picture-half-mosaic.dng", false, false, true, 27},
     {"picture-mosaic.dng", false, false, true, 30},
+    {"picture.gpr", false, false, true, 32},
     {"picture.nef", false, true, true, 38},
     {"picture.orf", false, false, true, 38},
     {"picture.mrw", false, false, true, 38},

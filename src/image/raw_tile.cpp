@@ -1,6 +1,7 @@
 #include "pch.h"
 
 #include "image/raw_tile.h"
+#include "image/vc5.h"
 
 #include <array>
 #include <memory>
@@ -16,6 +17,7 @@ namespace
 
 constexpr int kUncompressed = 1;
 constexpr int kJpeg = 7;
+constexpr int kVc5 = 9;
 constexpr int kJpegXl = 52546;
 
 constexpr size_t kMostSamples = size_t{1} << 28;
@@ -438,9 +440,15 @@ std::vector<float> ReadUncompressed(const RawTileFormat& format, std::span<const
 
 bool RawTileFormat::IsKnown() const noexcept
 {
-    return (compression == kUncompressed || compression == kJpeg || compression == kJpegXl) && width > 0 &&
-           height > 0 && (channels == 1 || channels == 3) && bits >= 8 && bits <= 16 &&
+    const bool isForEverything = compression == kUncompressed || compression == kJpeg || compression == kJpegXl;
+    return (isForEverything || (compression == kVc5 && channels == 1)) && width > 0 && height > 0 &&
+           (channels == 1 || channels == 3) && bits >= 8 && bits <= 16 &&
            size_t{1} * width * height * channels <= kMostSamples;
+}
+
+bool RawTileFormat::DependsOnWhite() const noexcept
+{
+    return compression == kVc5;
 }
 
 std::vector<float> ReadRawTile(const RawTileFormat& format, std::span<const uint8_t> data, int threads)
@@ -454,6 +462,11 @@ std::vector<float> ReadRawTile(const RawTileFormat& format, std::span<const uint
     if (format.compression == kJpegXl)
     {
         return ReadJpegXl(format, data, threads);
+    }
+    if (format.compression == kVc5)
+    {
+        return ReadVc5({.width = format.width, .height = format.height, .mosaic = format.mosaic, .bits = format.bits},
+                       data, threads > 1);
     }
     // The numbers are in the right order, but how many of them are in a row does not have to be true.
     const LosslessJpeg jpeg(data);

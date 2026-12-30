@@ -142,6 +142,8 @@ public:
         adjust_to_raw_inset_crop(kOfTheCamera);
     }
 
+    bool HasGaps() const noexcept { return libraw_internal_data.internal_output_params.zero_is_bad != 0; }
+
     // The colours of the pixels, if every one has one of three, in a pattern that we know, and is as high as it is
     // wide.
     std::optional<MosaicPattern> Pattern()
@@ -251,6 +253,23 @@ SensorPicture CopyMosaic(RawFile& raw, const MosaicPattern& pattern)
     const float white = black + (seen < usual && seen > kPlausible * usual ? seen : usual);
     THROW_HR_IF(WINCODEC_ERR_UNSUPPORTEDOPERATION, !(white > black));
 
+    // Panasonic writes a zero for a pixel that does not work. Those around it with the same colour know better.
+    const bool hasGaps = raw.HasGaps() && pattern.size == 2;
+    const auto guess = [&](int row, int column) {
+        int sum = 0;
+        int count = 0;
+        for (int y = std::max(row - 2, row & 1); y <= std::min(row + 2, picture.height - 1); y += 2)
+        {
+            for (int x = std::max(column - 2, column & 1); x <= std::min(column + 2, picture.width - 1); x += 2)
+            {
+                const int value = rowAt(y)[x];
+                sum += value;
+                count += value != 0 ? 1 : 0;
+            }
+        }
+        return static_cast<uint16_t>(sum / std::max(count, 1));
+    };
+
     picture.values.resize(size_t{1} * picture.width * picture.height);
     WorkOnRows(picture.height, [&](int first, int last) noexcept {
         for (int y = first; y < last; ++y)
@@ -265,7 +284,8 @@ SensorPicture CopyMosaic(RawFile& raw, const MosaicPattern& pattern)
             for (int x = 0; x < picture.width; ++x)
             {
                 const float level = hasPattern ? blackAt(y, x) : levels[static_cast<size_t>(x % pattern.size)];
-                const float light = (static_cast<float>(source[x]) - level) / std::max(white - level, 1.0f);
+                const uint16_t value = hasGaps && source[x] == 0 ? guess(y, x) : source[x];
+                const float light = (static_cast<float>(value) - level) / std::max(white - level, 1.0f);
                 target[x] = static_cast<uint16_t>(std::clamp(light, 0.0f, 1.0f) * kBrightest + 0.5f);
             }
         }

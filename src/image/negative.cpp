@@ -260,6 +260,7 @@ Negative::Negative(AVIOContext* file, const TiffFile& tiff, const TiffDirectory&
         });
         Require(size == std::vector<uint32_t>{2, 2} && found != std::end(kUsual));
         std::ranges::copy(*found, m_mosaic.colors.begin());
+        std::ranges::copy(*found, m_format.mosaic.begin());
     }
 
     m_active = {.width = m_width, .height = m_height};
@@ -364,6 +365,10 @@ void Negative::ReadLevels(const TiffFile& tiff, const TiffDirectory& picture)
     for (size_t i = 0; i < m_white.size(); ++i)
     {
         m_white[i] = static_cast<float>(white.empty() ? highest : white[std::min(i, white.size() - 1)]);
+    }
+    if (m_format.DependsOnWhite())
+    {
+        m_format.bits = std::bit_width(static_cast<unsigned>(std::clamp(m_white[0], 255.0f, 65535.0f)));
     }
 }
 
@@ -948,8 +953,9 @@ FramePtr Negative::Develop(int maxSize, bool isPartEnough) const
 namespace
 {
 
-// Makes three channels of a mosaic, in which every pixel only has one. The missing ones are guessed from the neighbours
-// of the same colour, and from how the colour that is there changes. The numbers are those of Malvar, He and Cutler.
+// Makes three channels of a mosaic, in which every pixel only has one. Green is there most often, so it is guessed
+// first: along edges and not across them, and from how the colour that is there changes. Then it is known how much the
+// other colours differ from it, and that changes slowly.
 class Mosaic
 {
 public:
@@ -957,69 +963,97 @@ public:
            const std::array<float, 3>& neutral)
         : m_samples(samples), m_width(width), m_height(height)
     {
-        for (size_t i = 0; i < m_colors.size(); ++i)
+        const size_t size = static_cast<size_t>(width) + 2 * kBorder;
+        for (size_t i = 0; i < m_scale.size(); ++i)
         {
-            m_colors[i] = pattern.colors[i];
-            m_scale[i] = 1 / (kBrightest * neutral[static_cast<size_t>(m_colors[i])]);
+            const size_t color = pattern.colors[i];
+            m_scale[i] = 1 / (kBrightest * neutral[color]);
+            if (color != 1)
+            {
+                m_colors[i / 2] = color;
+            }
+            std::vector<float>& isGreen = m_isGreen[i / 2];
+            isGreen.resize(size);
+            for (size_t column = i % 2; column < size; column += 2)
+            {
+                isGreen[column] = color == 1 ? 1.0f : 0.0f; // the border is even
+            }
         }
-        for (std::vector<float>& row : m_rows)
-        {
-            row.resize(static_cast<size_t>(width) + 2 * kBorder);
-        }
+        std::ranges::for_each(m_lights, [&](Light& row) { row.values.resize(size); });
+        std::ranges::for_each(m_greens, [&](Green& row) {
+            row.values.resize(size);
+            row.differences.resize(size);
+        });
+        m_own.resize(static_cast<size_t>(width));
+        m_other.resize(static_cast<size_t>(width));
     }
 
     // The rows have to be asked for in order.
-    void MoveTo(int row)
+    void MoveTo(int row) noexcept
     {
-        for (int i = -kBorder; i <= kBorder; ++i)
+        for (int i = m_row == row - 1 ? 1 : -1; i <= 1; ++i)
         {
-            if (m_row != row - 1 || i == kBorder)
-            {
-                Load(row + i);
-            }
+            FindGreen(row + i);
         }
         m_row = row;
-        for (int i = -kBorder; i <= kBorder; ++i)
+        const float* const isGreen = m_isGreen[static_cast<size_t>(row & 1)].data() + kBorder;
+        const float* const green = GreenAt(row).values.data() + kBorder;
+        const float* const greenAbove = GreenAt(row - 1).values.data() + kBorder;
+        const float* const greenBelow = GreenAt(row + 1).values.data() + kBorder;
+        const float* const here = GreenAt(row).differences.data() + kBorder;
+        const float* const above = GreenAt(row - 1).differences.data() + kBorder;
+        const float* const below = GreenAt(row + 1).differences.data() + kBorder;
+        float* const own = m_own.data();
+        float* const other = m_other.data();
+        for (int x = 0; x < m_width; ++x)
         {
-            m_around[static_cast<size_t>(i + kBorder)] = Row(row + i).data() + kBorder;
+            const float tolerance = Tolerance(green[x]);
+            const float falling = std::abs(above[x - 1] - below[x + 1]) + std::abs(greenAbove[x - 1] - green[x]) +
+                                  std::abs(greenBelow[x + 1] - green[x]);
+            const float rising = std::abs(below[x - 1] - above[x + 1]) + std::abs(greenBelow[x - 1] - green[x]) +
+                                 std::abs(greenAbove[x + 1] - green[x]);
+            const float corners = Choose((above[x - 1] + below[x + 1]) / 2, falling, (below[x - 1] + above[x + 1]) / 2,
+                                         rising, tolerance);
+            own[x] = green[x] + Mix(here[x], (here[x - 1] + here[x + 1]) / 2, isGreen[x]);
+            other[x] = green[x] + Mix(corners, (above[x] + below[x]) / 2, isGreen[x]);
         }
     }
 
     std::array<float, 3> At(int column) const noexcept
     {
-        const auto at = [&](int down, int right) {
-            return m_around[static_cast<size_t>(down + kBorder)][column + right];
-        };
-        const int color = ColorAt(m_row, column);
-        const float here = at(0, 0);
-        const float straight = at(-2, 0) + at(2, 0) + at(0, -2) + at(0, 2);
+        const auto x = static_cast<size_t>(column);
+        const size_t color = m_colors[static_cast<size_t>(m_row & 1)];
         std::array<float, 3> result{};
-        result[static_cast<size_t>(color)] = here;
-        if (color != 1)
-        {
-            const float greens = at(-1, 0) + at(1, 0) + at(0, -1) + at(0, 1);
-            const float others = at(-1, -1) + at(-1, 1) + at(1, -1) + at(1, 1);
-            result[1] = (4 * here + 2 * greens - straight) / 8;
-            result[static_cast<size_t>(2 - color)] = (6 * here + 2 * others - 1.5f * straight) / 8;
-            return result;
-        }
-        const float corners = at(-1, -1) + at(-1, 1) + at(1, -1) + at(1, 1);
-        const float besides =
-            (5 * here + 4 * (at(0, -1) + at(0, 1)) - corners - at(0, -2) - at(0, 2) + 0.5f * (at(-2, 0) + at(2, 0))) /
-            8;
-        const float aboveBelow =
-            (5 * here + 4 * (at(-1, 0) + at(1, 0)) - corners - at(-2, 0) - at(2, 0) + 0.5f * (at(0, -2) + at(0, 2))) /
-            8;
-        const auto neighbor = static_cast<size_t>(ColorAt(m_row, column + 1));
-        result[neighbor] = besides;
-        result[2 - neighbor] = aboveBelow;
+        result[1] = GreenAt(m_row).values[x + kBorder];
+        result[color] = std::max(m_own[x], 0.0f);
+        result[2 - color] = std::max(m_other[x], 0.0f);
         return result;
     }
 
 private:
-    static constexpr int kBorder = 2;
+    static constexpr int kBorder = 4;
 
-    int ColorAt(int row, int column) const noexcept { return m_colors[size_t{2} * (row & 1) + (column & 1)]; }
+    struct Light
+    {
+        int number = INT_MIN;
+        std::vector<float> values;
+    };
+    struct Green
+    {
+        std::vector<float> values;
+        std::vector<float> differences; // of the colour that is there
+    };
+
+    // What is less than that does not tell where an edge is. It may be noise.
+    static float Tolerance(float light) noexcept { return 0.01f + 0.1f * light; }
+
+    // Something between two guesses, closer to the one for whose direction less changes.
+    static float Choose(float first, float firstChange, float second, float secondChange, float tolerance) noexcept
+    {
+        const float firstDoubt = tolerance * tolerance + firstChange * firstChange;
+        const float secondDoubt = tolerance * tolerance + secondChange * secondChange;
+        return (first * secondDoubt + second * firstDoubt) / (firstDoubt + secondDoubt);
+    }
 
     // Beyond the edges, everything is repeated the other way round, which keeps the pattern.
     static int Mirror(int place, int size) noexcept
@@ -1029,28 +1063,65 @@ private:
         return std::clamp(inside, 0, size - 1);
     }
 
-    const std::vector<float>& Row(int row) const noexcept { return m_rows[static_cast<size_t>((row + 5) % 5)]; }
+    const Green& GreenAt(int row) const noexcept { return m_greens[static_cast<size_t>(row + kGreens) % kGreens]; }
 
-    void Load(int row) noexcept
+    const float* LightAt(int row) noexcept
     {
-        std::vector<float>& target = m_rows[static_cast<size_t>((row + 5) % 5)];
-        const int stored = Mirror(row, m_height);
-        const uint16_t* source = m_samples.data() + size_t{1} * stored * m_width;
-        for (int column = -kBorder; column < m_width + kBorder; ++column)
+        Light& light = m_lights[static_cast<size_t>(row + kLights) % kLights];
+        if (light.number != row)
         {
-            const int place = Mirror(column, m_width);
-            target[static_cast<size_t>(column + kBorder)] =
-                static_cast<float>(source[place]) * m_scale[size_t{2} * (stored & 1) + (place & 1)];
+            light.number = row;
+            const int stored = Mirror(row, m_height);
+            const uint16_t* source = m_samples.data() + size_t{1} * stored * m_width;
+            for (int column = -kBorder; column < m_width + kBorder; ++column)
+            {
+                const int place = Mirror(column, m_width);
+                const float value = static_cast<float>(source[place]) * m_scale[size_t{2} * (stored & 1) + (place & 1)];
+                // Around something that is too bright for one of the colours, everything would get the others.
+                light.values[static_cast<size_t>(column + kBorder)] = std::min(value, 1.0f);
+            }
+        }
+        return light.values.data() + kBorder;
+    }
+
+    void FindGreen(int row) noexcept
+    {
+        const float* const here = LightAt(row);
+        const float* const above = LightAt(row - 1);
+        const float* const below = LightAt(row + 1);
+        const float* const farAbove = LightAt(row - 2);
+        const float* const farBelow = LightAt(row + 2);
+        const float* const isGreen = m_isGreen[static_cast<size_t>(row & 1)].data() + kBorder;
+        Green& target = m_greens[static_cast<size_t>(row + kGreens) % kGreens];
+        float* const greens = target.values.data() + kBorder;
+        float* const differences = target.differences.data() + kBorder;
+        for (int x = -1; x <= m_width; ++x)
+        {
+            const float across = 2 * here[x] - here[x - 2] - here[x + 2];
+            const float down = 2 * here[x] - farAbove[x] - farBelow[x];
+            const float besides = here[x - 1] + here[x + 1];
+            const float others = above[x] + below[x];
+            const float guess = Choose(besides / 2 + across / 4, std::abs(here[x - 1] - here[x + 1]) + std::abs(across),
+                                       others / 2 + down / 4, std::abs(above[x] - below[x]) + std::abs(down),
+                                       Tolerance((besides + others) / 4));
+            const float green = std::max(Mix(guess, here[x], isGreen[x]), 0.0f);
+            greens[x] = green;
+            differences[x] = here[x] - green;
         }
     }
 
     const std::span<const uint16_t> m_samples;
     const int m_width;
     const int m_height;
-    std::array<int, 4> m_colors{};
     std::array<float, 4> m_scale{};
-    std::array<std::vector<float>, 5> m_rows;
-    std::array<const float*, 5> m_around{}; // the same in the right order
+    std::array<size_t, 2> m_colors{}; // besides green, for even and for odd rows
+    std::array<std::vector<float>, 2> m_isGreen;
+    static constexpr int kLights = 7;
+    static constexpr int kGreens = 3;
+    std::array<Light, kLights> m_lights;
+    std::array<Green, kGreens> m_greens;
+    std::vector<float> m_own; // of the colour that is in this row
+    std::vector<float> m_other;
     int m_row = INT_MIN / 2;
 };
 
@@ -1199,9 +1270,10 @@ private:
             const uint16_t* source = m_samples.data() + size_t{1} * Inside(row, m_height) * m_width;
             for (int column = -kBorder; column < m_width + kBorder; ++column)
             {
-                result.light[static_cast<size_t>(column + kBorder)] =
+                const float value =
                     static_cast<float>(source[Inside(column, m_width)]) *
                     m_scale[static_cast<size_t>(m_pattern.At((row + kSize) % kSize, (column + kSize) % kSize))];
+                result.light[static_cast<size_t>(column + kBorder)] = std::min(value, 1.0f);
             }
         }
         return result;

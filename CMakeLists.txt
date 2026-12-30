@@ -215,6 +215,8 @@ add_library(lc_core STATIC
     src/image/svg_reader.h
     src/image/thumbnail_provider.cpp
     src/image/thumbnail_provider.h
+    src/image/vc5.cpp
+    src/image/vc5.h
     src/image/tiff_file.cpp
     src/image/tiff_file.h
     src/image/xcf_file.cpp

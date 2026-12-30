@@ -10,6 +10,7 @@ Requirements: pip install numpy pillow, and cjxl, which is a part of libjxl, in 
 """
 
 import io
+import re
 import struct
 import subprocess
 import tempfile
@@ -36,7 +37,7 @@ WHITE_PAPER = np.array([0.9642, 1.0, 0.8249])
 BYTE, TEXT, SHORT, LONG, RATIO, UNDEFINED, SIGNED_RATIO, FLOAT, DOUBLE = 1, 2, 3, 4, 5, 7, 10, 11, 12
 CODES = {BYTE: "B", SHORT: "H", LONG: "I", UNDEFINED: "B", FLOAT: "f", DOUBLE: "d"}
 
-JPEG, LOSSLESS_JPEG, JPEG_XL = 6, 7, 52546
+JPEG, LOSSLESS_JPEG, VC5, JPEG_XL = 6, 7, 9, 52546
 MOSAIC, LINEAR = 32803, 34892
 PHOTO_OF_THE_SAME, MASK = 1, 65540
 
@@ -161,6 +162,105 @@ def encode_jpeg_xl(samples: np.ndarray, *options: str) -> bytes:
         command = ["cjxl", str(source), str(target), "--quiet", "-x", f"color_space={colors}", *options]
         subprocess.run(command, check=True)
         return target.read_bytes()
+
+
+def split_in_waves(numbers: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The sum of two neighbours in every row, and by how much their difference is not what the others suggest."""
+    first, second = numbers[:, 0::2], numbers[:, 1::2]
+    sums = first + second
+    expected = np.empty_like(sums)
+    expected[:, 1:-1] = (sums[:, :-2] - sums[:, 2:] + 4) >> 3
+    expected[:, 0] = (3 * sums[:, 0] - 4 * sums[:, 1] + sums[:, 2] + 4) >> 3
+    expected[:, -1] = (-3 * sums[:, -1] + 4 * sums[:, -2] - sums[:, -3] + 4) >> 3
+    return sums, first - second - expected
+
+
+class Vc5Writer:
+    """What cameras of GoPro use. What the bits stand for is only written down in the decoder."""
+
+    def __init__(self):
+        source = (FOLDER / "../../src/image/vc5.cpp").read_text(encoding="utf-8")
+        table = re.search(r"kCodes\[\] = \{(.*?)\n\};", source, re.DOTALL).group(1)
+        self.numbers, self.zeros, place = {}, {}, 0
+        for entry in re.findall(r"\{([\d, ]+)\}", table):
+            length, number, zeros = (*map(int, entry.split(",")), 0, 0)[:3]
+            code = f"{place >> (26 - length):0{length}b}"
+            place += 1 << (26 - length)
+            if number:
+                self.numbers[number] = code
+            else:
+                self.zeros[zeros] = code
+        magnitudes = np.arange(256)
+        self.meanings = magnitudes + (magnitudes**3 * 768 / 255**3).astype(int)
+
+    def write_numbers(self, numbers: np.ndarray, factor: int) -> bytes:
+        wanted = np.abs(numbers.reshape(-1)) / factor
+        above = np.clip(np.searchsorted(self.meanings, wanted), 1, 255)
+        closer = np.where(wanted - self.meanings[above - 1] < self.meanings[above] - wanted, above - 1, above)
+        text, zeros = [], 0
+
+        def write_zeros() -> None:
+            nonlocal zeros
+            for run in sorted((run for run in self.zeros if run), reverse=True):
+                text.append(self.zeros[run] * (zeros // run))
+                zeros %= run
+
+        for number, sign in zip(closer.tolist(), (numbers.reshape(-1) < 0).tolist(), strict=True):
+            if number == 0:
+                zeros += 1
+                continue
+            write_zeros()
+            text.append(self.numbers[number] + ("1" if sign else "0"))
+        write_zeros()
+        text.append(self.zeros[0])  # the end
+        return self.to_words("".join(text))
+
+    @staticmethod
+    def to_words(text: str) -> bytes:
+        text += "0" * (-len(text) % 32)
+        return int(text, 2).to_bytes(len(text) // 8, "big")
+
+    def write(self, mosaic: np.ndarray, factor: int) -> bytes:
+        """Takes numbers from 0 to 1, with red in the first row and column."""
+        height, width = mosaic.shape
+        steps = np.round(4095 * np.log(mosaic * 112 + 1) / np.log(113)).astype(int)
+        red, green1, green2, blue = steps[0::2, 0::2], steps[0::2, 1::2], steps[1::2, 0::2], steps[1::2, 1::2]
+        green = (green1 + green2) >> 1
+        channels = [green, ((red - green) >> 1) + 2048, ((blue - green) >> 1) + 2048, ((green1 - green2) >> 1) + 2048]
+        stream = b"VC-5"
+
+        def tell(tag: int, value: int) -> None:
+            nonlocal stream
+            stream += struct.pack(">hH", tag, value)
+
+        def store(band: int, data: bytes) -> None:
+            tell(-0x2000, 0)  # that a part begins, which nobody has to know
+            tell(-0x6000 - (len(data) // 4 >> 16), len(data) // 4 & 0xFFFF)
+            nonlocal stream
+            stream += data
+
+        for tag, value in [(12, 4), (20, width), (21, height), (84, 4), (106, 2), (107, 2), (108, 1), (102, 12)]:
+            tell(tag, value)
+        tell(109, 0x2800)  # The two smaller sizes are stored with a quarter of the brightness.
+        tell(-0x4004, 2)  # something that has to be skipped
+        stream += b"\0" * 8
+        for number, numbers in enumerate(channels):
+            bands = []
+            for level in range(3):
+                numbers = np.pad(numbers, ((0, numbers.shape[0] % 2), (0, numbers.shape[1] % 2)), mode="edge")
+                sums, across = split_in_waves(numbers >> (2 if level else 0))
+                numbers, down = (part.T for part in split_in_waves(sums.T))
+                across, both = (part.T for part in split_in_waves(across.T))
+                bands = [across, down, both, *bands]
+            tell(62, number)
+            tell(48, 0)
+            tell(35, 16)
+            store(0, numbers.astype(">u2").tobytes() + b"\0\0" * (numbers.size % 2))
+            for band, differences in enumerate(bands, 1):
+                tell(48, band)
+                tell(53, factor)
+                store(band, self.write_numbers(differences, factor))
+        return stream
 
 
 def pack_bits(samples: np.ndarray, bits: int) -> bytes:
@@ -415,6 +515,26 @@ def write_sorted_mosaic(target: Path, picture: Image.Image) -> None:
     target.write_bytes(TiffFile("<").write([first]))
 
 
+def write_gopro_photo(target: Path, picture: Image.Image) -> None:
+    """Mirrored, and with nothing in it but what the sensor has seen."""
+    neutral = (0.5, 1.0, 0.6)
+    pattern = (0, 1, 1, 2)
+    mirrored = picture.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+    data = Vc5Writer().write(mosaic_of(to_light(np.asarray(mirrored)), pattern, neutral), 6)
+    first = seen_by_the_sensor(picture.size, 1, 16, VC5) | about_the_photo(2, about_the_shot())
+    first |= dng_version((1, 1)) | camera_colors(neutral) | {
+        322: (LONG, [picture.width]),
+        323: (LONG, [picture.height]),
+        324: (LONG, [Place(data)]),
+        325: (LONG, [len(data)]),
+        33421: (SHORT, [2, 2]),
+        33422: (BYTE, list(pattern)),
+        50714: (LONG, [0]),
+        50717: (LONG, [16383]),
+    }
+    target.write_bytes(TiffFile("<").write([first]))
+
+
 def imagine_scene(width: int, height: int) -> np.ndarray:
     """A house on a meadow, as light. Unlike in the other pictures, there is nothing in it that no camera could see."""
     random = np.random.default_rng(1)
@@ -613,6 +733,7 @@ def main() -> None:
     write_linear_photo(FOLDER / "picture-half-linear.dng", half)
     write_mosaic_photo(FOLDER / "picture-half-mosaic.dng", half)
     write_sorted_mosaic(FOLDER / "picture-mosaic.dng", picture)
+    write_gopro_photo(FOLDER / "picture.gpr", picture)
     write_camera_photo(FOLDER / "picture-camera.dng")
     write_nikon_photo(FOLDER / "picture.nef", picture)
     write_olympus_photo(FOLDER / "picture.orf", picture)
@@ -622,7 +743,7 @@ def main() -> None:
     write_canon_photo(FOLDER / "picture.cr3", picture)
     write_old_canon_photo(FOLDER / "picture.crw", picture)
     for file in sorted(FOLDER.iterdir()):
-        if file.suffix in (".dng", ".nef", ".orf", ".mrw", ".mef", ".raf", ".cr3", ".crw"):
+        if file.suffix in (".dng", ".gpr", ".nef", ".orf", ".mrw", ".mef", ".raf", ".cr3", ".crw"):
             print(f"{file.name:24} {file.stat().st_size:8,} bytes")
 
 

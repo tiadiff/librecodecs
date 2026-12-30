@@ -271,9 +271,19 @@ Picture RawPhotoReader::DevelopSensor(int maxSize) const
         negative.SetLook(look);
     }
     FramePtr photo = negative.Develop(maxSize, true);
-    if (FramePtr clean = ReduceNoise(*photo))
+    float noise = 0;
+    if (FramePtr clean = ReduceNoise(*photo, &noise))
     {
         photo = std::move(clean);
+    }
+    if (!m_file.Photos().empty())
+    {
+        // When there was very little light, cameras make more of it than we do. If theirs is not much smaller, it is
+        // the better one.
+        const EmbeddedPhoto& finished = m_file.Photos().front();
+        constexpr float kSevere = 5;
+        const int longer = std::max(m_sensor->Width(), m_sensor->Height());
+        THROW_HR_IF(WINCODEC_ERR_BADIMAGE, noise > kSevere && 2 * std::max(finished.width, finished.height) > longer);
     }
     if (look.ChangesShape())
     {

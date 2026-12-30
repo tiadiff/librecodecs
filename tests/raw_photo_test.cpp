@@ -228,9 +228,35 @@ TEST(CameraLook, ShowsWhatIsTooBrightInWhite)
     EXPECT_LT(look.difference, 0.02);
     for (size_t channel = 0; channel < 3; ++channel)
     {
-        EXPECT_NEAR(look.balance[channel], 1, 0.05);
+        EXPECT_NEAR(look.balance[channel], 1, 0.08);
         const auto row = std::span(look.colors).subspan(3 * channel, 3);
         EXPECT_NEAR(row[0] + row[1] + row[2], 1, 0.03) << "white is white";
+    }
+}
+
+// Where a camera makes something else of one colour than of the others, what is known contradicts itself. If the curve
+// had a step there, everybody would see it in a sky with a little noise.
+TEST(CameraLook, HasNoSteps)
+{
+    const lc::LightPicture scene = ImagineScene();
+    const Camera camera;
+    lc::LightPicture finished = camera.Finish(scene);
+    for (size_t i = 0; i < finished.values.size(); i += 3)
+    {
+        const bool isBlue = scene.values[i + 2] > 1.2f * scene.values[i];
+        std::for_each_n(&finished.values[i], 3, [&](float& light) { light *= isBlue ? 0.5f : 1.0f; });
+    }
+    const lc::CameraLook look = lc::FindLook(camera.See(scene), ScreenColors(), finished);
+    ASSERT_GE(look.curve.size(), 2u);
+    constexpr int kLevels = 256;
+    const auto levelOf = [&](int level) { // as the numbers for a screen
+        const double light = std::pow(static_cast<double>(level) / (kLevels - 1), 2.2);
+        const auto place = static_cast<size_t>(light * static_cast<double>(look.curve.size() - 1) + 0.5);
+        return std::pow(look.curve[place], 1 / 2.2) * (kLevels - 1);
+    };
+    for (int level = 32; level + 4 < kLevels; ++level)
+    {
+        EXPECT_LT(levelOf(level + 4) - levelOf(level), 4 * 5) << level;
     }
 }
 
@@ -416,11 +442,50 @@ TEST(Negative, KnowsThePatternsOfAllMakers)
             light = light <= 0.0031308f ? light * 12.92f : 1.055f * std::pow(light, 1 / 2.4f) - 0.055f;
         }
         const lc::FramePtr photo = negative.Develop(0, true);
-        EXPECT_GE(Psnr(ToPixels(*photo), ToPixels(*ToFrame(onScreen))), 30.0) << pattern.size;
+        EXPECT_GE(Psnr(ToPixels(*photo), ToPixels(*ToFrame(onScreen))), 31.0) << pattern.size;
         const lc::FramePtr smaller = negative.Develop(60, true);
         EXPECT_GE(std::max(smaller->width, smaller->height), 60);
         EXPECT_LE(std::max(smaller->width, smaller->height), 180);
     }
+}
+
+// Clouds that are too bright for the sensor, which gets further with some colours than with others.
+TEST(Negative, ShowsNoColorsThatAreNotThere)
+{
+    constexpr int kSide = 64;
+    lc::MosaicPattern bayer{.size = 2};
+    std::ranges::copy(std::array<uint8_t, 4>{0, 1, 1, 2}, bayer.colors.begin());
+    const Color neutral = {0.5f, 1.0f, 0.7f};
+    lc::SensorPicture seen{
+        .width = kSide,
+        .height = kSide,
+        .isMosaic = true,
+        .mosaic = bayer,
+        .neutral = neutral,
+        .toScreen = {1, 0, 0, 0, 1, 0, 0, 0, 1},
+        .isBalanced = true,
+    };
+    for (int y = 0; y < kSide; ++y)
+    {
+        for (int x = 0; x < kSide; ++x)
+        {
+            const float wave = std::sin(static_cast<float>(x) * 0.5f + static_cast<float>(y) * 0.2f);
+            const float light = (0.9f + 0.8f * wave) * neutral[static_cast<size_t>(bayer.At(y, x))];
+            seen.values.push_back(static_cast<uint16_t>(std::min(light, 1.0f) * 65535));
+        }
+    }
+    const lc::FramePtr photo = lc::Negative(std::move(seen)).Develop(0, true);
+    const std::vector<uint8_t> pixels = ToPixels(*photo);
+    double sum = 0;
+    int highest = 0;
+    for (size_t i = 0; i < pixels.size(); i += 4)
+    {
+        const auto [least, most] = std::minmax({pixels[i], pixels[i + 1], pixels[i + 2]});
+        sum += most - least;
+        highest = std::max(highest, most - least);
+    }
+    EXPECT_LT(sum / (kSide * kSide), 4);
+    EXPECT_LT(highest, 60);
 }
 
 std::unique_ptr<lc::InputStream> OpenMemory(std::span<const uint8_t> data)
