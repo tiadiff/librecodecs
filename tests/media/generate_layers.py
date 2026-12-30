@@ -197,14 +197,16 @@ def write_palette(target: Path, picture: Image.Image) -> None:
 
 
 def write_archive(target: Path, kind: str, picture: Image.Image, *, is_packed: bool) -> None:
-    """Some programs pack the text at the beginning in a way that does not change it."""
+    """Some programs pack the text at the beginning in a way that does not change it, and leave space for a length."""
     content = io.BytesIO()
     picture.save(content, "PNG", optimize=True)
     small = io.BytesIO()
     Image.new("RGB", (16, 16), "red").save(small, "PNG")
     method = zipfile.ZIP_DEFLATED if is_packed else zipfile.ZIP_STORED
+    first = zipfile.ZipInfo("mimetype")
+    first.extra = struct.pack("<2H16x", 1, 16) if is_packed else b""
     with zipfile.ZipFile(target, "w") as archive:
-        archive.writestr(zipfile.ZipInfo("mimetype"), kind, method, 0)
+        archive.writestr(first, kind, method, 0)
         archive.writestr(zipfile.ZipInfo("preview.png"), small.getvalue(), zipfile.ZIP_DEFLATED)
         archive.writestr(zipfile.ZipInfo("mergedimage.png"), content.getvalue(), zipfile.ZIP_DEFLATED)
 

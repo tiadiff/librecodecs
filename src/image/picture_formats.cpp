@@ -77,6 +77,27 @@ std::vector<FilePattern> PortableMapPatterns()
     return patterns;
 }
 
+// Archives of painting programs begin with a text that says what they are. Some have compressed it, but in a way that
+// leaves it alone, and some have space for larger numbers in front of it.
+std::vector<FilePattern> ArchivePatterns(const std::string& kind)
+{
+    const auto length = static_cast<char>(kind.size());
+    std::vector<FilePattern> patterns;
+    for (const std::string& space : {""s, "\x01\0\x10\0"s})
+    {
+        for (const std::string& compression : {""s, "\x01"s + length + '\0' + static_cast<char>(~length) + '\xff'})
+        {
+            FilePattern pattern = Exactly("mimetype" + space, 30);
+            const size_t unknown = space.empty() ? 0 : 16;
+            pattern.bytes += std::string(unknown, '\0') + compression + kind;
+            pattern.mask += std::string(unknown, '\0');
+            pattern.mask.resize(pattern.bytes.size(), '\xff');
+            patterns.push_back(std::move(pattern));
+        }
+    }
+    return patterns;
+}
+
 // A texture with some more bytes at certain places of its description.
 struct TexturePart
 {
@@ -274,20 +295,15 @@ const std::vector<ImagingClass>& ImagingClasses()
                          AV_CODEC_ID_NONE,
                          PictureKind::Dds,
                          TexturesUnknownToWindows()},
-                        // Krita and other painting programs. The first thing in these archives says what they are.
-                        // Some have it compressed, but in a way that leaves the text alone.
+                        // Krita and other painting programs
                         {{L".kra"},
                          {L"application/x-krita"},
-                         {Exactly("mimetypeapplication/x-krita", 30), Exactly("mimetype\x01\x13\0\xec\xff"
-                                                                              "application/x-krita"s,
-                                                                              30)},
+                         ArchivePatterns("application/x-krita"),
                          AV_CODEC_ID_NONE,
                          PictureKind::Painting},
                         {{L".ora"},
                          {L"image/openraster"},
-                         {Exactly("mimetypeimage/openraster", 30), Exactly("mimetype\x01\x10\0\xef\xff"
-                                                                           "image/openraster"s,
-                                                                           30)},
+                         ArchivePatterns("image/openraster"),
                          AV_CODEC_ID_NONE,
                          PictureKind::Painting},
                         // GIMP
