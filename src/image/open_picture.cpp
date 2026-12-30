@@ -63,7 +63,7 @@ std::unique_ptr<PictureReader> OpenPicture(const PictureFormat& format, std::uni
     case PictureKind::Dds:
         return std::make_unique<DdsReader>(std::move(input));
     case PictureKind::Illustrator:
-        return std::make_unique<IllustratorReader>(std::move(input));
+        return std::make_unique<IllustratorReader>(std::move(input), maxSize > 0);
     case PictureKind::Codec:
         break;
     }

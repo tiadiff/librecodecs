@@ -433,6 +433,7 @@ std::span<const wchar_t* const> PreviewExtensions() noexcept
         L".psp",
         L".pspimage",
         // Documents, books and comics
+        L".pdf",
         L".pages",
         L".numbers",
         L".key",

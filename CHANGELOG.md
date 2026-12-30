@@ -53,7 +53,10 @@ program is responsible for them.
   Pictures that have got the wrong name on their way, like a JPEG that is called `.heic`, have a thumbnail as well.
 - **Films of DJI**: the small versions of the newer drones and cameras (`.lrf`) and those for all directions (`.osv`).
 
-### Explorer shows what is in the files of other programs
+### Explorer shows what is in documents and in the files of other programs
+
+**PDF documents look like their first page.** Windows 11 shows the same icon for all of them, unless some program for
+documents changes that, and Edge does not.
 
 **Many programs put a small picture of what is inside into their files. But Explorer only shows it on computers that
 have the program**, and everybody else sees white sheets. Now it does so for almost 60 kinds of files:

@@ -51,7 +51,7 @@ std::string MakeDocument(const std::vector<std::string>& drawings, std::string_v
     return text + std::format("trailer\n<</Size {}/Root 1 0 R>>\nstartxref\n{}\n%%EOF\n", places.size() + 1, table);
 }
 
-std::unique_ptr<lc::PictureReader> Open(std::string_view file)
+std::unique_ptr<lc::PictureReader> Open(std::string_view file, int maxSize = 0)
 {
     wil::com_ptr<IStream> stream;
     stream.attach(SHCreateMemStream(reinterpret_cast<const BYTE*>(file.data()), static_cast<UINT>(file.size())));
@@ -59,7 +59,7 @@ std::unique_ptr<lc::PictureReader> Open(std::string_view file)
     const lc::PictureFormat* format = lc::FindPictureFormat(*input);
     THROW_HR_IF_NULL(E_UNEXPECTED, format);
     THROW_HR_IF(E_UNEXPECTED, format->kind != lc::PictureKind::Illustrator);
-    return lc::OpenPicture(*format, std::move(input));
+    return lc::OpenPicture(*format, std::move(input), maxSize);
 }
 
 // Red, green and blue at a place, which is given in parts of the size.
@@ -124,6 +124,22 @@ TEST(IllustratorPicture, IsNoOrdinaryDocument)
     {
         EXPECT_EQ(error.GetErrorCode(), WINCODEC_ERR_UNKNOWNIMAGEFORMAT);
     }
+}
+
+// Explorer does not have to be a program for documents to show what they look like.
+TEST(Document, ShowsItsFirstPageInAThumbnail)
+{
+    const std::string file = MakeDocument({kFlag, "0 1 0 rg 0 0 300 200 re f"}, "A program for letters");
+    const lc::Picture page = Open(file, 96)->Decode(96);
+    EXPECT_EQ(page.width, 96);
+    EXPECT_EQ(page.height, 64);
+    EXPECT_EQ(ColorAt(page, 0.2, 0.5), 0xff0000u);
+    EXPECT_EQ(ColorAt(page, 0.5, 0.5), 0xffffffu);
+    EXPECT_EQ(ColorAt(page, 0.8, 0.5), 0x0000ffu);
+
+    // Documents always have white paper, even when somebody has left the first page empty.
+    const lc::Picture empty = Open(MakeDocument({"", kFlag}, "A program for letters"), 96)->Decode(96);
+    EXPECT_EQ(ColorAt(empty, 0.2, 0.5), 0xffffffu);
 }
 
 // Windows does a part of the work on other threads, and must not need this one for it.

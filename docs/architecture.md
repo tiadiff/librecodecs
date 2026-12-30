@@ -670,6 +670,12 @@ PDF document, if a program takes one for a picture. So only those are opened tha
 KiB. Without paper, one can see what is on a page. If that is nothing, the next page is shown, and if nearly everything
 is white, the paper becomes dark.
 
+Thumbnails are different: there, everybody wants to see the first page of any document. It is drawn with 1024 pixels and
+made smaller afterwards, because Windows leaves out parts of very small letters. This was tried with 1133 documents that
+the developers of Firefox have collected because something was wrong with them, and 1085 have a thumbnail. Two keep
+Windows busy forever. Nobody can stop it then, so the work is done on a thread of its own, and after eight seconds we go
+on without it. One makes the component crash, which only ends the process in which Explorer lets thumbnails be made.
+
 ### Previews of other programs
 
 Nobody but AutoCAD can show a drawing of AutoCAD, but it puts a small picture into every file, and so do most programs.

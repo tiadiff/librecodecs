@@ -96,6 +96,10 @@ about any file, and so do the properties of films in most other formats.
 **Explorer shows no thumbnail for a file it tried before.** It remembers failures. Clear the thumbnails with *Disk
 Cleanup*, or rename the file.
 
+**A PDF document has no thumbnail.** Those with a password never have one, and neither have those with more than 256 MB.
+If Adobe Acrobat is installed, it decides: *Edit > Preferences > General > Enable PDF thumbnail previews in Windows
+Explorer*.
+
 **Playback stutters.** Compare `lcctl probe` with and without `--cpu`. If both take the same time and the frames are
 *delivered in system memory*, the graphics card is not used. The list at the end of `lcctl status` shows what it
 supports; a new driver may help. Films of cameras in 4K often have 4:2:2 and need a card that knows it. The processors of

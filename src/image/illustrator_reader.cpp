@@ -29,30 +29,45 @@ using ABI::Windows::Foundation::IAsyncOperation;
 using ABI::Windows::Foundation::IAsyncOperationCompletedHandler;
 using ABI::Windows::Storage::Streams::IRandomAccessStream;
 
-// Programs ask from threads of any kind, and on some of these Windows would wait for itself.
-void RunElsewhere(const std::function<void()>& work)
+// Programs ask from threads of any kind, and on some of these Windows would wait for itself. There are also documents
+// that it never finishes. Then nobody can stop it, but nobody has to wait either: the work has to own what it uses.
+void RunElsewhere(std::function<void()> work, DWORD longestWait)
 {
-    std::exception_ptr problem;
-    std::thread([&] {
+    struct State
+    {
+        wil::unique_event done{wil::EventOptions::ManualReset};
+        std::exception_ptr problem;
+    };
+    const auto state = std::make_shared<State>();
+    std::thread([state, work = std::move(work)]() mutable {
         try
         {
             work();
         }
         catch (...)
         {
-            problem = std::current_exception();
+            state->problem = std::current_exception();
         }
-    }).join();
-    if (problem)
+        work = nullptr; // before somebody else goes on
+        state->done.SetEvent();
+    }).detach();
+    if (!state->done.wait(longestWait))
     {
-        std::rethrow_exception(problem);
+        // Our code must stay where it is as long as it runs.
+        HMODULE module = nullptr;
+        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
+                           reinterpret_cast<const wchar_t*>(&RunElsewhere), &module);
+        THROW_WIN32(ERROR_TIMEOUT);
+    }
+    if (state->problem)
+    {
+        std::rethrow_exception(state->problem);
     }
 }
 
 template <typename Result>
-void WaitFor(IAsyncOperation<Result*>& operation)
+void WaitFor(IAsyncOperation<Result*>& operation, DWORD longestWait)
 {
-    constexpr DWORD kLongestWait = 60'000;
     const auto done = std::make_shared<wil::unique_event>(wil::EventOptions::ManualReset);
     const auto handler = Microsoft::WRL::Callback<IAsyncOperationCompletedHandler<Result*>>([done](auto*, auto) {
         done->SetEvent();
@@ -60,7 +75,7 @@ void WaitFor(IAsyncOperation<Result*>& operation)
     });
     THROW_IF_NULL_ALLOC(handler);
     THROW_IF_FAILED(operation.put_Completed(handler.Get()));
-    THROW_HR_IF(HRESULT_FROM_WIN32(ERROR_TIMEOUT), !done->wait(kLongestWait));
+    THROW_HR_IF(HRESULT_FROM_WIN32(ERROR_TIMEOUT), !done->wait(longestWait));
 }
 
 // What a page looks like without paper: blue, green, red and opacity, with the colours as they look on black.
@@ -70,6 +85,32 @@ struct Drawing
     int height = 0;
     std::vector<uint8_t> pixels;
 };
+
+// Makes one pixel out of several ones.
+Drawing Shrink(const Drawing& drawing, int scale)
+{
+    Drawing result{.width = drawing.width / scale, .height = drawing.height / scale};
+    result.pixels.reserve(size_t{4} * result.width * result.height);
+    for (int y = 0; y < result.height; ++y)
+    {
+        for (int x = 0; x < result.width; ++x)
+        {
+            std::array<int, 4> sums{};
+            for (int row = y * scale; row < (y + 1) * scale; ++row)
+            {
+                const uint8_t* pixel = &drawing.pixels[size_t{4} * (size_t{1} * row * drawing.width + x * scale)];
+                for (int i = 0; i < 4 * scale; ++i)
+                {
+                    sums[static_cast<size_t>(i % 4)] += pixel[i];
+                }
+            }
+            std::ranges::transform(sums, std::back_inserter(result.pixels), [&](int sum) {
+                return static_cast<uint8_t>((sum + scale * scale / 2) / (scale * scale));
+            });
+        }
+    }
+    return result;
+}
 
 // How much of a page can be seen, and how much of that is as good as white.
 struct Coverage
@@ -96,17 +137,23 @@ Coverage Measure(const Drawing& drawing) noexcept
 
 } // namespace
 
-// A document that Windows has opened, and what it draws with.
-class PdfDrawing
+// A document that Windows has opened, and what it draws with. It is shared with the thread on which that happens.
+class PdfDrawing : public std::enable_shared_from_this<PdfDrawing>
 {
 public:
-    explicit PdfDrawing(std::span<const uint8_t> file)
+    static std::shared_ptr<PdfDrawing> Open(PacketPtr file, DWORD longestWait)
     {
-        THROW_IF_FAILED(CoIncrementMTAUsage(&m_usage));
-        RunElsewhere([&] {
-            Open(file);
-            PrepareDrawing();
-        });
+        const auto drawing = std::make_shared<PdfDrawing>();
+        drawing->m_longestWait = longestWait;
+        THROW_IF_FAILED(CoIncrementMTAUsage(&drawing->m_usage));
+        const std::shared_ptr<AVPacket> content = std::move(file);
+        RunElsewhere(
+            [drawing, content] {
+                drawing->OpenDocument({content->data, static_cast<size_t>(content->size)});
+                drawing->PrepareDrawing();
+            },
+            longestWait);
+        return drawing;
     }
 
     UINT32 PageCount() const
@@ -135,44 +182,48 @@ public:
 
     Drawing Draw(const SIZE& size) const
     {
-        Drawing drawing{.width = size.cx, .height = size.cy};
-        RunElsewhere([&] {
-            CD3D11_TEXTURE2D_DESC description(DXGI_FORMAT_B8G8R8A8_UNORM, static_cast<UINT>(size.cx),
-                                              static_cast<UINT>(size.cy), 1, 1, D3D11_BIND_RENDER_TARGET);
-            wil::com_ptr<ID3D11Texture2D> canvas;
-            THROW_IF_FAILED(m_device->CreateTexture2D(&description, nullptr, &canvas));
-            wil::com_ptr<ID3D11RenderTargetView> view;
-            THROW_IF_FAILED(m_device->CreateRenderTargetView(canvas.get(), nullptr, &view));
-            constexpr float kNothing[4] = {};
-            m_context->ClearRenderTargetView(view.get(), kNothing);
-            PDF_RENDER_PARAMS options{.DestinationWidth = description.Width,
-                                      .DestinationHeight = description.Height,
-                                      .IgnoreHighContrast = TRUE};
-            THROW_IF_FAILED(
-                m_renderer->RenderPageToSurface(m_page.get(), canvas.query<IDXGISurface>().get(), {}, &options));
-
-            description.BindFlags = 0;
-            description.Usage = D3D11_USAGE_STAGING;
-            description.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
-            wil::com_ptr<ID3D11Texture2D> copy;
-            THROW_IF_FAILED(m_device->CreateTexture2D(&description, nullptr, &copy));
-            m_context->CopyResource(copy.get(), canvas.get());
-            D3D11_MAPPED_SUBRESOURCE mapped{};
-            THROW_IF_FAILED(m_context->Map(copy.get(), 0, D3D11_MAP_READ, 0, &mapped));
-            const auto unmap = wil::scope_exit([&] { m_context->Unmap(copy.get(), 0); });
-            const size_t rowBytes = size_t{4} * description.Width;
-            drawing.pixels.resize(rowBytes * description.Height);
-            for (UINT y = 0; y < description.Height; ++y)
-            {
-                memcpy(&drawing.pixels[rowBytes * y],
-                       static_cast<const uint8_t*>(mapped.pData) + size_t{mapped.RowPitch} * y, rowBytes);
-            }
-        });
-        return drawing;
+        const auto drawing = std::make_shared<Drawing>();
+        RunElsewhere([self = shared_from_this(), drawing, size] { *drawing = self->DrawNow(size); }, m_longestWait);
+        return std::move(*drawing);
     }
 
 private:
-    void Open(std::span<const uint8_t> file)
+    Drawing DrawNow(const SIZE& size) const
+    {
+        Drawing drawing{.width = size.cx, .height = size.cy};
+        CD3D11_TEXTURE2D_DESC description(DXGI_FORMAT_B8G8R8A8_UNORM, static_cast<UINT>(size.cx),
+                                          static_cast<UINT>(size.cy), 1, 1, D3D11_BIND_RENDER_TARGET);
+        wil::com_ptr<ID3D11Texture2D> canvas;
+        THROW_IF_FAILED(m_device->CreateTexture2D(&description, nullptr, &canvas));
+        wil::com_ptr<ID3D11RenderTargetView> view;
+        THROW_IF_FAILED(m_device->CreateRenderTargetView(canvas.get(), nullptr, &view));
+        constexpr float kNothing[4] = {};
+        m_context->ClearRenderTargetView(view.get(), kNothing);
+        PDF_RENDER_PARAMS options{
+            .DestinationWidth = description.Width, .DestinationHeight = description.Height, .IgnoreHighContrast = TRUE};
+        THROW_IF_FAILED(
+            m_renderer->RenderPageToSurface(m_page.get(), canvas.query<IDXGISurface>().get(), {}, &options));
+
+        description.BindFlags = 0;
+        description.Usage = D3D11_USAGE_STAGING;
+        description.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+        wil::com_ptr<ID3D11Texture2D> copy;
+        THROW_IF_FAILED(m_device->CreateTexture2D(&description, nullptr, &copy));
+        m_context->CopyResource(copy.get(), canvas.get());
+        D3D11_MAPPED_SUBRESOURCE mapped{};
+        THROW_IF_FAILED(m_context->Map(copy.get(), 0, D3D11_MAP_READ, 0, &mapped));
+        const auto unmap = wil::scope_exit([&] { m_context->Unmap(copy.get(), 0); });
+        const size_t rowBytes = size_t{4} * description.Width;
+        drawing.pixels.resize(rowBytes * description.Height);
+        for (UINT y = 0; y < description.Height; ++y)
+        {
+            memcpy(&drawing.pixels[rowBytes * y],
+                   static_cast<const uint8_t*>(mapped.pData) + size_t{mapped.RowPitch} * y, rowBytes);
+        }
+        return drawing;
+    }
+
+    void OpenDocument(std::span<const uint8_t> file)
     {
         wil::com_ptr<IStream> content;
         content.attach(SHCreateMemStream(file.data(), static_cast<UINT>(file.size())));
@@ -184,7 +235,7 @@ private:
         THROW_IF_FAILED(RoGetActivationFactory(name.Get(), IID_PPV_ARGS(&documents)));
         wil::com_ptr<IAsyncOperation<PdfDocument*>> opening;
         THROW_IF_FAILED(documents->LoadFromStreamAsync(stream.get(), &opening));
-        WaitFor(*opening);
+        WaitFor(*opening, m_longestWait);
         THROW_IF_FAILED(opening->GetResults(&m_document));
     }
 
@@ -201,6 +252,7 @@ private:
         THROW_IF_FAILED(create(m_device.query<IDXGIDevice>().get(), &m_renderer));
     }
 
+    DWORD m_longestWait = 0;
     wil::unique_mta_usage_cookie m_usage; // so that threads that nobody has prepared can use these components
     wil::unique_hmodule m_library;
     wil::com_ptr<ID3D11Device> m_device;
@@ -211,7 +263,7 @@ private:
     ABI::Windows::Foundation::Size m_size{};
 };
 
-IllustratorReader::IllustratorReader(std::unique_ptr<InputStream> input)
+IllustratorReader::IllustratorReader(std::unique_ptr<InputStream> input, bool isForThumbnail)
 {
     constexpr std::string_view kProgram = "Illustrator";
     std::string beginning(16384, '\0');
@@ -219,15 +271,19 @@ IllustratorReader::IllustratorReader(std::unique_ptr<InputStream> input)
     const int length =
         avio_read(input->Context(), reinterpret_cast<uint8_t*>(beginning.data()), static_cast<int>(beginning.size()));
     beginning.resize(static_cast<size_t>(std::max(length, 0)));
-    THROW_HR_IF(WINCODEC_ERR_UNKNOWNIMAGEFORMAT, beginning.find(kProgram) == beginning.npos);
-    const PacketPtr file = ReadWhole(*input);
-    m_drawing = std::make_unique<PdfDrawing>(std::span(file->data, static_cast<size_t>(file->size)));
+    const bool isDrawing = beginning.find(kProgram) != beginning.npos;
+    THROW_HR_IF(WINCODEC_ERR_UNKNOWNIMAGEFORMAT, !isDrawing && !isForThumbnail);
+    constexpr int64_t kLargestDocument = int64_t{256} << 20; // Nobody waits for the preview of an encyclopedia.
+    THROW_HR_IF(HRESULT_FROM_WIN32(ERROR_FILE_TOO_LARGE), !isDrawing && avio_size(input->Context()) > kLargestDocument);
+    constexpr DWORD kForThumbnail = 8'000; // Others may be waiting for theirs.
+    constexpr DWORD kForPicture = 60'000;
+    m_drawing = PdfDrawing::Open(ReadWhole(*input), isForThumbnail ? kForThumbnail : kForPicture);
 
-    // A file can have many pages, and the first ones may be empty.
+    // A drawing can have many pages, and the first ones may be empty.
     constexpr float kEnoughToSee = 256;
     constexpr UINT32 kMostPages = 16;
     Coverage coverage;
-    for (UINT32 i = 0; coverage.all <= 0 && i < std::min(kMostPages, m_drawing->PageCount()); ++i)
+    for (UINT32 i = 0; isDrawing && coverage.all <= 0 && i < std::min(kMostPages, m_drawing->PageCount()); ++i)
     {
         m_drawing->ChoosePage(i);
         coverage = Measure(m_drawing->Draw(m_drawing->SizeFor(kEnoughToSee)));
@@ -256,8 +312,15 @@ Picture IllustratorReader::Decode(int maxSize)
 {
     const int longer = std::max(m_width, m_height);
     const bool isSmaller = maxSize > 0 && maxSize < longer;
-    Drawing drawing =
-        m_drawing->Draw(isSmaller ? m_drawing->SizeFor(static_cast<float>(maxSize)) : SIZE{m_width, m_height});
+    const SIZE size = isSmaller ? m_drawing->SizeFor(static_cast<float>(maxSize)) : SIZE{m_width, m_height};
+    // Windows makes very small letters by leaving out parts of them. They look better when they were larger before.
+    constexpr int kReadable = 1024;
+    const int scale = isSmaller ? std::max(1, kReadable / maxSize) : 1;
+    Drawing drawing = m_drawing->Draw({size.cx * scale, size.cy * scale});
+    if (scale > 1)
+    {
+        drawing = Shrink(drawing, scale);
+    }
     for (size_t i = 0; i < drawing.pixels.size(); i += 4)
     {
         const int paper = m_paper * (255 - drawing.pixels[i + 3]) / 255;

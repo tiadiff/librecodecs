@@ -1,7 +1,7 @@
 #pragma once
 
 // Shows the files of Adobe Illustrator. Since version 9 they are PDF documents with more inside, and Windows can draw
-// those.
+// those. Explorer can show the first page of all other documents, too.
 
 #include "common/input_stream.h"
 #include "image/picture_reader.h"
@@ -14,8 +14,8 @@ class PdfDrawing;
 class IllustratorReader final : public PictureReader
 {
 public:
-    // Throws when it is an ordinary document. Nobody looks for pictures there.
-    explicit IllustratorReader(std::unique_ptr<InputStream> input);
+    // Throws when it is an ordinary document, unless it is for a thumbnail. Nobody looks for pictures there.
+    explicit IllustratorReader(std::unique_ptr<InputStream> input, bool isForThumbnail = false);
     ~IllustratorReader() override;
 
     int Width() const noexcept override { return m_width; }
@@ -24,7 +24,7 @@ public:
     Picture Decode(int maxSize = 0) override;
 
 private:
-    std::unique_ptr<PdfDrawing> m_drawing;
+    std::shared_ptr<PdfDrawing> m_drawing;
     int m_width = 0;
     int m_height = 0;
     uint8_t m_paper = 0; // how bright it is
