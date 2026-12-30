@@ -510,7 +510,7 @@ public:
         Require(data.size() >= 88);
         m_version = data[8] << 16 | data[9] << 8 | data[10];
         Require(m_version >= 0x000400 && m_version < 0x010000);
-        size_t place = At<uint64_t>(16);
+        auto place = static_cast<size_t>(At<uint64_t>(16));
         std::map<std::string, std::span<const uint8_t>, std::less<>> sections;
         for (uint64_t left = Take<uint64_t>(place); left > 0 && left < 64; --left)
         {
@@ -586,7 +586,7 @@ public:
         {
             return {static_cast<int32_t>(value.payload)};
         }
-        size_t place = value.payload;
+        auto place = static_cast<size_t>(value.payload);
         const size_t count = TakeCount(place);
         if (value.isPacked && count >= kLeastPacked)
         {
@@ -618,7 +618,7 @@ public:
             add(static_cast<uint32_t>(value.payload));
             return words;
         }
-        size_t place = value.payload;
+        auto place = static_cast<size_t>(value.payload);
         for (size_t left = TakeCount(place); left > 0; --left)
         {
             add(Take<uint32_t>(place));
@@ -780,7 +780,7 @@ private:
             {
                 return numbers; // an empty list
             }
-            size_t place = value.payload;
+            auto place = static_cast<size_t>(value.payload);
             const size_t count = TakeCount(place);
             if (value.isPacked && channels == 1 && count >= kLeastPacked)
             {
@@ -1071,7 +1071,7 @@ private:
         for (const Field& field : own != m_things.end() ? own->second : Fields())
         {
             const Value value(field.value);
-            size_t place = static_cast<size_t>(value.payload);
+            auto place = static_cast<size_t>(value.payload);
             if (field.name == "typeName" && value.kind == Kind::Token && thing.kind.empty())
             {
                 thing.kind = TokenAt(static_cast<size_t>(value.payload));

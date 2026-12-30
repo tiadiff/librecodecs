@@ -749,8 +749,9 @@ Letters are too small to be read in a thumbnail, so there are bars instead of th
 - [Scans](../src/image/cloud_file.cpp) often consist of points without any surface. They become dots, which are the
   larger the fewer there are, and their neighbours tell how the light falls on them.
 - What is half transparent covers only some of the spots of a pixel, so nothing has to be sorted.
-- Models that are packed with Draco stay closed, and so do `.gltf` files that leave everything to other files: whoever
-  makes a thumbnail only gets this one.
+- One of five `.glb` files from the web is packed, mostly with [Draco](https://github.com/google/draco) and otherwise
+  with [meshoptimizer](https://github.com/zeux/meshoptimizer). Both unpack them for us. But `.gltf` files that leave
+  everything to other files stay closed: whoever makes a thumbnail only gets this one.
 
 ### Scans that look like photos
 
@@ -1152,6 +1153,6 @@ The library parses files from anywhere inside the processes of others. Therefore
 
 ## Dependencies
 
-FFmpeg, dav1d, dav2d, libjxl, Little CMS, bcdec, libarchive, ufbx, Zstandard and the libraries for music and drawings
-are linked statically, with the static C runtime. A program that brings its own FFmpeg does not notice, and there is
-nothing to go missing. The versions are pinned by the baseline in `vcpkg-configuration.json` and by our own `ports`.
+FFmpeg, dav1d, dav2d, libjxl, Little CMS, bcdec, libarchive, ufbx, Draco, meshoptimizer, Zstandard and the libraries for
+music and drawings are linked statically, with the static C runtime. A program that brings its own FFmpeg does not
+notice, and there is nothing to go missing. The versions are pinned by the baseline in `vcpkg-configuration.json` and by our own `ports`.

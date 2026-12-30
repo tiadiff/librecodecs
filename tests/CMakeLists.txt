@@ -49,6 +49,7 @@ add_executable(lc_tests
     support/usd_writer.h
 )
 target_include_directories(lc_tests PRIVATE . "${PROJECT_SOURCE_DIR}/src")
+target_include_directories(lc_tests SYSTEM PRIVATE "${LIBRECODECS_DRACO}")
 target_precompile_headers(lc_tests PRIVATE "${PROJECT_SOURCE_DIR}/src/pch.h")
 target_compile_definitions(lc_tests PRIVATE
     LC_TEST_MEDIA="${CMAKE_CURRENT_SOURCE_DIR}/media"
@@ -57,6 +58,7 @@ target_compile_definitions(lc_tests PRIVATE
 )
 target_link_libraries(lc_tests PRIVATE
     lc_core GTest::gtest GTest::gtest_main
+    "${LIBRECODECS_DRACO_LIBRARY}" meshoptimizer::meshoptimizer
     bcrypt d3d11 dxgi mf mfplat mfreadwrite mfuuid propsys runtimeobject shlwapi windowscodecs
 )
 add_dependencies(lc_tests librecodecs lcctl)

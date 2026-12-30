@@ -1,0 +1,14 @@
+{
+  "name": "draco",
+  "version": "1.5.9",
+  "description": "Compresses and decompresses the triangles of models, which many websites do.",
+  "homepage": "https://github.com/google/draco",
+  "license": "Apache-2.0",
+  "supports": "windows & static",
+  "dependencies": [
+    {
+      "name": "vcpkg-cmake",
+      "host": true
+    }
+  ]
+}

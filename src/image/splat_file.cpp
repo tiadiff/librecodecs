@@ -426,7 +426,7 @@ Splats ReadPackedPly(AVIOContext* file, int64_t begin, const Element& chunks, co
     std::vector<Ranges> ranges;
     ForEach(file, begin, chunks, [&](size_t, std::span<const uint8_t> data) {
         Ranges& all = ranges.emplace_back();
-        for (size_t i = 0; i < (hasColors ? 9 : 6); ++i)
+        for (size_t i = 0; i < (hasColors ? kNames.size() : 6); ++i)
         {
             all[i] = {At<float>(data, chunks.Find("min_" + std::string(kNames[i]))),
                       At<float>(data, chunks.Find("max_" + std::string(kNames[i])))};

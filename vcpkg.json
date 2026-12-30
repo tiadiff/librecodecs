@@ -7,6 +7,7 @@
   "supports": "windows & (x64 | x86)",
   "dependencies": [
     "bcdec",
+    "draco",
     "ffmpeg-decoders",
     "lcms",
     {
@@ -19,6 +20,7 @@
     "libjxl",
     "libraw",
     "lunasvg",
+    "meshoptimizer",
     "ufbx",
     "wil",
     "zstd"

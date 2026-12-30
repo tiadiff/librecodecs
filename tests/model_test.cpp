@@ -8,7 +8,10 @@
 #include "support/made_files.h"
 #include "support/usd_writer.h"
 
+#include <draco/compression/encode.h>
+#include <draco/mesh/triangle_soup_mesh_builder.h>
 #include <gtest/gtest.h>
+#include <meshoptimizer.h>
 
 #include <array>
 #include <format>
@@ -224,8 +227,83 @@ std::string MakeGlb(std::string json, std::string numbers)
     return "glTF" + Bytes(2u) + Bytes(static_cast<uint32_t>(12 + parts.size())) + parts;
 }
 
+// All numbers of the cube together, in the format of Google
+std::string PackDraco()
+{
+    using draco::FaceIndex;
+    using draco::GeometryAttribute;
+    draco::TriangleSoupMeshBuilder builder;
+    builder.Start(static_cast<int>(2 * kCube.size()));
+    const int places = builder.AddAttribute(GeometryAttribute::POSITION, 3, draco::DT_FLOAT32);
+    const int spots = builder.AddAttribute(GeometryAttribute::TEX_COORD, 2, draco::DT_FLOAT32);
+    const int bones = builder.AddAttribute(GeometryAttribute::GENERIC, 4, draco::DT_UINT8);
+    const int weights = builder.AddAttribute(GeometryAttribute::GENERIC, 4, draco::DT_UINT8);
+    constexpr std::array<uint8_t, 4> kBones = {1, 0, 0, 0};
+    constexpr std::array<uint8_t, 4> kWeights = {255, 0, 0, 0};
+    for (uint32_t i = 0; i < 2 * kCube.size(); ++i)
+    {
+        const auto& corners = kCube[i / 2].corners;
+        const size_t* const which = &kCorners[i % 2 * 3];
+        builder.SetAttributeValuesForFace(places, FaceIndex(i), corners[which[0]].data(), corners[which[1]].data(),
+                                          corners[which[2]].data());
+        const std::array spot = {(static_cast<float>(std::min(i / 2, 3u)) + 0.5f) / 4, 0.5f};
+        builder.SetPerFaceAttributeValueForFace(spots, FaceIndex(i), spot.data());
+        builder.SetPerFaceAttributeValueForFace(bones, FaceIndex(i), kBones.data());
+        builder.SetPerFaceAttributeValueForFace(weights, FaceIndex(i), kWeights.data());
+    }
+    const std::unique_ptr<draco::Mesh> mesh = builder.Finalize();
+    draco::Encoder encoder;
+    encoder.SetAttributeQuantization(GeometryAttribute::POSITION, 12);
+    encoder.SetAttributeQuantization(GeometryAttribute::TEX_COORD, 12);
+    draco::EncoderBuffer buffer;
+    THROW_HR_IF(E_FAIL, !encoder.EncodeMeshToBuffer(*mesh, &buffer).ok());
+    return {buffer.data(), buffer.size()};
+}
+
+// Every list of numbers on its own, and what has to be said about it
+std::pair<std::string, std::string> PackMeshopt(const std::string& numbers, size_t stride, bool isList)
+{
+    const size_t count = numbers.size() / stride;
+    std::vector<unsigned char> packed(isList ? meshopt_encodeIndexBufferBound(count, count)
+                                             : meshopt_encodeVertexBufferBound(count, stride));
+    std::string more;
+    size_t size = 0;
+    if (isList)
+    {
+        std::vector<unsigned int> corners;
+        for (size_t i = 0; i < count; ++i)
+        {
+            corners.push_back(static_cast<uint8_t>(numbers[i * stride]));
+        }
+        size = meshopt_encodeIndexBuffer(packed.data(), packed.size(), corners.data(), count);
+    }
+    else if (stride == sizeof(Point))
+    {
+        // Every number has an exponent of its own.
+        std::string filtered(numbers.size(), '\0');
+        meshopt_encodeFilterExp(filtered.data(), count, stride, 15, reinterpret_cast<const float*>(numbers.data()),
+                                meshopt_EncodeExpSeparate);
+        size = meshopt_encodeVertexBuffer(packed.data(), packed.size(), filtered.data(), count, stride);
+        more = R"(,"filter":"EXPONENTIAL")";
+    }
+    else
+    {
+        size = meshopt_encodeVertexBuffer(packed.data(), packed.size(), numbers.data(), count, stride);
+    }
+    return {std::string(reinterpret_cast<const char*>(packed.data()), size),
+            std::format(R"("byteStride":{},"count":{},"mode":"{}"{})", stride, count,
+                        isList ? "TRIANGLES" : "ATTRIBUTES", more)};
+}
+
+enum class Packing
+{
+    None,
+    Draco,
+    Meshopt,
+};
+
 // The colours are in a picture. The node, or a bone, turns the cube so that the second axis goes up.
-std::string MakeGltf(bool isText, bool hasBone)
+std::string MakeGltf(bool isText, bool hasBone, Packing packing = Packing::None)
 {
     const std::string picture = MakePng({kRed, kGreen, kBlue, kWhite});
     std::string places;
@@ -249,12 +327,30 @@ std::string MakeGltf(bool isText, bool hasBone)
     }
     std::string numbers;
     std::string views;
-    for (const std::string& part : {places, spots, corners, bones, weights, picture})
+    const std::string together = packing == Packing::Draco ? PackDraco() : "";
+    constexpr std::array<size_t, 5> kStrides = {12, 8, 2, 4, 4};
+    size_t index = 0;
+    for (const std::string& part : {places, spots, corners, bones, weights, picture, together})
     {
-        views += std::format(R"({}{{"buffer":0,"byteOffset":{},"byteLength":{}}})", views.empty() ? "" : ",",
-                             numbers.size(), part.size());
-        numbers += part;
+        const bool isPacked = packing == Packing::Meshopt && index < kStrides.size();
+        const bool isMissing = packing == Packing::Draco && index < kStrides.size(); // It is in the last one.
+        const auto [packed, about] =
+            isPacked ? PackMeshopt(part, kStrides[index], index == 2) : std::pair(isMissing ? "" : part, ""s);
+        const std::string where =
+            std::format(R"("buffer":0,"byteOffset":{},"byteLength":{})", numbers.size(), packed.size());
+        views +=
+            (views.empty() ? "" : ",") +
+            (isPacked
+                 ? std::format(R"({{"buffer":1,"byteLength":{},"extensions":{{"EXT_meshopt_compression":{{{},{}}}}}}})",
+                               part.size(), where, about)
+                 : "{" + where + "}");
+        numbers += packed;
+        ++index;
     }
+    const std::string extension =
+        packing == Packing::Draco ? R"(,"extensions":{"KHR_draco_mesh_compression":{"bufferView":6,"attributes":)"s +
+                                        R"({"POSITION":0,"TEXCOORD_0":1,"JOINTS_0":2,"WEIGHTS_0":3}}})"
+                                  : "";
     const std::string turn = R"("rotation":[-0.70710678,0,0,0.70710678],"scale":[3,3,3],"translation":[1,2,3])";
     const std::string nodes = hasBone ? R"([{"mesh":0,"skin":0},{"children":[2]},{)" + turn + "}]"
                                       : R"([{"children":[1]},{"mesh":0,)" + turn + "}]";
@@ -263,7 +359,7 @@ std::string MakeGltf(bool isText, bool hasBone)
     const std::string json =
         R"({"asset":{"version":"2.0"},"scenes":[{"nodes":[0,)"s + (hasBone ? "1" : "99") + R"(]}],"nodes":)" + nodes +
         R"(,"skins":[{"joints":[1,2]}],"meshes":[{"primitives":[{"attributes":{"POSITION":0,"TEXCOORD_0":1,)" +
-        R"("JOINTS_0":3,"WEIGHTS_0":4},"indices":2,"material":0}]}],)" +
+        R"("JOINTS_0":3,"WEIGHTS_0":4},"indices":2,"material":0)" + extension + "}]}]," +
         R"("materials":[{"pbrMetallicRoughness":{"baseColorTexture":{"index":0}}}],"textures":[{"source":0}],)" +
         R"("images":[{"bufferView":5,"mimeType":"image\/png"}],)" +
         R"("accessors":[{"bufferView":0,"componentType":5126,"count":24,"type":"VEC3"},)" +
@@ -271,7 +367,7 @@ std::string MakeGltf(bool isText, bool hasBone)
         R"({"bufferView":2,"componentType":5123,"count":36,"type":"SCALAR"},)" +
         R"({"bufferView":3,"componentType":5121,"count":24,"type":"VEC4"},)" +
         R"({"bufferView":4,"componentType":5121,"count":24,"type":"VEC4","normalized":true}],)" + R"("bufferViews":[)" +
-        views + R"(],"buffers":[{"byteLength":)" + std::to_string(numbers.size()) + buffer + "}]}";
+        views + R"(],"buffers":[{"byteLength":)" + std::to_string(numbers.size()) + buffer + "},{}]}";
     return isText ? json : MakeGlb(json, numbers);
 }
 
@@ -923,6 +1019,8 @@ const std::vector<std::pair<std::string, std::function<std::string()>>> kFormats
     {"GLB", [] { return MakeGltf(false, false); }},
     {"GLB with a bone", [] { return MakeGltf(false, true); }},
     {"glTF", [] { return MakeGltf(true, false); }},
+    {"GLB packed with Draco", [] { return MakeGltf(false, true, Packing::Draco); }},
+    {"GLB packed with meshoptimizer", [] { return MakeGltf(false, true, Packing::Meshopt); }},
     {"FBX", MakeFbx},
     {"STEP", MakeStep},
     {"IGES", [] { return MakeIges(false); }},

@@ -13,6 +13,8 @@ extern "C"
 {
 #include <libavutil/base64.h>
 }
+#include <draco/compression/decode.h>
+#include <meshoptimizer.h>
 #include <wincodec.h>
 
 namespace lc
@@ -183,10 +185,123 @@ private:
         return data;
     }
 
-    // Empty if it is not in this file, or if nobody can read it.
-    Bytes ReadView(size_t index) const
+    // Many websites want small files. Whoever asks for the numbers gets what they were before.
+    Bytes ReadView(size_t index)
     {
         const Json& view = m_root["bufferViews"][index];
+        const Json& usual = view["extensions"]["EXT_meshopt_compression"];
+        const Json& packed = usual.IsNothing() ? view["extensions"]["KHR_meshopt_compression"] : usual;
+        if (packed.IsNothing())
+        {
+            return ReadPart(view);
+        }
+        const auto [known, isNew] = m_unpacked.try_emplace(index);
+        if (isNew)
+        {
+            known->second = Unpack(packed, ReadPart(packed));
+        }
+        return known->second;
+    }
+
+    static std::vector<uint8_t> Unpack(const Json& packed, Bytes data)
+    {
+        const size_t count = packed["count"].Index(0);
+        const size_t stride = packed["byteStride"].Index(0);
+        const std::string_view mode = packed["mode"].Text();
+        const std::string_view filter = packed["filter"].Text();
+        const bool isAttribute = mode == "ATTRIBUTES"sv;
+        const bool isList = mode == "TRIANGLES"sv;
+        constexpr size_t kLargest = 512 * 1024 * 1024;
+        Require(isAttribute ? stride > 0 && stride <= 256 && stride % 4 == 0 : stride == 2 || stride == 4);
+        Require(count <= kLargest / stride && (!isList || count % 3 == 0));
+        std::vector<uint8_t> numbers(count * stride);
+        const int result =
+            isAttribute ? meshopt_decodeVertexBuffer(numbers.data(), count, stride, data.data(), data.size())
+            : isList    ? meshopt_decodeIndexBuffer(numbers.data(), count, stride, data.data(), data.size())
+                        : meshopt_decodeIndexSequence(numbers.data(), count, stride, data.data(), data.size());
+        Require(result == 0);
+        if (filter == "OCTAHEDRAL"sv && (stride == 4 || stride == 8))
+        {
+            meshopt_decodeFilterOct(numbers.data(), count, stride);
+        }
+        else if (filter == "QUATERNION"sv && stride == 8)
+        {
+            meshopt_decodeFilterQuat(numbers.data(), count, stride);
+        }
+        else if (filter == "EXPONENTIAL"sv)
+        {
+            meshopt_decodeFilterExp(numbers.data(), count, stride);
+        }
+        else if (filter == "COLOR"sv && (stride == 4 || stride == 8))
+        {
+            meshopt_decodeFilterColor(numbers.data(), count, stride);
+        }
+        return numbers;
+    }
+
+    // Others compress all numbers of a list together, in the format Draco.
+    void ReadDraco(const Json& source, Part& part)
+    {
+        const Json& packed = source["extensions"]["KHR_draco_mesh_compression"];
+        const Bytes data = ReadView(packed["bufferView"].Index());
+        draco::DecoderBuffer buffer;
+        buffer.Init(reinterpret_cast<const char*>(data.data()), data.size());
+        auto result = draco::Decoder().DecodeMeshFromBuffer(&buffer);
+        Require(result.ok());
+        const std::unique_ptr<draco::Mesh> mesh = std::move(result).value();
+        constexpr size_t kCorner = sizeof(uint32_t);
+        std::vector<uint8_t>& corners = m_data.emplace_back(size_t{mesh->num_faces()} * 3 * kCorner);
+        for (uint32_t i = 0; i < mesh->num_faces(); ++i)
+        {
+            for (size_t j = 0; j < 3; ++j)
+            {
+                const uint32_t corner = mesh->face(draco::FaceIndex(i))[j].value();
+                memcpy(&corners[(3 * size_t{i} + j) * kCorner], &corner, kCorner);
+            }
+        }
+        part.corners = {corners, kCorner, size_t{mesh->num_faces()} * 3, 1, Numbers::Uint32};
+
+        const auto read = [&](std::string_view name) {
+            const size_t number = packed["attributes"][name].Index();
+            const draco::PointAttribute* const attribute =
+                number < UINT32_MAX ? mesh->GetAttributeByUniqueId(static_cast<uint32_t>(number)) : nullptr;
+            const size_t channels = attribute ? static_cast<size_t>(attribute->num_components()) : 0;
+            if (channels == 0 || channels > 4)
+            {
+                return Numbers();
+            }
+            // Only the description outside knows whether the largest integer stands for 1.
+            const Json& accessor = m_root["accessors"][source["attributes"][name].Index()];
+            const draco::DataType type = attribute->data_type();
+            const float most = type == draco::DT_UINT8    ? 255.0f
+                               : type == draco::DT_INT8   ? 127.0f
+                               : type == draco::DT_UINT16 ? 65535.0f
+                               : type == draco::DT_INT16  ? 32767.0f
+                                                          : 1.0f;
+            const bool isShare = accessor["normalized"].IsTrue() && !attribute->normalized();
+            const size_t stride = channels * sizeof(float);
+            std::vector<uint8_t>& values = m_data.emplace_back(mesh->num_points() * stride);
+            for (uint32_t i = 0; i < mesh->num_points(); ++i)
+            {
+                std::array<float, 4> value{};
+                attribute->ConvertValue<float>(attribute->mapped_index(draco::PointIndex(i)),
+                                               static_cast<int8_t>(channels), value.data());
+                std::ranges::for_each(value, [&](float& each) { each /= isShare ? most : 1; });
+                memcpy(&values[i * stride], value.data(), stride);
+            }
+            return Numbers{values, stride, mesh->num_points(), channels, Numbers::Float};
+        };
+        part.places = read("POSITION");
+        part.normals = read("NORMAL");
+        part.pictures = read(m_looks[part.material].set);
+        part.colors = read("COLOR_0");
+        part.joints = read("JOINTS_0");
+        part.weights = read("WEIGHTS_0");
+    }
+
+    // Empty if it is not in this file, or if nobody can read it.
+    Bytes ReadPart(const Json& view) const
+    {
         const size_t buffer = view["buffer"].Index();
         const size_t offset = view["byteOffset"].Index(0);
         const size_t length = view["byteLength"].Index(0);
@@ -194,7 +309,7 @@ private:
         return offset <= data.size() && length <= data.size() - offset ? data.subspan(offset, length) : Bytes();
     }
 
-    Numbers ReadNumbers(const Json& index) const
+    Numbers ReadNumbers(const Json& index)
     {
         constexpr std::pair<std::string_view, size_t> kTypes[] = {
             {"SCALAR", 1}, {"VEC2", 2}, {"VEC3", 3}, {"VEC4", 4}, {"MAT4", 16},
@@ -384,17 +499,26 @@ private:
             const Json& attributes = source["attributes"];
             Part part;
             part.material = std::min(source["material"].Index(), m_looks.size() - 1);
-            part.corners = ReadNumbers(source["indices"]);
-            part.places = ReadNumbers(attributes["POSITION"]);
-            part.normals = ReadNumbers(attributes["NORMAL"]);
-            part.pictures = ReadNumbers(attributes[m_looks[part.material].set]);
-            part.colors = ReadNumbers(attributes["COLOR_0"]);
-            part.joints = ReadNumbers(attributes["JOINTS_0"]);
-            part.weights = ReadNumbers(attributes["WEIGHTS_0"]);
+            const bool isPacked = !source["extensions"]["KHR_draco_mesh_compression"].IsNothing();
+            if (isPacked)
+            {
+                ReadDraco(source, part);
+            }
+            else
+            {
+                part.corners = ReadNumbers(source["indices"]);
+                part.places = ReadNumbers(attributes["POSITION"]);
+                part.normals = ReadNumbers(attributes["NORMAL"]);
+                part.pictures = ReadNumbers(attributes[m_looks[part.material].set]);
+                part.colors = ReadNumbers(attributes["COLOR_0"]);
+                part.joints = ReadNumbers(attributes["JOINTS_0"]);
+                part.weights = ReadNumbers(attributes["WEIGHTS_0"]);
+            }
             part.bones = !bones.empty() && part.joints.channels == 4 && part.weights.channels == 4 ? &bones : nullptr;
             part.placement = placement;
             constexpr size_t kTriangles = 4;
-            AddPart(part, source["mode"].Index(kTriangles), !source["indices"].IsNothing());
+            AddPart(part, isPacked ? kTriangles : source["mode"].Index(kTriangles),
+                    isPacked || !source["indices"].IsNothing());
         }
     }
 
@@ -514,10 +638,11 @@ private:
 
     Json m_root;
     std::vector<Bytes> m_buffers;
-    std::list<std::vector<uint8_t>> m_data; // which was written as text
-    std::map<size_t, int> m_pictures;       // the numbers in the file, and those in the model
-    std::vector<Look> m_looks;              // of the materials
-    std::vector<Placement> m_places;        // of the nodes
+    std::list<std::vector<uint8_t>> m_data;            // which was written as text, or packed
+    std::map<size_t, std::vector<uint8_t>> m_unpacked; // parts of the file
+    std::map<size_t, int> m_pictures;                  // the numbers in the file, and those in the model
+    std::vector<Look> m_looks;                         // of the materials
+    std::vector<Placement> m_places;                   // of the nodes
     Model m_model;
 };
 

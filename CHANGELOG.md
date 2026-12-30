@@ -90,7 +90,8 @@ programs for maps (`.gpx`, `.kml`, `.kmz`, `.tcx`, `.fit`), and flights of glide
 the screen (`.obj`, `.glb`, `.fbx`), which many websites give away and most programs for models exchange. They are seen
 from the front, from the right and from above, with their colours, the pictures on their surfaces, and what is behind
 glass. Of 271 models from the collections of three projects for such programs, all are shown that have something in them,
-except for one that is packed in a special way and two whose parts are in other files. Another collection has models for
+except for two whose parts are in other files. Every fifth `.glb` file from the web is packed, with Draco or
+meshoptimizer, and these are shown as well. Another collection has models for
 games in every version of their format, and all 656 that have a surface are shown. One with 5 million triangles takes
 less than a second. Windows itself only shows `.3mf` files into which somebody has put a picture. **What iPhones show in
 a room is there, too** (`.usdz`): things that somebody has scanned, and furniture from the websites of shops, as well as

@@ -50,10 +50,13 @@ find_package(ffmpeg-decoders CONFIG REQUIRED)
 find_package(lcms2 CONFIG REQUIRED)
 find_package(LibArchive REQUIRED)
 find_package(lunasvg CONFIG REQUIRED)
+find_package(meshoptimizer CONFIG REQUIRED)
 find_package(wil CONFIG REQUIRED)
 find_package(zstd CONFIG REQUIRED)
 
 find_path(LIBRECODECS_BCDEC bcdec.h REQUIRED)
+find_path(LIBRECODECS_DRACO draco/compression/decode.h REQUIRED)
+find_library(LIBRECODECS_DRACO_LIBRARY draco REQUIRED)
 find_path(LIBRECODECS_LIBRAW libraw/libraw.h REQUIRED)
 find_library(LIBRECODECS_LIBRAW_LIBRARY raw REQUIRED)
 find_path(LIBRECODECS_UFBX ufbx.h REQUIRED)
@@ -381,7 +384,9 @@ lc_add_shader(lc_core src/transforms/dolby_vision.hlsl ps_4_0 ReshapeChroma)
 lc_add_shader(lc_core src/transforms/dolby_vision.hlsl ps_4_0 ConvertLuma)
 lc_add_shader(lc_core src/transforms/dolby_vision.hlsl ps_4_0 ConvertChroma)
 target_include_directories(lc_core PUBLIC src PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
-target_include_directories(lc_core SYSTEM PRIVATE "${LIBRECODECS_BCDEC}" "${LIBRECODECS_LIBRAW}")
+target_include_directories(lc_core SYSTEM PRIVATE
+    "${LIBRECODECS_BCDEC}" "${LIBRECODECS_DRACO}" "${LIBRECODECS_LIBRAW}"
+)
 target_precompile_headers(lc_core PRIVATE src/pch.h)
 target_link_libraries(lc_core
     PUBLIC lc_options WIL::WIL
@@ -389,6 +394,7 @@ target_link_libraries(lc_core
     PRIVATE dxguid
     PUBLIC FFmpeg::decoders
     PRIVATE lc_jxl lcms2::lcms2 LibArchive::LibArchive lunasvg::lunasvg zstd::libzstd_static
+    PRIVATE "${LIBRECODECS_DRACO_LIBRARY}" meshoptimizer::meshoptimizer
     PRIVATE "${LIBRECODECS_LIBRAW_LIBRARY}" "${LIBRECODECS_UFBX_LIBRARY}"
     PRIVATE d3d11 dwrite dxgi mf mfplat mfuuid strmiids propsys shcore shell32 shlwapi windowscodecs gdi32 advapi32 ole32 oleaut32
     PRIVATE runtimeobject # the class factories of WRL, and the runtime classes of Windows
