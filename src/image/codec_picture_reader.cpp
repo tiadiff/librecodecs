@@ -4,6 +4,7 @@
 #include "image/color_profile.h"
 #include "image/heif_file.h"
 #include "image/light.h"
+#include "image/portable_map.h"
 
 #include <thread>
 
@@ -100,6 +101,14 @@ void CodecPictureReader::ReadRest()
     {
         m_file = ReadWhole(*m_input);
         m_input.reset();
+        const std::span<const uint8_t> file(m_file->data, static_cast<size_t>(m_file->size));
+        if (IsPortableText(file))
+        {
+            const std::vector<uint8_t> packed = PackPortableText(file);
+            m_file = AllocatePacket();
+            ThrowIfAvFailed(av_new_packet(m_file.get(), static_cast<int>(packed.size())));
+            memcpy(m_file->data, packed.data(), packed.size());
+        }
     }
 }
 

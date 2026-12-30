@@ -615,6 +615,51 @@ TEST(PictureFormats, AreToldByTheFirstBytes)
     EXPECT_GT(pictures, 30);
 }
 
+// Archives say what they are in their first file, which looks a bit different with every program.
+TEST(PictureFormats, KnowTheArchivesOfPaintingPrograms)
+{
+    using namespace std::string_literals;
+    const std::string kind = "application/x-krita";
+    const std::string bits = "\x01\x13\0\xec\xff"s;                    // that nothing is compressed in what follows
+    const std::string space = "\x01\0\x10\0"s + std::string(16, '\5'); // for the length of large files
+    for (const std::string& text : {kind, bits + kind, space + kind, space + bits + kind})
+    {
+        const std::string file = "PK\3\4"s + std::string(26, '\7') + "mimetype" + text + "PK\3\4";
+        wil::com_ptr<IStream> stream;
+        stream.attach(SHCreateMemStream(reinterpret_cast<const BYTE*>(file.data()), static_cast<UINT>(file.size())));
+        const lc::PictureFormat* format = lc::FindPictureFormat(*lc::InputStream::Create(stream.get()));
+        ASSERT_NE(format, nullptr);
+        EXPECT_STREQ(format->extensions.front(), L".kra");
+    }
+}
+
+// Many a first program that calculates a picture writes it like this, and with numbers that cannot be.
+TEST(PortableText, MayBeALittleWrong)
+{
+    const auto show = [](std::string_view file) {
+        wil::com_ptr<IStream> stream;
+        stream.attach(SHCreateMemStream(reinterpret_cast<const BYTE*>(file.data()), static_cast<UINT>(file.size())));
+        auto input = lc::InputStream::Create(stream.get());
+        const lc::PictureFormat* format = lc::FindPictureFormat(*input);
+        THROW_HR_IF_NULL(E_UNEXPECTED, format);
+        const lc::Picture picture = lc::OpenPicture(*format, std::move(input))->Decode();
+        std::vector<int> numbers = {picture.width, picture.height};
+        for (size_t i = 0; i < picture.pixels.size(); i += 4)
+        {
+            numbers.insert(numbers.end(), {picture.pixels[i + 2], picture.pixels[i + 1], picture.pixels[i]});
+        }
+        return numbers;
+    };
+    using Numbers = std::vector<int>;
+    EXPECT_EQ(show("P3\n2 1\n255\n256 -5 nan\n1 2 3\n"), (Numbers{2, 1, 255, 0, 0, 1, 2, 3}));
+    EXPECT_EQ(show("P3 # colours\n# two\n2 1 255 9 8 7 # one\n6 5 4"), (Numbers{2, 1, 9, 8, 7, 6, 5, 4}));
+    EXPECT_EQ(show("P3\n1 2\n255\n9 8 7\n6"), (Numbers{1, 2, 9, 8, 7, 6, 0, 0})) << "the end is missing";
+    EXPECT_EQ(show("P2\n2 1\n1000\n1000 0"), (Numbers{2, 1, 255, 255, 255, 0, 0, 0}));
+    EXPECT_EQ(show("P1\n3 2\n101 0\n1 0"), (Numbers{3,   2,   0,   0, 0, 255, 255, 255, 0,  0, 0, //
+                                                    255, 255, 255, 0, 0, 0,   255, 255, 255}));
+    EXPECT_THROW(show("P3\n60000 60000\n255\n1 2 3"), wil::ResultException);
+}
+
 // A renderer has stored the distances first, and one of the lamps next to the finished picture.
 TEST(PictureFormats, FindTheFinishedPictureOfARenderer)
 {

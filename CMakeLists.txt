@@ -190,6 +190,8 @@ add_library(lc_core STATIC
     src/image/picture_formats.cpp
     src/image/picture_formats.h
     src/image/picture_reader.h
+    src/image/portable_map.cpp
+    src/image/portable_map.h
     src/image/psd_reader.cpp
     src/image/psd_reader.h
     src/image/raw_photo_file.cpp
