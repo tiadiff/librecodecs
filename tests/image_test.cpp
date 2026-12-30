@@ -71,10 +71,17 @@ Bitmap ReadOriginal(const std::string& name)
 
 const GUID& DecoderFor(const std::filesystem::path& file)
 {
-    const std::wstring extension = file.extension().wstring();
-    return extension == L".heic" || extension == L".avif" ? lc::CLSID_ImageDecoder
-           : extension == L".jxl"                         ? lc::CLSID_JpegXlDecoder
-                                                          : lc::CLSID_PictureDecoder;
+    for (const lc::ImagingClass& type : lc::ImagingClasses())
+    {
+        for (const lc::PictureFormat& format : type.formats)
+        {
+            if (std::ranges::any_of(format.extensions, [&](const wchar_t* each) { return file.extension() == each; }))
+            {
+                return type.clsid;
+            }
+        }
+    }
+    return lc::CLSID_PictureDecoder;
 }
 
 wil::com_ptr<IWICBitmapFrameDecode> OpenPicture(const std::string& name)
@@ -179,6 +186,15 @@ const PictureCase kPictures[] = {
     {"picture-half.sgi", false, false, false, 99},
     {"picture-half.ras", false, false, false, 99},
     {"picture-half.dpx", false, false, false, 45},
+    {"picture-phone.dng", false, true, true, 38},
+    {"picture-half-linear.dng", false, false, true, 45}, // the rest was not developed by anybody yet
+    {"picture-half-mosaic.dng", false, false, true, 27},
+    {"picture-mosaic.dng", false, false, true, 30},
+    {"picture.nef", false, true, true, 38},
+    {"picture.orf", false, false, true, 38},
+    {"picture.raf", false, false, true, 38},
+    {"picture.cr3", false, false, true, 38},
+    {"picture.crw", false, false, true, 38},
 };
 
 // What a sample looks like.
@@ -346,6 +362,94 @@ TEST(ImageDecoder, RefusesOtherFiles)
             EXPECT_EQ(decoder->GetFrame(0, &frame), WINCODEC_ERR_NOTINITIALIZED);
         }
     }
+}
+
+// --- Raw photos --------------------------------------------------------------------------------------------------
+
+TEST(RawPhoto, SaysHowItWasTaken)
+{
+    for (const PictureCase& test : kPictures)
+    {
+        if (DecoderFor(test.file) != lc::CLSID_RawPhotoDecoder)
+        {
+            continue;
+        }
+        const auto frame = OpenPicture(test.file);
+        wil::com_ptr<IWICMetadataQueryReader> metadata;
+        ASSERT_HRESULT_SUCCEEDED(frame->GetMetadataQueryReader(&metadata)) << test.file;
+        for (const wchar_t* name : {L"/ifd/{ushort=272}", L"/ifd/exif/{ushort=36867}", L"System.Photo.DateTaken"})
+        {
+            wil::unique_prop_variant value;
+            EXPECT_HRESULT_SUCCEEDED(metadata->GetMetadataByName(name, &value))
+                << test.file << ' ' << std::filesystem::path(name).string();
+        }
+        // Only the programs of the maker understand this, and it can be long.
+        wil::unique_prop_variant notes;
+        EXPECT_HRESULT_FAILED(metadata->GetMetadataByName(L"/ifd/exif/{ushort=37500}", &notes)) << test.file;
+    }
+}
+
+// What the sensor has seen in this one is twice as wide as the finished photo.
+Bitmap Halve(const Bitmap& large)
+{
+    Bitmap half{.width = large.width / 2, .height = large.height / 2};
+    const size_t stride = size_t{4} * large.width;
+    for (size_t y = 0; y < half.height; ++y)
+    {
+        for (size_t x = 0; x < size_t{4} * half.width; ++x)
+        {
+            const uint8_t* place = large.pixels.data() + 2 * y * stride + x / 4 * 8 + x % 4;
+            const int sum = place[0] + place[4] + place[stride] + place[stride + 4];
+            half.pixels.push_back(static_cast<uint8_t>((sum + 2) / 4));
+        }
+    }
+    return half;
+}
+
+TEST(RawPhoto, IsDevelopedInFullSize)
+{
+    const Bitmap photo = ReadPixels(OpenPicture("picture-phone-large.dng").get());
+    ASSERT_EQ(photo.width, 640u);
+    ASSERT_EQ(photo.height, 480u);
+    EXPECT_GE(Psnr(Halve(photo).pixels, ReadOriginal("picture.png").pixels), 34.0);
+}
+
+TEST(RawPhoto, IsShownWhenItsEndIsMissing)
+{
+    std::vector<uint8_t> data = ReadFile(MediaPath("picture-phone-large.dng"));
+    data.resize(data.size() * 3 / 4);
+    wil::com_ptr<IStream> stream;
+    stream.attach(SHCreateMemStream(data.data(), static_cast<UINT>(data.size())));
+    const auto decoder = CreateComponent<IWICBitmapDecoder>(lc::CLSID_RawPhotoDecoder);
+    ASSERT_HRESULT_SUCCEEDED(decoder->Initialize(stream.get(), WICDecodeMetadataCacheOnDemand));
+    wil::com_ptr<IWICBitmapFrameDecode> frame;
+    ASSERT_HRESULT_SUCCEEDED(decoder->GetFrame(0, &frame));
+    const Bitmap photo = ReadPixels(frame.get());
+    ASSERT_EQ(photo.width, 640u);
+    ASSERT_EQ(photo.height, 480u);
+    EXPECT_GE(Psnr(Halve(photo).pixels, ReadOriginal("picture.png").pixels), 34.0);
+}
+
+// Windows opens these itself, but asks us when it does not like something about them.
+TEST(RawPhoto, IsNoOrdinaryTiffFile)
+{
+    wil::com_ptr<IStream> stream;
+    stream.attach(SHCreateMemStream(nullptr, 0));
+    wil::com_ptr<IWICBitmapEncoder> encoder;
+    ASSERT_HRESULT_SUCCEEDED(ImagingFactory()->CreateEncoder(GUID_ContainerFormatTiff, nullptr, &encoder));
+    ASSERT_HRESULT_SUCCEEDED(encoder->Initialize(stream.get(), WICBitmapEncoderNoCache));
+    wil::com_ptr<IWICBitmapFrameEncode> frame;
+    ASSERT_HRESULT_SUCCEEDED(encoder->CreateNewFrame(&frame, nullptr));
+    ASSERT_HRESULT_SUCCEEDED(frame->Initialize(nullptr));
+    ASSERT_HRESULT_SUCCEEDED(frame->WriteSource(OpenPicture("picture.heic").get(), nullptr));
+    ASSERT_HRESULT_SUCCEEDED(frame->Commit());
+    ASSERT_HRESULT_SUCCEEDED(encoder->Commit());
+
+    const auto decoder = CreateComponent<IWICBitmapDecoder>(lc::CLSID_RawPhotoDecoder);
+    DWORD capability = 0;
+    EXPECT_EQ(decoder->QueryCapability(stream.get(), &capability), WINCODEC_ERR_UNKNOWNIMAGEFORMAT);
+    EXPECT_EQ(capability, 0u);
+    EXPECT_EQ(decoder->Initialize(stream.get(), WICDecodeMetadataCacheOnDemand), WINCODEC_ERR_UNKNOWNIMAGEFORMAT);
 }
 
 TEST(ImageDecoder, WorksOnSeveralThreads)

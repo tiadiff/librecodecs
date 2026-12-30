@@ -1,0 +1,1065 @@
+#include "pch.h"
+
+#include "image/negative.h"
+#include "image/color_matrix.h"
+#include "image/light.h"
+#include "image/picture.h"
+
+#include <atomic>
+#include <cmath>
+#include <thread>
+
+#include <wincodec.h>
+
+namespace lc
+{
+namespace
+{
+
+enum Tag : uint16_t
+{
+    kImageWidth = 256,
+    kImageLength = 257,
+    kBitsPerSample = 258,
+    kCompression = 259,
+    kPhotometric = 262,
+    kStripOffsets = 273,
+    kSamplesPerPixel = 277,
+    kRowsPerStrip = 278,
+    kStripByteCounts = 279,
+    kPlanarConfiguration = 284,
+    kTileWidth = 322,
+    kTileLength = 323,
+    kTileOffsets = 324,
+    kTileByteCounts = 325,
+    kMosaicSize = 33421,
+    kMosaic = 33422,
+    kLinearizationTable = 50712,
+    kBlackLevelRepeat = 50713,
+    kBlackLevel = 50714,
+    kWhiteLevel = 50717,
+    kCropOrigin = 50719,
+    kCropSize = 50720,
+    kColorMatrix1 = 50721,
+    kColorMatrix2 = 50722,
+    kCalibration1 = 50723,
+    kCalibration2 = 50724,
+    kAnalogBalance = 50727,
+    kNeutral = 50728,
+    kWhitePlace = 50729,
+    kBaselineExposure = 50730,
+    kIlluminant1 = 50778,
+    kIlluminant2 = 50779,
+    kActiveArea = 50829,
+    kToneCurve = 50940,
+    kForwardMatrix1 = 50964,
+    kForwardMatrix2 = 50965,
+    kRowInterleave = 50975,
+    kOpcodes2 = 51009,
+    kExposureOffset = 51109,
+    kLocalTones = 52525,
+    kColumnInterleave = 52547,
+};
+
+constexpr int kColorFilterArray = 32803;
+constexpr int kLinearRaw = 34892;
+
+constexpr int kLargestSide = 65535;
+constexpr int64_t kMostPixels = int64_t{1} << 29; // more than any camera puts together from several shots
+constexpr size_t kMostPieces = 1 << 20;
+constexpr size_t kMostGains = 16;
+constexpr unsigned kMostThreads = 8;
+constexpr float kBrightest = 65535; // of what is kept in 16 bits
+
+constexpr Vector kDaylight = {0.9642, 1.0, 0.8249}; // of the white D50
+constexpr std::array<double, 8> kWideColors = {0.7347, 0.2653, 0.1596, 0.8404, 0.0366, 0.0001, 0.3457, 0.3585};
+
+void Require(bool isKnown)
+{
+    THROW_HR_IF(WINCODEC_ERR_UNSUPPORTEDOPERATION, !isKnown);
+}
+
+// Reads the numbers of what TIFF does not know the structure of.
+class NumberReader
+{
+public:
+    NumberReader(std::span<const uint8_t> data, bool isLittleEndian) noexcept
+        : m_data(data), m_isLittleEndian(isLittleEndian)
+    {
+    }
+
+    uint32_t Whole() { return static_cast<uint32_t>(Bits(4)); }
+    float Float() { return std::bit_cast<float>(static_cast<uint32_t>(Bits(4))); }
+    double Double() { return std::bit_cast<double>(Bits(8)); }
+    // A number that would make no sense if it was very high.
+    int Count(int most = 65535)
+    {
+        const uint32_t number = Whole();
+        THROW_HR_IF(WINCODEC_ERR_BADIMAGE, number > static_cast<uint32_t>(most));
+        return static_cast<int>(number);
+    }
+    std::vector<float> Floats(size_t count)
+    {
+        THROW_HR_IF(WINCODEC_ERR_BADIMAGE, count > m_data.size() / 4);
+        std::vector<float> numbers(count);
+        std::ranges::generate(numbers, [&] {
+            const float number = Float();
+            return number >= 0 ? std::min(number, 1e6f) : 0; // what is not a number is nothing
+        });
+        return numbers;
+    }
+    std::span<const uint8_t> Bytes(size_t size)
+    {
+        THROW_HR_IF(WINCODEC_ERR_BADIMAGE, size > m_data.size());
+        const auto bytes = m_data.first(size);
+        m_data = m_data.subspan(size);
+        return bytes;
+    }
+
+private:
+    uint64_t Bits(size_t size)
+    {
+        uint64_t number = 0;
+        const auto bytes = Bytes(size);
+        for (size_t i = 0; i < size; ++i)
+        {
+            number = number << 8 | bytes[m_isLittleEndian ? size - 1 - i : i];
+        }
+        return number;
+    }
+
+    std::span<const uint8_t> m_data;
+    const bool m_isLittleEndian;
+};
+
+// How warm the light is that Exif has a number for, in Kelvin.
+double TemperatureOf(int light) noexcept
+{
+    switch (light)
+    {
+    case 3:  // bulbs
+    case 17: // standard light A
+        return 2850;
+    case 24: // in a studio
+        return 3200;
+    case 23: // D50
+        return 5000;
+    case 1:  // the sun
+    case 4:  // flash
+    case 9:  // fine weather
+    case 18: // standard light B
+    case 20: // D55
+        return 5500;
+    case 10: // clouds
+    case 19: // standard light C
+    case 21: // D65
+        return 6500;
+    case 11: // shade
+    case 22: // D75
+        return 7500;
+    case 12: // the rest are fluorescent lamps
+        return 6400;
+    case 13:
+        return 5050;
+    case 2:
+    case 14:
+        return 4150;
+    case 15:
+        return 3525;
+    case 16:
+        return 2925;
+    default:
+        return 0; // unknown
+    }
+}
+
+// The same for a place in the diagram of all colours, with the formula of McCamy.
+double TemperatureOf(double x, double y) noexcept
+{
+    const double n = (x - 0.3320) / (0.1858 - y);
+    return ((449 * n + 3525) * n + 6823.3) * n + 5520.33;
+}
+
+float Mix(float first, float second, float shareOfSecond) noexcept
+{
+    return first + (second - first) * shareOfSecond;
+}
+
+Matrix Mix(const Matrix& first, const Matrix& second, double share) noexcept
+{
+    Matrix result{};
+    for (size_t i = 0; i < result.size(); ++i)
+    {
+        result[i] = first[i] * share + second[i] * (1 - share);
+    }
+    return result;
+}
+
+std::array<float, 9> ToFloats(const Matrix& matrix) noexcept
+{
+    std::array<float, 9> result{};
+    std::ranges::transform(matrix, result.begin(), [](double element) { return static_cast<float>(element); });
+    return result;
+}
+
+// Between which two of several points a place is, and how close to the second one.
+struct Between
+{
+    int first = 0;
+    int second = 0;
+    float share = 0;
+
+    template <typename Number>
+    Between(Number place, int points) noexcept
+    {
+        const Number inside = place > 0 ? std::min(place, static_cast<Number>(points - 1)) : 0;
+        first = static_cast<int>(inside);
+        second = std::min(first + 1, points - 1);
+        share = static_cast<float>(inside - static_cast<Number>(first));
+    }
+};
+
+// What photos usually look like when a file does not say it: brighter than the numbers, and with deep shadows.
+std::vector<float> UsualCurve(size_t points)
+{
+    std::vector<float> curve(points);
+    for (size_t i = 0; i < points; ++i)
+    {
+        constexpr float kBrightening = 2.6f;
+        constexpr float kShadow = 0.004f;
+        const float light = static_cast<float>(i) / static_cast<float>(points - 1);
+        const float bright = light * kBrightening / (light * (kBrightening - 1) + 1);
+        curve[i] = bright * light / (light + kShadow * (1 - light));
+    }
+    curve[0] = 0;
+    return curve;
+}
+
+} // namespace
+
+Negative::Negative(AVIOContext* file, const TiffFile& tiff, const TiffDirectory& photo, const TiffDirectory& picture)
+    : m_file(file)
+{
+    const int photometric = tiff.ReadWholeNumber(picture, kPhotometric);
+    Require(photometric == kColorFilterArray || photometric == kLinearRaw);
+    m_width = tiff.ReadWholeNumber(picture, kImageWidth);
+    m_height = tiff.ReadWholeNumber(picture, kImageLength);
+    Require(m_width > 0 && m_height > 0 && m_width <= kLargestSide && m_height <= kLargestSide &&
+            int64_t{1} * m_width * m_height <= kMostPixels);
+    m_format.channels = tiff.ReadWholeNumber(picture, kSamplesPerPixel, 1);
+    Require(m_format.channels == (photometric == kLinearRaw ? 3 : 1));
+    Require(m_format.channels == 1 || tiff.ReadWholeNumber(picture, kPlanarConfiguration, 1) == 1);
+    if (IsMosaic())
+    {
+        // Green is there twice, because the eye sees it best.
+        constexpr int kUsual[][4] = {{0, 1, 1, 2}, {2, 1, 1, 0}, {1, 0, 2, 1}, {1, 2, 0, 1}};
+        const std::vector<uint32_t> size = tiff.ReadWholeNumbers(picture, kMosaicSize);
+        const std::vector<uint32_t> colors = tiff.ReadWholeNumbers(picture, kMosaic);
+        const auto found = std::ranges::find_if(kUsual, [&](const auto& usual) {
+            return std::equal(colors.begin(), colors.end(), std::begin(usual), std::end(usual));
+        });
+        Require(size == std::vector<uint32_t>{2, 2} && found != std::end(kUsual));
+        std::ranges::copy(*found, m_mosaic.begin());
+    }
+
+    m_active = {.width = m_width, .height = m_height};
+    const auto between = [](uint32_t number, int least, int most) {
+        return static_cast<int>(std::clamp<int64_t>(number, least, most));
+    };
+    if (const std::vector<uint32_t> area = tiff.ReadWholeNumbers(picture, kActiveArea); area.size() == 4)
+    {
+        const int top = between(area[0], 0, m_height - 1);
+        const int left = between(area[1], 0, m_width - 1);
+        const int bottom = between(area[2], top + 1, m_height);
+        const int right = between(area[3], left + 1, m_width);
+        m_active = {.left = left, .top = top, .width = right - left, .height = bottom - top};
+    }
+    m_visible = {.width = m_active.width, .height = m_active.height};
+    const std::vector<uint32_t> origin = tiff.ReadWholeNumbers(picture, kCropOrigin);
+    const std::vector<uint32_t> size = tiff.ReadWholeNumbers(picture, kCropSize);
+    if (origin.size() == 2 && size.size() == 2)
+    {
+        const int left = between(origin[0], 0, m_active.width - 1);
+        const int top = between(origin[1], 0, m_active.height - 1);
+        m_visible = {
+            .left = left,
+            .top = top,
+            .width = between(size[0], 1, m_active.width - left),
+            .height = between(size[1], 1, m_active.height - top),
+        };
+    }
+    ReadTiles(tiff, picture);
+    ReadLevels(tiff, picture);
+    ReadColors(tiff, photo);
+    ReadTones(tiff, photo, picture);
+    try
+    {
+        ReadGains(tiff, picture);
+    }
+    CATCH_LOG(); // dark corners are better than no photo
+}
+
+void Negative::ReadTiles(const TiffFile& tiff, const TiffDirectory& picture)
+{
+    const auto number = [&](uint16_t tag, int otherwise) {
+        return std::min(tiff.ReadWholeNumber(picture, tag, otherwise), kLargestSide);
+    };
+    m_format.compression = number(kCompression, 1);
+    m_format.bits = number(kBitsPerSample, 0);
+    m_format.isLittleEndian = tiff.IsLittleEndian();
+    m_isTiled = picture.Find(kTileOffsets) != nullptr;
+    m_format.width = m_isTiled ? number(kTileWidth, 0) : m_width;
+    m_format.height = m_isTiled ? number(kTileLength, 0) : std::min(number(kRowsPerStrip, m_height), m_height);
+    Require(m_format.IsKnown());
+    constexpr int kMostFields = 8;
+    m_rowFields = std::max(1, number(kRowInterleave, 1));
+    m_columnFields = std::max(1, number(kColumnInterleave, 1));
+    Require(m_rowFields <= kMostFields && m_columnFields <= kMostFields);
+
+    const std::vector<uint32_t> places = tiff.ReadWholeNumbers(picture, m_isTiled ? kTileOffsets : kStripOffsets);
+    const std::vector<uint32_t> sizes = tiff.ReadWholeNumbers(picture, m_isTiled ? kTileByteCounts : kStripByteCounts);
+    m_piecesInRow = (m_width + m_format.width - 1) / m_format.width;
+    const int rows = (m_height + m_format.height - 1) / m_format.height;
+    Require(places.size() == sizes.size() && places.size() <= kMostPieces &&
+            places.size() >= size_t{1} * m_piecesInRow * rows);
+    m_pieces.resize(size_t{1} * m_piecesInRow * rows);
+    for (size_t i = 0; i < m_pieces.size(); ++i)
+    {
+        m_pieces[i] = {.place = places[i], .size = sizes[i]};
+    }
+}
+
+void Negative::ReadLevels(const TiffFile& tiff, const TiffDirectory& picture)
+{
+    for (const double value : tiff.ReadNumbers(picture, kLinearizationTable))
+    {
+        m_linear.push_back(static_cast<float>(value));
+    }
+    const std::vector<uint32_t> repeat = tiff.ReadWholeNumbers(picture, kBlackLevelRepeat);
+    if (repeat.size() == 2 && repeat[0] >= 1 && repeat[1] >= 1 && repeat[0] <= 64 && repeat[1] <= 64)
+    {
+        m_blackRows = static_cast<int>(repeat[0]);
+        m_blackColumns = static_cast<int>(repeat[1]);
+    }
+    for (const double value : tiff.ReadNumbers(picture, kBlackLevel))
+    {
+        m_black.push_back(static_cast<float>(value));
+    }
+    m_black.resize(size_t{1} * m_blackRows * m_blackColumns * m_format.channels, m_black.empty() ? 0 : m_black.back());
+    const std::vector<double> white = tiff.ReadNumbers(picture, kWhiteLevel);
+    const double highest = m_linear.empty() ? (1 << m_format.bits) - 1 : m_linear.back();
+    for (size_t i = 0; i < m_white.size(); ++i)
+    {
+        m_white[i] = static_cast<float>(white.empty() ? highest : white[std::min(i, white.size() - 1)]);
+    }
+}
+
+// The way from the colours of the camera to those the eye sees, as chapter 6 of the specification describes it.
+void Negative::ReadColors(const TiffFile& tiff, const TiffDirectory& photo)
+{
+    const auto matrix = [&](uint16_t tag) -> std::optional<Matrix> {
+        const std::vector<double> numbers = tiff.ReadNumbers(photo, tag);
+        if (numbers.size() != 9)
+        {
+            return std::nullopt;
+        }
+        Matrix result{};
+        std::ranges::copy(numbers, result.begin());
+        return result;
+    };
+    const auto vector = [&](uint16_t tag, const Vector& otherwise) {
+        const std::vector<double> numbers = tiff.ReadNumbers(photo, tag);
+        const bool isValid =
+            numbers.size() == 3 && std::ranges::all_of(numbers, [](double number) { return number > 0; });
+        return isValid ? Vector{numbers[0], numbers[1], numbers[2]} : otherwise;
+    };
+    constexpr Matrix kSame = {1, 0, 0, 0, 1, 0, 0, 0, 1};
+    const auto color1 = matrix(kColorMatrix1);
+    Require(color1.has_value());
+    const Matrix color2 = matrix(kColorMatrix2).value_or(*color1);
+    const Matrix calibration1 = matrix(kCalibration1).value_or(kSame);
+    const Matrix calibration2 = matrix(kCalibration2).value_or(calibration1);
+    const auto forward1 = matrix(kForwardMatrix1);
+    const auto forward2 = matrix(kForwardMatrix2);
+    const Matrix balance = Diagonal(vector(kAnalogBalance, {1, 1, 1}));
+
+    // There are two sets of matrices, for warm and for cold light. The scene was somewhere in between.
+    const double temperature1 = TemperatureOf(tiff.ReadWholeNumber(photo, kIlluminant1));
+    const double temperature2 = TemperatureOf(tiff.ReadWholeNumber(photo, kIlluminant2));
+    const auto shareOfFirst = [&](double x, double y) {
+        if (temperature1 <= 0 || temperature2 <= 0 || temperature1 == temperature2)
+        {
+            return 1.0;
+        }
+        const double temperature = std::clamp(TemperatureOf(x, y), 1500.0, 50000.0);
+        const double share = (1 / temperature - 1 / temperature2) / (1 / temperature1 - 1 / temperature2);
+        return std::clamp(share, 0.0, 1.0);
+    };
+    const auto toCamera = [&](double share) {
+        return Multiply(balance, Multiply(Mix(calibration1, calibration2, share), Mix(*color1, color2, share)));
+    };
+
+    // What is white in the scene is known as the camera sees it, and that depends on the matrix.
+    double x = 0.3457;
+    double y = 0.3585;
+    Vector neutral = vector(kNeutral, {0, 0, 0});
+    if (const std::vector<double> place = tiff.ReadNumbers(photo, kWhitePlace);
+        neutral[1] == 0 && place.size() == 2 && place[0] > 0 && place[1] > 0)
+    {
+        x = place[0];
+        y = place[1];
+        neutral = Multiply(toCamera(shareOfFirst(x, y)), Vector{x / y, 1, (1 - x - y) / y});
+    }
+    else
+    {
+        if (neutral[1] == 0)
+        {
+            neutral = Multiply(toCamera(shareOfFirst(x, y)), kDaylight);
+        }
+        constexpr int kSteps = 20;
+        for (int i = 0; i < kSteps; ++i)
+        {
+            const auto fromCamera = Invert(toCamera(shareOfFirst(x, y)));
+            Require(fromCamera.has_value());
+            const Vector white = Multiply(*fromCamera, neutral);
+            const double sum = white[0] + white[1] + white[2];
+            Require(sum > 0 && white[0] > 0 && white[1] > 0);
+            x = white[0] / sum;
+            y = white[1] / sum;
+        }
+    }
+    const double brightest = std::ranges::max(neutral);
+    Require(std::ranges::min(neutral) > 0);
+    for (size_t i = 0; i < neutral.size(); ++i)
+    {
+        neutral[i] /= brightest;
+        m_neutral[i] = static_cast<float>(neutral[i]);
+    }
+
+    // From here on, white is 1 in all channels.
+    const double share = shareOfFirst(x, y);
+    Matrix toEye{};
+    if (forward1 || forward2)
+    {
+        const auto individual = Invert(Multiply(balance, Mix(calibration1, calibration2, share)));
+        Require(individual.has_value());
+        const Vector reference = Multiply(*individual, neutral);
+        Require(reference[0] > 0 && reference[1] > 0 && reference[2] > 0);
+        const Matrix forward = Mix(forward1.value_or(*forward2), forward2.value_or(*forward1), share);
+        const Matrix scaling = Diagonal({1 / reference[0], 1 / reference[1], 1 / reference[2]});
+        toEye = Multiply(forward, Multiply(scaling, Multiply(*individual, Diagonal(neutral))));
+    }
+    else
+    {
+        const auto fromCamera = Invert(toCamera(share));
+        Require(fromCamera.has_value());
+        const Matrix balanced = Multiply(*fromCamera, Diagonal(neutral));
+        const Vector white = Multiply(balanced, Vector{1, 1, 1});
+        Require(white[1] > 0);
+        const Vector same = {white[0] / white[1], 1, white[2] / white[1]};
+        toEye = Multiply(AdaptWhite(same, kDaylight), balanced);
+        for (double& element : toEye)
+        {
+            element /= white[1];
+        }
+    }
+    const Matrix wide = Multiply(*Invert(*ToXyz(kWideColors)), toEye);
+    Require(std::ranges::all_of(wide, [](double element) { return std::abs(element) < 100; }));
+    m_toWide = ToFloats(wide);
+}
+
+void Negative::ReadTones(const TiffFile& tiff, const TiffDirectory& photo, const TiffDirectory& picture)
+{
+    const double exposure =
+        tiff.ReadNumber(photo, kBaselineExposure).value_or(0) + tiff.ReadNumber(photo, kExposureOffset).value_or(0);
+    m_exposure = static_cast<float>(std::exp2(std::clamp(exposure, -10.0, 10.0)));
+
+    constexpr size_t kPoints = 4097;
+    const std::vector<double> points = tiff.ReadNumbers(photo, kToneCurve);
+    const bool isValid =
+        points.size() >= 4 && points.size() % 2 == 0 && points[0] <= 0 && points[points.size() - 2] >= 1;
+    if (!isValid)
+    {
+        m_curve = UsualCurve(kPoints);
+    }
+    else
+    {
+        m_curve.resize(kPoints);
+        size_t next = 1;
+        for (size_t i = 0; i < kPoints; ++i)
+        {
+            const double light = static_cast<double>(i) / (kPoints - 1);
+            while (next + 1 < points.size() / 2 && points[2 * next] < light)
+            {
+                ++next;
+            }
+            const double begin = points[2 * next - 2];
+            const double width = points[2 * next] - begin;
+            const double share = width > 0 ? std::clamp((light - begin) / width, 0.0, 1.0) : 1;
+            const double value = points[2 * next - 1] * (1 - share) + points[2 * next + 1] * share;
+            m_curve[i] = static_cast<float>(value > 0 ? std::min(value, 1.0) : 0);
+        }
+    }
+
+    for (const TiffDirectory* directory : {&picture, &photo})
+    {
+        const TiffEntry* entry = directory->Find(kLocalTones);
+        if (!entry || !m_localTones.values.empty())
+        {
+            continue;
+        }
+        const std::vector<uint8_t> data = tiff.ReadBytes(*entry);
+        NumberReader reader(data, tiff.IsLittleEndian());
+        LocalTones tones;
+        tones.rows = reader.Count();
+        tones.columns = reader.Count();
+        tones.rowSpacing = reader.Double();
+        tones.columnSpacing = reader.Double();
+        tones.rowOrigin = reader.Double();
+        tones.columnOrigin = reader.Double();
+        tones.steps = reader.Count();
+        std::ranges::generate(tones.weights, [&] { return reader.Float(); });
+        const uint64_t size = uint64_t{1} * tones.rows * tones.columns * tones.steps;
+        if (size > 0 && size < data.size() && tones.rowSpacing > 0 && tones.columnSpacing > 0)
+        {
+            tones.values = reader.Floats(static_cast<size_t>(size));
+            m_localTones = std::move(tones);
+        }
+    }
+}
+
+// Instructions for what has to be done with the picture. Only the one that matters most is followed.
+void Negative::ReadGains(const TiffFile& tiff, const TiffDirectory& picture)
+{
+    constexpr uint32_t kGainMap = 9;
+    const TiffEntry* entry = picture.Find(kOpcodes2);
+    if (!entry)
+    {
+        return;
+    }
+    const std::vector<uint8_t> data = tiff.ReadBytes(*entry);
+    NumberReader list(data, false); // whatever the rest of the file does
+    for (uint32_t left = list.Whole(); left > 0 && m_gains.size() < kMostGains; --left)
+    {
+        const uint32_t name = list.Whole();
+        list.Bytes(8); // the version, and whether it may be left out
+        const uint32_t size = list.Whole();
+        NumberReader reader(list.Bytes(size), false);
+        if (name != kGainMap)
+        {
+            continue;
+        }
+        Gains gains;
+        gains.area.top = reader.Count();
+        gains.area.left = reader.Count();
+        gains.area.height = std::max(0, reader.Count() - gains.area.top);
+        gains.area.width = std::max(0, reader.Count() - gains.area.left);
+        gains.plane = reader.Count();
+        gains.planes = reader.Count();
+        gains.rowStep = std::max(1, reader.Count());
+        gains.columnStep = std::max(1, reader.Count());
+        gains.rows = reader.Count();
+        gains.columns = reader.Count();
+        gains.rowSpacing = reader.Double();
+        gains.columnSpacing = reader.Double();
+        gains.rowOrigin = reader.Double();
+        gains.columnOrigin = reader.Double();
+        gains.mapPlanes = reader.Count();
+        const uint64_t count = uint64_t{1} * gains.rows * gains.columns * gains.mapPlanes;
+        if (count > 0 && count < data.size() && gains.rowSpacing > 0 && gains.columnSpacing > 0)
+        {
+            gains.values = reader.Floats(static_cast<size_t>(count));
+            m_gains.push_back(std::move(gains));
+        }
+    }
+}
+
+// Puts the numbers of a tile where they belong, with black at 0 and white at the highest one.
+void Negative::StoreTile(Samples& samples, size_t index, std::span<const float> tile) const noexcept
+{
+    const int channels = m_format.channels;
+    const int firstRow = static_cast<int>(index / static_cast<size_t>(m_piecesInRow)) * m_format.height;
+    const int firstColumn = static_cast<int>(index % static_cast<size_t>(m_piecesInRow)) * m_format.width;
+    // With fields, the first rows of the file are those that are the first ones of a field.
+    const auto place = [](int stored, int size, int fields) {
+        for (int field = 0; field < fields; ++field)
+        {
+            const int length = (size + fields - 1 - field) / fields;
+            if (stored < length)
+            {
+                return field + stored * fields;
+            }
+            stored -= length;
+        }
+        return size; // outside
+    };
+    for (int y = 0; y < m_format.height && firstRow + y < m_height; ++y)
+    {
+        const int row = place(firstRow + y, m_height, m_rowFields) - m_active.top;
+        const int storedRow = row / samples.step - samples.firstRow;
+        if (row < 0 || row % samples.step != 0 || storedRow < 0 || storedRow >= samples.height)
+        {
+            continue;
+        }
+        const float* source = tile.data() + size_t{1} * y * m_format.width * channels;
+        uint16_t* target = samples.values.data() + size_t{1} * storedRow * samples.width * channels;
+        for (int x = 0; x < m_format.width && firstColumn + x < m_width; ++x)
+        {
+            const int stored = firstColumn + x;
+            const int column = (m_columnFields == 1 ? stored : place(stored, m_width, m_columnFields)) - m_active.left;
+            if (column < 0 || column >= m_active.width || column % samples.step != 0)
+            {
+                continue;
+            }
+            const size_t black = size_t{1} * (row % m_blackRows * m_blackColumns + column % m_blackColumns) * channels;
+            for (int i = 0; i < channels; ++i)
+            {
+                float value = source[size_t{1} * x * channels + i];
+                if (!m_linear.empty())
+                {
+                    const Between step(value, static_cast<int>(m_linear.size()));
+                    const float low = m_linear[static_cast<size_t>(step.first)];
+                    value = low + (m_linear[static_cast<size_t>(step.second)] - low) * step.share;
+                }
+                const float level = m_black[black + i];
+                const float light = (value - level) / (m_white[static_cast<size_t>(i)] - level);
+                target[size_t{1} * (column / samples.step) * channels + i] =
+                    static_cast<uint16_t>(light > 0 ? std::min(light, 1.0f) * kBrightest + 0.5f : 0);
+            }
+        }
+    }
+}
+
+// Reads some rows of tiles or strips.
+Negative::Samples Negative::ReadSamples(int step, int firstPieces, int lastPieces, std::atomic<int>& missing) const
+{
+    Samples samples{.step = step};
+    const auto indexOf = [&](int row) {
+        return (std::clamp(row - m_active.top, 0, m_active.height) + step - 1) / step;
+    };
+    samples.firstRow = indexOf(firstPieces * m_format.height);
+    samples.height = indexOf(lastPieces * m_format.height) - samples.firstRow;
+    samples.width = (m_active.width + step - 1) / step;
+    if (samples.height <= 0)
+    {
+        return samples;
+    }
+    samples.values.resize(size_t{1} * samples.width * samples.height * m_format.channels);
+
+    // Only this thread may read. The file can belong to another process, as in Explorer, and then Windows does not let
+    // others use it.
+    const size_t first = size_t{1} * firstPieces * m_piecesInRow;
+    std::vector<std::vector<uint8_t>> pieces(size_t{1} * (lastPieces - firstPieces) * m_piecesInRow);
+    for (size_t i = 0; i < pieces.size(); ++i)
+    {
+        pieces[i] = ReadPiece(first + i);
+    }
+    const size_t processors = std::clamp(std::thread::hardware_concurrency(), 1u, kMostThreads);
+    const size_t workers = std::min(pieces.size(), processors);
+    std::atomic<size_t> next{0};
+    const auto work = [&]() noexcept {
+        for (size_t i = next++; i < pieces.size(); i = next++)
+        {
+            try
+            {
+                const size_t index = first + i;
+                RawTileFormat format = m_format;
+                if (!m_isTiled)
+                {
+                    // The last strip is as short as the picture needs it.
+                    format.height = std::min(m_format.height, m_height - static_cast<int>(index) * m_format.height);
+                }
+                std::vector<float> tile = ReadRawTile(format, pieces[i], static_cast<int>(processors / workers));
+                tile.resize(size_t{1} * m_format.width * m_format.height * m_format.channels);
+                StoreTile(samples, index, tile);
+                pieces[i] = {};
+            }
+            catch (...)
+            {
+                LOG_CAUGHT_EXCEPTION(); // the others may be fine
+                ++missing;
+            }
+        }
+    };
+    std::vector<std::jthread> threads;
+    for (size_t i = 1; i < workers; ++i)
+    {
+        threads.emplace_back(work);
+    }
+    work();
+    threads.clear();
+    if (!m_gains.empty())
+    {
+        ApplyGains(samples);
+    }
+    return samples;
+}
+
+// Returns nothing when it is beyond the end of the file.
+std::vector<uint8_t> Negative::ReadPiece(size_t index) const
+{
+    const Piece& piece = m_pieces[index];
+    const int64_t left = avio_size(m_file) - piece.place;
+    if (piece.size <= 0 || piece.size > INT_MAX || left <= 0 || avio_seek(m_file, piece.place, SEEK_SET) < 0)
+    {
+        return {};
+    }
+    std::vector<uint8_t> data(static_cast<size_t>(std::min(piece.size, left)));
+    const int read = avio_read(m_file, data.data(), static_cast<int>(data.size()));
+    data.resize(static_cast<size_t>(std::max(read, 0)));
+    return data;
+}
+
+void Negative::ApplyGains(Samples& samples) const
+{
+    const int channels = m_format.channels;
+    WorkOnRows(samples.height, [&](int first, int last) noexcept {
+        for (int y = first; y < last; ++y)
+        {
+            const int row = (samples.firstRow + y) * samples.step;
+            for (const Gains& gains : m_gains)
+            {
+                const int inside = row - gains.area.top;
+                if (inside < 0 || inside >= gains.area.height || inside % gains.rowStep != 0)
+                {
+                    continue;
+                }
+                const double v = (row + 0.5) / m_active.height;
+                const Between rows((v - gains.rowOrigin) / gains.rowSpacing, gains.rows);
+                uint16_t* target = samples.values.data() + size_t{1} * y * samples.width * channels;
+                for (int x = 0; x < samples.width; ++x)
+                {
+                    const int column = x * samples.step - gains.area.left;
+                    if (column < 0 || column >= gains.area.width || column % gains.columnStep != 0)
+                    {
+                        continue;
+                    }
+                    const double u = (x * samples.step + 0.5) / m_active.width;
+                    const Between columns((u - gains.columnOrigin) / gains.columnSpacing, gains.columns);
+                    const int end = std::min(channels, gains.plane + gains.planes);
+                    for (int i = gains.plane; i < end; ++i)
+                    {
+                        const int plane = std::min(i - gains.plane, gains.mapPlanes - 1);
+                        const auto value = [&](int mapRow, int mapColumn) {
+                            const size_t place = size_t{1} * (mapRow * gains.columns + mapColumn) * gains.mapPlanes;
+                            return gains.values[place + plane];
+                        };
+                        const float above =
+                            Mix(value(rows.first, columns.first), value(rows.first, columns.second), columns.share);
+                        const float below =
+                            Mix(value(rows.second, columns.first), value(rows.second, columns.second), columns.share);
+                        uint16_t& sample = target[size_t{1} * x * channels + i];
+                        const float light = static_cast<float>(sample) * Mix(above, below, rows.share);
+                        sample = static_cast<uint16_t>(std::min(light, kBrightest));
+                    }
+                }
+            }
+        }
+    });
+}
+
+FramePtr Negative::Develop(int maxSize, bool isPartEnough) const
+{
+    // For a small picture, it is enough to look at some of the pixels. Twice as many as necessary, so that lines stay
+    // smooth. In a mosaic, four neighbours make one pixel.
+    const int longer = std::max(m_visible.width, m_visible.height);
+    int step = maxSize > 0 ? std::max(1, longer / (2 * maxSize)) : 1;
+    if (IsMosaic() && step > 1)
+    {
+        step &= ~1;
+    }
+    FramePtr target = AllocateFrame();
+    target->format = AV_PIX_FMT_BGR0;
+    target->width = std::max(1, m_visible.width / step);
+    target->height = std::max(1, m_visible.height / step);
+    target->colorspace = AVCOL_SPC_RGB;
+    target->color_range = AVCOL_RANGE_JPEG;
+    ThrowIfAvFailed(av_frame_get_buffer(target.get(), 0));
+
+    // The pixels of a mosaic depend on their neighbours. Everything else is developed as soon as it has been read, or a
+    // photo with 48 megapixels would need a lot of memory.
+    const int pieces = static_cast<int>(m_pieces.size()) / m_piecesInRow;
+    const int together = IsMosaic() || m_rowFields > 1 ? pieces : 1;
+    const int offset = m_visible.top / step;
+    std::atomic<HRESULT> failure{S_OK};
+    std::atomic<int> missing{0};
+    for (int piece = 0; piece < pieces; piece += together)
+    {
+        const Samples samples = ReadSamples(IsMosaic() ? 1 : step, piece, piece + together, missing);
+        THROW_HR_IF(WINCODEC_ERR_BADIMAGE, missing > (isPartEnough ? static_cast<int>(m_pieces.size()) - 1 : 0));
+        const int scale = step / samples.step;
+        const int begin = std::max(0, samples.firstRow / scale - offset);
+        const int end = std::min(target->height, (samples.firstRow + samples.height + scale - 1) / scale - offset);
+        if (begin >= end)
+        {
+            continue;
+        }
+        WorkOnRows(end - begin, [&](int first, int last) noexcept {
+            try
+            {
+                DevelopRows(samples, step, begin + first, begin + last, *target);
+            }
+            catch (...)
+            {
+                failure = wil::ResultFromCaughtException();
+            }
+        });
+        THROW_IF_FAILED(failure.load());
+    }
+    return target;
+}
+
+namespace
+{
+
+// Makes three channels of a mosaic, in which every pixel only has one. The missing ones are guessed from the neighbours
+// of the same colour, and from how the colour that is there changes. The numbers are those of Malvar, He and Cutler.
+class Mosaic
+{
+public:
+    Mosaic(std::span<const uint16_t> samples, int width, int height, const std::array<int, 4>& colors,
+           const std::array<float, 3>& neutral)
+        : m_samples(samples), m_width(width), m_height(height), m_colors(colors)
+    {
+        for (size_t i = 0; i < colors.size(); ++i)
+        {
+            m_scale[i] = 1 / (kBrightest * neutral[static_cast<size_t>(colors[i])]);
+        }
+        for (std::vector<float>& row : m_rows)
+        {
+            row.resize(static_cast<size_t>(width) + 2 * kBorder);
+        }
+    }
+
+    // The rows have to be asked for in order.
+    void MoveTo(int row)
+    {
+        for (int i = -kBorder; i <= kBorder; ++i)
+        {
+            if (m_row != row - 1 || i == kBorder)
+            {
+                Load(row + i);
+            }
+        }
+        m_row = row;
+        for (int i = -kBorder; i <= kBorder; ++i)
+        {
+            m_around[static_cast<size_t>(i + kBorder)] = Row(row + i).data() + kBorder;
+        }
+    }
+
+    std::array<float, 3> At(int column) const noexcept
+    {
+        const auto at = [&](int down, int right) {
+            return m_around[static_cast<size_t>(down + kBorder)][column + right];
+        };
+        const int color = ColorAt(m_row, column);
+        const float here = at(0, 0);
+        const float straight = at(-2, 0) + at(2, 0) + at(0, -2) + at(0, 2);
+        std::array<float, 3> result{};
+        result[static_cast<size_t>(color)] = here;
+        if (color != 1)
+        {
+            const float greens = at(-1, 0) + at(1, 0) + at(0, -1) + at(0, 1);
+            const float others = at(-1, -1) + at(-1, 1) + at(1, -1) + at(1, 1);
+            result[1] = (4 * here + 2 * greens - straight) / 8;
+            result[static_cast<size_t>(2 - color)] = (6 * here + 2 * others - 1.5f * straight) / 8;
+            return result;
+        }
+        const float corners = at(-1, -1) + at(-1, 1) + at(1, -1) + at(1, 1);
+        const float besides =
+            (5 * here + 4 * (at(0, -1) + at(0, 1)) - corners - at(0, -2) - at(0, 2) + 0.5f * (at(-2, 0) + at(2, 0))) /
+            8;
+        const float aboveBelow =
+            (5 * here + 4 * (at(-1, 0) + at(1, 0)) - corners - at(-2, 0) - at(2, 0) + 0.5f * (at(0, -2) + at(0, 2))) /
+            8;
+        const auto neighbor = static_cast<size_t>(ColorAt(m_row, column + 1));
+        result[neighbor] = besides;
+        result[2 - neighbor] = aboveBelow;
+        return result;
+    }
+
+private:
+    static constexpr int kBorder = 2;
+
+    int ColorAt(int row, int column) const noexcept { return m_colors[size_t{2} * (row & 1) + (column & 1)]; }
+
+    // Beyond the edges, everything is repeated the other way round, which keeps the pattern.
+    static int Mirror(int place, int size) noexcept
+    {
+        const int last = 2 * (size - 1);
+        const int inside = place < 0 ? -place : place >= size ? last - place : place;
+        return std::clamp(inside, 0, size - 1);
+    }
+
+    const std::vector<float>& Row(int row) const noexcept { return m_rows[static_cast<size_t>((row + 5) % 5)]; }
+
+    void Load(int row) noexcept
+    {
+        std::vector<float>& target = m_rows[static_cast<size_t>((row + 5) % 5)];
+        const int stored = Mirror(row, m_height);
+        const uint16_t* source = m_samples.data() + size_t{1} * stored * m_width;
+        for (int column = -kBorder; column < m_width + kBorder; ++column)
+        {
+            const int place = Mirror(column, m_width);
+            target[static_cast<size_t>(column + kBorder)] =
+                static_cast<float>(source[place]) * m_scale[size_t{2} * (stored & 1) + (place & 1)];
+        }
+    }
+
+    const std::span<const uint16_t> m_samples;
+    const int m_width;
+    const int m_height;
+    const std::array<int, 4> m_colors;
+    std::array<float, 4> m_scale{};
+    std::array<std::vector<float>, 5> m_rows;
+    std::array<const float*, 5> m_around{}; // the same in the right order
+    int m_row = INT_MIN / 2;
+};
+
+} // namespace
+
+void Negative::DevelopRows(const Samples& samples, int step, int first, int last, AVFrame& target) const
+{
+    static const std::array<float, 9> toScreen = [] {
+        std::array<double, 8> wide = kWideColors;
+        const Matrix fromWide = *ToXyz(wide);
+        const Matrix adaptation = AdaptWhite(kDaylight, WhiteOf(kScreenColors));
+        return ToFloats(Multiply(*Invert(*ToXyz(kScreenColors)), Multiply(adaptation, fromWide)));
+    }();
+
+    const uint8_t* const screen = ScreenNumbers().data();
+
+    std::optional<Mosaic> mosaic;
+    if (IsMosaic())
+    {
+        mosaic.emplace(samples.values, samples.width, samples.height, m_mosaic, m_neutral);
+    }
+    std::array<float, 3> scale{};
+    std::ranges::transform(m_neutral, scale.begin(), [](float white) { return 1 / (kBrightest * white); });
+
+    // The colours of the camera, with white at 1.
+    const auto lightAt = [&](int row, int column) {
+        std::array<float, 3> light{};
+        if (mosaic && step == 1)
+        {
+            light = mosaic->At(column);
+        }
+        else if (mosaic)
+        {
+            // Two rows of two pixels
+            for (int i = 0; i < 4; ++i)
+            {
+                const int y = std::min(row + i / 2, samples.height - 1);
+                const int x = std::min(column + i % 2, samples.width - 1);
+                const auto color = static_cast<size_t>(m_mosaic[size_t{2} * (y & 1) + (x & 1)]);
+                const float share = color == 1 ? 0.5f : 1.0f;
+                light[color] +=
+                    static_cast<float>(samples.values[size_t{1} * y * samples.width + x]) * scale[color] * share;
+            }
+        }
+        else
+        {
+            const size_t y = static_cast<size_t>(row / samples.step - samples.firstRow);
+            const size_t x = static_cast<size_t>(column / samples.step);
+            const uint16_t* source = samples.values.data() + (y * static_cast<size_t>(samples.width) + x) * 3;
+            for (size_t i = 0; i < 3; ++i)
+            {
+                light[i] = static_cast<float>(source[i]) * scale[i];
+            }
+        }
+        // Where a channel could not get any brighter, the others must not go on, or white would become pink.
+        for (float& channel : light)
+        {
+            channel = std::min(channel, 1.0f);
+        }
+        return light;
+    };
+
+    const LocalTones& tones = m_localTones;
+    std::vector<float> toneRow(size_t{1} * tones.columns * tones.steps); // between two rows of the map
+    std::vector<Between> toneColumns;
+    for (int x = 0; x < target.width && !tones.values.empty(); ++x)
+    {
+        const double u = ((m_visible.left / step + x) * step + 0.5) / m_active.width;
+        toneColumns.emplace_back((u - tones.columnOrigin) / tones.columnSpacing, tones.columns);
+    }
+    const auto toned = [&](std::array<float, 3>& color, const Between& columns) {
+        const float darkest = std::min({color[0], color[1], color[2]});
+        const float brightest = std::max({color[0], color[1], color[2]});
+        const float weight = tones.weights[0] * color[0] + tones.weights[1] * color[1] + tones.weights[2] * color[2] +
+                             tones.weights[3] * darkest + tones.weights[4] * brightest;
+        const Between steps(std::clamp(weight, 0.0f, 1.0f) * static_cast<float>(tones.steps), tones.steps);
+        const float* left = toneRow.data() + size_t{1} * columns.first * tones.steps;
+        const float* right = toneRow.data() + size_t{1} * columns.second * tones.steps;
+        const float gain = Mix(Mix(left[steps.first], left[steps.second], steps.share),
+                               Mix(right[steps.first], right[steps.second], steps.share), columns.share);
+        for (float& channel : color)
+        {
+            channel *= gain;
+        }
+    };
+
+    const auto onCurve = [&](float light) {
+        const float place = std::clamp(light, 0.0f, 1.0f) * static_cast<float>(m_curve.size() - 1);
+        const auto index = std::min(static_cast<size_t>(place), m_curve.size() - 2);
+        return Mix(m_curve[index], m_curve[index + 1], place - static_cast<float>(index));
+    };
+
+    for (int y = first; y < last; ++y)
+    {
+        const int row = (m_visible.top / step + y) * step;
+        if (mosaic && step == 1)
+        {
+            mosaic->MoveTo(row);
+        }
+        if (!tones.values.empty())
+        {
+            const double v = (row + 0.5) / m_active.height;
+            const Between rows((v - tones.rowOrigin) / tones.rowSpacing, tones.rows);
+            const float* above = tones.values.data() + size_t{1} * rows.first * toneRow.size();
+            const float* below = tones.values.data() + size_t{1} * rows.second * toneRow.size();
+            for (size_t i = 0; i < toneRow.size(); ++i)
+            {
+                toneRow[i] = Mix(above[i], below[i], rows.share);
+            }
+        }
+        uint8_t* pixel = target.data[0] + ptrdiff_t{target.linesize[0]} * y;
+        for (int x = 0; x < target.width; ++x, pixel += 4)
+        {
+            const int column = (m_visible.left / step + x) * step;
+            const std::array<float, 3> light = lightAt(row, column);
+            std::array<float, 3> color{};
+            for (size_t i = 0; i < 3; ++i)
+            {
+                const float sum =
+                    m_toWide[3 * i] * light[0] + m_toWide[3 * i + 1] * light[1] + m_toWide[3 * i + 2] * light[2];
+                color[i] = std::max(sum, 0.0f) * m_exposure;
+            }
+            if (!tones.values.empty())
+            {
+                toned(color, toneColumns[static_cast<size_t>(x)]);
+            }
+
+            // The curve is for the brightest and the darkest channel. The third one stays in proportion, so that the
+            // hue does not change.
+            const auto [darkest, brightest] = std::ranges::minmax(color);
+            const float low = onCurve(darkest);
+            const float high = onCurve(brightest);
+            const float range = brightest - darkest;
+            for (float& channel : color)
+            {
+                channel = range > 0 ? low + (high - low) * ((channel - darkest) / range) : low;
+            }
+            for (size_t i = 0; i < 3; ++i)
+            {
+                const float sum =
+                    toScreen[3 * i] * color[0] + toScreen[3 * i + 1] * color[1] + toScreen[3 * i + 2] * color[2];
+                pixel[2 - i] = screen[static_cast<size_t>(std::clamp(sum, 0.0f, 1.0f) * (kScreenSteps - 1) + 0.5f)];
+            }
+            pixel[3] = 255;
+        }
+    }
+}
+
+} // namespace lc

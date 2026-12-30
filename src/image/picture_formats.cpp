@@ -200,6 +200,25 @@ const std::vector<ImagingClass>& ImagingClasses()
                         {{L".tga", L".icb", L".vda", L".vst"}, {L"image/x-tga"}, TargaPatterns(), AV_CODEC_ID_TARGA},
                     },
             },
+            {
+                .clsid = CLSID_RawPhotoDecoder,
+                .container = CONTAINER_RawPhoto,
+                .name = L"LibreCodecs Raw Photo Decoder",
+                .formats =
+                    {
+                        // Most of these are TIFF files. Windows also asks us about ordinary ones that it cannot open
+                        // itself, and the reader refuses them.
+                        {{L".dng", L".cr2", L".cr3", L".crw", L".nef", L".nrw", L".arw", L".sr2", L".srf",
+                          L".raf", L".rw2", L".rwl", L".orf", L".ori", L".pef", L".srw", L".3fr", L".fff",
+                          L".iiq", L".mos", L".mef", L".mrw", L".dcr", L".kdc", L".erf", L".x3f"},
+                         {L"image/x-dcraw"},
+                         {Exactly("II*\0"s), Exactly("MM\0*"s), Exactly("IIRO"), Exactly("IIRS"), Exactly("MMOR"),
+                          Exactly("IIU\0"s), Exactly("ftypcrx ", 4), Exactly("II\x1a\0\0\0HEAPCCDR"s),
+                          Exactly("FUJIFILMCCD-RAW "), Exactly("\0MRM"s), Exactly("FOVb")},
+                         AV_CODEC_ID_TIFF},
+                    },
+                .place = 20,
+            },
         };
     return classes;
 }

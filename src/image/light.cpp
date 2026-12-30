@@ -1,6 +1,7 @@
 #include "pch.h"
 
 #include "image/light.h"
+#include "image/color_matrix.h"
 
 #include <cmath>
 
@@ -265,127 +266,40 @@ Light Develop(Light light, const Exposure& exposure) noexcept
     return light;
 }
 
-// The numbers a screen expects for light between 0 and 1.
-uint8_t ToScreen(float light) noexcept
+uint8_t ToScreen(float light, const uint8_t* numbers) noexcept
 {
-    constexpr size_t kSteps = 1 << 16;
-    static const std::vector<uint8_t> table = [] {
-        std::vector<uint8_t> values(kSteps);
-        for (size_t i = 0; i < kSteps; ++i)
+    return numbers[static_cast<size_t>(std::clamp(light, 0.0f, 1.0f) * (kScreenSteps - 1) + 0.5f)];
+}
+
+} // namespace
+
+const std::vector<uint8_t>& ScreenNumbers()
+{
+    static const std::vector<uint8_t> numbers = [] {
+        std::vector<uint8_t> values(kScreenSteps);
+        for (size_t i = 0; i < kScreenSteps; ++i)
         {
-            const float value = static_cast<float>(i) / (kSteps - 1);
+            const float value = static_cast<float>(i) / (kScreenSteps - 1);
             const float encoded = value <= 0.0031308f ? 12.92f * value : 1.055f * std::pow(value, 1 / 2.4f) - 0.055f;
             values[i] = static_cast<uint8_t>(encoded * 255 + 0.5f);
         }
         return values;
     }();
-    return table[static_cast<size_t>(std::clamp(light, 0.0f, 1.0f) * (kSteps - 1) + 0.5f)];
+    return numbers;
 }
-
-// --- Primaries -----------------------------------------------------------------------------------------------------
-
-using Matrix = std::array<double, 9>;
-using Vector = std::array<double, 3>;
-
-Vector Multiply(const Matrix& matrix, const Vector& vector) noexcept
-{
-    Vector result{};
-    for (size_t row = 0; row < 3; ++row)
-    {
-        for (size_t i = 0; i < 3; ++i)
-        {
-            result[row] += matrix[3 * row + i] * vector[i];
-        }
-    }
-    return result;
-}
-
-Matrix Multiply(const Matrix& left, const Matrix& right) noexcept
-{
-    Matrix result{};
-    for (size_t i = 0; i < 9; ++i)
-    {
-        for (size_t k = 0; k < 3; ++k)
-        {
-            result[i] += left[i / 3 * 3 + k] * right[3 * k + i % 3];
-        }
-    }
-    return result;
-}
-
-std::optional<Matrix> Invert(const Matrix& m) noexcept
-{
-    const Matrix cofactors = {
-        m[4] * m[8] - m[5] * m[7], m[2] * m[7] - m[1] * m[8], m[1] * m[5] - m[2] * m[4],
-        m[5] * m[6] - m[3] * m[8], m[0] * m[8] - m[2] * m[6], m[2] * m[3] - m[0] * m[5],
-        m[3] * m[7] - m[4] * m[6], m[1] * m[6] - m[0] * m[7], m[0] * m[4] - m[1] * m[3],
-    };
-    const double determinant = m[0] * cofactors[0] + m[1] * cofactors[3] + m[2] * cofactors[6];
-    if (!(std::abs(determinant) > 1e-6))
-    {
-        return std::nullopt;
-    }
-    Matrix result = cofactors;
-    for (double& element : result)
-    {
-        element /= determinant;
-    }
-    return result;
-}
-
-Vector WhiteOf(std::span<const float, 8> chromaticities) noexcept
-{
-    const double x = chromaticities[6];
-    const double y = chromaticities[7];
-    return {x / y, 1, (1 - x - y) / y};
-}
-
-// From red, green and blue to X, Y and Z.
-std::optional<Matrix> ToXyz(std::span<const float, 8> chromaticities) noexcept
-{
-    Matrix primaries{};
-    for (size_t i = 0; i < 3; ++i)
-    {
-        const double x = chromaticities[2 * i];
-        const double y = chromaticities[2 * i + 1];
-        primaries[i] = x;
-        primaries[3 + i] = y;
-        primaries[6 + i] = 1 - x - y;
-    }
-    const auto inverse = Invert(primaries);
-    if (!inverse || !(chromaticities[7] > 0))
-    {
-        return std::nullopt;
-    }
-    const Vector strengths = Multiply(*inverse, WhiteOf(chromaticities));
-    for (size_t i = 0; i < 9; ++i)
-    {
-        primaries[i] *= strengths[i % 3];
-    }
-    return primaries;
-}
-
-} // namespace
 
 std::optional<ColorMatrix> MatrixFromPrimaries(std::span<const float, 8> chromaticities) noexcept
 {
-    // The eye gets used to the white of a scene. The Bradford matrix describes how.
-    constexpr Matrix kBradford = {0.8951, 0.2664, -0.1614, -0.7502, 1.7135, 0.0367, 0.0389, -0.0685, 1.0296};
-    constexpr float kScreen[8] = {0.64f, 0.33f, 0.30f, 0.60f, 0.15f, 0.06f, 0.3127f, 0.3290f};
-    const auto source = ToXyz(chromaticities);
-    const auto screen = ToXyz(kScreen);
+    std::array<double, 8> precise{};
+    std::ranges::copy(chromaticities, precise.begin());
+    const auto source = ToXyz(precise);
+    const auto screen = ToXyz(kScreenColors);
     if (!source || !screen)
     {
         return std::nullopt;
     }
-    const Vector sourceWhite = Multiply(kBradford, WhiteOf(chromaticities));
-    const Vector screenWhite = Multiply(kBradford, WhiteOf(kScreen));
-    Matrix adaptation = kBradford;
-    for (size_t i = 0; i < 9; ++i)
-    {
-        adaptation[i] *= screenWhite[i / 3] / sourceWhite[i / 3];
-    }
-    const Matrix matrix = Multiply(*Invert(*screen), Multiply(*Invert(kBradford), Multiply(adaptation, *source)));
+    const Matrix adaptation = AdaptWhite(WhiteOf(precise), WhiteOf(kScreenColors));
+    const Matrix matrix = Multiply(*Invert(*screen), Multiply(adaptation, *source));
     if (!std::ranges::all_of(matrix, [](double element) { return std::abs(element) < 100; }))
     {
         return std::nullopt;
@@ -406,7 +320,7 @@ Picture RenderLight(const AVFrame& frame, const LightOptions& options)
     target->colorspace = AVCOL_SPC_RGB;
     target->color_range = AVCOL_RANGE_JPEG;
     ThrowIfAvFailed(av_frame_get_buffer(target.get(), 0));
-    ToScreen(0); // makes the table, which can fail
+    const uint8_t* numbers = ScreenNumbers().data();
     WorkOnRows(target->height, [&](int first, int last) noexcept {
         for (int y = first; y < last; ++y)
         {
@@ -414,9 +328,9 @@ Picture RenderLight(const AVFrame& frame, const LightOptions& options)
             for (int x = 0; x < target->width; ++x, pixel += 4)
             {
                 const Light light = Develop(source.At(x, y), exposure);
-                pixel[0] = ToScreen(light.blue);
-                pixel[1] = ToScreen(light.green);
-                pixel[2] = ToScreen(light.red);
+                pixel[0] = ToScreen(light.blue, numbers);
+                pixel[1] = ToScreen(light.green, numbers);
+                pixel[2] = ToScreen(light.red, numbers);
                 pixel[3] = static_cast<uint8_t>(light.opacity * 255 + 0.5f);
             }
         }

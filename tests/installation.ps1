@@ -67,11 +67,23 @@ foreach ($file in 'flac.flac', 'aac-51-side.mp4', 'aac-51-side.ts') {
     Assert-Success "Decoding $file"
     if ("$result" -notmatch '(0\.9|1\.0)\d s of sound') { throw "Something is missing from $file." }
 }
-foreach ($file in 'picture.heic', 'picture.jxl', 'picture.psd', 'picture.exr', 'picture-half.tga') {
+foreach ($file in 'picture.heic', 'picture.jxl', 'picture.psd', 'picture.exr', 'picture-half.tga', 'picture-phone.dng',
+    'picture-half-mosaic.dng', 'picture.nef', 'picture.orf', 'picture.raf', 'picture.cr3') {
     & $tool probe (Join-Path $PSScriptRoot "media\$file") | Tee-Object -Variable result
     Assert-Success "Decoding $file"
     if ("$result" -notmatch 'LibreCodecs') { throw "$file was opened by somebody else." }
 }
+# In an older version of its format, Windows opens the first of the raw photos itself, and that has to stay so.
+$latin = [Text.Encoding]::GetEncoding(28591)
+$photo = $latin.GetString([IO.File]::ReadAllBytes((Join-Path $PSScriptRoot 'media\picture-phone.dng')))
+$version = -join [char[]](0xC6, 0x13, 0, 1, 0, 0, 0, 4, 1) # the property of the oldest version that will do: 1.…
+if (-not $photo.Contains($version + [char]7)) { throw 'The version of picture-phone.dng is not where it should be.' }
+$older = Join-Path ([IO.Path]::GetTempPath()) 'older.dng'
+[IO.File]::WriteAllBytes($older, $latin.GetBytes($photo.Replace($version + [char]7, $version + [char]4)))
+& $tool probe $older | Tee-Object -Variable result
+Assert-Success 'Decoding an older raw photo'
+Remove-Item $older
+if ("$result" -match 'LibreCodecs') { throw 'A raw photo was taken away from Windows.' }
 & $TestProgram '--gtest_also_run_disabled_tests' '--gtest_filter=StoreApp.*' '--gtest_brief=1'
 Assert-Success 'Playing files in a Store app'
 
@@ -82,6 +94,7 @@ $expected = [ordered]@{
     'movie-flv.flv'  = @{ 'System.Video.FrameWidth' = 320; 'System.Audio.ChannelCount' = 2; 'System.Kind' = 'video' }
     'hevc-main.hevc' = @{ 'System.Video.FrameHeight' = 180; 'System.Kind' = 'video' }
     'av2-stereo.obu' = @{ 'System.Video.FrameWidth' = 320; 'System.Media.Duration' = 12000000; 'System.Kind' = 'video' }
+    'picture.nef'    = @{ 'System.Photo.CameraModel' = 'Camera'; 'System.Image.HorizontalSize' = 320; 'System.Kind' = 'picture' }
 }
 foreach ($file in $expected.Keys) {
     foreach ($property in $expected[$file].Keys) {

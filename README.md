@@ -24,7 +24,7 @@ the media player of Windows 11, Photos, Explorer, Firefox and other programs tha
 |---|---|
 | **Video** | HEVC (H.265) and AV1, also with HDR10, HLG and Dolby Vision, their successors VVC (H.266) and AV2, H.264 with 10 bits, VP8, VP9, MPEG-1, MPEG-2, VC-1, AVS+, Theora, VP3 to VP7, Flash, RealVideo, Cinepak, Indeo, … |
 | **Video production** | H.264, HEVC and MPEG-2 with 4:2:2 as cameras record them, ProRes, also RAW, DNxHD, DNxHR and DNxUncompressed, CineForm, DV and DVCPRO, FFV1, HuffYUV, Ut Video, MagicYUV, Lagarith, JPEG 2000, Hap, Dirac, APV, … |
-| **Pictures** | HEIC, HEIF, AVIF, JPEG XL, JPEG 2000, drawings (`.svg`), Photoshop (`.psd`, `.psb`), OpenEXR, Radiance HDR, Targa, QOI, PCX, Netpbm, DPX, SGI and Sun raster, FITS, Photo CD, PICT, IFF, XPM, …, with thumbnails in Explorer |
+| **Pictures** | HEIC, HEIF, AVIF, JPEG XL, JPEG 2000, raw photos of cameras and phones (`.dng` `.cr2` `.cr3` `.nef` `.arw` `.raf` `.rw2` `.orf` …), drawings (`.svg`), Photoshop (`.psd`, `.psb`), OpenEXR, Radiance HDR, Targa, QOI, PCX, Netpbm, DPX, SGI and Sun raster, FITS, Photo CD, PICT, IFF, XPM, …, with thumbnails in Explorer |
 | **Audio** | Dolby Digital, Dolby Digital Plus, AC-4, TrueHD, DTS and DTS-HD, Opus and AAC with more channels than Windows supports, PCM in `.mkv` files, Vorbis, Monkey's Audio, WavPack, TTA, TAK, Musepack, DSD, dictation machines, … |
 | **Music of notes** | MIDI and karaoke files (`.mid` `.kar` `.rmi`), with the instruments that every Windows has. Music from trackers (`.mod` `.xm` `.s3m` `.it` …) and from game consoles (`.nsf` `.spc` `.vgm` `.gbs` …) |
 | **Games and old computers** | Bink, Smacker, FLIC, RoQ, CRI, ATRAC, ADX and about a hundred others |
@@ -50,7 +50,7 @@ the media player of Windows 11, Photos, Explorer, Firefox and other programs tha
   of FFmpeg, more than half of which users have sent to its developers, often because something was wrong with them:
   that engine plays 985 of them alone, and 3875 with LibreCodec. Of 466 HEIC and AVIF pictures from phones, cameras and
   the collections for testing such programs, only the seven that are broken on purpose stay closed. Of 703 pictures in
-  the other formats from such collections, 678 open.
+  the other formats from such collections, 678 open, and 90 of 100 raw photos from more than 60 cameras and phones.
 
 ## Installation
 
@@ -163,6 +163,10 @@ and HEIC pictures, after they have logged on again: Windows keeps that separatel
 decoders of LibreCodec instead of paid ones from the Store. They ignore transparency. If you need it, uninstall
 them in *Settings > Apps*: then LibreCodec opens the pictures alone.
 
+**Raw photos** open in Photos. What you see is the finished photo that the camera has put into the file. If the *Raw
+Image Extension* of Microsoft is installed, programs use that one instead. It develops the photo again, which takes
+longer and looks different, but shows every pixel. It does not know the newest `.dng` files, so LibreCodec opens those.
+
 **JPEG XL pictures** open in Photos. The app does not take the other new kinds, like `.psd`, `.exr` or `.tga`. If no
 program is responsible for one of them, a double click opens it in *Windows Photo Viewer*, which has been in Windows all
 the time. Other programs that use the imaging component of Windows can open them, too.
@@ -214,6 +218,9 @@ Stream 0: video, HEVC (H.265), 3840x2160
 - Pictures have 8 bits per colour in the end. OpenEXR, Radiance HDR and pictures with high dynamic range are adapted to
   an ordinary screen. OpenEXR files with several values per pixel and depth, or with colours in a lower resolution, do
   not open. Neither do Photoshop files in the mode *Multichannel*.
+- Raw photos are as large as the camera has made the finished photo in the file. That is the full size with most, but
+  only 2 megapixels with Panasonic and many Sony cameras, like the α7 III. Only `.dng` files can be developed when there is
+  no such photo, or a small one. The `.gpr` files of GoPro do not open.
 - Drawings (`.svg`) are shown without filters, animations and scripts.
 - MIDI files are played with the instruments of Windows. Other sound banks, like `.sf2`, are not used, and neither are
   settings that only one maker of synthesizers knows.

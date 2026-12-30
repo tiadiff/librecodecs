@@ -88,6 +88,21 @@ Picture DecodeCover(std::span<const uint8_t> file, int size)
     return picture;
 }
 
+// Cameras have had formats for a long time in which nothing points to the photo, or there is none. Windows can make
+// photos of them itself when it has its decoder for them, and this is who would have been asked instead of us.
+HRESULT AskWindows(IStream* stream, UINT size, HBITMAP* bitmap, WTS_ALPHATYPE* alphaType) noexcept
+{
+    // {C7657C4A-9F68-40FA-A4DF-96BC08EB3551}
+    constexpr GUID kPhotoThumbnails = {0xc7657c4a, 0x9f68, 0x40fa, {0xa4, 0xdf, 0x96, 0xbc, 0x08, 0xeb, 0x35, 0x51}};
+    wil::com_ptr_nothrow<IInitializeWithStream> photo;
+    RETURN_IF_FAILED(CoCreateInstance(kPhotoThumbnails, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&photo)));
+    RETURN_IF_FAILED(stream->Seek({}, STREAM_SEEK_SET, nullptr));
+    RETURN_IF_FAILED(photo->Initialize(stream, STGM_READ));
+    wil::com_ptr_nothrow<IThumbnailProvider> provider;
+    RETURN_IF_FAILED(photo.query_to(&provider));
+    return provider->GetThumbnail(size, bitmap, alphaType);
+}
+
 // Drawings usually have nothing behind them. Most are black, and in the dark design of Windows nobody would see them.
 // So what is almost only dark gets a bright background, and the other way round.
 void PutOnBackground(Picture& picture)
@@ -228,7 +243,18 @@ try
     {
         name.reset(status.pwcsName);
     }
-    const Picture picture = CreateThumbnail(m_stream.get(), name.get(), static_cast<int>(size));
+    Picture picture;
+    try
+    {
+        picture = CreateThumbnail(m_stream.get(), name.get(), static_cast<int>(size));
+    }
+    catch (...)
+    {
+        const HRESULT result = LOG_CAUGHT_EXCEPTION();
+        const PictureFormat* format = FindPictureFormat(*InputStream::Create(m_stream.get()));
+        return format && format->codec == AV_CODEC_ID_TIFF ? AskWindows(m_stream.get(), size, bitmap, alphaType)
+                                                           : result;
+    }
 
     BITMAPINFO info{};
     info.bmiHeader.biSize = sizeof(info.bmiHeader);

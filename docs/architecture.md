@@ -569,8 +569,26 @@ picture can also be missing. Then there is only a note about that, and a small p
 for the one the profile describes, because the decoder fails with the profile itself if its curve has no name. All others
 keep their numbers and their profile.
 
-Photos opens JPEG XL as soon as there is a decoder, because Windows knows the format. For most of the others Windows has
-no program. But the photo viewer of Windows 7 is still there, only registered for TIFF, and shows whatever WIC can
+**Raw photos** hold what the sensor of a camera has seen, before anything was made of it. Every maker has a format of his
+own, and what it means is mostly a secret. But nearly all of them put the finished photo into the file as well, as a JPEG
+that the camera would have saved otherwise. [`RawPhotoFile`](../src/image/raw_photo_file.cpp) finds it. Most of these files
+are TIFF files, whose [directories](../src/image/tiff_file.cpp) say where it is. The newest ones of Canon are films with one
+picture, and the old ones consist of heaps. If only the notes of the maker know the place, or there are none, everything is
+searched that does not come from the sensor. For a thumbnail, a smaller version of the photo is taken if there is one.
+
+- WIC asks us about every TIFF file that Windows cannot open itself, so ordinary ones have to be refused. A raw photo is one
+  in which a directory describes a mosaic of colours, or numbers with 9 to 15 bits, which only sensors have.
+- The format of Adobe (DNG) says how the photo has to be developed, so [`Negative`](../src/image/negative.cpp) can do that
+  when there is no finished one. It follows chapter 6 of the specification from the colours of the camera to those of the
+  eye, and applies the maps that make up for dark corners and brighten the shadows. With the ProRAW photos of iPhones, the
+  result differs from Apple's own by 1 to 2 percent. Lenses are not corrected, and nothing is done about noise.
+- Windows also takes the finished photo out of DNG files, but only up to version 1.4. Its decoders for TIFF and DNG are asked
+  before ours, because ours has a higher number in the registry (`ArbitrationPriority`). The one for raw photos from the
+  Store is always asked last, whatever the numbers say. It shows every pixel, so
+  [`ImageDecoder`](../src/image/image_decoder.cpp) asks it, and steps back when it knows the file.
+
+Photos opens JPEG XL as soon as there is a decoder, because Windows knows the format. The same goes for raw photos. For most
+of the others Windows has no program. But the photo viewer of Windows 7 is still there, only registered for TIFF, and shows whatever WIC can
 decode. So Explorer opens them with it, unless another program is responsible. Their size is read by the property handler
 that Windows has for photos.
 

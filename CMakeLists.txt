@@ -148,6 +148,8 @@ add_library(lc_core STATIC
     src/common/text.h
     src/image/codec_picture_reader.cpp
     src/image/codec_picture_reader.h
+    src/image/color_matrix.cpp
+    src/image/color_matrix.h
     src/image/color_profile.cpp
     src/image/color_profile.h
     src/image/exif.cpp
@@ -164,6 +166,8 @@ add_library(lc_core STATIC
     src/image/jxl_reader.h
     src/image/light.cpp
     src/image/light.h
+    src/image/negative.cpp
+    src/image/negative.h
     src/image/open_picture.cpp
     src/image/open_picture.h
     src/image/picture.cpp
@@ -173,10 +177,18 @@ add_library(lc_core STATIC
     src/image/picture_reader.h
     src/image/psd_reader.cpp
     src/image/psd_reader.h
+    src/image/raw_photo_file.cpp
+    src/image/raw_photo_file.h
+    src/image/raw_photo_reader.cpp
+    src/image/raw_photo_reader.h
+    src/image/raw_tile.cpp
+    src/image/raw_tile.h
     src/image/svg_reader.cpp
     src/image/svg_reader.h
     src/image/thumbnail_provider.cpp
     src/image/thumbnail_provider.h
+    src/image/tiff_file.cpp
+    src/image/tiff_file.h
     src/midi/midi_file.cpp
     src/midi/midi_file.h
     src/midi/performance.cpp

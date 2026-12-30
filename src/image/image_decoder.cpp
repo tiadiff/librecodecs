@@ -2,6 +2,7 @@
 
 #include "image/image_decoder.h"
 #include "image/open_picture.h"
+#include "image/raw_photo_reader.h"
 
 #include <shlwapi.h>
 
@@ -252,6 +253,21 @@ std::unique_ptr<PictureReader> Open(const ImagingClass& type, IStream* stream)
     return OpenPicture(*format, std::move(input));
 }
 
+// The decoder for raw photos that Microsoft has in its Store makes a photo in full size of what the sensor has seen.
+// Where it is installed, that has to stay so, but Windows always asks it last.
+bool CanWindowsOpen(IStream* stream)
+{
+    // {41945702-8302-44A6-9445-AC98E8AFA086}
+    constexpr GUID kRawDecoder = {0x41945702, 0x8302, 0x44a6, {0x94, 0x45, 0xac, 0x98, 0xe8, 0xaf, 0xa0, 0x86}};
+    wil::com_ptr_nothrow<IWICBitmapDecoder> decoder;
+    DWORD capability = 0;
+    return SUCCEEDED(CoCreateInstance(kRawDecoder, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&decoder))) &&
+           SUCCEEDED(stream->Seek({}, STREAM_SEEK_SET, nullptr)) &&
+           SUCCEEDED(decoder->QueryCapability(stream, &capability)) &&
+           (capability &
+            (WICBitmapDecoderCapabilityCanDecodeAllImages | WICBitmapDecoderCapabilityCanDecodeSomeImages)) != 0;
+}
+
 } // namespace
 
 IFACEMETHODIMP ImageDecoder::QueryCapability(IStream* stream, DWORD* capability)
@@ -268,6 +284,11 @@ try
         stream->Seek(target, STREAM_SEEK_SET, nullptr);
     });
     const auto reader = Open(m_type, stream);
+    const auto* raw = dynamic_cast<const RawPhotoReader*>(reader.get());
+    if (raw && !raw->IsTooNewForWindows() && CanWindowsOpen(stream))
+    {
+        return WINCODEC_ERR_UNKNOWNIMAGEFORMAT;
+    }
     *capability = WICBitmapDecoderCapabilityCanDecodeAllImages | WICBitmapDecoderCapabilityCanDecodeSomeImages |
                   (reader->Exif().empty() ? 0 : WICBitmapDecoderCapabilityCanEnumerateMetadata);
     return S_OK;

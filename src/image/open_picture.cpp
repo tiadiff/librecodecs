@@ -5,6 +5,7 @@
 #include "image/heif_reader.h"
 #include "image/jxl_reader.h"
 #include "image/psd_reader.h"
+#include "image/raw_photo_reader.h"
 #include "image/svg_reader.h"
 
 namespace lc
@@ -66,6 +67,8 @@ std::unique_ptr<PictureReader> OpenPicture(const PictureFormat& format, std::uni
         return std::make_unique<PsdReader>(std::move(input));
     case AV_CODEC_ID_SVG:
         return std::make_unique<SvgReader>(std::move(input));
+    case AV_CODEC_ID_TIFF:
+        return std::make_unique<RawPhotoReader>(std::move(input));
     default:
         return std::make_unique<CodecPictureReader>(std::move(input), format.codec);
     }

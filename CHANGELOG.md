@@ -5,6 +5,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com), the versions
 
 ## [0.16.0-alpha.1] - 2026-12-30
 
+### Raw photos of cameras and phones
+
+- **Raw photos open in Photos and other programs, and have thumbnails in Explorer**: those of Canon (`.cr2`, `.cr3`,
+  `.crw`), Nikon (`.nef`, `.nrw`), Sony (`.arw`, `.sr2`, `.srf`), Fujifilm (`.raf`), Panasonic and Leica (`.rw2`,
+  `.rwl`), Olympus and OM System (`.orf`), Pentax (`.pef`), Samsung (`.srw`), Sigma (`.x3f`) and others. Windows 11
+  leaves all of them to an extension from the Store, which many computers do not have.
+- **So do the ProRAW photos of new iPhones, and all other `.dng` files that Windows refuses.** It knows version 1.4 of
+  this format. iPhones have asked for version 1.7 since they store such photos as JPEG XL, and so do the programs of
+  Adobe.
+- What is shown is the finished photo that the camera has put into the file, upright and in the right colours. That is as
+  fast as with a JPEG file. Explorer also tells when a photo was taken, and with which camera.
+- **Many Android phones, and some apps for iPhones, only store what the sensor has seen. LibreCodec develops these photos
+  itself**, the way the file says. It also does that when an iPhone has taken 48 megapixels, because the finished photo in
+  that file only has 12.
+- Of 100 raw photos from more than 60 cameras and phones, taken between 2002 and 2025, 90 open. The others are from
+  GoPro, or from before 2004.
+- Where Microsoft's *Raw Image Extension* is installed, programs go on using that one for what it knows.
+
 ### Films in AV2
 
 - **Films in AV2, the successor of AV1, play in the media player of Windows 11**: in `.mp4`, `.mkv`, `.webm` and `.ivf`

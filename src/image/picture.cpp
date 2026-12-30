@@ -83,6 +83,26 @@ int Sign(int32_t value) noexcept
     return value > 0 ? 1 : value < 0 ? -1 : 0;
 }
 
+// Where the first stored pixel goes, and how far apart its neighbours end up.
+struct Placement
+{
+    ptrdiff_t first = 0;
+    ptrdiff_t stepX = 1;
+    ptrdiff_t stepY = 0;
+};
+
+// The size is the one after turning.
+Placement PlacePixels(const Orientation& turn, int width, int height) noexcept
+{
+    const ptrdiff_t firstX = turn.xx < 0 || turn.xy < 0 ? width - 1 : 0;
+    const ptrdiff_t firstY = turn.yy < 0 || turn.yx < 0 ? height - 1 : 0;
+    return {
+        .first = firstY * width + firstX,
+        .stepX = turn.xx + ptrdiff_t{turn.yx} * width,
+        .stepY = turn.xy + ptrdiff_t{turn.yy} * width,
+    };
+}
+
 // The colours of a pixel before they were multiplied by its opacity.
 uint32_t Divide(uint32_t pixel, uint32_t opacity) noexcept
 {
@@ -145,10 +165,26 @@ Orientation Orientation::Then(const Orientation& next) const noexcept
     };
 }
 
+void UseCommonFormat(AVFrame& frame) noexcept
+{
+    constexpr std::pair<AVPixelFormat, AVPixelFormat> kFormats[] = {
+        {AV_PIX_FMT_YUVJ420P, AV_PIX_FMT_YUV420P}, {AV_PIX_FMT_YUVJ422P, AV_PIX_FMT_YUV422P},
+        {AV_PIX_FMT_YUVJ444P, AV_PIX_FMT_YUV444P}, {AV_PIX_FMT_YUVJ440P, AV_PIX_FMT_YUV440P},
+        {AV_PIX_FMT_YUVJ411P, AV_PIX_FMT_YUV411P},
+    };
+    const auto found = std::ranges::find(kFormats, frame.format, &std::pair<AVPixelFormat, AVPixelFormat>::first);
+    if (found != std::end(kFormats))
+    {
+        frame.format = found->second;
+        frame.color_range = AVCOL_RANGE_JPEG;
+    }
+}
+
 Picture RenderPicture(const AVFrame& frame, const RenderOptions& options)
 {
     FramePtr source(av_frame_clone(&frame));
     THROW_IF_NULL_ALLOC(source.get());
+    UseCommonFormat(*source);
     CompleteColor(*source, options.isStillImage);
     if (FramePtr grey = WithGreyChroma(*source))
     {
@@ -156,8 +192,8 @@ Picture RenderPicture(const AVFrame& frame, const RenderOptions& options)
     }
 
     // The size before turning.
-    double width = source->width;
-    double height = source->height;
+    double width = options.width > 0 ? options.width : source->width;
+    double height = options.height > 0 ? options.height : source->height;
     if (options.pixelAspect.num > 0 && options.pixelAspect.den > 0)
     {
         const double aspect = av_q2d(options.pixelAspect);
@@ -196,32 +232,55 @@ Picture RenderPicture(const AVFrame& frame, const RenderOptions& options)
     };
     picture.pixels.resize(size_t{4} * picture.width * picture.height);
 
-    // Where the first stored pixel goes, and how far apart its neighbours end up.
-    const ptrdiff_t firstX = turn.xx < 0 || turn.xy < 0 ? picture.width - 1 : 0;
-    const ptrdiff_t firstY = turn.yy < 0 || turn.yx < 0 ? picture.height - 1 : 0;
-    const ptrdiff_t stepX = turn.xx + ptrdiff_t{turn.yx} * picture.width;
-    const ptrdiff_t stepY = turn.xy + ptrdiff_t{turn.yy} * picture.width;
-    auto* const target = reinterpret_cast<uint32_t*>(picture.pixels.data()) + firstY * picture.width + firstX;
-    for (int y = 0; y < storedHeight; ++y)
-    {
-        const auto* row = reinterpret_cast<const uint32_t*>(color->data[0] + ptrdiff_t{color->linesize[0]} * y);
-        const uint8_t* opacity = alpha ? alpha->data[0] + ptrdiff_t{alpha->linesize[0]} * y : nullptr;
-        for (int x = 0; x < storedWidth; ++x)
+    const Placement place = PlacePixels(turn, picture.width, picture.height);
+    auto* const target = reinterpret_cast<uint32_t*>(picture.pixels.data()) + place.first;
+    WorkOnRows(storedHeight, [&](int begin, int end) noexcept {
+        for (int y = begin; y < end; ++y)
         {
-            uint32_t pixel = row[x];
-            if (opacity)
+            const auto* row = reinterpret_cast<const uint32_t*>(color->data[0] + ptrdiff_t{color->linesize[0]} * y);
+            const uint8_t* opacity = alpha ? alpha->data[0] + ptrdiff_t{alpha->linesize[0]} * y : nullptr;
+            for (int x = 0; x < storedWidth; ++x)
             {
-                pixel = options.isPremultiplied ? Divide(pixel, opacity[x]) : pixel;
-                pixel = (pixel & 0x00ffffff) | uint32_t{opacity[x]} << 24;
+                uint32_t pixel = row[x];
+                if (opacity)
+                {
+                    pixel = options.isPremultiplied ? Divide(pixel, opacity[x]) : pixel;
+                    pixel = (pixel & 0x00ffffff) | uint32_t{opacity[x]} << 24;
+                }
+                else if (!ownAlpha)
+                {
+                    pixel |= 0xff000000;
+                }
+                target[y * place.stepY + x * place.stepX] = pixel;
             }
-            else if (!ownAlpha)
-            {
-                pixel |= 0xff000000;
-            }
-            target[y * stepY + x * stepX] = pixel;
+        }
+    });
+    return picture;
+}
+
+Picture Turn(Picture picture, const Orientation& orientation)
+{
+    if (orientation == Orientation{})
+    {
+        return picture;
+    }
+    Picture turned{
+        .width = orientation.SwapsSides() ? picture.height : picture.width,
+        .height = orientation.SwapsSides() ? picture.width : picture.height,
+        .hasAlpha = picture.hasAlpha,
+    };
+    turned.pixels.resize(picture.pixels.size());
+    const auto [first, stepX, stepY] = PlacePixels(orientation, turned.width, turned.height);
+    const auto* source = reinterpret_cast<const uint32_t*>(picture.pixels.data());
+    auto* const target = reinterpret_cast<uint32_t*>(turned.pixels.data()) + first;
+    for (int y = 0; y < picture.height; ++y)
+    {
+        for (int x = 0; x < picture.width; ++x)
+        {
+            target[y * stepY + x * stepX] = *source++;
         }
     }
-    return picture;
+    return turned;
 }
 
 void WorkOnRows(int rows, const std::function<void(int first, int last)>& work)

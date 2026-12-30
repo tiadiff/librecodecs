@@ -352,6 +352,10 @@ void RegisterImageDecoder(const View& view, const ImagingClass& type)
     {
         wil::reg::set_value_dword(key.get(), name, value);
     }
+    if (type.place != 0)
+    {
+        wil::reg::set_value_dword(key.get(), L"ArbitrationPriority", type.place);
+    }
     for (const GUID& format : {GUID_WICPixelFormat32bppBGR, GUID_WICPixelFormat32bppBGRA})
     {
         view.Create(Join({path, L"Formats", ToText(format, true)}));
