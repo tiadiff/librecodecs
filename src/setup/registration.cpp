@@ -414,6 +414,12 @@ const Role& Thumbnails()
     return role;
 }
 
+const Role& PhotoThumbnails()
+{
+    static const Role role{L"PhotoThumbnails", Thumbnails().place, kPhotoThumbnails};
+    return role;
+}
+
 const Role& Program()
 {
     static const Role role{
@@ -482,6 +488,7 @@ std::vector<const wchar_t*> Extensions()
             extensions.insert(extensions.end(), format.extensions.begin(), format.extensions.end());
         }
     }
+    std::ranges::transform(OtherNames(), std::back_inserter(extensions), &OtherName::extension);
     return extensions;
 }
 
@@ -598,24 +605,31 @@ void RegisterPictures(const View& view)
     {
         RegisterViewer(view);
     }
+    const auto registerPicture = [&](const wchar_t* extension, const wchar_t* mimeType, const Role& thumbnails) {
+        RegisterFileType(view, extension, mimeType, L"image");
+        if (!HasOtherThumbnails(extension))
+        {
+            Take(view, thumbnails, extension);
+        }
+        if (hasViewer && !HasProgram(extension))
+        {
+            Take(view, Program(), extension);
+            view.SetText(Join({kClassesKey, extension, kProgramsKey}), kPictureClass, L"");
+        }
+    };
     for (const ImagingClass& type : ImagingClasses())
     {
         for (const PictureFormat& format : type.formats)
         {
             for (const wchar_t* extension : format.extensions)
             {
-                RegisterFileType(view, extension, format.mimeTypes.front(), L"image");
-                if (!HasOtherThumbnails(extension))
-                {
-                    Take(view, Thumbnails(), extension);
-                }
-                if (hasViewer && !HasProgram(extension))
-                {
-                    Take(view, Program(), extension);
-                    view.SetText(Join({kClassesKey, extension, kProgramsKey}), kPictureClass, L"");
-                }
+                registerPicture(extension, format.mimeTypes.front(), Thumbnails());
             }
         }
+    }
+    for (const OtherName& name : OtherNames())
+    {
+        registerPicture(name.extension, name.mimeType, PhotoThumbnails());
     }
 }
 
@@ -631,6 +645,7 @@ void UnregisterPictures(const View& view)
         }
     }
     GiveBackEverywhere(view, Program());
+    GiveBack(view, PhotoThumbnails(), view); // of Windows, like the properties below
     view.DeleteTree(Join({kClassesKey, kPictureClass}));
 }
 
@@ -712,17 +727,18 @@ void RegisterProperties(const View& view)
         }
         return isFree;
     };
+    const auto registerPicture = [&](const wchar_t* extension) {
+        takeIfFree(PhotoProperties(), extension);
+        RegisterKind(view, extension, kPicture);
+    };
     for (const ImagingClass& type : ImagingClasses())
     {
         for (const PictureFormat& format : type.formats)
         {
-            for (const wchar_t* extension : format.extensions)
-            {
-                takeIfFree(PhotoProperties(), extension);
-                RegisterKind(view, extension, kPicture);
-            }
+            std::ranges::for_each(format.extensions, registerPicture);
         }
     }
+    std::ranges::for_each(OtherNames(), registerPicture, &OtherName::extension);
     for (const Container& container : Containers())
     {
         if (container.isShared)

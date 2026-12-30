@@ -38,4 +38,14 @@ struct ImagingClass
 
 const std::vector<ImagingClass>& ImagingClasses();
 
+// Pictures that Windows opens itself when it looks into the file, but it does not know these names. So no program opens
+// them, and they have no thumbnails.
+struct OtherName
+{
+    const wchar_t* extension;
+    const wchar_t* mimeType;
+};
+
+std::span<const OtherName> OtherNames() noexcept;
+
 } // namespace lc

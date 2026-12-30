@@ -762,17 +762,23 @@ TEST(Thumbnail, ShowsTheCoverOfMusic)
     EXPECT_GE(Psnr(cover.pixels, ReadPixels(scaler.get()).pixels), 25.0);
 }
 
-TEST(Thumbnail, FailsForOtherFiles)
+// Such files come from programs that have converted a photo and kept its name. Explorer asks us because of that.
+TEST(Thumbnail, DoesNotDependOnTheName)
 {
-    for (const char* name : {"picture.png", "ac3-51.ac3"})
-    {
-        const auto provider = CreateComponent<IThumbnailProvider>(lc::CLSID_ThumbnailProvider);
-        ASSERT_HRESULT_SUCCEEDED(
-            provider.query<IInitializeWithStream>()->Initialize(OpenStream(name).get(), STGM_READ));
-        wil::unique_hbitmap handle;
-        WTS_ALPHATYPE type = WTSAT_UNKNOWN;
-        EXPECT_HRESULT_FAILED(provider->GetThumbnail(96, &handle, &type)) << name;
-    }
+    const Bitmap actual = MakeThumbnail("picture.png", 128);
+    ASSERT_EQ(actual.width, 128u);
+    ASSERT_EQ(actual.height, 96u);
+    EXPECT_GE(Psnr(actual.pixels, SmallOriginal().pixels), 28.0);
+}
+
+TEST(Thumbnail, FailsWithoutPictures)
+{
+    const auto provider = CreateComponent<IThumbnailProvider>(lc::CLSID_ThumbnailProvider);
+    ASSERT_HRESULT_SUCCEEDED(
+        provider.query<IInitializeWithStream>()->Initialize(OpenStream("ac3-51.ac3").get(), STGM_READ));
+    wil::unique_hbitmap handle;
+    WTS_ALPHATYPE type = WTSAT_UNKNOWN;
+    EXPECT_HRESULT_FAILED(provider->GetThumbnail(96, &handle, &type));
 }
 
 } // namespace

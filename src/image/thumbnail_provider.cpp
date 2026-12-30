@@ -250,10 +250,11 @@ try
     }
     catch (...)
     {
+        // Many files are not what they are called: that of a JPEG file often ends with .heic.
         const HRESULT result = LOG_CAUGHT_EXCEPTION();
         const PictureFormat* format = FindPictureFormat(*InputStream::Create(m_stream.get()));
-        return format && format->codec == AV_CODEC_ID_TIFF ? AskWindows(m_stream.get(), size, bitmap, alphaType)
-                                                           : result;
+        const bool isForWindows = !format || format->codec == AV_CODEC_ID_TIFF;
+        return isForWindows ? AskWindows(m_stream.get(), size, bitmap, alphaType) : result;
     }
 
     BITMAPINFO info{};

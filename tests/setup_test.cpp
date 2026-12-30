@@ -367,6 +367,25 @@ TEST_F(RegistrationTest, FindsAProgramForRarePictures)
     lc::Unregister(lc::Scope::CurrentUser);
 }
 
+// Windows opens these itself, so everything that is missing is of Windows, too.
+TEST_F(RegistrationTest, TellsWindowsOtherNamesOfItsPictures)
+{
+    const auto read = [](const std::wstring& type, const wchar_t* name = nullptr) {
+        return wil::reg::try_get_value_string(HKEY_CURRENT_USER, (L"Software\\Classes\\" + type).c_str(), name)
+            .value_or(L"");
+    };
+    lc::Register(lc::Scope::CurrentUser, Everything());
+    for (const std::wstring extension : {L".mpo", L".insp", L".jpg_large"})
+    {
+        const std::string name = std::filesystem::path(extension).string();
+        EXPECT_EQ(read(extension, L"PerceivedType"), L"image") << name;
+        EXPECT_EQ(read(extension + L"\\ShellEx\\{E357FCCD-A995-4576-B01F-234630154E96}"),
+                  L"{C7657C4A-9F68-40FA-A4DF-96BC08EB3551}")
+            << name;
+    }
+    lc::Unregister(lc::Scope::CurrentUser);
+}
+
 // Its own decoders for TIFF files and for older raw photos have the numbers 1 to 10.
 TEST_F(RegistrationTest, LetsWindowsAskItsOwnDecodersForRawPhotosFirst)
 {

@@ -223,4 +223,35 @@ const std::vector<ImagingClass>& ImagingClasses()
     return classes;
 }
 
+std::span<const OtherName> OtherNames() noexcept
+{
+    static constexpr OtherName kNames[] = {
+        // Photos for two eyes or for all directions. What Windows shows is the first picture, or all of it unrolled.
+        {L".mpo", L"image/mpo"},
+        {L".jps", L"image/jps"},
+        {L".insp", L"image/jpeg"},
+        // What a camera puts beside a film
+        {L".thm", L"image/jpeg"},
+        // What browsers and websites make out of names
+        {L".jif", L"image/jpeg"},
+        {L".jfi", L"image/jpeg"},
+        {L".pjpeg", L"image/pjpeg"},
+        {L".pjp", L"image/pjpeg"},
+        {L".jpg_large", L"image/jpeg"},
+        {L".jpg-large", L"image/jpeg"},
+        {L".jpg_orig", L"image/jpeg"},
+        {L".jpg-orig", L"image/jpeg"},
+        {L".jpg_medium", L"image/jpeg"},
+        {L".jpg_small", L"image/jpeg"},
+        {L".jpeg_large", L"image/jpeg"},
+        {L".png_large", L"image/png"},
+        {L".png-large", L"image/png"},
+        {L".png_orig", L"image/png"},
+        {L".apng", L"image/apng"},
+        // JPEG XR, when it was called HD Photo
+        {L".hdp", L"image/vnd.ms-photo"},
+    };
+    return kNames;
+}
+
 } // namespace lc
