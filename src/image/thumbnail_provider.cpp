@@ -3,6 +3,7 @@
 #include "image/thumbnail_provider.h"
 #include "codecs/video_decoder.h"
 #include "image/open_picture.h"
+#include "image/previews.h"
 #include "source/demuxer.h"
 
 #include <wincodec.h>
@@ -157,9 +158,9 @@ void Premultiply(std::span<uint8_t> pixels) noexcept
 Picture CreateThumbnail(IStream* stream, const wchar_t* name, int size)
 {
     auto input = InputStream::Create(stream);
-    if (const PictureFormat* format = FindPictureFormat(*input))
+    const PictureFormat* const format = FindPictureFormat(*input);
+    if (const auto reader = format ? OpenPicture(*format, std::move(input)) : OpenPreview(*input))
     {
-        const auto reader = OpenPicture(*format, std::move(input));
         Picture picture = reader->Decode(size);
         if (!reader->IccProfile().empty())
         {
@@ -169,7 +170,7 @@ Picture CreateThumbnail(IStream* stream, const wchar_t* name, int size)
             }
             CATCH_LOG(); // slightly wrong colours are better than none
         }
-        if (format->codec == AV_CODEC_ID_SVG)
+        if (format && format->codec == AV_CODEC_ID_SVG)
         {
             PutOnBackground(picture);
         }
@@ -193,8 +194,8 @@ Picture CreateThumbnail(IStream* stream, const wchar_t* name, int size)
         CATCH_LOG(); // the beginning will do
     }
 
-    const StreamFormat format = ReadStreamFormat(track->type.get());
-    VideoDecoder decoder(format);
+    const StreamFormat video = ReadStreamFormat(track->type.get());
+    VideoDecoder decoder(video);
     decoder.SetOptions({.lowLatency = true});
     for (int i = 0; i < kMaxFrames && !decoder.Front(); ++i)
     {
@@ -209,11 +210,11 @@ Picture CreateThumbnail(IStream* stream, const wchar_t* name, int size)
     const AVFrame* frame = decoder.Front();
     THROW_HR_IF_NULL(WTS_E_FAILEDEXTRACTION, frame);
 
-    const bool containerKnowsAspect = format.pixelAspect.num > 0 && av_cmp_q(format.pixelAspect, {1, 1}) != 0;
+    const bool containerKnowsAspect = video.pixelAspect.num > 0 && av_cmp_q(video.pixelAspect, {1, 1}) != 0;
     return RenderPicture(*frame,
                          {
-                             .orientation = Orientation::FromVideoRotation(format.rotation),
-                             .pixelAspect = containerKnowsAspect ? format.pixelAspect : frame->sample_aspect_ratio,
+                             .orientation = Orientation::FromVideoRotation(video.rotation),
+                             .pixelAspect = containerKnowsAspect ? video.pixelAspect : frame->sample_aspect_ratio,
                              .maxSize = size,
                          });
 }

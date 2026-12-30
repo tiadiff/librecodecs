@@ -389,4 +389,74 @@ std::span<const OtherName> OtherNames() noexcept
     return kNames;
 }
 
+std::span<const wchar_t* const> PreviewExtensions() noexcept
+{
+    static constexpr const wchar_t* kExtensions[] = {
+        // Construction and models
+        L".dwg",
+        L".dwt",
+        L".sldprt",
+        L".sldasm",
+        L".slddrw",
+        L".ipt",
+        L".iam",
+        L".idw",
+        L".f3d",
+        L".rvt",
+        L".rfa",
+        L".3dm",
+        L".skp",
+        L".max",
+        L".blend",
+        L".fcstd",
+        // 3D printers
+        L".3mf",
+        L".gcode",
+        L".gco",
+        // Design and painting
+        L".cdr",
+        L".cdt",
+        L".indd",
+        L".indt",
+        L".eps",
+        L".epsf",
+        L".afphoto",
+        L".afdesign",
+        L".afpub",
+        L".af",
+        L".sketch",
+        L".xd",
+        L".fig",
+        L".procreate",
+        L".clip",
+        L".pdn",
+        L".psp",
+        L".pspimage",
+        // Documents, books and comics
+        L".pages",
+        L".numbers",
+        L".key",
+        L".docx",
+        L".docm",
+        L".dotx",
+        L".xlsx",
+        L".xlsm",
+        L".xltx",
+        L".pptx",
+        L".pptm",
+        L".ppsx",
+        L".potx",
+        L".odt",
+        L".ods",
+        L".odp",
+        L".odg",
+        L".pub",
+        L".xmind",
+        L".mscz",
+        L".epub",
+        L".cbz",
+    };
+    return kExtensions;
+}
+
 } // namespace lc

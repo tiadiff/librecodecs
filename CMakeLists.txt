@@ -50,6 +50,7 @@ find_package(ffmpeg-decoders CONFIG REQUIRED)
 find_package(lcms2 CONFIG REQUIRED)
 find_package(lunasvg CONFIG REQUIRED)
 find_package(wil CONFIG REQUIRED)
+find_package(zstd CONFIG REQUIRED)
 
 find_path(LIBRECODECS_BCDEC bcdec.h REQUIRED)
 
@@ -162,6 +163,8 @@ add_library(lc_core STATIC
     src/image/dicom_file.h
     src/image/dicom_reader.cpp
     src/image/dicom_reader.h
+    src/image/embedded_picture_reader.cpp
+    src/image/embedded_picture_reader.h
     src/image/exif.cpp
     src/image/exif.h
     src/image/exr_header.cpp
@@ -183,8 +186,6 @@ add_library(lc_core STATIC
     src/image/negative.h
     src/image/open_picture.cpp
     src/image/open_picture.h
-    src/image/painting_reader.cpp
-    src/image/painting_reader.h
     src/image/picture.cpp
     src/image/picture.h
     src/image/picture_formats.cpp
@@ -192,6 +193,8 @@ add_library(lc_core STATIC
     src/image/picture_reader.h
     src/image/portable_map.cpp
     src/image/portable_map.h
+    src/image/previews.cpp
+    src/image/previews.h
     src/image/psd_reader.cpp
     src/image/psd_reader.h
     src/image/raw_photo_file.cpp
@@ -210,6 +213,8 @@ add_library(lc_core STATIC
     src/image/xcf_file.h
     src/image/xcf_reader.cpp
     src/image/xcf_reader.h
+    src/image/zip_file.cpp
+    src/image/zip_file.h
     src/midi/midi_file.cpp
     src/midi/midi_file.h
     src/midi/performance.cpp
@@ -315,7 +320,7 @@ target_link_libraries(lc_core
     # Before FFmpeg: that has these identifiers too, in an object file that drags in all of its decoders.
     PRIVATE dxguid
     PUBLIC FFmpeg::decoders
-    PRIVATE lc_jxl lcms2::lcms2 lunasvg::lunasvg
+    PRIVATE lc_jxl lcms2::lcms2 lunasvg::lunasvg zstd::libzstd_static
     PRIVATE d3d11 dwrite dxgi mf mfplat mfuuid strmiids propsys shcore shell32 shlwapi windowscodecs gdi32 advapi32 ole32 oleaut32
     PRIVATE runtimeobject # the class factories of WRL, and the runtime classes of Windows
 )

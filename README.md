@@ -25,6 +25,7 @@ the media player of Windows 11, Photos, Explorer, Firefox and other programs tha
 | **Video** | HEVC (H.265) and AV1, also with HDR10, HLG and Dolby Vision, their successors VVC (H.266) and AV2, H.264 with 10 bits, VP8, VP9, MPEG-1, MPEG-2, VC-1, AVS+, Theora, VP3 to VP7, Flash, RealVideo, Cinepak, Indeo, … |
 | **Video production** | H.264, HEVC and MPEG-2 with 4:2:2 as cameras record them, ProRes, also RAW, DNxHD, DNxHR and DNxUncompressed, CineForm, DV and DVCPRO, FFV1, HuffYUV, Ut Video, MagicYUV, Lagarith, JPEG 2000, Hap, Dirac, APV, … |
 | **Pictures** | HEIC, HEIF, AVIF, JPEG XL, JPEG 2000, raw photos of cameras and phones (`.dng` `.cr2` `.cr3` `.nef` `.arw` `.raf` `.rw2` `.orf` …), drawings (`.svg`, Adobe Illustrator `.ai`), Photoshop (`.psd` `.psb`), GIMP (`.xcf`), Krita (`.kra`), OpenRaster (`.ora`), medical devices (`.dcm`), textures of games (`.dds`), OpenEXR, Radiance HDR, Targa, QOI, PCX, Netpbm, DPX, SGI and Sun raster, FITS, Photo CD, PICT, IFF, XPM, …, with thumbnails in Explorer |
+| **Previews in Explorer** | What is in the files of programs that you do not have: AutoCAD, SolidWorks, Inventor, Fusion, Rhino, SketchUp, 3ds Max, Blender, FreeCAD, `.3mf` and `.gcode` for 3D printers, CorelDRAW, InDesign, `.eps`, Affinity, Sketch, Adobe XD, Procreate, Clip Studio Paint, documents of a Mac, of Office and LibreOffice, and the covers of books (`.epub`) and comics (`.cbz`) |
 | **Audio** | Dolby Digital, Dolby Digital Plus, AC-4, TrueHD, DTS and DTS-HD, Opus and AAC with more channels than Windows supports, PCM in `.mkv` files, Vorbis, Monkey's Audio, WavPack, TTA, TAK, Musepack, DSD, dictation machines, … |
 | **Music of notes** | MIDI files (`.mid` `.rmi`), with the instruments that every Windows has, and karaoke (`.kar`), with the words on the screen while they are sung. Music from trackers (`.mod` `.xm` `.s3m` `.it` …) and from game consoles (`.nsf` `.spc` `.vgm` `.gbs` …) |
 | **Games and old computers** | Bink, Smacker, FLIC, RoQ, CRI, ATRAC, ADX and about a hundred others |
@@ -168,6 +169,9 @@ them in *Settings > Apps*: then LibreCodec opens the pictures alone.
 Image Extension* of Microsoft is installed, programs use that one instead. It develops the photo again, which takes
 longer and looks different, but shows every pixel. It does not know the newest `.dng` files, so LibreCodec opens those.
 
+**The files of other programs**, like drawings of AutoCAD or documents from a Mac, only have a thumbnail. It is a small
+picture that the program has put into the file when it was saved. Whoever wants to see more needs the program.
+
 **JPEG XL pictures** open in Photos. The app does not take the other new kinds, like `.psd`, `.ai`, `.xcf` or `.dcm`. If
 no program is responsible for one of them, a double click opens it in *Windows Photo Viewer*, which has been in Windows
 all the time. Other programs that use the imaging component of Windows can open them, too.
@@ -225,7 +229,7 @@ Stream 0: video, HEVC (H.265), 3840x2160
   not open.
 - Drawings in `.svg` files are shown without filters, animations and scripts. Those of Adobe Illustrator have to be
   saved with the option *Create PDF Compatible File*, which is on by itself, and with version 9 or later. `.eps` files
-  do not open.
+  do not open, but many have a thumbnail.
 - Of files with several pictures, such as the slices of a tomography or the pages of a drawing, only one is shown.
   Medical images are not shown exactly enough for a diagnosis. Files of GIMP lack the filters that version 3 can put on
   a layer.

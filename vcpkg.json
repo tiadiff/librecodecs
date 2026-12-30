@@ -11,7 +11,8 @@
     "lcms",
     "libjxl",
     "lunasvg",
-    "wil"
+    "wil",
+    "zstd"
   ],
   "features": {
     "tests": {

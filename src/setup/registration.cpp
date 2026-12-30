@@ -35,6 +35,7 @@ constexpr wchar_t kRefused[] = L"no";
 
 // IThumbnailProvider, the kind of shell extension that makes thumbnails.
 constexpr wchar_t kThumbnailInterface[] = L"{E357FCCD-A995-4576-B01F-234630154E96}";
+constexpr wchar_t kOldThumbnailInterface[] = L"{BB2E617C-0920-11D1-9A0B-00C04FC2D6C1}";
 
 // The one of Windows for photos. It takes all colours for sRGB, and always decodes the whole picture.
 constexpr wchar_t kPhotoThumbnails[] = L"{C7657C4A-9F68-40FA-A4DF-96BC08EB3551}";
@@ -485,6 +486,7 @@ std::vector<const wchar_t*> Extensions()
         }
     }
     std::ranges::transform(OtherNames(), std::back_inserter(extensions), &OtherName::extension);
+    std::ranges::copy(PreviewExtensions(), std::back_inserter(extensions));
     return extensions;
 }
 
@@ -517,14 +519,27 @@ std::wstring TextOfClass(const std::wstring& path, const wchar_t* name = nullptr
     return key ? wil::reg::try_get_value_string(key.get(), name).value_or(L"") : L"";
 }
 
+bool HasOtherThumbnailsAt(const std::wstring& place, const wchar_t* interfaceId)
+{
+    const std::wstring provider = TextOfClass(Join({place, L"ShellEx", interfaceId}));
+    return !provider.empty() && !IsSame(provider, ToText(kThumbnailProvider.clsid, true)) &&
+           !IsSame(provider, kPhotoThumbnails);
+}
+
 // Whether Windows or another program makes the thumbnails of a file type, and does it better than we could.
 bool HasOtherThumbnails(const wchar_t* extension)
 {
-    return std::ranges::any_of(std::array{L"", L"SystemFileAssociations\\"}, [&](const wchar_t* place) {
-        const std::wstring provider = TextOfClass(place + Join({extension, L"ShellEx", kThumbnailInterface}));
-        return !provider.empty() && !IsSame(provider, ToText(kThumbnailProvider.clsid, true)) &&
-               !IsSame(provider, kPhotoThumbnails);
-    });
+    return HasOtherThumbnailsAt(extension, kThumbnailInterface) ||
+           HasOtherThumbnailsAt(Join({L"SystemFileAssociations", extension}), kThumbnailInterface);
+}
+
+// Programs that know their files best often use an older way, or name the program instead of the extension.
+bool HasThumbnailsOfItsProgram(const wchar_t* extension)
+{
+    const std::wstring program = TextOfClass(extension);
+    return HasOtherThumbnails(extension) || HasOtherThumbnailsAt(extension, kOldThumbnailInterface) ||
+           (!program.empty() && (HasOtherThumbnailsAt(program, kThumbnailInterface) ||
+                                 HasOtherThumbnailsAt(program, kOldThumbnailInterface)));
 }
 
 // The app from the Store that opens a kind of file, if it is one.
@@ -636,6 +651,13 @@ void RegisterPictures(const View& view)
     for (const OtherName& name : OtherNames())
     {
         registerPicture(name.extension, name.mimeType, PhotoThumbnails());
+    }
+    for (const wchar_t* extension : PreviewExtensions())
+    {
+        if (!HasThumbnailsOfItsProgram(extension))
+        {
+            Take(view, Thumbnails(), extension);
+        }
     }
 }
 

@@ -63,4 +63,8 @@ struct OtherName
 
 std::span<const OtherName> OtherNames() noexcept;
 
+// Files of programs that hold a small picture of what is in them. Explorer shows it, but nothing else changes for them:
+// a double click on a drawing of AutoCAD should not end in a viewer for photos.
+std::span<const wchar_t* const> PreviewExtensions() noexcept;
+
 } // namespace lc

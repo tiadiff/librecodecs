@@ -1,0 +1,915 @@
+#include "pch.h"
+
+#include "image/previews.h"
+#include "image/embedded_picture_reader.h"
+#include "image/open_picture.h"
+#include "image/zip_file.h"
+
+#include <charconv>
+
+extern "C"
+{
+#include <libavutil/avstring.h>
+#include <libavutil/intreadwrite.h>
+}
+#include <ole2.h>
+#include <shlwapi.h>
+#include <wincodec.h>
+#include <zlib.h>
+#include <zstd.h>
+
+namespace lc
+{
+namespace
+{
+
+using namespace std::string_view_literals;
+using Bytes = std::vector<uint8_t>;
+
+// Larger files are not read completely, only to find a small picture.
+constexpr int64_t kLargestFile = 256 * 1024 * 1024;
+
+// Shorter if the file ends before.
+Bytes Read(AVIOContext* file, int64_t place, int64_t length)
+{
+    const int64_t size = avio_size(file);
+    THROW_HR_IF(WINCODEC_ERR_BADIMAGE, place < 0 || length < 0 || place > size);
+    Bytes data(static_cast<size_t>(std::min(length, size - place)));
+    THROW_HR_IF(WINCODEC_ERR_BADIMAGE, avio_seek(file, place, SEEK_SET) < 0);
+    const int read = avio_read(file, data.data(), static_cast<int>(data.size()));
+    data.resize(static_cast<size_t>(std::max(read, 0)));
+    return data;
+}
+
+Bytes ReadAll(AVIOContext* file)
+{
+    THROW_HR_IF(HRESULT_FROM_WIN32(ERROR_FILE_TOO_LARGE), avio_size(file) > kLargestFile);
+    return Read(file, 0, kLargestFile);
+}
+
+std::string_view ToText(std::span<const uint8_t> data) noexcept
+{
+    return {reinterpret_cast<const char*>(data.data()), data.size()};
+}
+
+std::string_view Between(std::string_view text, size_t begin, std::string_view end) noexcept
+{
+    return text.substr(begin, text.find(end, begin) - begin);
+}
+
+// Everything that is no letter of it is left out, such as the ends of lines.
+Bytes DecodeBase64(std::string_view text)
+{
+    constexpr std::string_view kLetters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    Bytes data;
+    data.reserve(text.size() / 4 * 3);
+    uint32_t bits = 0;
+    int count = 0;
+    for (const char letter : text)
+    {
+        const size_t value = kLetters.find(letter);
+        if (value == kLetters.npos)
+        {
+            continue;
+        }
+        bits = bits << 6 | static_cast<uint32_t>(value);
+        count += 6;
+        if (count >= 8)
+        {
+            count -= 8;
+            data.push_back(static_cast<uint8_t>(bits >> count));
+        }
+    }
+    return data;
+}
+
+// Empty if it is damaged. Negative bits stand for data without a header, as with zlib itself.
+Bytes Unpack(std::span<const uint8_t> packed, size_t size, int bits)
+{
+    constexpr size_t kLargest = 64 * 1024 * 1024;
+    if (size == 0 || size > kLargest)
+    {
+        return {};
+    }
+    Bytes data(size);
+    z_stream stream{};
+    THROW_HR_IF(E_OUTOFMEMORY, inflateInit2(&stream, bits) != Z_OK);
+    const auto end = wil::scope_exit([&] { inflateEnd(&stream); });
+    stream.next_in = const_cast<uint8_t*>(packed.data());
+    stream.avail_in = static_cast<uInt>(packed.size());
+    stream.next_out = data.data();
+    stream.avail_out = static_cast<uInt>(data.size());
+    const int result = inflate(&stream, Z_FINISH);
+    return result == Z_STREAM_END || stream.avail_out == 0 ? data : Bytes();
+}
+
+// --- Pictures somewhere in a file ------------------------------------------------------------------------------------
+
+constexpr std::string_view kPngBeginning = "\x89PNG\r\n\x1a\n";
+
+// Of the picture that begins here. 0 if it has no end.
+size_t LengthOfPng(std::span<const uint8_t> data) noexcept
+{
+    constexpr size_t kAround = 12; // the length, the name and the checksum of every part
+    size_t place = kPngBeginning.size();
+    while (place + kAround <= data.size())
+    {
+        const size_t length = AV_RB32(&data[place]);
+        const uint32_t name = AV_RL32(&data[place + 4]);
+        if (length > data.size() - place - kAround)
+        {
+            return 0;
+        }
+        place += kAround + length;
+        if (name == MKTAG('I', 'E', 'N', 'D'))
+        {
+            return place;
+        }
+    }
+    return 0;
+}
+
+enum class Which : uint8_t
+{
+    First,
+    Last,
+};
+
+Bytes FindPng(std::span<const uint8_t> data, Which which)
+{
+    std::span<const uint8_t> found;
+    const std::string_view text = ToText(data);
+    for (size_t place = text.find(kPngBeginning); place != text.npos; place = text.find(kPngBeginning, place + 1))
+    {
+        if (const size_t length = LengthOfPng(data.subspan(place)))
+        {
+            found = data.subspan(place, length);
+            if (which == Which::First)
+            {
+                break;
+            }
+            place += length - 1;
+        }
+    }
+    return {found.begin(), found.end()};
+}
+
+// Puts the header of a file in front of a bitmap that has none.
+Bytes ToBitmapFile(std::span<const uint8_t> bitmap)
+{
+    THROW_HR_IF(WINCODEC_ERR_BADIMAGE, bitmap.size() < sizeof(BITMAPINFOHEADER));
+    BITMAPINFOHEADER header{};
+    memcpy(&header, bitmap.data(), sizeof(header));
+    const uint32_t colors = header.biClrUsed != 0    ? header.biClrUsed
+                            : header.biBitCount <= 8 ? 1u << header.biBitCount
+                                                     : 0;
+    const uint32_t masks = header.biSize == sizeof(header) && header.biCompression == BI_BITFIELDS ? 12 : 0;
+    THROW_HR_IF(WINCODEC_ERR_BADIMAGE, colors > 256 || header.biSize > bitmap.size());
+    BITMAPFILEHEADER file{.bfType = 0x4d42}; // "BM"
+    file.bfOffBits = static_cast<DWORD>(sizeof(file)) + header.biSize + masks + 4 * colors;
+    file.bfSize = static_cast<DWORD>(sizeof(file) + bitmap.size());
+    Bytes data(sizeof(file));
+    memcpy(data.data(), &file, sizeof(file));
+    data.insert(data.end(), bitmap.begin(), bitmap.end());
+    return data;
+}
+
+// --- Archives ------------------------------------------------------------------------------------------------------
+
+std::string ToString(const Bytes& data)
+{
+    return std::string(ToText(data));
+}
+
+// Of a tag. Empty if there is none.
+std::string_view AttributeOf(std::string_view tag, std::string_view name) noexcept
+{
+    constexpr std::string_view kSpace = " \t\r\n";
+    for (size_t place = tag.find(name); place != tag.npos; place = tag.find(name, place + 1))
+    {
+        const size_t sign = tag.find_first_not_of(kSpace, place + name.size());
+        const size_t quote = tag.find_first_not_of(kSpace, sign + 1);
+        const bool isWhole = place > 0 && kSpace.find(tag[place - 1]) != kSpace.npos;
+        if (isWhole && quote != tag.npos && tag[sign] == '=' && (tag[quote] == '"' || tag[quote] == '\''))
+        {
+            return Between(tag, quote + 1, tag.substr(quote, 1));
+        }
+    }
+    return {};
+}
+
+// All tags with a name, whatever stands in front of a colon.
+std::vector<std::string_view> TagsOf(std::string_view text, std::string_view name)
+{
+    std::vector<std::string_view> tags;
+    for (size_t place = text.find('<'); place != text.npos; place = text.find('<', place + 1))
+    {
+        const std::string_view tag = Between(text, place + 1, ">");
+        const std::string_view whole = tag.substr(0, tag.find_first_of(" \t\r\n/"));
+        if (whole.substr(whole.find(':') + 1) == name)
+        {
+            tags.push_back(tag);
+        }
+    }
+    return tags;
+}
+
+bool Contains(std::string_view text, const char* part)
+{
+    return av_stristr(std::string(text).c_str(), part) != nullptr;
+}
+
+// Written like an address on the web, and beginning in the folder of the file that names it.
+std::string ToPath(std::string_view folder, std::string_view address)
+{
+    std::string path(folder);
+    for (size_t i = 0; i < address.size(); ++i)
+    {
+        int letter = 0;
+        const char* const begin = address.data() + i + 1;
+        if (address[i] == '%' && i + 2 < address.size() &&
+            std::from_chars(begin, begin + 2, letter, 16).ptr == begin + 2)
+        {
+            path += static_cast<char>(letter);
+            i += 2;
+            continue;
+        }
+        path += address[i];
+    }
+    for (size_t up = path.find("/../"); up != path.npos; up = path.find("/../"))
+    {
+        const size_t before = up > 0 ? path.rfind('/', up - 1) : path.npos;
+        path.erase(before == path.npos ? 0 : before + 1, up + 4 - (before == path.npos ? 0 : before + 1));
+    }
+    return path;
+}
+
+// The description of a book lists all of its files, and says which one is the cover. There are two ways to do that.
+Bytes FindCoverOfBook(const ZipFile& archive)
+{
+    const auto read = [&](std::string_view name) {
+        const ZipFile::Entry* entry = archive.Find(name);
+        THROW_HR_IF_NULL(WINCODEC_ERR_BADIMAGE, entry);
+        return ToString(archive.Extract(*entry));
+    };
+    const std::string container = read("META-INF/container.xml");
+    const auto roots = TagsOf(container, "rootfile");
+    THROW_HR_IF(WINCODEC_ERR_BADIMAGE, roots.empty());
+    const std::string path = ToPath("", AttributeOf(roots.front(), "full-path"));
+    const std::string description = read(path);
+    std::string_view cover;
+    for (const std::string_view tag : TagsOf(description, "meta"))
+    {
+        cover = AttributeOf(tag, "name") == "cover" ? AttributeOf(tag, "content") : cover;
+    }
+    std::string_view found;
+    int best = 0;
+    for (const std::string_view item : TagsOf(description, "item"))
+    {
+        const std::string_view id = AttributeOf(item, "id");
+        const std::string_view address = AttributeOf(item, "href");
+        const int rank = !AttributeOf(item, "media-type").starts_with("image/")     ? 0
+                         : Contains(AttributeOf(item, "properties"), "cover-image") ? 3
+                         : !cover.empty() && (id == cover || address == cover)      ? 2
+                         : Contains(id, "cover") || Contains(address, "cover")      ? 1
+                                                                                    : 0;
+        if (rank > best)
+        {
+            best = rank;
+            found = address;
+        }
+    }
+    const ZipFile::Entry* entry = archive.Find(ToPath(path.substr(0, path.rfind('/') + 1), found));
+    THROW_HR_IF(WINCODEC_ERR_BADIMAGE, best == 0 || !entry);
+    return archive.Extract(*entry);
+}
+
+// A comic is an archive with nothing but its pages.
+Bytes FindFirstPage(const ZipFile& archive)
+{
+    const auto isPicture = [](const ZipFile::Entry& entry) {
+        const size_t dot = entry.name.rfind('.');
+        return dot != entry.name.npos &&
+               av_match_name(entry.name.c_str() + dot + 1, "jpg,jpeg,png,gif,bmp,webp,avif,jxl,tif,tiff") != 0;
+    };
+    const ZipFile::Entry* first = nullptr;
+    int64_t pages = 0;
+    for (const ZipFile::Entry& entry : archive.Entries())
+    {
+        if (isPicture(entry))
+        {
+            ++pages;
+            // Page 2 comes before page 10.
+            const bool isBefore =
+                !first || StrCmpLogicalW(std::wstring(entry.name.begin(), entry.name.end()).c_str(),
+                                         std::wstring(first->name.begin(), first->name.end()).c_str()) < 0;
+            first = isBefore ? &entry : first;
+        }
+    }
+    THROW_HR_IF(WINCODEC_ERR_BADIMAGE, 2 * pages <= static_cast<int64_t>(archive.Entries().size()));
+    return archive.Extract(*first);
+}
+
+Bytes FindInArchive(AVIOContext* file)
+{
+    const ZipFile archive(file);
+    // The better ones come first.
+    for (const std::string_view name : {
+             "preview.jpg"sv,             // Pages, Numbers and Keynote
+             "QuickLook/Thumbnail.jpg"sv, // and their older versions
+             "QuickLook/Thumbnail.png"sv, // Procreate
+             "previews/preview.png"sv,    // Sketch
+             "preview.png"sv,             // Adobe XD
+             "thumbnail.png"sv,           // Figma and others
+             "Metadata/plate_1.png"sv,    // models for 3D printers
+             "Metadata/thumbnail.png"sv,
+             "previews/thumbnail.png"sv, // CorelDRAW
+             "metadata/thumbnails/thumbnail.bmp"sv,
+             "Thumbnails/thumbnail.png"sv, // OpenDocument, FreeCAD and XMind
+             "docProps/thumbnail.jpeg"sv,  // Office
+             "docProps/thumbnail.png"sv,
+         })
+    {
+        if (const ZipFile::Entry* entry = archive.Find(name))
+        {
+            return archive.Extract(*entry);
+        }
+    }
+    if (const ZipFile::Entry* entry = archive.FindBelow("Previews/small.png")) // Fusion
+    {
+        return archive.Extract(*entry);
+    }
+    return archive.Find("META-INF/container.xml") ? FindCoverOfBook(archive) : FindFirstPage(archive);
+}
+
+// --- Drawings ------------------------------------------------------------------------------------------------------
+
+Bytes FindInAutoCad(AVIOContext* file)
+{
+    constexpr std::string_view kMark = "\x1f\x25\x6d\x07\xd4\x36\x28\x28\x9d\x57\xca\x3f\x9d\x44\x10\x2b"sv;
+    constexpr size_t kCount = 20;
+    constexpr size_t kEntry = 9;
+    constexpr uint8_t kBitmap = 2;
+    constexpr uint8_t kPng = 6;
+    const Bytes beginning = Read(file, 0, 17);
+    THROW_HR_IF(WINCODEC_ERR_BADIMAGE, beginning.size() < 17);
+    const Bytes list = Read(file, AV_RL32(&beginning[13]), kCount + 1 + kEntry * 255);
+    THROW_HR_IF(WINCODEC_ERR_BADIMAGE, list.size() <= kCount || !ToText(list).starts_with(kMark));
+    for (const uint8_t wanted : {kPng, kBitmap})
+    {
+        for (size_t i = 0, place = kCount + 1; i < list[kCount] && place + kEntry <= list.size(); ++i, place += kEntry)
+        {
+            if (list[place] == wanted)
+            {
+                const Bytes picture = Read(file, AV_RL32(&list[place + 1]), AV_RL32(&list[place + 5]));
+                return wanted == kPng ? picture : ToBitmapFile(picture);
+            }
+        }
+    }
+    return {};
+}
+
+// Programs of Adobe describe their files in a language for that, and a picture is a part of the description.
+Bytes FindInDescription(std::string_view text)
+{
+    constexpr std::string_view kName = "GImg:image";
+    const size_t place = text.find(kName);
+    THROW_HR_IF(WINCODEC_ERR_BADIMAGE, place == text.npos);
+    const size_t begin = text.find_first_of(">\"", place);
+    THROW_HR_IF(WINCODEC_ERR_BADIMAGE, begin == text.npos);
+    std::string picture(Between(text, begin + 1, text[begin] == '>' ? "<"sv : "\""sv));
+    constexpr std::string_view kLineEnd = "&#xA;"; // these letters would be taken for a part of it
+    for (size_t end = picture.find(kLineEnd); end != picture.npos; end = picture.find(kLineEnd, end))
+    {
+        picture.erase(end, kLineEnd.size());
+    }
+    return DecodeBase64(picture);
+}
+
+// Behind its own pages, the file has some large pieces. One of them is the description.
+Bytes FindInDesign(AVIOContext* file)
+{
+    constexpr std::string_view kPiece = "\xde\x39\x39\x79\x51\x88\x4b\x6c\x8e\x63\xee\xf8\xae\xe0\xdd\x38"sv;
+    constexpr int64_t kPage = 4096;
+    constexpr size_t kPageCount = 280;
+    constexpr size_t kChanges = 264;
+    constexpr int64_t kAround = 32;
+    constexpr int kMostPieces = 1000;
+    const Bytes pages = Read(file, 0, 2 * kPage);
+    THROW_HR_IF(WINCODEC_ERR_BADIMAGE, static_cast<int64_t>(pages.size()) < 2 * kPage);
+    const bool isSecondNewer = AV_RL64(&pages[kPage + kChanges]) > AV_RL64(&pages[kChanges]);
+    int64_t place = kPage * AV_RL32(&pages[(isSecondNewer ? kPage : 0) + kPageCount]);
+    for (int i = 0; i < kMostPieces; ++i)
+    {
+        const Bytes header = Read(file, place, kAround);
+        if (static_cast<int64_t>(header.size()) < kAround || !ToText(header).starts_with(kPiece))
+        {
+            break;
+        }
+        const int64_t length = AV_RL32(&header[24]);
+        const Bytes beginning = Read(file, place + kAround, 64);
+        if (ToText(beginning).find("<?xpacket") != std::string_view::npos && length < kLargestFile)
+        {
+            return FindInDescription(ToText(Read(file, place + kAround, length)));
+        }
+        place += length + 2 * kAround;
+    }
+    return {};
+}
+
+// Nobody in Windows can draw what these say. But many have a picture in front or behind, or a description.
+Bytes FindInPostScript(AVIOContext* file)
+{
+    constexpr int64_t kEnough = 16 * 1024 * 1024;
+    constexpr size_t kPicture = 20;
+    const Bytes header = Read(file, 0, 30);
+    THROW_HR_IF(WINCODEC_ERR_BADIMAGE, header.size() < 30);
+    const bool hasList = header[0] == 0xc5;
+    if (hasList && AV_RL32(&header[kPicture + 4]) != 0)
+    {
+        return Read(file, AV_RL32(&header[kPicture]), AV_RL32(&header[kPicture + 4]));
+    }
+    return FindInDescription(ToText(Read(file, 0, kEnough)));
+}
+
+// Files of CorelDRAW until version 13 consist of pieces, and one of the first is a bitmap.
+Bytes FindInCorel(AVIOContext* file)
+{
+    constexpr int64_t kEnough = 1024 * 1024;
+    constexpr size_t kFirstPiece = 12;
+    const Bytes data = Read(file, 0, kEnough);
+    for (size_t place = kFirstPiece; place + 12 <= data.size();)
+    {
+        const uint32_t length = AV_RL32(&data[place + 4]);
+        if (length > data.size() - place - 8)
+        {
+            break;
+        }
+        if (AV_RL32(&data[place]) == MKTAG('D', 'I', 'S', 'P') && length > 4)
+        {
+            return ToBitmapFile(std::span(data).subspan(place + 12, length - 4));
+        }
+        place += 8 + size_t{length} + length % 2;
+    }
+    return {};
+}
+
+// PaintShop Pro stores one or two finished pictures as JPEG.
+Bytes FindInPaintShop(AVIOContext* file)
+{
+    constexpr int64_t kEnough = 64 * 1024 * 1024;
+    constexpr std::string_view kPicture = "~BK\0\x12\0"sv;
+    constexpr size_t kHeader = 24;
+    const Bytes data = Read(file, 0, kEnough);
+    const std::string_view text = ToText(data);
+    std::span<const uint8_t> found;
+    for (size_t place = text.find(kPicture); place != text.npos; place = text.find(kPicture, place + 1))
+    {
+        const size_t begin = place + kHeader;
+        if (begin < data.size() && AV_RL32(&data[place + 14]) <= data.size() - begin)
+        {
+            const auto picture = std::span(data).subspan(begin, AV_RL32(&data[place + 14]));
+            found = picture.size() > found.size() ? picture : found;
+        }
+    }
+    return {found.begin(), found.end()};
+}
+
+// --- Models ---------------------------------------------------------------------------------------------------------
+
+// A bitmap somewhere in other data, for example in one of the drawings that Windows itself used to store.
+Bytes FindBitmap(std::span<const uint8_t> data)
+{
+    constexpr std::string_view kBeginning = "\x28\0\0\0"sv; // the length of the header
+    constexpr int32_t kLongestSide = 4096;
+    const std::string_view text = ToText(data);
+    for (size_t place = text.find(kBeginning); place != text.npos; place = text.find(kBeginning, place + 1))
+    {
+        BITMAPINFOHEADER header{};
+        if (data.size() - place < sizeof(header))
+        {
+            break;
+        }
+        memcpy(&header, &data[place], sizeof(header));
+        const bool isPossible =
+            header.biPlanes == 1 && header.biWidth > 0 && header.biWidth <= kLongestSide && header.biHeight > 0 &&
+            header.biHeight <= kLongestSide &&
+            (header.biBitCount == 4 || header.biBitCount == 8 || header.biBitCount == 24 || header.biBitCount == 32) &&
+            header.biCompression == BI_RGB;
+        if (isPossible)
+        {
+            return ToBitmapFile(data.subspan(place));
+        }
+    }
+    return {};
+}
+
+// SolidWorks until 2014, Inventor, Revit, 3ds Max and Publisher store their files like the old versions of Office.
+Bytes FindInStorage(AVIOContext* file)
+{
+    const Bytes data = ReadAll(file);
+    wil::unique_hglobal memory(GlobalAlloc(GMEM_MOVEABLE, data.size()));
+    THROW_LAST_ERROR_IF_NULL(memory);
+    {
+        const wil::unique_hglobal_locked locked(memory.get());
+        THROW_LAST_ERROR_IF_NULL(locked);
+        memcpy(locked.get(), data.data(), data.size());
+    }
+    wil::com_ptr<ILockBytes> bytes;
+    THROW_IF_FAILED(CreateILockBytesOnHGlobal(memory.get(), FALSE, &bytes));
+    wil::com_ptr<IStorage> storage;
+    THROW_IF_FAILED(
+        StgOpenStorageOnILockBytes(bytes.get(), nullptr, STGM_READ | STGM_SHARE_EXCLUSIVE, nullptr, 0, &storage));
+    const auto read = [&](const wchar_t* name) {
+        wil::com_ptr<IStream> stream;
+        THROW_IF_FAILED(storage->OpenStream(name, nullptr, STGM_READ | STGM_SHARE_EXCLUSIVE, 0, &stream));
+        STATSTG status{};
+        THROW_IF_FAILED(stream->Stat(&status, STATFLAG_NONAME));
+        THROW_HR_IF(WINCODEC_ERR_BADIMAGE, status.cbSize.QuadPart > data.size());
+        Bytes content(static_cast<size_t>(status.cbSize.QuadPart));
+        ULONG length = 0;
+        THROW_IF_FAILED(stream->Read(content.data(), static_cast<ULONG>(content.size()), &length));
+        content.resize(length);
+        return content;
+    };
+    wil::com_ptr<IEnumSTATSTG> streams;
+    THROW_IF_FAILED(storage->EnumElements(0, nullptr, 0, &streams));
+    Bytes bitmap;
+    for (STATSTG each{}; streams->Next(1, &each, nullptr) == S_OK; each = {})
+    {
+        const wil::unique_cotaskmem_string name(each.pwcsName);
+        const std::wstring_view text = name.get();
+        const bool isDescription = text.starts_with(L'\5');
+        if (each.type != STGTY_STREAM || (!isDescription && text != L"PreviewPNG" && text != L"RevitPreview4.0"))
+        {
+            continue;
+        }
+        const Bytes content = read(name.get());
+        if (Bytes picture = FindPng(content, Which::First); !picture.empty())
+        {
+            return picture;
+        }
+        bitmap = bitmap.empty() && isDescription ? FindBitmap(content) : std::move(bitmap);
+    }
+    return bitmap;
+}
+
+// Since 2015, SolidWorks has a storage of its own. Every piece has a header like in an archive, and its name with the
+// two halves of every letter exchanged.
+Bytes FindInSolidWorks(AVIOContext* file)
+{
+    constexpr std::string_view kName = "\x05\x27\x56\x67\x96\x56\x77\x05\xe4\x74"sv; // PreviewPNG
+    constexpr size_t kHeader = 16; // the checksum, two lengths and the one of the name
+    const Bytes data = ReadAll(file);
+    const std::string_view text = ToText(data);
+    for (size_t place = text.find(kName, kHeader); place != text.npos; place = text.find(kName, place + 1))
+    {
+        const uint32_t packed = AV_RL32(&data[place - 12]);
+        const size_t begin = place + kName.size();
+        if (AV_RL32(&data[place - 4]) == kName.size() && packed <= data.size() - begin)
+        {
+            // There are also pieces that only look like one.
+            Bytes picture = Unpack(std::span(data).subspan(begin, packed), AV_RL32(&data[place - 8]), -MAX_WBITS);
+            if (LengthOfPng(picture) != 0)
+            {
+                return picture;
+            }
+        }
+    }
+    return {};
+}
+
+// Rhino packs a bitmap without its header.
+Bytes FindInRhino(AVIOContext* file)
+{
+    constexpr int64_t kEnough = 32 * 1024 * 1024;
+    constexpr std::string_view kPicture = "\x25\x80\0\x20"sv;
+    constexpr size_t kVersion = 24;
+    constexpr int kLongNumbers = 50; // since version 5
+    constexpr size_t kBitmapHeader = sizeof(BITMAPINFOHEADER);
+    const Bytes data = Read(file, 0, kEnough);
+    const std::string_view text = ToText(data);
+    const std::string_view number = text.substr(std::min(text.find_first_not_of(' ', kVersion), text.size()), 8);
+    int version = 0;
+    std::from_chars(number.data(), number.data() + number.size(), version);
+    const size_t length = version >= kLongNumbers ? 8 : 4;
+    const size_t header = text.find(kPicture) + kPicture.size() + length;
+    // Behind the header there are the length, a checksum, the way it is packed, and another header.
+    const size_t begin = header + kBitmapHeader + 9 + 4 + length;
+    if (text.find(kPicture) == text.npos || begin >= data.size())
+    {
+        return {};
+    }
+    const Bytes pixels = Unpack(std::span(data).subspan(begin), AV_RL32(&data[header + kBitmapHeader]), MAX_WBITS);
+    Bytes bitmap(data.begin() + static_cast<ptrdiff_t>(header),
+                 data.begin() + static_cast<ptrdiff_t>(header + kBitmapHeader));
+    bitmap.insert(bitmap.end(), pixels.begin(), pixels.end());
+    return pixels.empty() ? Bytes() : ToBitmapFile(bitmap);
+}
+
+// The beginning of something that was packed in one of two ways. As much of it as was not damaged.
+Bytes UnpackBeginning(std::span<const uint8_t> packed)
+{
+    constexpr size_t kEnough = 4 * 1024 * 1024;
+    Bytes data(kEnough);
+    size_t length = 0;
+    if (packed[0] == 0x1f)
+    {
+        z_stream stream{};
+        THROW_HR_IF(E_OUTOFMEMORY, inflateInit2(&stream, 16 + MAX_WBITS) != Z_OK);
+        const auto end = wil::scope_exit([&] { inflateEnd(&stream); });
+        stream.next_in = const_cast<uint8_t*>(packed.data());
+        stream.avail_in = static_cast<uInt>(packed.size());
+        stream.next_out = data.data();
+        stream.avail_out = static_cast<uInt>(data.size());
+        inflate(&stream, Z_SYNC_FLUSH);
+        length = data.size() - stream.avail_out;
+    }
+    else
+    {
+        const std::unique_ptr<ZSTD_DCtx, decltype(&ZSTD_freeDCtx)> context(ZSTD_createDCtx(), ZSTD_freeDCtx);
+        THROW_IF_NULL_ALLOC(context);
+        ZSTD_inBuffer from{packed.data(), packed.size(), 0};
+        ZSTD_outBuffer to{data.data(), data.size(), 0};
+        while (from.pos < from.size && to.pos < to.size)
+        {
+            if (ZSTD_isError(ZSTD_decompressStream(context.get(), &to, &from)))
+            {
+                break;
+            }
+        }
+        length = to.pos;
+    }
+    data.resize(length);
+    return data;
+}
+
+// Blender writes blocks of memory. One of the first is a picture, with the lowest row first.
+Bytes FindInBlender(AVIOContext* file)
+{
+    constexpr int64_t kEnough = 4 * 1024 * 1024;
+    constexpr int kLongestSide = 1024;
+    Bytes data = Read(file, 0, kEnough);
+    if (!data.empty() && data[0] != 'B')
+    {
+        data = UnpackBeginning(data);
+    }
+    if (data.size() < 32 || !ToText(data).starts_with("BLENDER"))
+    {
+        return {};
+    }
+    // Since version 5, there is a longer header, and all lengths have 64 bits. Before, this was the size of an address.
+    const bool isNew = data[7] == '1';
+    const size_t block = isNew ? 32 : data[7] == '-' ? 24 : 20;
+    for (size_t place = isNew ? 17 : 12; place + block + 8 <= data.size();)
+    {
+        const uint64_t length = isNew ? AV_RL64(&data[place + 16]) : AV_RL32(&data[place + 4]);
+        if (AV_RL32(&data[place]) == MKTAG('T', 'E', 'S', 'T'))
+        {
+            const auto width = static_cast<int>(AV_RL32(&data[place + block]));
+            const auto height = static_cast<int>(AV_RL32(&data[place + block + 4]));
+            const size_t begin = place + block + 8;
+            if (width <= 0 || height <= 0 || width > kLongestSide || height > kLongestSide ||
+                size_t{4} * width * height > data.size() - begin)
+            {
+                break;
+            }
+            const BITMAPINFOHEADER header{
+                .biSize = sizeof(header), .biWidth = width, .biHeight = height, .biPlanes = 1, .biBitCount = 32};
+            Bytes bitmap(sizeof(header));
+            memcpy(bitmap.data(), &header, sizeof(header));
+            for (size_t i = 0; i < size_t{4} * width * height; i += 4)
+            {
+                const uint8_t* const pixel = &data[begin + i];
+                bitmap.insert(bitmap.end(), {pixel[2], pixel[1], pixel[0], pixel[3]});
+            }
+            return ToBitmapFile(bitmap);
+        }
+        if (length > data.size() - place)
+        {
+            break;
+        }
+        place += block + static_cast<size_t>(length);
+    }
+    return {};
+}
+
+// The instructions for a 3D printer are a text, and pictures of the model are in its remarks.
+Bytes FindInInstructions(AVIOContext* file)
+{
+    constexpr int64_t kEnough = 4 * 1024 * 1024;
+    constexpr std::string_view kBegin = " begin ";
+    const Bytes data = Read(file, 0, kEnough);
+    const std::string_view text = ToText(data);
+    std::string_view found;
+    int64_t most = 0;
+    for (size_t place = text.find(kBegin); place != text.npos; place = text.find(kBegin, place + 1))
+    {
+        const size_t line = text.rfind('\n', place) + 1; // 0 in the first one
+        const std::string_view name = text.substr(line, place - line);
+        const std::string_view numbers = Between(text, place + kBegin.size(), "\n");
+        const size_t sign = numbers.find_first_of("x* ");
+        int64_t width = 0;
+        int64_t height = 0;
+        std::from_chars(numbers.data(), numbers.data() + numbers.size(), width);
+        if (sign != numbers.npos)
+        {
+            std::from_chars(numbers.data() + sign + 1, numbers.data() + numbers.size(), height);
+        }
+        const bool isPicture =
+            name.starts_with(';') && (Contains(name, "thumbnail") || Contains(name, "png") || Contains(name, "jpg"));
+        const size_t begin = text.find('\n', place);
+        if (isPicture && begin != text.npos && width * height > most)
+        {
+            most = width * height;
+            found = Between(text, begin, " end");
+            found = found.substr(0, found.rfind('\n'));
+        }
+    }
+    return DecodeBase64(found);
+}
+
+// --- Databases -----------------------------------------------------------------------------------------------------
+
+// A number whose length is not fixed. Moves the place behind it.
+uint64_t ReadNumber(std::span<const uint8_t> data, size_t& place)
+{
+    uint64_t number = 0;
+    for (int i = 0; i < 9 && place < data.size(); ++i)
+    {
+        const uint8_t byte = data[place++];
+        number = number << 7 | (byte & 0x7f);
+        if ((byte & 0x80) == 0)
+        {
+            break;
+        }
+    }
+    return number;
+}
+
+// Clip Studio Paint and older versions of Sketch use the format of SQLite. What does not fit into a page goes on in
+// others, and every one begins with the number of the next. See https://www.sqlite.org/fileformat2.html.
+Bytes FindInDatabase(AVIOContext* file)
+{
+    constexpr uint8_t kRows = 0x0d;
+    constexpr size_t kFirstHeader = 100;
+    const Bytes data = ReadAll(file);
+    const size_t begin = ToText(data).find("SQLite format 3\0"sv);
+    THROW_HR_IF(WINCODEC_ERR_BADIMAGE, begin == std::string_view::npos || data.size() - begin < 2 * kFirstHeader);
+    const std::span<const uint8_t> base = std::span(data).subspan(begin);
+    const size_t pageSize = AV_RB16(&base[16]) == 1 ? 65536 : AV_RB16(&base[16]);
+    THROW_HR_IF(WINCODEC_ERR_BADIMAGE, pageSize < 512 || base[20] > 64);
+    const size_t usable = pageSize - base[20];
+    const std::string_view text = ToText(base);
+    for (size_t place = text.find(kPngBeginning); place != text.npos; place = text.find(kPngBeginning, place + 1))
+    {
+        const size_t page = place / pageSize * pageSize;
+        const size_t header = page + (page == 0 ? kFirstHeader : 0);
+        size_t end = page + usable; // of what is in this page
+        size_t next = page;         // where the number of the next one is
+        if (page + pageSize > base.size())
+        {
+            break;
+        }
+        if (base[header] == kRows)
+        {
+            // The row that begins closest before the picture is the one it belongs to.
+            size_t row = 0;
+            const size_t rows = AV_RB16(&base[header + 3]);
+            for (size_t i = 0; i < rows && header + 10 + 2 * i <= page + usable; ++i)
+            {
+                const size_t each = page + AV_RB16(&base[header + 8 + 2 * i]);
+                row = each <= place ? std::max(row, each) : row;
+            }
+            const uint64_t length = ReadNumber(base, row);
+            ReadNumber(base, row);
+            const uint64_t most = usable - 35;
+            const uint64_t least = (usable - 12) * 32 / 255 - 23;
+            const uint64_t rest = least + (length - least) % (usable - 4);
+            const uint64_t here = length <= most ? length : rest <= most ? rest : least;
+            end = row + static_cast<size_t>(here);
+            next = length <= most ? 0 : end;
+        }
+        if (end <= place || end > page + usable)
+        {
+            continue;
+        }
+        Bytes picture(base.begin() + static_cast<ptrdiff_t>(place), base.begin() + static_cast<ptrdiff_t>(end));
+        while (next != 0 && next + 4 <= base.size() && picture.size() < base.size())
+        {
+            const size_t following = (size_t{AV_RB32(&base[next])} - 1) * pageSize;
+            if (AV_RB32(&base[next]) == 0 || following >= base.size() || base.size() - following < usable)
+            {
+                break;
+            }
+            picture.insert(picture.end(), base.begin() + static_cast<ptrdiff_t>(following) + 4,
+                           base.begin() + static_cast<ptrdiff_t>(following + usable));
+            next = following;
+        }
+        if (const size_t length = LengthOfPng(picture))
+        {
+            picture.resize(length);
+            return picture;
+        }
+    }
+    return {};
+}
+
+// --- All of them ---------------------------------------------------------------------------------------------------
+
+Bytes FindInAffinity(AVIOContext* file)
+{
+    constexpr int64_t kEnough = 8 * 1024 * 1024; // The picture is near the end.
+    return FindPng(Read(file, std::max<int64_t>(avio_size(file) - kEnough, 0), kEnough), Which::Last);
+}
+
+Bytes FindInSketchUp(AVIOContext* file)
+{
+    constexpr int64_t kEnough = 4 * 1024 * 1024;
+    return FindPng(Read(file, 0, kEnough), Which::First);
+}
+
+Bytes FindInPaintNet(AVIOContext* file)
+{
+    constexpr int64_t kEnough = 4 * 1024 * 1024;
+    const Bytes data = Read(file, 0, kEnough);
+    const std::string_view text = ToText(data);
+    const size_t place = text.find(" png=\"");
+    return place == text.npos ? Bytes() : DecodeBase64(Between(text, place + 6, "\""));
+}
+
+struct Kind
+{
+    std::string_view beginning;
+    size_t position;
+    Bytes (*find)(AVIOContext* file);
+    std::string_view soon = {}; // what has to follow somewhere in the first 64 bytes
+};
+
+constexpr Kind kKinds[] = {
+    {"PK\3\4"sv, 0, FindInArchive},
+    {"AC10"sv, 0, FindInAutoCad},
+    {"\x06\x06\xed\xf5\xd8\x1d\x46\xe5"sv, 0, FindInDesign},
+    {"\xc5\xd0\xd3\xc6"sv, 0, FindInPostScript},
+    {"%!PS"sv, 0, FindInPostScript},
+    {"\0\xffKA"sv, 0, FindInAffinity},
+    {"\xff\xfe\xff\x0eS\0k\0e\0t\0c\0h\0U\0p\0"sv, 0, FindInSketchUp},
+    {"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"sv, 0, FindInStorage},
+    {"\0\0\0\4"sv, 4, FindInSolidWorks, "\x14\0\6\0\x08\0"sv},
+    {"CSFCHUNK"sv, 0, FindInDatabase},
+    {"SQLite format 3\0"sv, 0, FindInDatabase},
+    {"PDN3"sv, 0, FindInPaintNet},
+    {"Paint Shop Pro Image File"sv, 0, FindInPaintShop},
+    {"CDR"sv, 8, FindInCorel},
+    {"CDr"sv, 8, FindInCorel},
+    {"3D Geometry File Format"sv, 0, FindInRhino},
+    {"BLENDER"sv, 0, FindInBlender},
+    {"\x28\xb5\x2f\xfd"sv, 0, FindInBlender},
+    {"\x1f\x8b\x08"sv, 0, FindInBlender},
+    {";"sv, 0, FindInInstructions},
+};
+
+std::unique_ptr<PictureReader> OpenFound(const Bytes& picture)
+{
+    THROW_HR_IF(WINCODEC_ERR_BADIMAGE, picture.empty());
+    if (EmbeddedPictureReader::Knows(picture))
+    {
+        return std::make_unique<EmbeddedPictureReader>(picture);
+    }
+    wil::com_ptr<IStream> stream;
+    stream.attach(SHCreateMemStream(picture.data(), static_cast<UINT>(picture.size())));
+    THROW_IF_NULL_ALLOC(stream);
+    auto input = InputStream::Create(stream.get());
+    const PictureFormat* const format = FindPictureFormat(*input);
+    THROW_HR_IF(WINCODEC_ERR_UNKNOWNIMAGEFORMAT, !format || format->kind != PictureKind::Codec);
+    return OpenPicture(*format, std::move(input));
+}
+
+} // namespace
+
+std::unique_ptr<PictureReader> OpenPainting(InputStream& input)
+{
+    const ZipFile archive(input.Context());
+    for (const std::string_view name : {"mergedimage.png", "preview.png", "Thumbnails/thumbnail.png"}) // the best first
+    {
+        if (const ZipFile::Entry* entry = archive.Find(name))
+        {
+            return OpenFound(archive.Extract(*entry));
+        }
+    }
+    THROW_HR(WINCODEC_ERR_BADIMAGE);
+}
+
+std::unique_ptr<PictureReader> OpenPreview(InputStream& input)
+{
+    const Bytes beginning = Read(input.Context(), 0, 64);
+    avio_seek(input.Context(), 0, SEEK_SET); // for others, if it is a film
+    const std::string_view text = ToText(beginning);
+    const auto kind = std::ranges::find_if(kKinds, [&](const Kind& each) {
+        return text.size() > each.position && text.substr(each.position).starts_with(each.beginning) &&
+               text.find(each.soon) != text.npos;
+    });
+    return kind != std::end(kKinds) ? OpenFound(kind->find(input.Context())) : nullptr;
+}
+
+} // namespace lc

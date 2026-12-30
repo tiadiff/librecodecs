@@ -611,8 +611,7 @@ bits to floating-point numbers, and [`XcfReader`](../src/image/xcf_reader.cpp) p
 top. There are two sets of ways to mix colours: those before version 2.10, which work with the numbers for the screen,
 and the new ones, which work with light ([`blend.cpp`](../src/image/blend.cpp)). A picture of 100 megapixels with 20
 layers would not fit into memory, so it is done in horizontal bands. **Krita and OpenRaster** put a finished picture
-beside the layers. The files are ZIP archives, and [`PaintingReader`](../src/image/painting_reader.cpp) takes it out of
-them.
+beside the layers. The files are archives, like those of [many other programs](#previews-of-other-programs).
 
 **DDS** files contain textures the way graphics cards want them, mostly compressed in blocks of 16 pixels.
 [`DdsReader`](../src/image/dds_reader.cpp) leaves these to [bcdec](https://github.com/iOrange/bcdec). A texture is there
@@ -657,6 +656,30 @@ processor instead of a graphics card, which takes about 50 ms, a thumbnail even 
 PDF document, if a program takes one for a picture. So only those are opened that name Illustrator in their first 16
 KiB. Without paper, one can see what is on a page. If that is nothing, the next page is shown, and if nearly everything
 is white, the paper becomes dark.
+
+### Previews of other programs
+
+Nobody but AutoCAD can show a drawing of AutoCAD, but it puts a small picture into every file, and so do most programs.
+[`OpenPreview()`](../src/image/previews.cpp) knows where. It is only asked for thumbnails. WIC and players do not hear
+of these files, because a viewer for photos is no good place for a drawing or a letter.
+
+Many of them are archives, and only the name of the picture in them is different
+([`ZipFile`](../src/image/zip_file.cpp)). A comic has none, so the first page has to do, and a book says in its
+description which picture is the cover. The others have formats of their own, of which most is unknown. But the picture
+is easy to find, because it is a PNG file or a bitmap:
+
+- Since 2015, SolidWorks writes pieces that look like those of an archive. The two halves of every letter of their names
+  are exchanged, and there are also pieces that only look like one. So a picture has to begin and end like one.
+- Older versions of it, Inventor, Revit, 3ds Max and Publisher use the storage of old Office documents, which Windows
+  can read. 3ds Max has a drawing of Windows there, with a bitmap inside.
+- InDesign, Illustrator and EPS describe their files in a language of Adobe (XMP), and one of the descriptions is a
+  picture. In a file of InDesign, it is behind the pages, and the first two pages say how many there are.
+- Clip Studio Paint and older versions of Sketch store a database. The picture is spread over many pages of it, and each
+  one names the next. That is all we read of SQLite.
+- Blender and Rhino store the pixels without any format, Rhino packed.
+
+This was tried with 399 files of 29 programs that others have put on GitHub: 318 have such a picture, and it is shown.
+If the program is installed, its own thumbnails stay.
 
 ## File properties
 
@@ -1019,6 +1042,6 @@ The library parses files from anywhere inside the processes of others. Therefore
 
 ## Dependencies
 
-FFmpeg, dav1d, dav2d, libjxl, Little CMS, bcdec and the libraries for music and drawings are linked statically, with the
-static C runtime. A program that brings its own FFmpeg does not notice, and there is nothing to go missing. The versions
-are pinned by the baseline in `vcpkg-configuration.json` and by our own `ports`.
+FFmpeg, dav1d, dav2d, libjxl, Little CMS, bcdec, Zstandard and the libraries for music and drawings are linked
+statically, with the static C runtime. A program that brings its own FFmpeg does not notice, and there is nothing to go
+missing. The versions are pinned by the baseline in `vcpkg-configuration.json` and by our own `ports`.

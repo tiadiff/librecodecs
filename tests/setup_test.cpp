@@ -392,6 +392,26 @@ TEST_F(RegistrationTest, TellsWindowsOtherNamesOfItsPictures)
 }
 
 // What is written for all users goes to the same place here. In reality only an administrator can do that.
+// Programs draw what is in their files, but only where they are installed.
+TEST_F(RegistrationTest, ShowsWhatIsInTheFilesOfOtherPrograms)
+{
+    wchar_t ours[39] = {};
+    ASSERT_NE(StringFromGUID2(lc::CLSID_ThumbnailProvider, ours, ARRAYSIZE(ours)), 0);
+    lc::Register(lc::Scope::CurrentUser, Everything());
+    int count = 0;
+    for (const wchar_t* extension : lc::PreviewExtensions())
+    {
+        const std::wstring type = std::wstring(L"Software\\Classes\\") + extension;
+        const std::wstring thumbnails = type + L"\\ShellEx\\{E357FCCD-A995-4576-B01F-234630154E96}";
+        const auto provider = wil::reg::try_get_value_string(HKEY_CURRENT_USER, thumbnails.c_str(), nullptr);
+        count += provider == ours ? 1 : 0;
+        // It stays a drawing or a document, which no viewer for photos should open.
+        EXPECT_FALSE(wil::reg::try_get_value_string(HKEY_CURRENT_USER, type.c_str(), nullptr));
+        EXPECT_FALSE(wil::reg::try_get_value_string(HKEY_CURRENT_USER, type.c_str(), L"PerceivedType"));
+    }
+    EXPECT_GT(count, 30) << "or there are many programs on this computer";
+}
+
 class SharedRegistrationTest : public RegistrationTest
 {
 protected:

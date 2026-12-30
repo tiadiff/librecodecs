@@ -48,6 +48,22 @@ program is responsible for them.
   Pictures that have got the wrong name on their way, like a JPEG that is called `.heic`, have a thumbnail as well.
 - **Films of DJI**: the small versions of the newer drones and cameras (`.lrf`) and those for all directions (`.osv`).
 
+### Explorer shows what is in the files of other programs
+
+**Many programs put a small picture of what is inside into their files. But Explorer only shows it on computers that
+have the program**, and everybody else sees white sheets. Now it does so for almost 60 kinds of files:
+
+- **Construction and models:** AutoCAD (`.dwg`), SolidWorks (`.sldprt`, `.sldasm`), Inventor (`.ipt`, `.iam`), Fusion
+  (`.f3d`), Revit (`.rvt`), Rhino (`.3dm`), SketchUp (`.skp`), 3ds Max (`.max`), Blender (`.blend`), FreeCAD (`.FCStd`),
+  and what 3D printers get (`.3mf`, `.gcode`).
+- **Design and painting:** CorelDRAW (`.cdr`), InDesign (`.indd`), PostScript (`.eps`), Affinity, Sketch, Adobe XD,
+  Procreate, Clip Studio Paint, paint.net and PaintShop Pro.
+- **Documents, books and comics:** what comes from a Mac (`.pages`, `.numbers`, `.key`), Office and LibreOffice, and the
+  covers of `.epub` and `.cbz` files.
+
+Nothing else changes for these files: a double click opens the same program as before. Where the program itself makes
+such pictures, they stay. Some files have none, because it can be switched off, and in FreeCAD it has to be switched on.
+
 ### Films in AV2
 
 - **Films in AV2, the successor of AV1, play in the media player of Windows 11**: in `.mp4`, `.mkv`, `.webm` and `.ivf`

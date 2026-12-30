@@ -17,6 +17,7 @@ add_executable(lc_tests
     packet_history_test.cpp
     picture_times_test.cpp
     player_test.cpp
+    preview_test.cpp
     property_test.cpp
     recording_test.cpp
     setup_test.cpp

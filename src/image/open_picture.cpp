@@ -7,7 +7,7 @@
 #include "image/heif_reader.h"
 #include "image/illustrator_reader.h"
 #include "image/jxl_reader.h"
-#include "image/painting_reader.h"
+#include "image/previews.h"
 #include "image/psd_reader.h"
 #include "image/raw_photo_reader.h"
 #include "image/svg_reader.h"
@@ -59,7 +59,7 @@ std::unique_ptr<PictureReader> OpenPicture(const PictureFormat& format, std::uni
     case PictureKind::Xcf:
         return std::make_unique<XcfReader>(std::move(input));
     case PictureKind::Painting:
-        return std::make_unique<PaintingReader>(std::move(input));
+        return OpenPainting(*input);
     case PictureKind::Dds:
         return std::make_unique<DdsReader>(std::move(input));
     case PictureKind::Illustrator:

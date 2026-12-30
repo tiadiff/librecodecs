@@ -1,9 +1,7 @@
 #pragma once
 
-// Shows the files of Krita, and OpenRaster files, which several painting programs can write. Both are ZIP archives.
-// They hold the layers, and also what they look like together, as a PNG file.
+// Shows a picture that is inside of another file, in a format that Windows knows.
 
-#include "common/input_stream.h"
 #include "image/picture_reader.h"
 
 struct IWICBitmapFrameDecode;
@@ -12,12 +10,14 @@ struct IWICImagingFactory;
 namespace lc
 {
 
-class PaintingReader final : public PictureReader
+class EmbeddedPictureReader final : public PictureReader
 {
 public:
-    // Throws when there is no finished picture in the file.
-    explicit PaintingReader(std::unique_ptr<InputStream> input);
-    ~PaintingReader() override;
+    // Whether it begins like one of these pictures.
+    static bool Knows(std::span<const uint8_t> data) noexcept;
+
+    explicit EmbeddedPictureReader(std::span<const uint8_t> data);
+    ~EmbeddedPictureReader() override;
 
     int Width() const noexcept override { return m_width; }
     int Height() const noexcept override { return m_height; }
@@ -27,7 +27,7 @@ public:
 private:
     void ReadProfile(IWICImagingFactory* factory);
 
-    wil::com_ptr<IWICBitmapFrameDecode> m_frame; // of the PNG file
+    wil::com_ptr<IWICBitmapFrameDecode> m_frame;
     int m_width = 0;
     int m_height = 0;
     bool m_hasAlpha = false;
