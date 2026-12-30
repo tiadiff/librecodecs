@@ -26,11 +26,12 @@ Copy-Item "$root\build\x64\bin\librecodecs.pdb", "$root\build\x64\bin\lcctl.pdb"
 Copy-Item "$root\build\x86\bin\librecodecs.pdb" "$symbols\x86"
 Compress-Archive "$symbols\*" "$release\$archive-symbols.zip"
 
-# The LGPL wants the source code of three libraries in the same place as the programs. This is what vcpkg has compiled,
+# The LGPL wants the source code of four libraries in the same place as the programs. This is what vcpkg has compiled,
 # before it has applied the patches in our ports.
 $port = Get-Content "$root\ports\ffmpeg-decoders\portfile.cmake" -Raw
 if ($port -notmatch '(?m)^\s+REF (\w+)') { throw 'The port of FFmpeg does not say which version it is.' }
-foreach ($name in "FFmpeg-FFmpeg-$($Matches[1]).tar.gz", 'libgme-game-music-emu-*.tar.gz', 'mpg123-*.tar.bz2') {
+foreach ($name in "FFmpeg-FFmpeg-$($Matches[1]).tar.gz", 'libgme-game-music-emu-*.tar.gz', 'mpg123-*.tar.bz2',
+    'LibRaw-LibRaw-*.tar.gz') {
     $source = @(Get-ChildItem "$root\build\downloads\$name")
     if ($source.Count -ne 1) { throw "There should be one $name in build\downloads." }
     $source | Copy-Item -Destination $release

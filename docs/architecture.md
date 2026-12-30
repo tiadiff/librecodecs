@@ -592,7 +592,20 @@ searched that does not come from the sensor. For a thumbnail, a smaller version 
 - The format of Adobe (DNG) says how the photo has to be developed, so [`Negative`](../src/image/negative.cpp) can do that
   when there is no finished one. It follows chapter 6 of the specification from the colours of the camera to those of the
   eye, and applies the maps that make up for dark corners and brighten the shadows. With the ProRAW photos of iPhones, the
-  result differs from Apple's own by 1 to 2 percent. Lenses are not corrected, and nothing is done about noise.
+  result differs from Apple's own by 1 to 2 percent. GoPros compress such files [their own way](../src/image/vc5.cpp).
+- In all other formats, [LibRaw](https://www.libraw.org) reads what the sensor has seen
+  ([`SensorPhoto`](../src/image/sensor_photo.cpp)), but only when the finished photo is smaller. It knows more than
+  a thousand cameras, but not what they do with their photos, and what other programs make of the same numbers always
+  looks different. So [`FindLook()`](../src/image/camera_look.cpp) compares the small finished photo with an equally
+  small one of the sensor. First it looks for how lines are bent, then in turns for how dark the corners are, what was
+  white and how bright everything becomes, and in the end for a matrix that makes the colours the same. If both are
+  still not alike, the finished photo is shown after all.
+- What is known about the curve contradicts itself, because cameras do not treat all colours in the same way. It must
+  not have steps for that reason: in a sky, there is a bit of noise, and everybody would see it.
+- Every pixel of a sensor only sees one colour. The others are guessed from its neighbours, along edges and not across
+  them. Cameras of Fujifilm have a pattern of their own.
+- Cameras remove the grain that photos have when there is little light, so [`ReduceNoise()`](../src/image/noise.cpp)
+  does the same. How much there is, it measures where the photo is smoothest.
 - Windows also takes photos out of DNG files, but only up to version 1.4, and it is content with the first one it finds.
   That can be a preview with 960 by 720 pixels. Its decoders for TIFF and DNG are asked after ours, because ours has no
   number in the registry (`ArbitrationPriority`). The one for raw photos from the Store is always asked last, whatever

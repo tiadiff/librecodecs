@@ -24,7 +24,7 @@ the media player of Windows 11, Photos, Explorer, Firefox and other programs tha
 |---|---|
 | **Video** | HEVC (H.265) and AV1, also with HDR10, HLG and Dolby Vision, their successors VVC (H.266) and AV2, H.264 with 10 bits, VP8, VP9, MPEG-1, MPEG-2, VC-1, AVS+, Theora, VP3 to VP7, Flash, RealVideo, Cinepak, Indeo, … |
 | **Video production** | H.264, HEVC and MPEG-2 with 4:2:2 as cameras record them, ProRes, also RAW, DNxHD, DNxHR and DNxUncompressed, CineForm, DV and DVCPRO, FFV1, HuffYUV, Ut Video, MagicYUV, Lagarith, JPEG 2000, Hap, Dirac, APV, … |
-| **Pictures** | HEIC, HEIF, AVIF, JPEG XL, JPEG 2000, raw photos of cameras and phones (`.dng` `.cr2` `.cr3` `.nef` `.arw` `.raf` `.rw2` `.orf` …), drawings (`.svg`, Adobe Illustrator `.ai`), Photoshop (`.psd` `.psb`), GIMP (`.xcf`), Krita (`.kra`), OpenRaster (`.ora`), medical devices (`.dcm`), textures of games (`.dds`), OpenEXR, Radiance HDR, Targa, QOI, PCX, Netpbm, DPX, SGI and Sun raster, FITS, Photo CD, PICT, IFF, XPM, …, with thumbnails in Explorer |
+| **Pictures** | HEIC, HEIF, AVIF, JPEG XL, JPEG 2000, raw photos of cameras and phones (`.dng` `.cr2` `.cr3` `.nef` `.arw` `.raf` `.rw2` `.orf` `.gpr` …), drawings (`.svg`, Adobe Illustrator `.ai`), Photoshop (`.psd` `.psb`), GIMP (`.xcf`), Krita (`.kra`), OpenRaster (`.ora`), medical devices (`.dcm`), textures of games (`.dds`), OpenEXR, Radiance HDR, Targa, QOI, PCX, Netpbm, DPX, SGI and Sun raster, FITS, Photo CD, PICT, IFF, XPM, …, with thumbnails in Explorer |
 | **Previews in Explorer** | What is in the files of programs that you do not have: AutoCAD, SolidWorks, Inventor, Fusion, Rhino, SketchUp, 3ds Max, Blender, FreeCAD, `.3mf` and `.gcode` for 3D printers, CorelDRAW, InDesign, `.eps`, Affinity, Sketch, Adobe XD, Procreate, Clip Studio Paint, documents of a Mac, of PowerPoint and LibreOffice, and the covers of books (`.epub`) and comics (`.cbz`) |
 | **Audio** | Dolby Digital, Dolby Digital Plus, AC-4, TrueHD, DTS and DTS-HD, Opus and AAC with more channels than Windows supports, PCM in `.mkv` files, Vorbis, Monkey's Audio, WavPack, TTA, TAK, Musepack, DSD, dictation machines, … |
 | **Music of notes** | MIDI files (`.mid` `.rmi`), with the instruments that every Windows has, and karaoke (`.kar`), with the words on the screen while they are sung. Music from trackers (`.mod` `.xm` `.s3m` `.it` …) and from game consoles (`.nsf` `.spc` `.vgm` `.gbs` …) |
@@ -42,16 +42,16 @@ the media player of Windows 11, Photos, Explorer, Firefox and other programs tha
   LibreCodec steps in when that is gone. Removing LibreCodec leaves nothing behind.
 - **Self-contained.** One library with [FFmpeg](https://ffmpeg.org),
   [dav1d](https://code.videolan.org/videolan/dav1d), [dav2d](https://code.videolan.org/videolan/dav2d),
-  [libjxl](https://github.com/libjxl/libjxl) and [some smaller ones](THIRD-PARTY-NOTICES.txt) inside, reduced to
-  decoding. It only runs while a program uses it and has no code for the network: only `lcctl`, which looks for new
-  versions, goes online.
+  [libjxl](https://github.com/libjxl/libjxl), [LibRaw](https://www.libraw.org) and
+  [some smaller ones](THIRD-PARTY-NOTICES.txt) inside, reduced to decoding. It only runs while a program uses it and has
+  no code for the network: only `lcctl`, which looks for new versions, goes online.
 - **Tested.** The test suite plays files in the important formats, also with the media engine that the media player of
   Windows 11 uses. It compares the pictures bit by bit with an independent decoder, the sound with the tones that went
   in, and tries hundreds of damaged files. LibreCodec has also been tried with 3912 films and sounds from the collection
   of FFmpeg, more than half of which users have sent to its developers, often because something was wrong with them:
   that engine plays 985 of them alone, and 3875 with LibreCodec. Of 466 HEIC and AVIF pictures from phones, cameras and
   the collections for testing such programs, only the seven that are broken on purpose stay closed. Of 1013 pictures in
-  the other formats from such collections and from the web, 988 open, and 174 of 197 raw photos from about 150 cameras
+  the other formats from such collections and from the web, 988 open, and 259 of 272 raw photos from about 190 cameras
   and phones.
 
 ## Installation
@@ -165,9 +165,10 @@ and HEIC pictures, after they have logged on again: Windows keeps that separatel
 decoders of LibreCodec instead of paid ones from the Store. They ignore transparency. If you need it, uninstall
 them in *Settings > Apps*: then LibreCodec opens the pictures alone.
 
-**Raw photos** open in Photos. What you see is the finished photo that the camera has put into the file. If the *Raw
-Image Extension* of Microsoft is installed, programs use that one instead. It develops the photo again, which takes
-longer and looks different, but shows every pixel. It does not know the newest `.dng` files, so LibreCodec opens those.
+**Raw photos** open in Photos. What you see is the finished photo that the camera has put into the file. If that one is
+small or missing, LibreCodec makes one of what the sensor has seen, in about a second, that looks like the one of the
+camera. If the *Raw Image Extension* of Microsoft is installed, programs use that one instead, and photos look
+different. It does not know the newest `.dng` files, so LibreCodec opens those.
 
 **The files of other programs**, like drawings of AutoCAD or documents from a Mac, only have a thumbnail. It is a small
 picture that the program has put into the file when it was saved. Whoever wants to see more needs the program.
@@ -223,10 +224,9 @@ Stream 0: video, HEVC (H.265), 3840x2160
 - Pictures have 8 bits per colour in the end. OpenEXR, Radiance HDR and pictures with high dynamic range are adapted to
   an ordinary screen. OpenEXR files with several values per pixel and depth, or with colours in a lower resolution, do
   not open. Neither do Photoshop files in the mode *Multichannel*.
-- Raw photos are as large as the camera has made the finished photo in the file. That is the full size with most, but
-  only 2 megapixels with Panasonic and many Sony cameras, like the α7 III, and even less with Hasselblad, Leaf and
-  Minolta. Only `.dng` files can be developed when there is no such photo, or a small one. The `.gpr` files of GoPro do
-  not open.
+- Raw photos cannot be adjusted: they look the way the camera wanted them to, and nothing can be brought back that is
+  too dark or too bright. Where it corrects its lens in a special way, the edges can be a bit different. The oldest two
+  cameras of Sigma are not known.
 - Drawings in `.svg` files are shown without filters, animations and scripts. Those of Adobe Illustrator have to be
   saved with the option *Create PDF Compatible File*, which is on by itself, and with version 9 or later. `.eps` files
   do not open, but many have a thumbnail.
@@ -270,8 +270,8 @@ Please report security problems [in private](SECURITY.md).
 
 ## Licence and patents
 
-LibreCodec is under the [MIT License](LICENSE). It contains FFmpeg, Game Music Emu and mpg123, which are under the LGPL
-2.1 or later, and other software listed in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
+LibreCodec is under the [MIT License](LICENSE). It contains FFmpeg, Game Music Emu, mpg123 and LibRaw, which are under
+the LGPL 2.1, and other software listed in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
 
 Some formats, above all HEVC and VVC, are covered by patents in some countries. No patent licence comes with
 LibreCodec, neither with the source code nor with the programs in the releases. Find out whether you need one before

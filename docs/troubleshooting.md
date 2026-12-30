@@ -75,10 +75,11 @@ Photoshop can put the layers together. The thumbnail in Explorer comes from a sm
 **An Illustrator file only shows a text about PDF content.** Whoever saved it has switched *Create PDF Compatible File*
 off. Then only Illustrator knows what is in it. Files of version 8 and older do not open at all.
 
-**A raw photo is smaller than the camera has taken it.** LibreCodec shows the finished photo that the camera has put into the
-file, and some cameras only store a small one: 2 megapixels with Panasonic and many from Sony, and even less with
-Hasselblad, Leaf and Minolta. The free *Raw Image Extension* from the Microsoft Store develops such photos in full size.
-Programs use it as soon as it is installed.
+**A raw photo takes a second to open, or is not sharp.** Some cameras only put a small finished photo into the file.
+Then LibreCodec makes a large one of what the sensor has seen. If the result does not look like the small one, or when
+there was hardly any light, the small one is shown in the size of the large one. Whoever wants to get more out of such a
+photo needs a program for that, or the free *Raw Image Extension* from the Microsoft Store. Programs use it as soon as
+it is installed.
 
 **A file opens in a program that cannot show it.** Windows remembers what somebody has chosen for a file type, or used
 last. With a right click, *Open with > Choose another app* also offers the media player of Windows 11 for the films and

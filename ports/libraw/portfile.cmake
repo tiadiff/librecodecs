@@ -19,6 +19,6 @@ vcpkg_replace_string("${CURRENT_PACKAGES_DIR}/include/libraw/libraw_types.h" "#i
 vcpkg_replace_string("${CURRENT_PACKAGES_DIR}/include/libraw/libraw_datastream.h" "#ifndef LIBRAW_NO_WINSOCK2" "#if 0")
 
 vcpkg_install_copyright(
-    COMMENT "LibRaw is used under the terms of the COMMON DEVELOPMENT AND DISTRIBUTION LICENSE (CDDL) Version 1.0."
-    FILE_LIST "${SOURCE_PATH}/COPYRIGHT" "${SOURCE_PATH}/LICENSE.CDDL" "${SOURCE_PATH}/LICENSE.LGPL"
+    COMMENT "LibRaw is used under the terms of the GNU Lesser General Public License, version 2.1."
+    FILE_LIST "${SOURCE_PATH}/COPYRIGHT" "${SOURCE_PATH}/LICENSE.LGPL"
 )

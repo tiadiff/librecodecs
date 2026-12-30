@@ -32,10 +32,12 @@ stampanti 3D, CorelDRAW (`.cdr`), InDesign (`.indd`), `.eps`, Affinity, Sketch e
 (`.pages`, `.numbers`, `.key`), di PowerPoint e di LibreOffice, e le copertine di libri (`.epub`) e fumetti (`.cbz`). È
 l'immagine che il programma ha messo nel file quando l'ha salvato: per vederlo tutto serve il programma.
 
-**Si aprono anche le foto RAW**: quelle di Canon, Nikon, Sony, Fujifilm, Panasonic, Olympus, Pentax, Samsung, Leica e Sigma
-(`.cr2`, `.cr3`, `.nef`, `.arw`, `.raf`, `.rw2`, `.orf`, `.pef`, …), per cui Windows 11 rimanda a un'estensione dello Store,
-e i `.dng` che rifiuta, come i ProRAW degli iPhone più recenti. Si vede la foto finita che la fotocamera ha messo nel file,
-diritta e con i suoi colori. Se manca, come in molti telefoni Android, LibreCodec sviluppa la foto da sé.
+**Si aprono anche le foto RAW**: quelle di Canon, Nikon, Sony, Fujifilm, Panasonic, Olympus, Pentax, Samsung, Leica,
+Sigma e GoPro (`.cr2`, `.cr3`, `.nef`, `.arw`, `.raf`, `.rw2`, `.orf`, `.pef`, `.gpr`, …), per cui Windows 11 rimanda a
+un'estensione dello Store, e i `.dng` che rifiuta, come i ProRAW degli iPhone più recenti. Si vede la foto finita che la
+fotocamera ha messo nel file, diritta e con i suoi colori. **Se è piccola, come nelle Panasonic e in molte Sony, o
+manca, LibreCodec sviluppa la foto dai dati del sensore**, con tutti i pixel e con l'aspetto che le avrebbe dato la
+fotocamera.
 
 Si aprono anche le registrazioni interrotte a metà (OBS Studio, browser, videocamere), i filmati di telecamere di
 sorveglianza, GoPro e vecchi videogiochi, i messaggi dei dittafoni, i file MIDI e le basi per il karaoke (`.mid`,
@@ -52,8 +54,8 @@ L'elenco dei formati, i dettagli e le prestazioni misurate sono nel [README in i
 provato anche con 3912 filmati e suoni della raccolta di FFmpeg, più di metà dei quali mandati agli sviluppatori dagli
 utenti, spesso per un problema: il motore del lettore multimediale di Windows 11 da solo ne riproduce 985, con
 LibreCodec 3875. Di 466 foto HEIC e AVIF da telefoni, fotocamere e raccolte di collaudo restano chiuse solo le sette
-rovinate apposta. Di 1013 immagini negli altri formati, prese da raccolte simili e dal web, se ne aprono 988, e di 197
-foto RAW da circa 150 fotocamere e telefoni 174.
+rovinate apposta. Di 1013 immagini negli altri formati, prese da raccolte simili e dal web, se ne aprono 988, e di 272
+foto RAW da circa 190 fotocamere e telefoni 259.
 
 ## Installazione
 
@@ -178,9 +180,9 @@ programmi o il file e non aggiunge dettaglio a un filmato a 8 bit.
 decoder di LibreCodec al posto di quelli a pagamento dello Store. Quelle estensioni ignorano la trasparenza: se ti
 serve, disinstallale da *Impostazioni > App* e le immagini le aprirà LibreCodec da solo.
 
-**Le foto RAW** si aprono in Foto. Se è installata l'*Estensione per immagini RAW* di Microsoft, i programmi continuano a
-usare quella: sviluppa la foto da capo, ci mette di più e il risultato è diverso, ma si vede ogni pixel. I `.dng` più recenti
-non li conosce, e quelli li apre LibreCodec.
+**Le foto RAW** si aprono in Foto. Quando la foto finita nel file è piccola o manca, LibreCodec impiega circa un secondo
+per svilupparla. Se è installata l'*Estensione per immagini RAW* di Microsoft, i programmi continuano a usare quella, e
+i colori sono diversi. I `.dng` più recenti non li conosce, e quelli li apre LibreCodec.
 
 **Le immagini JPEG XL** si aprono in Foto. Gli altri nuovi tipi, come `.psd`, `.ai`, `.xcf` e `.dcm`, l'app non li
 accetta: se nessun programma se ne occupa, il doppio clic li apre nel *Visualizzatore foto di Windows*, che in Windows
@@ -212,9 +214,9 @@ Store e le immagini HEIC, dopo un nuovo accesso: Windows lo gestisce separatamen
 - Le immagini alla fine hanno 8 bit per colore: OpenEXR, Radiance HDR e quelle ad alta gamma dinamica vengono adattate a
   uno schermo normale. Non si aprono gli OpenEXR con più valori di profondità per pixel o con i colori a risoluzione
   ridotta, né i file di Photoshop in modalità *Multicanale*.
-- Le foto RAW sono grandi quanto la foto finita che la fotocamera ha messo nel file. Di solito è a piena risoluzione, ma con
-  le Panasonic e molte Sony, come la α7 III, ha solo 2 megapixel, e ancora meno con Hasselblad, Leaf e Minolta. Quando
-  manca o è piccola, LibreCodec sa sviluppare soltanto i `.dng`. I `.gpr` delle GoPro non si aprono.
+- Le foto RAW non si possono regolare: si vedono come le voleva la fotocamera, e ciò che è troppo scuro o troppo chiaro
+  non si recupera. Se corregge l'obiettivo in un modo tutto suo, i bordi possono essere un po' diversi. Le prime due
+  fotocamere di Sigma non sono riconosciute.
 - I disegni `.svg` si vedono senza filtri, animazioni e script. Quelli di Adobe Illustrator devono essere salvati con
   l'opzione *Crea file PDF compatibile*, che di solito è attiva, e con la versione 9 o una successiva. Gli `.eps` non si
   aprono, ma molti hanno la miniatura.
@@ -233,7 +235,7 @@ Store e le immagini HEIC, dopo un nuovo accesso: Windows lo gestisce separatamen
 
 ## Licenza
 
-[MIT](LICENSE). Contiene FFmpeg, Game Music Emu e mpg123 (LGPL 2.1 o successiva) e altro software elencato in
+[MIT](LICENSE). Contiene FFmpeg, Game Music Emu, mpg123 e LibRaw (LGPL 2.1) e altro software elencato in
 [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). In alcuni Paesi certi formati, soprattutto HEVC e VVC, sono
 coperti da brevetti. LibreCodec non comprende licenze su questi brevetti, né con il codice sorgente né con i programmi
 già compilati: chi li ridistribuisce o li usa in un prodotto deve verificare se gli serve una licenza.

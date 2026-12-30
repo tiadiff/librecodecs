@@ -3,25 +3,30 @@
 The format follows [Keep a Changelog](https://keepachangelog.com), the versions
 [Semantic Versioning](https://semver.org).
 
-## [0.16.0-alpha.2] - 2026-12-30
+## [0.16.0-alpha.3] - 2026-12-30
 
 ### Raw photos of cameras and phones
 
 - **Raw photos open in Photos and other programs, and have thumbnails in Explorer**: those of Canon (`.cr2`, `.cr3`,
   `.crw`), Nikon (`.nef`, `.nrw`), Sony (`.arw`, `.sr2`, `.srf`), Fujifilm (`.raf`), Panasonic and Leica (`.rw2`,
-  `.rwl`), Olympus and OM System (`.orf`), Pentax (`.pef`), Samsung (`.srw`), Sigma (`.x3f`), Minolta (`.mrw`), and
-  the professional ones of Hasselblad, Leaf and Mamiya. Windows 11 leaves all of them to an extension from the Store,
-  which many computers do not have.
+  `.rwl`), Olympus and OM System (`.orf`), Pentax (`.pef`), Samsung (`.srw`), GoPro (`.gpr`), Sigma (`.x3f`), Minolta
+  (`.mrw`), and the professional ones of Hasselblad, Leaf and Mamiya. Windows 11 leaves all of them to an extension from
+  the Store, which many computers do not have.
 - **So do the ProRAW photos of new iPhones, and all other `.dng` files that Windows refuses.** It knows version 1.4 of
   this format. iPhones have asked for version 1.7 since they store such photos as JPEG XL, and so do the programs of
   Adobe.
 - What is shown is the finished photo that the camera has put into the file, upright and in the right colours. That is as
   fast as with a JPEG file. Explorer also tells when a photo was taken, and with which camera.
-- **Many Android phones, and some apps for iPhones, only store what the sensor has seen. LibreCodec develops these photos
-  itself**, the way the file says. It also does that when an iPhone has taken 48 megapixels, because the finished photo in
-  that file only has 12.
-- Of 197 raw photos from about 150 cameras and phones, taken between 1996 and 2025, 174 open. The others are from GoPro,
-  from before 2007, or were made with unofficial software for the camera.
+- **If that one is small, you still see every pixel.** Panasonic and many cameras of Sony only store 2 megapixels, and
+  Hasselblad, Leaf and Minolta even less. LibreCodec then makes a photo of what the sensor has seen, in about a second.
+  **It looks like the one of the camera**, because both are compared: how bright everything becomes, which colours the
+  maker likes, what was white, and how lines that the lens has bent and dark corners are corrected. On average, they
+  differ by 2 percent. Grain of photos that were taken in the dark becomes less.
+- **GoPros, many Android phones, and some apps for iPhones only store what the sensor has seen.** These photos are
+  developed the way the file says. So are those with 48 megapixels of an iPhone, because the finished photo in such a
+  file only has 12.
+- Of 272 raw photos from about 190 cameras and phones, taken between 1996 and 2025, 259 open. The others are not
+  complete, were made with unofficial software for the camera, or come from the first two cameras of Sigma.
 - **Some that Windows opens itself are no longer small.** Of the `.dng` files of many cameras and drones, Windows 11
   takes a preview. That has 960 by 720 pixels with a drone by DJI, and even less with a Leica T or a Ricoh GR. Now all
   12 or 16 megapixels are there.
@@ -92,6 +97,13 @@ be switched on.
 - Many of these files are thirty years old and have been damaged on their way through the network. LibreCodec plays what
   is left of them. Of 17,256 songs from a [public collection](https://colinraffel.com/projects/lmd/), seven do not play,
   and those are no MIDI files.
+
+### Voices from phones
+
+- **Recordings in the better format of phones play** (`.amr`). There are two kinds of these files. Windows only knows
+  the older one, but accepts both, and then fails at once. Of the real ones that we have found on the web, one in eight
+  was of the newer kind.
+- Sound from websites (`.weba`) opens with a double click.
 
 ## [0.15.0] - 2026-12-29
 
