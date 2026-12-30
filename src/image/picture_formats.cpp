@@ -451,6 +451,12 @@ std::span<const wchar_t* const> PreviewExtensions() noexcept
         L".pm3",
         L".pm5",
         L".pmx2",
+        // Maps
+        L".gpx",
+        L".kml",
+        L".kmz",
+        L".tcx",
+        L".igc",
         // Embroidery machines
         L".pes",
         L".pec",

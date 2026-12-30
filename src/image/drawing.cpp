@@ -152,10 +152,8 @@ DrawingReader::DrawingReader(Drawing drawing) : m_drawing(std::move(drawing))
     THROW_HR_IF(WINCODEC_ERR_BADIMAGE, m_drawing.strokes.empty());
     FindEdges();
     const double longer = std::max({m_most.x - m_least.x, m_most.y - m_least.y, 1e-12});
-    // Not even a single line should become narrower than this.
-    constexpr double kNarrowest = 0.25;
-    m_width = static_cast<int>(kSize * std::max((m_most.x - m_least.x) / longer, kNarrowest));
-    m_height = static_cast<int>(kSize * std::max((m_most.y - m_least.y) / longer, kNarrowest));
+    m_width = static_cast<int>(kSize * std::max((m_most.x - m_least.x) / longer, m_drawing.narrowest));
+    m_height = static_cast<int>(kSize * std::max((m_most.y - m_least.y) / longer, m_drawing.narrowest));
 }
 
 Picture DrawingReader::Decode(int maxSize)
@@ -183,28 +181,34 @@ Picture DrawingReader::Decode(int maxSize)
         return Place{std::clamp(x, -kFar, kFar), std::clamp(y, -kFar, kFar)};
     };
     const double thinnest = std::max(1.0, std::max(picture.width, picture.height) / 500.0);
+    const auto draw = [&](const Drawing::Stroke& stroke) {
+        std::vector<Place> places(stroke.places.size());
+        std::ranges::transform(stroke.places, places.begin(), toPixel);
+        if (stroke.isArea)
+        {
+            FillArea(picture, places, stroke.ends, stroke.color, stroke.opacity);
+            return;
+        }
+        const double width = std::max(stroke.width * scale, m_drawing.isToScale ? 0 : thinnest);
+        for (size_t i = 1; i < places.size(); ++i)
+        {
+            m_drawing.pen == Drawing::Pen::Thread ? DrawThread(picture, places[i - 1], places[i], width, stroke.color)
+                                                  : DrawLine(picture, places[i - 1], places[i], width, stroke.color);
+        }
+    };
+    if (m_drawing.isInOrder)
+    {
+        std::ranges::for_each(m_drawing.strokes, draw);
+        return picture;
+    }
     // Areas would hide the lines.
     for (const bool isArea : {true, false})
     {
         for (const Drawing::Stroke& stroke : m_drawing.strokes)
         {
-            if (stroke.isArea != isArea)
+            if (stroke.isArea == isArea)
             {
-                continue;
-            }
-            std::vector<Place> places(stroke.places.size());
-            std::ranges::transform(stroke.places, places.begin(), toPixel);
-            if (isArea)
-            {
-                FillArea(picture, places, stroke.ends, stroke.color, stroke.opacity);
-                continue;
-            }
-            const double width = std::max(stroke.width * scale, m_drawing.isToScale ? 0 : thinnest);
-            for (size_t i = 1; i < places.size(); ++i)
-            {
-                m_drawing.pen == Drawing::Pen::Thread
-                    ? DrawThread(picture, places[i - 1], places[i], width, stroke.color)
-                    : DrawLine(picture, places[i - 1], places[i], width, stroke.color);
+                draw(stroke);
             }
         }
     }

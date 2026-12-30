@@ -9,6 +9,7 @@
 #include "image/model_reader.h"
 #include "image/open_picture.h"
 #include "image/toolpath_reader.h"
+#include "image/track_reader.h"
 #include "image/zip_file.h"
 
 #include <charconv>
@@ -1092,6 +1093,10 @@ std::unique_ptr<PictureReader> OpenPreview(InputStream& input, const wchar_t* na
         const Bytes picture = FindInInstructions(input.Context());
         return picture.empty() ? OpenToolPath(ReadAll(input.Context())) : OpenPicture(picture);
     }
+    if (IsTrack(beginning, name))
+    {
+        return OpenTrack(ReadAll(input.Context()));
+    }
     if (IsEmbroidery(beginning, name))
     {
         return OpenEmbroidery(ReadAll(input.Context()), name);
@@ -1110,8 +1115,18 @@ std::unique_ptr<PictureReader> OpenPreview(InputStream& input, const wchar_t* na
     {
         return nullptr;
     }
-    const Bytes picture = kind->find(input.Context());
     const bool isArchive = kind->find == FindInArchive;
+    if (isArchive)
+    {
+        const ZipFile archive(input.Context());
+        const auto map = std::ranges::find_if(archive.Entries(),
+                                              [](const ZipFile::Entry& entry) { return entry.name.ends_with(".kml"); });
+        if (map != archive.Entries().end())
+        {
+            return OpenTrack(archive.Extract(*map));
+        }
+    }
+    const Bytes picture = kind->find(input.Context());
     return picture.empty() && isArchive ? OpenModel(ReadModel(ZipFile(input.Context()))) : OpenPicture(picture);
 }
 

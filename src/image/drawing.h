@@ -35,7 +35,9 @@ struct Drawing
     std::vector<Stroke> strokes;
     Color paper = {255, 255, 255};
     Pen pen = Pen::Ink;
-    bool isToScale = false; // Lines are as thin as they are, even if that is less than a pixel.
+    bool isToScale = false;  // Lines are as thin as they are, even if that is less than a pixel.
+    bool isInOrder = false;  // Otherwise, lines are above areas.
+    double narrowest = 0.25; // How wide the paper is if it is one high, or the other way round
 };
 
 class DrawingReader final : public PictureReader

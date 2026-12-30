@@ -243,6 +243,8 @@ add_library(lc_core STATIC
     src/image/thumbnail_provider.h
     src/image/toolpath_reader.cpp
     src/image/toolpath_reader.h
+    src/image/track_reader.cpp
+    src/image/track_reader.h
     src/image/vc5.cpp
     src/image/vc5.h
     src/image/tiff_file.cpp

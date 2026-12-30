@@ -86,6 +86,36 @@ bool IsLike(const Color& actual, uint32_t expected)
     return bright > 0.4;
 }
 
+// The same for places that are not known exactly
+bool HasColorNear(const lc::Picture& picture, double x, double y, uint32_t expected)
+{
+    constexpr int kDistance = 8; // in pixels
+    for (int row = -kDistance; row <= kDistance; ++row)
+    {
+        for (int column = -kDistance; column <= kDistance; ++column)
+        {
+            const double nextX = x + static_cast<double>(column) / picture.width;
+            const double nextY = y + static_cast<double>(row) / picture.height;
+            if (nextX >= 0 && nextX < 1 && nextY >= 0 && nextY < 1 && IsLike(ColorAt(picture, nextX, nextY), expected))
+            {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+// The names of the files only have plain letters.
+std::string ToString(const wchar_t* name)
+{
+    std::string text;
+    for (; *name != 0; ++name)
+    {
+        text += static_cast<char>(*name);
+    }
+    return text;
+}
+
 std::string ToHex(const Color& color)
 {
     return std::format("{:02x}{:02x}{:02x}", color[0], color[1], color[2]);
@@ -135,10 +165,7 @@ void ExpectPatches(const std::string& file, const wchar_t* name, uint32_t first,
     const lc::Picture picture = Draw(file, name);
     ASSERT_EQ(picture.width, 256);
     ASSERT_NEAR(picture.height, 128, 2);
-    std::string where;
-    std::transform(name, name + wcslen(name), std::back_inserter(where),
-                   [](wchar_t letter) { return static_cast<char>(letter); });
-    where += " ";
+    const std::string where = ToString(name) + " ";
     EXPECT_TRUE(IsLike(ColorAt(picture, 0.25, 0.5), first)) << where << ToHex(ColorAt(picture, 0.25, 0.5));
     EXPECT_TRUE(IsLike(ColorAt(picture, 0.85, 0.25), second)) << where << ToHex(ColorAt(picture, 0.85, 0.25));
     EXPECT_TRUE(IsLike(ColorAt(picture, 0.85, 0.75), kPaper)) << where << ToHex(ColorAt(picture, 0.85, 0.75));
@@ -752,6 +779,87 @@ TEST(PrinterPreview, IsNoDrawing)
     EXPECT_TRUE(isDrawing("<?xml version=\"1.0\"?><!-- " + std::string(5000, '-')));
     EXPECT_FALSE(isDrawing("<?xml version=\"1.0\"?><!-- <svg> --><LightBurnProject>"));
     EXPECT_FALSE(isDrawing("<?xml version=\"1.0\"?>\n<gpx version=\"1.1\"><svg>"));
+}
+
+// --- Maps ----------------------------------------------------------------------------------------------------------
+
+// Around a square, and a bit more
+TEST(Track, IsDrawnOnAMap)
+{
+    const std::vector<std::array<double, 2>> places = {{7.0, 45.0}, {7.02, 45.0}, {7.02, 45.014}, {7.0, 45.014}};
+    std::string gpx = "<?xml version=\"1.0\"?>\n<gpx version=\"1.1\"><trk><name>&lt;walk&gt;</name><trkseg>";
+    std::string tcx = "<?xml version=\"1.0\"?>\n<TrainingCenterDatabase><Activities><Activity Sport=\"Biking\"><Track>";
+    std::string line;
+    std::string kmlTrack = "<kml xmlns:gx=\"http://www.google.com/kml/ext/2.2\"><gx:Track>";
+    std::string igc = "AXXX a glider\r\n";
+    const auto toUnits = [](double degrees) { return static_cast<int32_t>(std::lround(degrees / 180 * 2147483648.0)); };
+    std::string fitRecords;
+    std::string bigFitRecords;
+    for (const auto& [east, north] : places)
+    {
+        gpx += std::format("<trkpt lon='{}' lat=\"{}\"><ele>200</ele></trkpt>", east, north);
+        tcx += std::format("<Trackpoint><Position><LatitudeDegrees>{}</LatitudeDegrees><LongitudeDegrees>{}"
+                           "</LongitudeDegrees></Position></Trackpoint>",
+                           north, east);
+        line += std::format("{},{},200\n ", east, north);
+        kmlTrack += std::format("<gx:coord>{} {} 200</gx:coord>", east, north);
+        igc += std::format("B110135{:02}{:05}N{:03}{:05}EA0058700558\r\n", static_cast<int>(north),
+                           std::lround(60'000 * (north - std::floor(north))), static_cast<int>(east),
+                           std::lround(60'000 * (east - std::floor(east))));
+        fitRecords += "\3"s + Bytes(1000u) + Bytes(toUnits(north)) + Bytes(toUnits(east));
+        bigFitRecords += "\3"s + BigBytes(1000u) + BigBytes(toUnits(north)) + BigBytes(toUnits(east));
+    }
+    const std::string kml = "<?xml version=\"1.0\"?><kml><Placemark><LineString><coordinates>" + line;
+    const auto makeFit = [](const std::string& definition, const std::string& records) {
+        const std::string data = definition + "\3"s + records.substr(1, 4) + std::string(8, '\x7f') + records;
+        return "\x0e\x10\x64\0"s + Bytes(static_cast<uint32_t>(data.size())) + ".FIT\0\0"s + data + "\0\0"s;
+    };
+    // The time, and then the place
+    const std::string fields = "\3\xfd\4\x86\0\4\x85\1\4\x85"s;
+    for (const auto& [name, file] : std::vector<std::pair<const wchar_t*, std::string>>{
+             {L"walk.gpx", gpx + "</trkseg></trk></gpx>"},
+             {L"walk.tcx", tcx + "</Track></Activity></Activities></TrainingCenterDatabase>"},
+             {L"walk.kml", kml + "</coordinates></LineString></Placemark></kml>"},
+             {L"walk.kml", kmlTrack + "</gx:Track></kml>"},
+             {L"walk.kmz", MakeArchive({{"doc.kml", kml + "</coordinates></LineString></Placemark></kml>"}})},
+             {L"flight.igc", igc},
+             {L"walk.fit", makeFit("\x43\0\0\x14\0"s + fields, fitRecords)},
+             {L"walk.fit", makeFit("\x43\0\1\0\x14"s + fields, bigFitRecords)}})
+    {
+        const lc::Picture picture = Draw(file, name);
+        const std::string where = ToString(name);
+        constexpr uint32_t kWay = 0xe44e26;
+        constexpr uint32_t kBegin = 0x1e9646;
+        constexpr uint32_t kEnd = 0x282830;
+        EXPECT_NEAR(picture.width, picture.height, 12) << where;
+        EXPECT_TRUE(HasColorNear(picture, 0.5, 0.95, kWay)) << where;
+        EXPECT_TRUE(HasColorNear(picture, 0.95, 0.5, kWay)) << where;
+        EXPECT_TRUE(HasColorNear(picture, 0.5, 0.05, kWay)) << where;
+        EXPECT_FALSE(HasColorNear(picture, 0.05, 0.5, kWay)) << where << "nobody has been there";
+        EXPECT_TRUE(HasColorNear(picture, 0.05, 0.95, kBegin)) << where;
+        EXPECT_TRUE(HasColorNear(picture, 0.05, 0.05, kEnd)) << where;
+    }
+    EXPECT_TRUE(IsRefused("<gpx><wpt lat=\"45\" lon=\"7\"/></gpx>", L"place.gpx"));
+    EXPECT_TRUE(IsRefused("<kml><NetworkLink/></kml>", L"link.kml"));
+}
+
+TEST(Track, HasAreasAndPlaces)
+{
+    const lc::Picture area =
+        Draw("<kml><Polygon><outerBoundaryIs><LinearRing><coordinates>7,45 7.1,45 7.1,45.07 7,45.07 "
+             "7,45</coordinates></LinearRing></outerBoundaryIs></Polygon></kml>",
+             L"field.kml");
+    const Color middle = ColorAt(area, 0.5, 0.5);
+    EXPECT_GT(middle[1], middle[0] + 8);
+    EXPECT_GT(middle[1], middle[2] + 8);
+    // Where the date changes, the way is short.
+    const lc::Picture pacific = Draw("<gpx><rte><rtept lat=\"-17\" lon=\"179.5\"/><rtept lat=\"-17.5\" lon=\"-179.5\"/>"
+                                     "<rtept lat=\"-18\" lon=\"179.5\"/></rte></gpx>",
+                                     L"ship.gpx");
+    EXPECT_NEAR(pacific.width, pacific.height, 24);
+    const lc::Picture places =
+        Draw("<gpx><wpt lat=\"45\" lon=\"7\"/><wpt lat=\"45.1\" lon=\"7.1\"/></gpx>", L"places.gpx");
+    EXPECT_TRUE(HasColorNear(places, 0.06, 0.94, 0x1862b2));
 }
 
 } // namespace
