@@ -193,6 +193,24 @@ const std::vector<ImagingClass>& ImagingClasses()
                          {Exactly("<svg"), Exactly("<?xml"), Exactly("<!DOCTYPE svg"), Exactly("<!--"),
                           Exactly("\xef\xbb\xbf<svg"), Exactly("\xef\xbb\xbf<?xml"), Exactly("\x1f\x8b\x08")},
                          AV_CODEC_ID_SVG},
+                        // Krita and other painting programs. The first thing in these archives says what they are.
+                        // Some have it compressed, but in a way that leaves the text alone.
+                        {{L".kra"},
+                         {L"application/x-krita"},
+                         {Exactly("mimetypeapplication/x-krita", 30), Exactly("mimetype\x01\x13\0\xec\xff"
+                                                                              "application/x-krita"s,
+                                                                              30)},
+                         AV_CODEC_ID_NONE,
+                         PictureKind::Painting},
+                        {{L".ora"},
+                         {L"image/openraster"},
+                         {Exactly("mimetypeimage/openraster", 30), Exactly("mimetype\x01\x10\0\xef\xff"
+                                                                           "image/openraster"s,
+                                                                           30)},
+                         AV_CODEC_ID_NONE,
+                         PictureKind::Painting},
+                        // GIMP
+                        {{L".xcf"}, {L"image/x-xcf"}, {Exactly("gimp xcf ")}, AV_CODEC_ID_NONE, PictureKind::Xcf},
                         // Medical devices. Old files lack the beginning with the name of the format, and start with
                         // the numbers of the first elements.
                         {{L".dcm", L".dicom"},

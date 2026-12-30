@@ -3,6 +3,7 @@
 #include "pch.h"
 
 #include "common/guids.h"
+#include "image/blend.h"
 #include "image/exr_header.h"
 #include "image/light.h"
 #include "image/open_picture.h"
@@ -203,6 +204,12 @@ const PictureCase kPictures[] = {
     {"picture-half-runs.dcm", false, false, false, 99},
     {"picture-half-film.dcm", false, false, false, 36},
     {"picture-half-swapped.dcm", false, false, false, 99},
+    {"picture-alpha.xcf", true, false, false, 99},
+    {"picture-half-groups.xcf", false, false, false, 99},
+    {"picture-half-light.xcf", false, false, false, 99},
+    {"picture-half-palette.xcf", false, false, false},
+    {"picture.kra", false, false, false, 99},
+    {"picture-alpha.ora", true, false, false, 99},
 };
 
 bool IsGrey(std::string_view file) noexcept
@@ -556,7 +563,7 @@ TEST(PictureFormats, AreWellFormed)
             EXPECT_EQ(format.mimeTypes.empty(), format.extensions.empty());
             for (const std::wstring_view mimeType : format.mimeTypes)
             {
-                EXPECT_TRUE(mimeType.starts_with(L"image/") || mimeType == L"application/dicom");
+                EXPECT_TRUE(mimeType.starts_with(L"image/") || mimeType.starts_with(L"application/"));
             }
             ASSERT_FALSE(format.patterns.empty());
             for (const lc::FilePattern& pattern : format.patterns)
@@ -702,6 +709,84 @@ TEST(Light, KnowsOtherPrimaries)
         EXPECT_NEAR((*wide)[i], expected[i], 0.001);
     }
     EXPECT_FALSE(lc::MatrixFromPrimaries({{0, 0, 0, 0, 0, 0, 0, 0}}));
+}
+
+// --- Layers ------------------------------------------------------------------------------------------------------
+
+lc::BlendPixel Put(const lc::BlendPixel& above, const lc::BlendPixel& below, const lc::BlendRule& rule)
+{
+    std::array pixels = {below};
+    const std::array source = {above};
+    lc::Blend(pixels, source, rule);
+    return pixels.front();
+}
+
+void ExpectNear(const lc::BlendPixel& actual, const lc::BlendPixel& expected)
+{
+    EXPECT_NEAR(actual.red, expected.red, 0.001);
+    EXPECT_NEAR(actual.green, expected.green, 0.001);
+    EXPECT_NEAR(actual.blue, expected.blue, 0.001);
+    EXPECT_NEAR(actual.opacity, expected.opacity, 0.001);
+}
+
+// Where the colours are mixed makes a difference: half of the light is more than half of what a screen gets.
+TEST(Blend, MixesColorsOrLight)
+{
+    const lc::BlendPixel white{1, 1, 1, 0.5f};
+    const lc::BlendPixel black{0, 0, 0, 1};
+    constexpr int kOldNormal = 0;
+    constexpr int kNormal = 28;
+    ExpectNear(Put(white, black, lc::BlendRule::Create(kOldNormal, 0, 0, 0)), {0.5f, 0.5f, 0.5f, 1});
+    ExpectNear(Put(white, black, lc::BlendRule::Create(kNormal, 0, 0, 0)), {0.735f, 0.735f, 0.735f, 1});
+    ExpectNear(Put(white, black, lc::BlendRule::Create(kNormal, 0, 2, 0)), {0.5f, 0.5f, 0.5f, 1});
+    // On something that is half transparent itself, a third of the colour is from there.
+    ExpectNear(Put(white, {0, 0, 0, 0.5f}, lc::BlendRule::Create(kOldNormal, 0, 0, 0)),
+               {2 / 3.0f, 2 / 3.0f, 2 / 3.0f, 0.75f});
+}
+
+TEST(Blend, KnowsTheModesOfGimp)
+{
+    const lc::BlendPixel above{0.8f, 0.4f, 0.2f, 1};
+    const lc::BlendPixel below{0.5f, 0.6f, 0.9f, 1};
+    const std::pair<int, lc::BlendPixel> kModes[] = {
+        {3, {0.4f, 0.24f, 0.18f, 1}},      // multiply
+        {4, {0.9f, 0.76f, 0.92f, 1}},      // screen
+        {6, {0.3f, 0.2f, 0.7f, 1}},        // difference
+        {7, {1, 1, 1, 1}},                 // addition, which was limited in older versions
+        {8, {0, 0.2f, 0.7f, 1}},           // subtract
+        {9, {0.5f, 0.4f, 0.2f, 1}},        // darken
+        {10, {0.8f, 0.6f, 0.9f, 1}},       // lighten
+        {23, {0.8f, 0.52f, 0.84f, 1}},     // overlay
+        {37, {0.9f, 0.6333f, 0.5f, 1}},    // hue
+        {38, {0.225f, 0.39375f, 0.9f, 1}}, // saturation
+        {40, {0.4444f, 0.5333f, 0.8f, 1}}, // value
+        {44, {0.8f, 0.48f, 0.36f, 1}},     // hard light
+        {46, {0.2f, 0.7f, 1.2f, 1}},       // grain extract
+        {52, {0.5f, 0.52f, 0.74f, 1}},     // exclusion
+    };
+    for (const auto& [mode, expected] : kModes)
+    {
+        SCOPED_TRACE(mode);
+        ExpectNear(Put(above, below, lc::BlendRule::Create(mode, 2, 2, 0)), expected);
+    }
+    // By tone, the brightness is that of the layer, and grey stays grey.
+    const lc::BlendPixel grey =
+        Put({0.25f, 0.25f, 0.25f, 1}, {0.75f, 0.75f, 0.75f, 1}, lc::BlendRule::Create(27, 3, 2, 0));
+    ExpectNear(grey, {0.25f, 0.25f, 0.25f, 1});
+}
+
+// Most modes leave the shape of what is below as it is.
+TEST(Blend, KnowsWhatIsVisible)
+{
+    const lc::BlendPixel above{1, 0, 0, 0.5f};
+    const lc::BlendPixel nothing{};
+    constexpr int kNormal = 28;
+    constexpr int kMultiply = 30;
+    EXPECT_EQ(Put(above, nothing, lc::BlendRule::Create(kNormal, 2, 2, 0)).opacity, 0.5f);
+    EXPECT_EQ(Put(above, nothing, lc::BlendRule::Create(kMultiply, 2, 2, 0)).opacity, 0.0f);
+    EXPECT_EQ(Put(above, {0, 0, 1, 1}, lc::BlendRule::Create(kNormal, 2, 2, 3)).opacity, 0.5f)
+        << "clipped to the layer";
+    EXPECT_EQ(Put(nothing, {0, 0, 1, 1}, lc::BlendRule::Create(kNormal, 2, 2, 4)).opacity, 0.0f) << "only both";
 }
 
 // --- Thumbnails --------------------------------------------------------------------------------------------------

@@ -5,9 +5,11 @@
 #include "image/dicom_reader.h"
 #include "image/heif_reader.h"
 #include "image/jxl_reader.h"
+#include "image/painting_reader.h"
 #include "image/psd_reader.h"
 #include "image/raw_photo_reader.h"
 #include "image/svg_reader.h"
+#include "image/xcf_reader.h"
 
 namespace lc
 {
@@ -66,6 +68,10 @@ std::unique_ptr<PictureReader> OpenPicture(const PictureFormat& format, std::uni
         return std::make_unique<RawPhotoReader>(std::move(input));
     case PictureKind::Dicom:
         return std::make_unique<DicomReader>(std::move(input));
+    case PictureKind::Xcf:
+        return std::make_unique<XcfReader>(std::move(input));
+    case PictureKind::Painting:
+        return std::make_unique<PaintingReader>(std::move(input));
     case PictureKind::Codec:
         break;
     }

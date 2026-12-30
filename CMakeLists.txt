@@ -146,6 +146,8 @@ add_library(lc_core STATIC
     src/common/log.h
     src/common/text.cpp
     src/common/text.h
+    src/image/blend.cpp
+    src/image/blend.h
     src/image/codec_picture_reader.cpp
     src/image/codec_picture_reader.h
     src/image/color_matrix.cpp
@@ -174,6 +176,8 @@ add_library(lc_core STATIC
     src/image/negative.h
     src/image/open_picture.cpp
     src/image/open_picture.h
+    src/image/painting_reader.cpp
+    src/image/painting_reader.h
     src/image/picture.cpp
     src/image/picture.h
     src/image/picture_formats.cpp
@@ -193,6 +197,10 @@ add_library(lc_core STATIC
     src/image/thumbnail_provider.h
     src/image/tiff_file.cpp
     src/image/tiff_file.h
+    src/image/xcf_file.cpp
+    src/image/xcf_file.h
+    src/image/xcf_reader.cpp
+    src/image/xcf_reader.h
     src/midi/midi_file.cpp
     src/midi/midi_file.h
     src/midi/performance.cpp

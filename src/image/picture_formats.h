@@ -24,6 +24,8 @@ enum class PictureKind : uint8_t
     Heif,  // pictures of many kinds
     RawPhoto,
     Dicom,
+    Xcf,
+    Painting, // in an archive
 };
 
 struct PictureFormat
