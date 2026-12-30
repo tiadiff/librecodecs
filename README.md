@@ -1,3 +1,11 @@
+<p align="center">
+  <a href="SHOWCASE.md"><strong>🖼️&nbsp;Showcase</strong></a>
+  |
+  <strong>📖&nbsp;README</strong>
+  |
+  <a href="CONTRIBUTING.md"><strong>👥&nbsp;Contributing</strong></a>
+</p>
+
 <p align="center"><img src="docs/logo.svg" width="112" alt=""></p>
 <h1 align="center">HEVC, HEIC, &amp; More LibreCodec</h1>
 <p align="center">Free, open source HEVC, HEIC and AV1 codecs for Windows 11 and 10.<br>Open more videos, photos and audio files in the apps you already use.</p>

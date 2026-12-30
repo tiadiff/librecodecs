@@ -1,3 +1,11 @@
+<p align="center">
+  <a href="SHOWCASE.md"><strong>🖼️&nbsp;Showcase</strong></a>
+  |
+  <a href="README.md"><strong>📖&nbsp;README</strong></a>
+  |
+  <strong>👥&nbsp;Contributing</strong>
+</p>
+
 # Contributing
 
 Thank you for your interest. Bug reports, files that do not play and pull requests are all welcome.

@@ -1,3 +1,11 @@
+<p align="center">
+  <a href="SHOWCASE.md"><strong>🖼️&nbsp;Showcase</strong></a>
+  |
+  <strong>📖&nbsp;README</strong>
+  |
+  <a href="CONTRIBUTING.md"><strong>👥&nbsp;Contributing</strong></a>
+</p>
+
 <p align="center"><img src="docs/logo.svg" width="112" alt=""></p>
 <h1 align="center">HEVC, HEIC, &amp; More LibreCodec</h1>
 <p align="center">Apri più formati video, audio e immagini nelle app di Windows che usi già.</p>
