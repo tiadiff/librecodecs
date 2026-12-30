@@ -3,7 +3,7 @@
 The format follows [Keep a Changelog](https://keepachangelog.com), the versions
 [Semantic Versioning](https://semver.org).
 
-## [0.16.0-alpha.3] - 2026-12-30
+## [0.16.0-alpha.4] - 2026-12-30
 
 ### Raw photos of cameras and phones
 
@@ -57,6 +57,11 @@ program is responsible for them.
 
 **PDF documents look like their first page.** Windows 11 shows the same icon for all of them, unless some program for
 documents changes that, and Edge does not.
+
+**Parts and machines that were constructed with any program are shown without it**, if they are in the format STEP
+(`.step`, `.stp`), which all of these programs exchange: with their colours, and every part in its place. Of 303 files
+from SolidWorks, Inventor, Fusion, Creo, NX, Solid Edge, Onshape, FreeCAD, KiCad and others, 302 are shown, and the last
+one only has lines. A circuit board with all of its parts, whose file has 57 megabytes, takes two seconds.
 
 **Models look like what they are**: those for 3D printers (`.stl`, `.3mf`), those of scanners (`.ply`), and those for
 the screen (`.obj`, `.glb`, `.fbx`), which many websites give away and most programs for models exchange. They are seen

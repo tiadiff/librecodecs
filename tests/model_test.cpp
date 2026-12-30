@@ -313,6 +313,152 @@ std::string MakeFbx()
            materials + "}\nConnections: {\n" + connections + "}\n";
 }
 
+// Puts the things of a STEP file one after the other, each with a number by which the others know it.
+class StepWriter
+{
+public:
+    std::string Add(const std::string& text)
+    {
+        m_text += std::format("#{} = {};\n", ++m_count, text);
+        return std::format("#{}", m_count);
+    }
+
+    std::string AddPoint(const Point& point) { return Add(std::format("CARTESIAN_POINT('',({}))", List(point))); }
+    std::string AddDirection(const Point& way) { return Add(std::format("DIRECTION('',({}))", List(way))); }
+    std::string AddVertex(const Point& point) { return Add("VERTEX_POINT(''," + AddPoint(point) + ")"); }
+
+    std::string AddFrame(const Point& origin, const Point& up, const Point& right)
+    {
+        const std::string place = AddPoint(origin);
+        const std::string axis = AddDirection(up);
+        return Add("AXIS2_PLACEMENT_3D(''," + place + "," + axis + "," + AddDirection(right) + ")");
+    }
+
+    // From one point to another along a curve
+    std::string AddEdge(const Point& from, const Point& to, const std::string& curve)
+    {
+        const std::string first = AddVertex(from);
+        return Add("EDGE_CURVE(''," + first + "," + AddVertex(to) + "," + curve + ",.T.)");
+    }
+
+    std::string AddLine(const Point& from, const Point& to)
+    {
+        const std::string way = AddDirection({to[0] - from[0], to[1] - from[1], to[2] - from[2]});
+        const std::string vector = Add("VECTOR(''," + way + ",1.)");
+        return AddEdge(from, to, Add("LINE(''," + AddPoint(from) + "," + vector + ")"));
+    }
+
+    // Around the third axis, beginning in the direction of the first one
+    std::string AddCircle(float radius, float height)
+    {
+        const std::string frame = AddFrame({0, 0, height}, {0, 0, 1}, {1, 0, 0});
+        const Point begin = {radius, 0, height};
+        return AddEdge(begin, begin, Add(std::format("CIRCLE('',{},{})", frame, radius)));
+    }
+
+    // A minus in front of an edge means that the loop follows it backwards.
+    std::string AddLoop(const std::vector<std::string>& edges)
+    {
+        std::string list;
+        for (const std::string& edge : edges)
+        {
+            const bool isBackwards = edge.starts_with('-');
+            list += (list.empty() ? "" : ",") + Add("ORIENTED_EDGE('',*,*," + edge.substr(isBackwards ? 1 : 0) + "," +
+                                                    (isBackwards ? ".F." : ".T.") + ")");
+        }
+        return Add("FACE_BOUND(''," + Add("EDGE_LOOP('',(" + list + "))") + ",.T.)");
+    }
+
+    std::string AddFace(const std::string& bounds, const std::string& surface)
+    {
+        return Add("ADVANCED_FACE('',(" + bounds + ")," + surface + ",.T.)");
+    }
+
+    void AddColor(const std::string& thing, uint32_t color)
+    {
+        const std::string rgb =
+            Add(std::format("COLOUR_RGB('',{}.,{}.,{}.)", color >> 16 & 1, color >> 8 & 1, color & 1));
+        const std::string area = Add("FILL_AREA_STYLE('',(" + Add("FILL_AREA_STYLE_COLOUR(''," + rgb + ")") + "))");
+        const std::string side = Add("SURFACE_SIDE_STYLE('',(" + Add("SURFACE_STYLE_FILL_AREA(" + area + ")") + "))");
+        const std::string usage =
+            Add("PRESENTATION_STYLE_ASSIGNMENT((" + Add("SURFACE_STYLE_USAGE(.BOTH.," + side + ")") + "))");
+        Add("STYLED_ITEM('',(" + usage + ")," + thing + ")");
+    }
+
+    std::string AddBody(const std::string& faces)
+    {
+        return Add("MANIFOLD_SOLID_BREP(''," + Add("CLOSED_SHELL('',(" + faces + "))") + ")");
+    }
+
+    std::string Finish() const
+    {
+        return "ISO-10303-21;\nHEADER;\nFILE_NAME('it''s; a part','','','','','','');\nENDSEC;\nDATA;\n" + m_text +
+               "ENDSEC;\nEND-ISO-10303-21;\n";
+    }
+
+private:
+    static std::string List(const Point& point)
+    {
+        return std::format("{:.6f},{:.6f},{:.6f}", point[0], point[1], point[2]);
+    }
+
+    std::string m_text;
+    int m_count = 0;
+};
+
+// The cube is lying, and belongs to a machine in which it stands.
+std::string MakeStep()
+{
+    StepWriter file;
+    std::string faces;
+    for (const auto& [corners, color] : kCube)
+    {
+        std::array<Point, 4> lying{};
+        std::ranges::transform(corners, lying.begin(), Lie);
+        std::vector<std::string> edges;
+        for (size_t i = 0; i < lying.size(); ++i)
+        {
+            edges.push_back(file.AddLine(lying[i], lying[(i + 1) % lying.size()]));
+        }
+        const auto wayTo = [&](size_t corner) {
+            return Point{(lying[corner][0] - lying[0][0]) / 2, (lying[corner][1] - lying[0][1]) / 2,
+                         (lying[corner][2] - lying[0][2]) / 2};
+        };
+        const auto [x1, y1, z1] = wayTo(1);
+        const auto [x2, y2, z2] = wayTo(3);
+        const Point outside = {y1 * z2 - z1 * y2, z1 * x2 - x1 * z2, x1 * y2 - y1 * x2};
+        const std::string plane = file.Add("PLANE(''," + file.AddFrame(lying[0], outside, wayTo(1)) + ")");
+        const std::string face = file.AddFace(file.AddLoop(edges), plane);
+        file.AddColor(face, color);
+        faces += (faces.empty() ? "" : ",") + face;
+    }
+    const std::string usual = file.AddFrame({0, 0, 0}, {0, 0, 1}, {1, 0, 0});
+    const std::string standing = file.AddFrame({5, 6, 7}, {0, -1, 0}, {1, 0, 0});
+    const std::string context = file.Add("REPRESENTATION_CONTEXT('','')");
+    const std::string body = file.AddBody(faces);
+    const std::string part =
+        file.Add("ADVANCED_BREP_SHAPE_REPRESENTATION('',(" + usual + "," + body + ")," + context + ")");
+    const std::string whole = file.Add("SHAPE_REPRESENTATION('',(" + standing + ")," + context + ")");
+    const auto describe = [&](const std::string& shape) {
+        const std::string product = file.Add("PRODUCT_DEFINITION('','',$,$)");
+        file.Add("SHAPE_DEFINITION_REPRESENTATION(" + file.Add("PRODUCT_DEFINITION_SHAPE('',''," + product + ")") +
+                 "," + shape + ")");
+        return product;
+    };
+    const std::string partProduct = describe(part);
+    const std::string wholeProduct = describe(whole);
+    // The whole comes first here, which most programs do the other way round.
+    const std::string change = file.Add("ITEM_DEFINED_TRANSFORMATION('',''," + standing + "," + usual + ")");
+    const std::string relation = file.Add("(REPRESENTATION_RELATIONSHIP('',''," + whole + "," + part +
+                                          ") REPRESENTATION_RELATIONSHIP_WITH_TRANSFORMATION(" + change +
+                                          ") SHAPE_REPRESENTATION_RELATIONSHIP())");
+    const std::string usage =
+        file.Add("NEXT_ASSEMBLY_USAGE_OCCURRENCE('','',''," + wholeProduct + "," + partProduct + ",$)");
+    file.Add("CONTEXT_DEPENDENT_SHAPE_REPRESENTATION(" + relation + "," +
+             file.Add("PRODUCT_DEFINITION_SHAPE('',''," + usage + ")") + ")");
+    return file.Finish();
+}
+
 const std::vector<std::pair<std::string, std::function<std::string()>>> kFormats = {
     {"STL", MakeStl},
     {"OBJ", MakeObj},
@@ -324,6 +470,7 @@ const std::vector<std::pair<std::string, std::function<std::string()>>> kFormats
     {"GLB with a bone", [] { return MakeGltf(false, true); }},
     {"glTF", [] { return MakeGltf(true, false); }},
     {"FBX", MakeFbx},
+    {"STEP", MakeStep},
 };
 
 TEST(Model, LooksTheSameInEveryFormat)
@@ -340,6 +487,160 @@ TEST(Model, LooksTheSameInEveryFormat)
         ASSERT_EQ(plain.pixels[i], colorful.pixels[i]);
     }
     EXPECT_NE(HueAt(plain, 84, 159), 0u);
+}
+
+// Programs for construction only say how round something is. The same as triangles has to cover the same pixels.
+TEST(Model, HasRoundSurfaces)
+{
+    constexpr float kTurn = 6.2831853f;
+    using Surface = std::function<Point(float right, float up)>;
+    // A surface with 100 by 100 parts, whose places go from 0 to 1
+    const auto draw = [](const std::vector<Surface>& surfaces) {
+        constexpr int kParts = 100;
+        std::string triangles;
+        uint32_t count = 0;
+        for (const Surface& surface : surfaces)
+        {
+            for (int i = 0; i < kParts * kParts; ++i)
+            {
+                const auto at = [&](int right, int up) {
+                    return Bytes(surface(static_cast<float>(i % kParts + right) / kParts,
+                                         static_cast<float>(i / kParts + up) / kParts));
+                };
+                for (const int side : {0, 1})
+                {
+                    triangles += std::string(12, '\0') + at(0, 0) + at(1, side) + at(side == 0 ? 1 : 0, 1) + "\0\0"s;
+                    ++count;
+                }
+            }
+        }
+        return Draw(std::string(80, ' ') + Bytes(count) + triangles);
+    };
+    const auto isAlike = [](const lc::Picture& one, const lc::Picture& other) {
+        int different = 0;
+        int all = 0;
+        for (size_t i = 3; i < one.pixels.size(); i += 4)
+        {
+            different += std::abs(one.pixels[i] - other.pixels[i]) > 100 ? 1 : 0;
+            all += other.pixels[i] > 100 ? 1 : 0;
+        }
+        EXPECT_GT(all, 5000);
+        return 100 * different < all;
+    };
+    const auto disc = [](float radius, float height) -> Surface {
+        return [=](float right, float up) {
+            return Point{up * radius * std::cos(kTurn * right), up * radius * std::sin(kTurn * right), height};
+        };
+    };
+    // Around the third axis, with a radius and a height for every place
+    const auto turned = [](std::function<std::pair<float, float>(float up)> side) -> Surface {
+        return [=](float right, float up) {
+            const auto [radius, height] = side(up);
+            return Point{radius * std::cos(kTurn * right), radius * std::sin(kTurn * right), height};
+        };
+    };
+
+    for (const bool hasSeam : {false, true})
+    {
+        StepWriter file;
+        const std::string low = file.AddCircle(1, 0);
+        const std::string high = file.AddCircle(1, 2);
+        const std::string frame = file.AddFrame({0, 0, 0}, {0, 0, 1}, {1, 0, 0});
+        const std::string round = file.Add("CYLINDRICAL_SURFACE(''," + frame + ",1.)");
+        const std::string seam = file.AddLine({1, 0, 0}, {1, 0, 2});
+        const std::string sides = hasSeam ? file.AddLoop({low, seam, "-" + high, "-" + seam})
+                                          : file.AddLoop({low}) + "," + file.AddLoop({"-" + high});
+        const std::string top = file.Add("PLANE(''," + file.AddFrame({0, 0, 2}, {0, 0, 1}, {1, 0, 0}) + ")");
+        const std::string wall = file.AddFace(sides, round);
+        file.AddBody(wall + "," + file.AddFace(file.AddLoop({high}), top));
+        const Surface expected = turned([](float up) { return std::pair(1.0f, 2 * up); });
+        EXPECT_TRUE(isAlike(Draw(file.Finish()), draw({expected, disc(1, 2)}))) << hasSeam;
+    }
+
+    // What has no edges, and what ends in a point
+    const auto drawFace = [](const std::string& surface, const std::vector<std::pair<float, float>>& circles) {
+        StepWriter file;
+        std::string bounds;
+        for (const auto& [radius, height] : circles)
+        {
+            bounds += (bounds.empty() ? "" : ",") + file.AddLoop({file.AddCircle(radius, height)});
+        }
+        const std::string frame = file.AddFrame({0, 0, 0}, {0, 0, 1}, {1, 0, 0});
+        file.AddBody(file.AddFace(
+            bounds, file.Add(surface.substr(0, surface.find('#')) + frame + surface.substr(surface.find('#') + 1))));
+        return Draw(file.Finish());
+    };
+    const auto arc = [](float middle, float radius, float from, float to) {
+        return [=](float up) {
+            const float angle = kTurn * (from + (to - from) * up);
+            return std::pair(middle + radius * std::cos(angle), radius * std::sin(angle));
+        };
+    };
+    EXPECT_TRUE(isAlike(drawFace("SPHERICAL_SURFACE('',#,2.)", {}), draw({turned(arc(0, 2, -0.25f, 0.25f))})));
+    EXPECT_TRUE(isAlike(drawFace("SPHERICAL_SURFACE('',#,2.)", {{2.0f, 0.0f}}), draw({turned(arc(0, 2, 0, 0.25f))})));
+    EXPECT_TRUE(isAlike(drawFace("TOROIDAL_SURFACE('',#,3.,1.)", {}), draw({turned(arc(3, 1, 0, 1))})));
+    const Surface cone = turned([](float up) { return std::pair(2 - 2 * up, 2 * up); });
+    EXPECT_TRUE(isAlike(drawFace("CONICAL_SURFACE('',#,2.,-0.7853982)", {{2.0f, 0.0f}}), draw({cone})));
+
+    // A quarter of a pipe, which is closed in the other direction, and the same made of a circle that is turned
+    for (const bool isTurned : {false, true})
+    {
+        StepWriter file;
+        const std::string right = file.AddFrame({3, 0, 0}, {0, -1, 0}, {1, 0, 0});
+        const std::string back = file.AddFrame({0, 3, 0}, {1, 0, 0}, {0, 1, 0});
+        const std::string circle = file.Add("CIRCLE(''," + right + ",1.)");
+        const std::string first = file.AddLoop({file.AddEdge({4, 0, 0}, {4, 0, 0}, circle)});
+        const std::string last =
+            file.AddLoop({file.AddEdge({0, 4, 0}, {0, 4, 0}, file.Add("CIRCLE(''," + back + ",1.)"))});
+        const std::string frame = file.AddFrame({0, 0, 0}, {0, 0, 1}, {1, 0, 0});
+        const std::string axis = file.AddPoint({0, 0, 0}) + "," + file.AddDirection({0, 0, 1});
+        const std::string surface = isTurned ? file.Add("SURFACE_OF_REVOLUTION(''," + circle + "," +
+                                                        file.Add("AXIS1_PLACEMENT(''," + axis + ")") + ")")
+                                             : file.Add("TOROIDAL_SURFACE(''," + frame + ",3.,1.)");
+        file.AddBody(file.AddFace(first + "," + last, surface));
+        const Surface expected = [&](float along, float around) {
+            const float radius = 3 + std::cos(kTurn * around);
+            return Point{radius * std::cos(kTurn / 4 * along), radius * std::sin(kTurn / 4 * along),
+                         std::sin(kTurn * around)};
+        };
+        EXPECT_TRUE(isAlike(Draw(file.Finish()), draw({expected}))) << isTurned;
+    }
+
+    // A quarter of a cylinder as a spline, which needs weights for that
+    StepWriter file;
+    const float weight = std::sqrt(0.5f);
+    const std::array<Point, 3> corners = {{{1, 0, 0}, {1, 1, 0}, {0, 1, 0}}};
+    std::string points;
+    std::array<std::string, 2> rows;
+    for (const auto& [x, y, z] : corners)
+    {
+        const std::string low = file.AddPoint({x, y, 0});
+        points += (points.empty() ? "" : ",") + "("s + low + "," + file.AddPoint({x, y, 2}) + ")";
+        rows[0] += (rows[0].empty() ? "" : ",") + low;
+        rows[1] += (rows[1].empty() ? "" : ",") + file.AddPoint({x, y, 2});
+    }
+    const std::string bend = std::format("(1.,{},1.)", weight);
+    const auto addArc = [&](size_t row) {
+        const std::string curve = file.Add("(BOUNDED_CURVE() B_SPLINE_CURVE(2,(" + rows[row] +
+                                           "),.UNSPECIFIED.,.F.,.F.) B_SPLINE_CURVE_WITH_KNOTS((3,3),(0.,1.),"
+                                           ".UNSPECIFIED.) CURVE() RATIONAL_B_SPLINE_CURVE(" +
+                                           "(" + bend.substr(1, bend.size() - 2) + ")) REPRESENTATION_ITEM(''))");
+        const float height = 2 * static_cast<float>(row);
+        return file.AddEdge({1, 0, height}, {0, 1, height}, curve);
+    };
+    const std::string weights = std::format("((1.,1.),({0},{0}),(1.,1.))", weight);
+    const std::string surface =
+        file.Add("(BOUNDED_SURFACE() B_SPLINE_SURFACE(2,1,(" + points +
+                 "),.UNSPECIFIED.,.F.,.F.,.F.) "
+                 "B_SPLINE_SURFACE_WITH_KNOTS((3,3),(2,2),(0.,1.),(0.,1.),.UNSPECIFIED.) RATIONAL_B_SPLINE_SURFACE(" +
+                 weights + ") REPRESENTATION_ITEM('') SURFACE())");
+    file.AddBody(file.AddFace(file.AddLoop({addArc(0), file.AddLine({0, 1, 0}, {0, 1, 2}), "-" + addArc(1),
+                                            "-" + file.AddLine({1, 0, 0}, {1, 0, 2})}),
+                              surface));
+    const Surface quarter = [&](float right, float up) {
+        return Point{std::cos(kTurn / 4 * right), std::sin(kTurn / 4 * right), 2 * up};
+    };
+    EXPECT_TRUE(isAlike(Draw(file.Finish()), draw({quarter})));
 }
 
 // Nobody should get into trouble because a file ends too early, or says something that cannot be.

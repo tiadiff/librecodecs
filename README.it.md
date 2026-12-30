@@ -27,9 +27,10 @@ Photoshop (`.psd`, `.psb`), GIMP (`.xcf`), Krita (`.kra`) e OpenRaster (`.ora`),
 (`.dds`). E così le **immagini mediche** dei CD di ospedali e dentisti (`.dcm`): radiografie, TAC, risonanze ed
 ecografie, da guardare ma non per una diagnosi.
 
-**In Esplora file si vede che cosa c'è dentro**, invece di un foglio bianco: la prima pagina dei PDF, i modelli 3D da
-stampare o per lo schermo (`.stl`, `.3mf`, `.obj`, `.ply`, `.glb`, `.fbx`) con i loro colori, le copertine dei libri
-(`.epub`, `.mobi`, `.azw3`, `.fb2`) e dei fumetti (`.cbz`, `.cbr`, `.cb7`).
+**In Esplora file si vede che cosa c'è dentro**, invece di un foglio bianco: la prima pagina dei PDF, i pezzi e le
+macchine disegnati con qualunque CAD (`.step`), i modelli 3D da stampare o per lo schermo (`.stl`, `.3mf`, `.obj`,
+`.ply`, `.glb`, `.fbx`) con i loro colori, le copertine dei libri (`.epub`, `.mobi`, `.azw3`, `.fb2`) e dei fumetti
+(`.cbz`, `.cbr`, `.cb7`).
 
 **Lo stesso vale per i file dei programmi che non hai**: disegni di AutoCAD (`.dwg`), modelli di SolidWorks, Inventor,
 Fusion, Rhino, SketchUp, 3ds Max, Blender e FreeCAD, `.gcode` per le stampanti 3D, CorelDRAW (`.cdr`), InDesign

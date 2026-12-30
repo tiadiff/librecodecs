@@ -4,6 +4,7 @@
 #include "common/tags.h"
 #include "image/fbx_file.h"
 #include "image/gltf_file.h"
+#include "image/step_file.h"
 #include "image/zip_file.h"
 
 #include <algorithm>
@@ -922,7 +923,9 @@ std::optional<Model> ReadModel(InputStream& input)
     const bool isPly = text.starts_with("ply\n"sv) || text.starts_with("ply\r"sv);
     const bool isGltf = IsGltf(beginning);
     const bool isFbx = IsFbx(beginning);
-    if (!isBinaryStl && !isTextStl && !isPly && !isGltf && !isFbx && !IsObj(text, size <= kEnough))
+    const bool isStep = IsStep(beginning);
+    const bool isKnown = isBinaryStl || isTextStl || isPly || isGltf || isFbx || isStep;
+    if (!isKnown && !IsObj(text, size <= kEnough))
     {
         return std::nullopt;
     }
@@ -932,6 +935,7 @@ std::optional<Model> ReadModel(InputStream& input)
            : isTextStl ? ReadTextStl(ToText(all))
            : isGltf    ? ReadGltf(all)
            : isFbx     ? ReadFbx(all)
+           : isStep    ? ReadStep(all)
            : isPly     ? PlyFile(ToText(all)).Read()
                        : ReadObj(ToText(all));
 }

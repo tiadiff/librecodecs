@@ -712,6 +712,15 @@ graphics card, which takes some hundredths of a second for most, and gives the s
 Every spot of a canvas that is three times as fine as the thumbnail remembers what is closest there. In the end, edges
 become darker, as in a drawing.
 
+**STEP** files have no triangles. They describe parts like the programs for construction do: with planes, cylinders,
+cones, spheres, rings, splines, and what a curve leaves behind when something moves or turns it. Every face is a piece
+of such a surface, and other curves say where it ends. [`ReadStep()`](../src/image/step_file.cpp) looks for these curves
+on the surface, where two numbers describe every place. So each face becomes a flat drawing. That is cut into strips from
+one corner to the next, and these are put back onto the surface. Neighbours do not have to fit together exactly in a
+thumbnail, so this does not need one of the large libraries for construction. A face that nobody can draw is missing,
+which is better than nothing. How the parts are put together is described by a chain of five other things, and some
+programs write down the two ends of it the other way round.
+
 - STL and OBJ do not say what they are. A binary STL file is one if its length fits the number of triangles, and an OBJ
   file if its first lines begin with the right words. Compilers call their files `.obj` as well.
 - For printers, the third axis goes up, and for the screen, mostly the second one. PLY files have both, and nothing in

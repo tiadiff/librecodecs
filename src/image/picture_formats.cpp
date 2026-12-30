@@ -409,6 +409,8 @@ std::span<const wchar_t* const> PreviewExtensions() noexcept
         L".max",
         L".blend",
         L".fcstd",
+        L".step",
+        L".stp",
         // 3D printers and scanners
         L".stl",
         L".obj",

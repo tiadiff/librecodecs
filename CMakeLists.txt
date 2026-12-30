@@ -228,6 +228,9 @@ add_library(lc_core STATIC
     src/image/raw_tile.h
     src/image/sensor_photo.cpp
     src/image/sensor_photo.h
+    src/image/step_file.cpp
+    src/image/step_file.h
+    src/image/step_geometry.h
     src/image/svg_reader.cpp
     src/image/svg_reader.h
     src/image/thumbnail_provider.cpp
