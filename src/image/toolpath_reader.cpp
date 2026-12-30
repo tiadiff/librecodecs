@@ -939,7 +939,7 @@ std::unique_ptr<PictureReader> OpenToolPath(std::span<const uint8_t> file)
     Machine machine;
     for (std::string_view rest = text; !rest.empty();)
     {
-        const size_t end = std::min(rest.find('\n'), rest.size());
+        const size_t end = std::min(rest.find_first_of("\r\n"), rest.size()); // also on old Macs
         machine.Obey(rest.substr(0, end));
         rest.remove_prefix(std::min(end + 1, rest.size()));
     }

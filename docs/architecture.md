@@ -721,8 +721,17 @@ thumbnail, so this does not need one of the large libraries for construction. A 
 which is better than nothing. How the parts are put together is described by a chain of five other things, and some
 programs write down the two ends of it the other way round.
 
+**IGES** is older than STEP, and its files look like punched cards. But everything in them has a counterpart, so
+[`ReadIges()`](../src/image/iges_file.cpp) writes a STEP file in memory and has that read. Only surfaces without edges
+are drawn right away.
+
+Models for the screen in older formats have a scene, in which the same thing can be at several places:
+[COLLADA](../src/image/collada_file.cpp) and [X3D](../src/image/vrml_file.cpp) are written in [XML](../src/common/xml.h),
+and VRML says the same with brackets. [Others](../src/image/simple_models.cpp) only are lists. Where a format says which
+edges are sharp, [`AddSurface()`](../src/image/model_builder.cpp) makes the others round.
+
 **DXF** files consist of lines, circles and splines with the numbers of a palette as colours.
-[`DxfReader`](../src/image/dxf_reader.cpp) puts them on white paper. What is white there becomes black, because the
+[`OpenDxf()`](../src/image/dxf_reader.cpp) puts them on white paper. What is white there becomes black, because the
 programs have a black background. Parts that are used several times are only written down once, also in each other.
 Letters are too small to be read in a thumbnail, so there are bars instead of them.
 
@@ -735,6 +744,31 @@ Letters are too small to be read in a thumbnail, so there are bars instead of th
 - What is half transparent covers only some of the spots of a pixel, so nothing has to be sorted.
 - Models that are packed with Draco stay closed, and so do `.gltf` files that leave everything to other files: whoever
   makes a thumbnail only gets this one.
+
+### What machines get
+
+[`DrawingReader`](../src/image/drawing.cpp) draws lines and areas for everything that is flat. Who asks it says what they
+mean, and whether they are ink or threads.
+
+**Embroidery.** Every maker of machines has a format of its own, and none of them has ever been published. What is known
+about them comes from [pyembroidery](https://github.com/EmbroidePy/pyembroidery) and
+[libembroidery](https://github.com/Embroidermodder/libembroidery). In 1787 of 1811 files,
+[`OpenEmbroidery()`](../src/image/embroidery_reader.cpp) finds the same stitches as the first of them, and in most of the
+others, the same embroidery in another format shows that ours are right. Most formats only say how far the needle goes
+next, in tenths of a millimetre, and when to change the thread. Some have the number of the thread in the shop. Half of the formats do not say what they are, so the name of the file has to: Explorer hands it over.
+A thread shines more in some directions than in others, and has dark edges, which makes the parts of a picture look
+different even in one colour.
+
+**Instructions.** [`OpenToolPath()`](../src/image/toolpath_reader.cpp) follows the machine through a text with orders such
+as `G1 X10 Y20 E3`. If plastic comes out of a nozzle, every line becomes a box, and a model consists of them. Only the
+top and the side in front are there, because nobody sees the others. The nozzle is cleaned before a print, and a line
+goes around it. Newer programs say so in remarks. Otherwise, it is a line on which nothing stands, and which has nothing
+beside it. If nothing comes out, the lines are drawn as they are seen from above. If they were so close to each other
+that all would be black, they are as wide as their distance. So a photo for a laser looks like a photo, and a relief
+like one with a light on it. Variables and loops, which some machines know, are not calculated.
+
+**Ways.** [`OpenTrack()`](../src/image/track_reader.cpp) reads what watches and phones write down, and puts it on a map
+without anything else on it. It is stretched like all maps on the web, so that every angle is right.
 
 ## File properties
 

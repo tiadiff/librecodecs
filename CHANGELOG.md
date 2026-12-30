@@ -3,7 +3,7 @@
 The format follows [Keep a Changelog](https://keepachangelog.com), the versions
 [Semantic Versioning](https://semver.org).
 
-## [0.16.0-alpha.4] - 2026-12-30
+## [0.16.0-alpha.5] - 2026-12-30
 
 ### Raw photos of cameras and phones
 
@@ -61,11 +61,30 @@ documents changes that, and Edge does not.
 **Parts and machines that were constructed with any program are shown without it**, if they are in the format STEP
 (`.step`, `.stp`), which all of these programs exchange: with their colours, and every part in its place. Of 303 files
 from SolidWorks, Inventor, Fusion, Creo, NX, Solid Edge, Onshape, FreeCAD, KiCad and others, 302 are shown, and the last
-one only has lines. A circuit board with all of its parts, whose file has 57 megabytes, takes two seconds.
+one only has lines. A circuit board with all of its parts, whose file has 57 megabytes, takes two seconds. The older
+format IGES (`.igs`, `.iges`), which suppliers still use, is shown as well.
 
 **So are drawings in the format DXF** (`.dxf`), which every program for drawings knows, and with which laser cutters and
 milling machines work: on white paper, in their colours, with dimensions, areas and the parts that are used several times.
-Of 265 files from 35 years, 262 open.
+Of 265 files from 35 years, 262 open. Those that AutoCAD has written without a text open, too.
+
+**Embroidery looks as if it was finished**, with threads that shine and in their colours: the files of Brother (`.pes`),
+Tajima (`.dst`), Janome (`.jef`, `.sew`), Husqvarna Viking and Pfaff (`.vp3`, `.hus`, `.vip`), Melco and Bernina
+(`.exp`), Singer (`.xxx`), and of the large machines in factories. Windows shows the same white sheet for all of them. Of
+1876 files in 17 formats, 1846 are shown, and there is hardly a stitch in the others. Some only say when another thread
+comes, but not which one. These get colours that are easy to tell apart.
+
+**What a 3D printer makes is shown even if the slicer has left out the picture** (`.gcode`): the finished print, in the
+colours of the filaments, with grey supports, and without the line around it. If there is a picture, it is shown as
+before, now also with the packed files of Prusa's newer printers (`.bgcode`), those for UltiMaker and MakerBot, and
+those for printers with resin (`.ctb`, `.photon`, `.pwmx`, `.goo`, `.sl1` and others).
+
+**So is what a mill, a laser, a lathe or a plotter does** (`.nc`, `.ngc`, `.tap`, `.cnc`, `.plt`, `.hpgl`): lines on
+paper, which are the darker the deeper they go. A photo for a laser looks like that photo. Projects of LightBurn
+(`.lbrn2`) have their picture.
+
+**Ways that somebody has gone are drawn as on a map**, with a green dot where they begin: those of watches, phones, and
+programs for maps (`.gpx`, `.kml`, `.kmz`, `.tcx`, `.fit`), and flights of gliders (`.igc`).
 
 **Models look like what they are**: those for 3D printers (`.stl`, `.3mf`), those of scanners (`.ply`), and those for
 the screen (`.obj`, `.glb`, `.fbx`), which many websites give away and most programs for models exchange. They are seen
@@ -73,7 +92,12 @@ from the front, from the right and from above, with their colours, the pictures 
 glass. Of 271 models from the collections of three projects for such programs, all are shown that have something in them,
 except for one that is packed in a special way and two whose parts are in other files. Another collection has models for
 games in every version of their format, and all 656 that have a surface are shown. One with 5 million triangles takes
-less than a second. Windows itself only shows `.3mf` files into which somebody has put a picture.
+less than a second. Windows itself only shows `.3mf` files into which somebody has put a picture. Older formats are there
+as well, from 3D Studio (`.3ds`), COLLADA (`.dae`) and the first models for the web (`.wrl`, `.x3d`) to those of
+MagicaVoxel (`.vox`), which consist of cubes, `.amf` and `.off`.
+
+**Figures for games keep their sharp pixels** (`.aseprite`), and fonts for websites show their letters (`.woff`,
+`.woff2`), as Windows does with others.
 
 **Many programs put a small picture of what is inside into their files. But Explorer only shows it on computers that
 have the program**, and everybody else sees white sheets. Now it does so for more than 60 kinds of files:

@@ -28,14 +28,24 @@ Photoshop (`.psd`, `.psb`), GIMP (`.xcf`), Krita (`.kra`) e OpenRaster (`.ora`),
 ecografie, da guardare ma non per una diagnosi.
 
 **In Esplora file si vede che cosa c'è dentro**, invece di un foglio bianco: la prima pagina dei PDF, i pezzi e le
-macchine disegnati con qualunque CAD (`.step`), i disegni per il taglio laser e le frese (`.dxf`), i modelli 3D da
-stampare o per lo schermo (`.stl`, `.3mf`, `.obj`, `.ply`, `.glb`, `.fbx`) con i loro colori, le copertine dei libri
-(`.epub`, `.mobi`, `.azw3`, `.fb2`) e dei fumetti (`.cbz`, `.cbr`, `.cb7`).
+macchine disegnati con qualunque CAD (`.step`, `.iges`), i disegni per il taglio laser e le frese (`.dxf`), i modelli 3D
+da stampare o per lo schermo (`.stl`, `.3mf`, `.obj`, `.ply`, `.glb`, `.fbx`, `.3ds`, `.dae`, `.wrl`, `.vox`) con i loro
+colori, le copertine dei libri (`.epub`, `.mobi`, `.azw3`, `.fb2`) e dei fumetti (`.cbz`, `.cbr`, `.cb7`).
+
+**I ricami si vedono come finiti**, con i fili colorati e lucidi: sono i file per le macchine Brother (`.pes`), Tajima
+(`.dst`), Janome (`.jef`, `.sew`), Husqvarna Viking e Pfaff (`.vp3`, `.hus`, `.vip`), Bernina e Melco (`.exp`), Singer
+(`.xxx`) e per quelle industriali.
+
+**Di quello che va a una macchina si vede il risultato**: la stampa 3D finita, anche se lo slicer non ha messo
+l'anteprima nel file (`.gcode`, `.bgcode`), le stampe in resina (`.ctb`, `.photon`, `.pwmx`, `.goo`, `.sl1`), i percorsi
+di frese, laser, torni e plotter (`.nc`, `.ngc`, `.tap`, `.plt`, `.hpgl`) e i progetti di LightBurn (`.lbrn2`). I
+**percorsi GPS** di orologi, telefoni e programmi di mappe (`.gpx`, `.kml`, `.tcx`, `.fit`) sono disegnati come su una
+cartina. Ci sono anche i personaggi in pixel di Aseprite e i caratteri per i siti (`.woff`, `.woff2`).
 
 **Lo stesso vale per i file dei programmi che non hai**: disegni di AutoCAD (`.dwg`), modelli di SolidWorks, Inventor,
-Fusion, Rhino, SketchUp, 3ds Max, Blender e FreeCAD, `.gcode` per le stampanti 3D, CorelDRAW (`.cdr`), InDesign
-(`.indd`), `.eps`, Affinity, Sketch e Procreate, i documenti del Mac (`.pages`, `.numbers`, `.key`), di PowerPoint e di
-LibreOffice. È l'immagine che il programma ha messo nel file quando l'ha salvato: per vederlo tutto serve il programma.
+Fusion, Rhino, SketchUp, 3ds Max, Blender e FreeCAD, CorelDRAW (`.cdr`), InDesign (`.indd`), `.eps`, Affinity, Sketch e
+Procreate, i documenti del Mac (`.pages`, `.numbers`, `.key`), di PowerPoint e di LibreOffice. È l'immagine che il
+programma ha messo nel file quando l'ha salvato: per vederlo tutto serve il programma.
 
 **Si aprono anche le foto RAW**: quelle di Canon, Nikon, Sony, Fujifilm, Panasonic, Olympus, Pentax, Samsung, Leica,
 Sigma e GoPro (`.cr2`, `.cr3`, `.nef`, `.arw`, `.raf`, `.rw2`, `.orf`, `.pef`, `.gpr`, …), per cui Windows 11 rimanda a
@@ -219,6 +229,8 @@ Store e le immagini HEIC, dopo un nuovo accesso: Windows lo gestisce separatamen
 - Le immagini alla fine hanno 8 bit per colore: OpenEXR, Radiance HDR e quelle ad alta gamma dinamica vengono adattate a
   uno schermo normale. Non si aprono gli OpenEXR con più valori di profondità per pixel o con i colori a risoluzione
   ridotta, né i file di Photoshop in modalità *Multicanale*.
+- Le miniature di modelli, ricami e istruzioni per le macchine sono disegnate apposta: nessun programma apre questi file.
+  Mancano le immagini che un modello tiene in file separati, e ciò che una macchina calcola da sé con le variabili.
 - Le foto RAW non si possono regolare: si vedono come le voleva la fotocamera, e ciò che è troppo scuro o troppo chiaro
   non si recupera. Se corregge l'obiettivo in un modo tutto suo, i bordi possono essere un po' diversi. Le prime due
   fotocamere di Sigma non sono riconosciute.
