@@ -19,6 +19,7 @@ add_executable(lc_tests
     player_test.cpp
     preview_test.cpp
     property_test.cpp
+    raw_photo_test.cpp
     recording_test.cpp
     setup_test.cpp
     source_test.cpp

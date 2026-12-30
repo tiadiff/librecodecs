@@ -284,7 +284,6 @@ RawPhotoFile::RawPhotoFile(InputStream& input) : m_file(input.Context()), m_size
     {
         SearchEverywhere();
     }
-    THROW_HR_IF(WINCODEC_ERR_UNKNOWNIMAGEFORMAT, m_photos.empty() && !m_negative);
     std::ranges::stable_sort(m_photos, std::greater(),
                              [](const EmbeddedPhoto& photo) { return int64_t{photo.width} * photo.height; });
 
@@ -315,6 +314,14 @@ bool RawPhotoFile::HasGoodPhoto() const noexcept
     const int enough = seen > 0 ? std::min(kGoodSize, seen / 2) : kGoodSize; // The first cameras had few pixels.
     return std::ranges::any_of(
         m_photos, [&](const EmbeddedPhoto& photo) { return std::max(photo.width, photo.height) >= enough; });
+}
+
+bool RawPhotoFile::MayHaveMore() const noexcept
+{
+    constexpr double kNearlyAll = 0.9;
+    const int seen = std::max(m_rawWidth, m_rawHeight);
+    return m_photos.empty() || seen == 0 ||
+           std::max(m_photos.front().width, m_photos.front().height) < kNearlyAll * seen;
 }
 
 TiffFile RawPhotoFile::OpenTiff(int64_t place)

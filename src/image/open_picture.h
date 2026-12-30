@@ -13,7 +13,9 @@ namespace lc
 const PictureFormat* FindPictureFormat(std::span<const PictureFormat> formats, InputStream& input);
 const PictureFormat* FindPictureFormat(InputStream& input);
 
-// Throws when there is no picture in the file.
-std::unique_ptr<PictureReader> OpenPicture(const PictureFormat& format, std::unique_ptr<InputStream> input);
+// Throws when there is no picture in the file. Whoever only needs a small one says so: then a raw photo does not have
+// to be larger than that.
+std::unique_ptr<PictureReader> OpenPicture(const PictureFormat& format, std::unique_ptr<InputStream> input,
+                                           int maxSize = 0);
 
 } // namespace lc

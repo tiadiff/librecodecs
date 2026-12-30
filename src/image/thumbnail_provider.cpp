@@ -2,6 +2,7 @@
 
 #include "image/thumbnail_provider.h"
 #include "codecs/video_decoder.h"
+#include "image/color_profile.h"
 #include "image/open_picture.h"
 #include "image/previews.h"
 #include "source/demuxer.h"
@@ -18,30 +19,6 @@ constexpr int64_t kPositionDivisor = 10;
 
 // Gives up on files whose streams do not start with a key frame for a long time.
 constexpr int kMaxFrames = 600;
-
-// Explorer does not know about colour profiles, and takes everything for sRGB. Photos of phones have more colours.
-void ConvertToSrgb(Picture& picture, const std::vector<uint8_t>& profile)
-{
-    const auto factory = wil::CoCreateInstance<IWICImagingFactory>(CLSID_WICImagingFactory);
-    wil::com_ptr<IWICColorContext> source;
-    THROW_IF_FAILED(factory->CreateColorContext(&source));
-    THROW_IF_FAILED(source->InitializeFromMemory(profile.data(), static_cast<UINT>(profile.size())));
-    wil::com_ptr<IWICColorContext> target;
-    THROW_IF_FAILED(factory->CreateColorContext(&target));
-    constexpr UINT kSrgb = 1;
-    THROW_IF_FAILED(target->InitializeFromExifColorSpace(kSrgb));
-
-    const GUID& format = picture.hasAlpha ? GUID_WICPixelFormat32bppBGRA : GUID_WICPixelFormat32bppBGR;
-    const UINT stride = 4 * static_cast<UINT>(picture.width);
-    const auto size = static_cast<UINT>(picture.pixels.size());
-    wil::com_ptr<IWICBitmap> bitmap; // a copy, so that the result can go to where the picture is now
-    THROW_IF_FAILED(factory->CreateBitmapFromMemory(static_cast<UINT>(picture.width), static_cast<UINT>(picture.height),
-                                                    format, stride, size, picture.pixels.data(), &bitmap));
-    wil::com_ptr<IWICColorTransform> transform;
-    THROW_IF_FAILED(factory->CreateColorTransformer(&transform));
-    THROW_IF_FAILED(transform->Initialize(bitmap.get(), source.get(), target.get(), format));
-    THROW_IF_FAILED(transform->CopyPixels(nullptr, stride, size, picture.pixels.data()));
-}
 
 // The picture that comes with a sound: the first one is the front of the cover.
 std::span<const uint8_t> FindCover(const AVFormatContext& file) noexcept
@@ -159,7 +136,7 @@ Picture CreateThumbnail(IStream* stream, const wchar_t* name, int size)
 {
     auto input = InputStream::Create(stream);
     const PictureFormat* const format = FindPictureFormat(*input);
-    if (const auto reader = format ? OpenPicture(*format, std::move(input)) : OpenPreview(*input))
+    if (const auto reader = format ? OpenPicture(*format, std::move(input), size) : OpenPreview(*input))
     {
         Picture picture = reader->Decode(size);
         if (!reader->IccProfile().empty())

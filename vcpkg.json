@@ -10,6 +10,7 @@
     "ffmpeg-decoders",
     "lcms",
     "libjxl",
+    "libraw",
     "lunasvg",
     "wil",
     "zstd"

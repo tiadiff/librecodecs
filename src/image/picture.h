@@ -65,4 +65,7 @@ Picture Turn(Picture picture, const Orientation& orientation);
 // last. The work must not throw.
 void WorkOnRows(int rows, const std::function<void(int first, int last)>& work);
 
+// The same for a few things that take long, one by one.
+void WorkOnParts(int parts, const std::function<void(int part)>& work);
+
 } // namespace lc

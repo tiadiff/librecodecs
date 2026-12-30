@@ -46,14 +46,14 @@ const PictureFormat* FindPictureFormat(InputStream& input)
     return nullptr;
 }
 
-std::unique_ptr<PictureReader> OpenPicture(const PictureFormat& format, std::unique_ptr<InputStream> input)
+std::unique_ptr<PictureReader> OpenPicture(const PictureFormat& format, std::unique_ptr<InputStream> input, int maxSize)
 {
     switch (format.kind)
     {
     case PictureKind::Heif:
         return std::make_unique<HeifReader>(std::move(input));
     case PictureKind::RawPhoto:
-        return std::make_unique<RawPhotoReader>(std::move(input));
+        return std::make_unique<RawPhotoReader>(std::move(input), maxSize);
     case PictureKind::Dicom:
         return std::make_unique<DicomReader>(std::move(input));
     case PictureKind::Xcf:

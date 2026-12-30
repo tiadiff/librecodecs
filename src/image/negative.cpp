@@ -72,7 +72,7 @@ constexpr unsigned kMostThreads = 8;
 constexpr float kBrightest = 65535; // of what is kept in 16 bits
 
 constexpr Vector kDaylight = {0.9642, 1.0, 0.8249}; // of the white D50
-constexpr std::array<double, 8> kWideColors = {0.7347, 0.2653, 0.1596, 0.8404, 0.0366, 0.0001, 0.3457, 0.3585};
+constexpr size_t kCurvePoints = 4097;
 
 void Require(bool isKnown)
 {
@@ -238,7 +238,7 @@ std::vector<float> UsualCurve(size_t points)
 } // namespace
 
 Negative::Negative(AVIOContext* file, const TiffFile& tiff, const TiffDirectory& photo, const TiffDirectory& picture)
-    : m_file(file)
+    : m_file(file), m_toScreen(ToFloats(WideToScreen()))
 {
     const int photometric = tiff.ReadWholeNumber(picture, kPhotometric);
     Require(photometric == kColorFilterArray || photometric == kLinearRaw);
@@ -259,7 +259,7 @@ Negative::Negative(AVIOContext* file, const TiffFile& tiff, const TiffDirectory&
             return std::equal(colors.begin(), colors.end(), std::begin(usual), std::end(usual));
         });
         Require(size == std::vector<uint32_t>{2, 2} && found != std::end(kUsual));
-        std::ranges::copy(*found, m_mosaic.begin());
+        std::ranges::copy(*found, m_mosaic.colors.begin());
     }
 
     m_active = {.width = m_width, .height = m_height};
@@ -297,6 +297,19 @@ Negative::Negative(AVIOContext* file, const TiffFile& tiff, const TiffDirectory&
         ReadGains(tiff, picture);
     }
     CATCH_LOG(); // dark corners are better than no photo
+}
+
+Negative::Negative(SensorPicture picture)
+    : m_width(picture.width), m_height(picture.height), m_active{.width = picture.width, .height = picture.height},
+      m_visible(m_active), m_mosaic(picture.mosaic), m_neutral(picture.neutral),
+      m_toWide(ToFloats(Multiply(*Invert(WideToScreen()), picture.toScreen))), m_toScreen(ToFloats(WideToScreen())),
+      m_curve(UsualCurve(kCurvePoints)), m_samples{.width = picture.width, .height = picture.height},
+      m_isBalanced(picture.isBalanced)
+{
+    m_format.channels = picture.isMosaic ? 1 : 3;
+    THROW_HR_IF(E_INVALIDARG, m_width < 2 || m_height < 2 ||
+                                  picture.values.size() != size_t{1} * m_width * m_height * m_format.channels);
+    m_samples.values = std::move(picture.values);
 }
 
 void Negative::ReadTiles(const TiffFile& tiff, const TiffDirectory& picture)
@@ -474,21 +487,20 @@ void Negative::ReadTones(const TiffFile& tiff, const TiffDirectory& photo, const
         tiff.ReadNumber(photo, kBaselineExposure).value_or(0) + tiff.ReadNumber(photo, kExposureOffset).value_or(0);
     m_exposure = static_cast<float>(std::exp2(std::clamp(exposure, -10.0, 10.0)));
 
-    constexpr size_t kPoints = 4097;
     const std::vector<double> points = tiff.ReadNumbers(photo, kToneCurve);
     const bool isValid =
         points.size() >= 4 && points.size() % 2 == 0 && points[0] <= 0 && points[points.size() - 2] >= 1;
     if (!isValid)
     {
-        m_curve = UsualCurve(kPoints);
+        m_curve = UsualCurve(kCurvePoints);
     }
     else
     {
-        m_curve.resize(kPoints);
+        m_curve.resize(kCurvePoints);
         size_t next = 1;
-        for (size_t i = 0; i < kPoints; ++i)
+        for (size_t i = 0; i < kCurvePoints; ++i)
         {
-            const double light = static_cast<double>(i) / (kPoints - 1);
+            const double light = static_cast<double>(i) / (kCurvePoints - 1);
             while (next + 1 < points.size() / 2 && points[2 * next] < light)
             {
                 ++next;
@@ -758,6 +770,125 @@ void Negative::ApplyGains(Samples& samples) const
     });
 }
 
+// The average of small squares, so that noise and the pattern of a mosaic do not matter.
+LightPicture Negative::Shrink(int maxSize) const
+{
+    THROW_HR_IF(E_UNEXPECTED, !IsRead() || maxSize <= 0);
+    const int longer = std::max(m_width, m_height);
+    const int pattern = IsMosaic() ? m_mosaic.size : 1;
+    const int step =
+        std::max(pattern, std::min({(longer + maxSize - 1) / maxSize, m_width, m_height}) / pattern * pattern);
+    THROW_HR_IF(WINCODEC_ERR_BADIMAGE, step > m_width || step > m_height);
+    LightPicture result{.width = m_width / step, .height = m_height / step};
+    result.values.resize(size_t{3} * result.width * result.height);
+    std::array<float, 3> scale{};
+    std::ranges::transform(m_neutral, scale.begin(), [](float white) { return 1 / (kBrightest * white); });
+    WorkOnRows(result.height, [&](int first, int last) noexcept {
+        for (int y = first; y < last; ++y)
+        {
+            for (int x = 0; x < result.width; ++x)
+            {
+                std::array<float, 3> sums{};
+                std::array<int, 3> counts{};
+                const auto add = [&](size_t color, uint16_t value) {
+                    sums[color] += static_cast<float>(value) * scale[color];
+                    ++counts[color];
+                };
+                for (int row = y * step; row < (y + 1) * step; ++row)
+                {
+                    const uint16_t* source = m_samples.values.data() +
+                                             (size_t{1} * row * m_width + size_t{1} * x * step) * m_format.channels;
+                    for (int column = 0; column < step; ++column)
+                    {
+                        if (IsMosaic())
+                        {
+                            add(static_cast<size_t>(m_mosaic.At(row, x * step + column)), source[column]);
+                            continue;
+                        }
+                        for (size_t color = 0; color < 3; ++color)
+                        {
+                            add(color, source[size_t{3} * column + color]);
+                        }
+                    }
+                }
+                float* target = result.values.data() + (size_t{1} * y * result.width + x) * 3;
+                for (size_t color = 0; color < 3; ++color)
+                {
+                    target[color] = sums[color] / static_cast<float>(std::max(counts[color], 1));
+                }
+            }
+        }
+    });
+    return result;
+}
+
+SensorColors Negative::Colors() const noexcept
+{
+    SensorColors colors{.isBalanced = m_isBalanced};
+    std::ranges::copy(m_toWide, colors.toWide.begin());
+    std::ranges::transform(m_neutral, colors.brightest.begin(), [](float white) { return 1 / white; });
+    return colors;
+}
+
+void Negative::SetLook(const CameraLook& look)
+{
+    THROW_HR_IF(E_UNEXPECTED, !IsRead() || look.curve.size() < 2);
+    // What was too bright for the sensor has to stay white, also when white is something else now.
+    std::array<float, 3> brightest{};
+    for (size_t i = 0; i < brightest.size(); ++i)
+    {
+        brightest[i] = look.balance[i] / m_neutral[i];
+    }
+    const float white = std::ranges::min(brightest);
+    std::ranges::transform(brightest, m_neutral.begin(), [&](float light) { return white / light; });
+    m_curve.resize(look.curve.size());
+    const auto last = static_cast<float>(look.curve.size() - 1);
+    for (size_t i = 0; i < m_curve.size(); ++i)
+    {
+        const float light = static_cast<float>(i) / last;
+        const float place = std::min(light * white, 1.0f) * last;
+        const size_t index = std::min(static_cast<size_t>(place), look.curve.size() - 2);
+        m_curve[i] = Mix(look.curve[index], look.curve[index + 1], place - static_cast<float>(index));
+    }
+    constexpr float kNearlyWhite = 0.9f;
+    const float missing = 1 - m_curve.back();
+    for (size_t i = 0; i < m_curve.size(); ++i)
+    {
+        const float share = (static_cast<float>(i) / last - kNearlyWhite) / (1 - kNearlyWhite);
+        m_curve[i] += share > 0 ? missing * share * share : 0;
+    }
+    m_toScreen = ToFloats(Multiply(look.colors, WideToScreen()));
+
+    // The corners
+    if (look.shading == decltype(look.shading){})
+    {
+        return;
+    }
+    constexpr size_t kSteps = 1024;
+    std::vector<float> gains(kSteps + 1);
+    for (size_t i = 0; i < gains.size(); ++i)
+    {
+        gains[i] = static_cast<float>(look.GainAt(std::sqrt(static_cast<double>(i) / kSteps)));
+    }
+    const float half = std::hypot(static_cast<float>(m_width), static_cast<float>(m_height)) / 2;
+    WorkOnRows(m_height, [&](int first, int end) noexcept {
+        for (int y = first; y < end; ++y)
+        {
+            uint16_t* sample = m_samples.values.data() + size_t{1} * y * m_width * m_format.channels;
+            const float down = (static_cast<float>(y) + 0.5f - static_cast<float>(m_height) / 2) / half;
+            for (int x = 0; x < m_width; ++x)
+            {
+                const float right = (static_cast<float>(x) + 0.5f - static_cast<float>(m_width) / 2) / half;
+                const float gain = gains[static_cast<size_t>(std::min(down * down + right * right, 1.0f) * kSteps)];
+                for (int channel = 0; channel < m_format.channels; ++channel, ++sample)
+                {
+                    *sample = static_cast<uint16_t>(std::min(static_cast<float>(*sample) * gain + 0.5f, kBrightest));
+                }
+            }
+        }
+    });
+}
+
 FramePtr Negative::Develop(int maxSize, bool isPartEnough) const
 {
     // For a small picture, it is enough to look at some of the pixels. Twice as many as necessary, so that lines stay
@@ -766,7 +897,7 @@ FramePtr Negative::Develop(int maxSize, bool isPartEnough) const
     int step = maxSize > 0 ? std::max(1, longer / (2 * maxSize)) : 1;
     if (IsMosaic() && step > 1)
     {
-        step &= ~1;
+        step = m_mosaic.size > 2 ? (step > 2 ? step : 1) : step & ~1;
     }
     FramePtr target = AllocateFrame();
     target->format = AV_PIX_FMT_BGR0;
@@ -778,15 +909,20 @@ FramePtr Negative::Develop(int maxSize, bool isPartEnough) const
 
     // The pixels of a mosaic depend on their neighbours. Everything else is developed as soon as it has been read, or a
     // photo with 48 megapixels would need a lot of memory.
-    const int pieces = static_cast<int>(m_pieces.size()) / m_piecesInRow;
+    const int pieces = IsRead() ? 1 : static_cast<int>(m_pieces.size()) / m_piecesInRow;
     const int together = IsMosaic() || m_rowFields > 1 ? pieces : 1;
     const int offset = m_visible.top / step;
     std::atomic<HRESULT> failure{S_OK};
     std::atomic<int> missing{0};
     for (int piece = 0; piece < pieces; piece += together)
     {
-        const Samples samples = ReadSamples(IsMosaic() ? 1 : step, piece, piece + together, missing);
-        THROW_HR_IF(WINCODEC_ERR_BADIMAGE, missing > (isPartEnough ? static_cast<int>(m_pieces.size()) - 1 : 0));
+        Samples part;
+        if (!IsRead())
+        {
+            part = ReadSamples(IsMosaic() ? 1 : step, piece, piece + together, missing);
+            THROW_HR_IF(WINCODEC_ERR_BADIMAGE, missing > (isPartEnough ? static_cast<int>(m_pieces.size()) - 1 : 0));
+        }
+        const Samples& samples = IsRead() ? m_samples : part;
         const int scale = step / samples.step;
         const int begin = std::max(0, samples.firstRow / scale - offset);
         const int end = std::min(target->height, (samples.firstRow + samples.height + scale - 1) / scale - offset);
@@ -817,13 +953,14 @@ namespace
 class Mosaic
 {
 public:
-    Mosaic(std::span<const uint16_t> samples, int width, int height, const std::array<int, 4>& colors,
+    Mosaic(std::span<const uint16_t> samples, int width, int height, const MosaicPattern& pattern,
            const std::array<float, 3>& neutral)
-        : m_samples(samples), m_width(width), m_height(height), m_colors(colors)
+        : m_samples(samples), m_width(width), m_height(height)
     {
-        for (size_t i = 0; i < colors.size(); ++i)
+        for (size_t i = 0; i < m_colors.size(); ++i)
         {
-            m_scale[i] = 1 / (kBrightest * neutral[static_cast<size_t>(colors[i])]);
+            m_colors[i] = pattern.colors[i];
+            m_scale[i] = 1 / (kBrightest * neutral[static_cast<size_t>(m_colors[i])]);
         }
         for (std::vector<float>& row : m_rows)
         {
@@ -910,10 +1047,212 @@ private:
     const std::span<const uint16_t> m_samples;
     const int m_width;
     const int m_height;
-    const std::array<int, 4> m_colors;
+    std::array<int, 4> m_colors{};
     std::array<float, 4> m_scale{};
     std::array<std::vector<float>, 5> m_rows;
     std::array<const float*, 5> m_around{}; // the same in the right order
+    int m_row = INT_MIN / 2;
+};
+
+// The same for the sensors of Fujifilm. Their pattern is larger, so that no row and no column is without one of the
+// colours. Green is guessed along edges and not across them. Then it is known how much the other colours differ from
+// it, and that changes slowly.
+class LargeMosaic
+{
+public:
+    LargeMosaic(std::span<const uint16_t> samples, int width, int height, const MosaicPattern& pattern,
+                const std::array<float, 3>& neutral)
+        : m_samples(samples), m_width(width), m_height(height), m_pattern(pattern), m_result(static_cast<size_t>(width))
+    {
+        for (int i = 0; i < 3; ++i)
+        {
+            m_scale[static_cast<size_t>(i)] = 1 / (kBrightest * neutral[static_cast<size_t>(i)]);
+        }
+        for (Row& row : m_rows)
+        {
+            row.light.resize(static_cast<size_t>(width) + 2 * kBorder);
+            row.green.resize(static_cast<size_t>(width) + 2 * kBorder);
+        }
+        for (int row = 0; row < kSize; ++row)
+        {
+            for (int column = 0; column < kSize; ++column)
+            {
+                Neighbors& neighbors = m_neighbors[static_cast<size_t>(row * kSize + column)];
+                const auto distance = [&](int down, int right) {
+                    int i = 1;
+                    while (i < kReach && ColorAt(row + i * down, column + i * right) != 1)
+                    {
+                        ++i;
+                    }
+                    return i;
+                };
+                neighbors.toGreen = {distance(0, -1), distance(0, 1), distance(-1, 0), distance(1, 0)};
+                for (int down = -kReach; down <= kReach; ++down)
+                {
+                    for (int right = -kReach; right <= kReach; ++right)
+                    {
+                        const int color = ColorAt(row + down, column + right);
+                        const auto square = static_cast<float>(down * down + right * right);
+                        if (color != 1)
+                        {
+                            neighbors.others[color == 0 ? 0 : 1].push_back({down, right, 1 / (0.5f + square)});
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // The rows have to be asked for in order.
+    void MoveTo(int row)
+    {
+        for (int i = m_row == row - 1 ? kReach : -kReach; i <= kReach; ++i)
+        {
+            FindGreen(row + i);
+        }
+        m_row = row;
+        std::array<const Row*, 2 * kReach + 1> around{};
+        for (int i = -kReach; i <= kReach; ++i)
+        {
+            around[static_cast<size_t>(i + kReach)] = &RowAt(row + i);
+        }
+        const Row& here = *around[kReach];
+        for (int column = 0; column < m_width; ++column)
+        {
+            const Neighbors& neighbors = m_neighbors[PlaceOf(row, column)];
+            const int color = m_pattern.At(row % kSize, column % kSize);
+            const float green = here.green[static_cast<size_t>(column + kBorder)];
+            const float strictness = 1 / (0.01f + 0.1f * green);
+            std::array<float, 3>& result = m_result[static_cast<size_t>(column)];
+            result[1] = green;
+            for (size_t i = 0; i < 2; ++i)
+            {
+                if (color == static_cast<int>(2 * i))
+                {
+                    result[2 * i] = here.light[static_cast<size_t>(column + kBorder)];
+                    continue;
+                }
+                float sum = 0;
+                float weights = 0;
+                for (const Neighbor& neighbor : neighbors.others[i])
+                {
+                    const Row& other = *around[static_cast<size_t>(neighbor.down + kReach)];
+                    const auto place = static_cast<size_t>(column + neighbor.right + kBorder);
+                    const float difference = (other.green[place] - green) * strictness;
+                    const float weight = neighbor.weight / (1 + difference * difference);
+                    sum += weight * (other.light[place] - other.green[place]);
+                    weights += weight;
+                }
+                result[2 * i] = std::max(green + sum / weights, 0.0f);
+            }
+        }
+    }
+
+    const std::array<float, 3>& At(int column) const noexcept { return m_result[static_cast<size_t>(column)]; }
+
+private:
+    static constexpr int kSize = MosaicPattern::kLargest;
+    static constexpr int kReach = 2;
+    static constexpr int kBorder = 2 * kReach;
+    static constexpr int kRows = 4 * kReach + 1;
+
+    struct Neighbor
+    {
+        int down = 0;
+        int right = 0;
+        float weight = 0;
+    };
+    struct Neighbors
+    {
+        std::array<int, 4> toGreen{};                // on the left, on the right, above and below
+        std::array<std::vector<Neighbor>, 2> others; // red and blue
+    };
+    struct Row
+    {
+        int number = INT_MIN;
+        bool hasGreen = false;
+        std::vector<float> light;
+        std::vector<float> green;
+    };
+
+    int ColorAt(int row, int column) const noexcept
+    {
+        return m_pattern.At((row + kSize) % kSize, (column + kSize) % kSize);
+    }
+    static size_t PlaceOf(int row, int column) noexcept
+    {
+        return static_cast<size_t>((row + kSize) % kSize * kSize + (column + kSize) % kSize);
+    }
+    // Beyond the edges, the pattern just goes on.
+    static int Inside(int place, int size) noexcept
+    {
+        return place < 0 ? place + kSize : place >= size ? place - kSize : place;
+    }
+
+    const Row& RowAt(int row) noexcept
+    {
+        Row& result = m_rows[static_cast<size_t>((row + kRows) % kRows)];
+        if (result.number != row)
+        {
+            result.number = row;
+            result.hasGreen = false;
+            const uint16_t* source = m_samples.data() + size_t{1} * Inside(row, m_height) * m_width;
+            for (int column = -kBorder; column < m_width + kBorder; ++column)
+            {
+                result.light[static_cast<size_t>(column + kBorder)] =
+                    static_cast<float>(source[Inside(column, m_width)]) *
+                    m_scale[static_cast<size_t>(m_pattern.At((row + kSize) % kSize, (column + kSize) % kSize))];
+            }
+        }
+        return result;
+    }
+
+    void FindGreen(int row) noexcept
+    {
+        std::array<const float*, 2 * kReach + 1> around{};
+        for (int i = -kReach; i <= kReach; ++i)
+        {
+            around[static_cast<size_t>(i + kReach)] = RowAt(row + i).light.data() + kBorder;
+        }
+        Row& target = m_rows[static_cast<size_t>((row + kRows) % kRows)];
+        if (target.hasGreen)
+        {
+            return;
+        }
+        target.hasGreen = true;
+        const float* here = around[kReach];
+        for (int column = -kReach; column < m_width + kReach; ++column)
+        {
+            float& green = target.green[static_cast<size_t>(column + kBorder)];
+            if (ColorAt(row, column) == 1)
+            {
+                green = here[column];
+                continue;
+            }
+            const auto& [left, right, up, down] = m_neighbors[PlaceOf(row, column)].toGreen;
+            const auto guess = [&](float before, float after, int beforeDistance, int afterDistance) {
+                const auto distance = static_cast<float>(beforeDistance + afterDistance);
+                const float value =
+                    (before * static_cast<float>(afterDistance) + after * static_cast<float>(beforeDistance)) /
+                    distance;
+                const float slope = std::abs(before - after) / distance + 0.002f + 0.01f * value;
+                return std::pair(value, 1 / (slope * slope));
+            };
+            const auto [across, acrossWeight] = guess(here[column - left], here[column + right], left, right);
+            const auto [along, alongWeight] = guess(around[static_cast<size_t>(kReach - up)][column],
+                                                    around[static_cast<size_t>(kReach + down)][column], up, down);
+            green = (across * acrossWeight + along * alongWeight) / (acrossWeight + alongWeight);
+        }
+    }
+
+    const std::span<const uint16_t> m_samples;
+    const int m_width;
+    const int m_height;
+    const MosaicPattern m_pattern;
+    std::array<float, 3> m_scale{};
+    std::array<Neighbors, size_t{kSize} * kSize> m_neighbors;
+    std::array<Row, kRows> m_rows;
+    std::vector<std::array<float, 3>> m_result;
     int m_row = INT_MIN / 2;
 };
 
@@ -921,19 +1260,15 @@ private:
 
 void Negative::DevelopRows(const Samples& samples, int step, int first, int last, AVFrame& target) const
 {
-    static const std::array<float, 9> toScreen = [] {
-        std::array<double, 8> wide = kWideColors;
-        const Matrix fromWide = *ToXyz(wide);
-        const Matrix adaptation = AdaptWhite(kDaylight, WhiteOf(kScreenColors));
-        return ToFloats(Multiply(*Invert(*ToXyz(kScreenColors)), Multiply(adaptation, fromWide)));
-    }();
-
     const uint8_t* const screen = ScreenNumbers().data();
 
     std::optional<Mosaic> mosaic;
-    if (IsMosaic())
+    std::optional<LargeMosaic> largeMosaic;
+    if (IsMosaic() && step == 1)
     {
-        mosaic.emplace(samples.values, samples.width, samples.height, m_mosaic, m_neutral);
+        m_mosaic.size == 2
+            ? void(mosaic.emplace(samples.values, samples.width, samples.height, m_mosaic, m_neutral))
+            : void(largeMosaic.emplace(samples.values, samples.width, samples.height, m_mosaic, m_neutral));
     }
     std::array<float, 3> scale{};
     std::ranges::transform(m_neutral, scale.begin(), [](float white) { return 1 / (kBrightest * white); });
@@ -941,21 +1276,32 @@ void Negative::DevelopRows(const Samples& samples, int step, int first, int last
     // The colours of the camera, with white at 1.
     const auto lightAt = [&](int row, int column) {
         std::array<float, 3> light{};
-        if (mosaic && step == 1)
+        if (mosaic)
         {
             light = mosaic->At(column);
         }
-        else if (mosaic)
+        else if (largeMosaic)
         {
-            // Two rows of two pixels
-            for (int i = 0; i < 4; ++i)
+            light = largeMosaic->At(column);
+        }
+        else if (IsMosaic())
+        {
+            // Two rows of two pixels have all colours, and in a larger pattern three rows of three.
+            const int side = m_mosaic.size / 2 + (m_mosaic.size == 2 ? 1 : 0);
+            std::array<int, 3> counts{};
+            const int top = std::min(row, samples.height - side);
+            const int left = std::min(column, samples.width - side);
+            for (int i = 0; i < side * side; ++i)
             {
-                const int y = std::min(row + i / 2, samples.height - 1);
-                const int x = std::min(column + i % 2, samples.width - 1);
-                const auto color = static_cast<size_t>(m_mosaic[size_t{2} * (y & 1) + (x & 1)]);
-                const float share = color == 1 ? 0.5f : 1.0f;
-                light[color] +=
-                    static_cast<float>(samples.values[size_t{1} * y * samples.width + x]) * scale[color] * share;
+                const int y = top + i / side;
+                const int x = left + i % side;
+                const auto color = static_cast<size_t>(m_mosaic.At(y, x));
+                light[color] += static_cast<float>(samples.values[size_t{1} * y * samples.width + x]) * scale[color];
+                ++counts[color];
+            }
+            for (size_t i = 0; i < 3; ++i)
+            {
+                light[i] /= static_cast<float>(counts[i]);
             }
         }
         else
@@ -1009,9 +1355,13 @@ void Negative::DevelopRows(const Samples& samples, int step, int first, int last
     for (int y = first; y < last; ++y)
     {
         const int row = (m_visible.top / step + y) * step;
-        if (mosaic && step == 1)
+        if (mosaic)
         {
             mosaic->MoveTo(row);
+        }
+        if (largeMosaic)
+        {
+            largeMosaic->MoveTo(row);
         }
         if (!tones.values.empty())
         {
@@ -1054,7 +1404,7 @@ void Negative::DevelopRows(const Samples& samples, int step, int first, int last
             for (size_t i = 0; i < 3; ++i)
             {
                 const float sum =
-                    toScreen[3 * i] * color[0] + toScreen[3 * i + 1] * color[1] + toScreen[3 * i + 2] * color[2];
+                    m_toScreen[3 * i] * color[0] + m_toScreen[3 * i + 1] * color[1] + m_toScreen[3 * i + 2] * color[2];
                 pixel[2 - i] = screen[static_cast<size_t>(std::clamp(sum, 0.0f, 1.0f) * (kScreenSteps - 1) + 0.5f)];
             }
             pixel[3] = 255;

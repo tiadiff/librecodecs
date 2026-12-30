@@ -415,6 +415,75 @@ def write_sorted_mosaic(target: Path, picture: Image.Image) -> None:
     target.write_bytes(TiffFile("<").write([first]))
 
 
+def imagine_scene(width: int, height: int) -> np.ndarray:
+    """A house on a meadow, as light. Unlike in the other pictures, there is nothing in it that no camera could see."""
+    random = np.random.default_rng(1)
+
+    def clouds(columns: int, rows: int) -> np.ndarray:
+        noise = Image.fromarray(random.random((rows, columns)).astype(np.float32))
+        return np.asarray(noise.resize((width, height), Image.Resampling.BICUBIC))[..., None]
+
+    down = np.linspace(0, 1, height)[:, None, None]
+    sky = np.array([0.16, 0.30, 0.60]) + down * np.array([0.8, 0.7, 0.45]) + clouds(5, 4) * 0.2
+    meadow = np.array([0.10, 0.16, 0.05]) * (0.4 + 0.8 * clouds(40, 30) + 0.5 * clouds(12, 9))
+    scene = np.where(down < 0.6, sky, meadow)
+    parts = [
+        ((0.25, 0.30, 0.75, 0.80), (0.42, 0.33, 0.25)),  # walls
+        ((0.20, 0.20, 0.80, 0.30), (0.25, 0.07, 0.05)),  # roof
+        ((0.62, 0.10, 0.68, 0.20), (0.20, 0.09, 0.07)),
+        ((0.45, 0.55, 0.55, 0.80), (0.07, 0.05, 0.04)),  # door
+        ((0.05, 0.62, 0.15, 0.72), (0.70, 0.55, 0.08)),
+        ((0.85, 0.50, 0.90, 0.85), (0.03, 0.03, 0.03)),
+    ]
+    parts += [((x, y, x + 0.08, y + 0.1), (0.02, 0.04, 0.08)) for x in (0.30, 0.62) for y in (0.38, 0.56)]
+    for (left, top, right, bottom), color in parts:
+        area = np.s_[round(top * height) : round(bottom * height), round(left * width) : round(right * width)]
+        scene[area] = np.array(color) * (0.85 + 0.3 * clouds(30, 22)[area])
+    return np.clip(scene, 0, 1)
+
+
+def write_camera_photo(target: Path) -> None:
+    """Like most cameras: the finished photo is small, and has more contrast and stronger colours than the scene. The
+    sensor has seen four times as many pixels, but its lens bends all lines and leaves the corners dark."""
+    scene = np.rot90(imagine_scene(240, 180))  # clockwise is upright again
+    size = (scene.shape[1], scene.shape[0])
+    bright = scene**0.75 / (scene**0.75 + 0.35 * (1 - scene) ** 1.2)
+    grey = bright @ np.array([0.2126, 0.7152, 0.0722])
+    finished = Image.fromarray(to_numbers(grey[..., None] + (bright - grey[..., None]) * 1.25))
+
+    # Where everything is on the sensor: a distance of 1 is in the corners.
+    width, height = 2 * size[0], 2 * size[1]
+    half = np.hypot(width, height) / 2
+    down, right = np.mgrid[0:height, 0:width] + 0.5 - np.array([height, width]).reshape(2, 1, 1) / 2
+    distance = np.hypot(down, right) / half
+    in_photo = np.linspace(0, 1.4, 2000)
+    stretch = np.interp(distance, in_photo * (1.02 - 0.1 * in_photo**2), in_photo) / distance
+    y = np.clip((down * stretch + height / 2) / 2 - 0.5, 0, size[1] - 1.001)
+    x = np.clip((right * stretch + width / 2) / 2 - 0.5, 0, size[0] - 1.001)
+    top, left = y.astype(int), x.astype(int)
+    below, beside = (y - top)[..., None], (x - left)[..., None]
+    seen = (scene[top, left] * (1 - beside) + scene[top, left + 1] * beside) * (1 - below)
+    seen += (scene[top + 1, left] * (1 - beside) + scene[top + 1, left + 1] * beside) * below
+    seen *= 0.7 * np.exp(-0.5 * distance**2)[..., None]
+
+    neutral, pattern = (0.55, 1.0, 0.65), (1, 2, 0, 1)
+    black, white = 256, 4095
+    numbers = np.round(mosaic_of(seen, pattern, neutral) * (white - black) + black).astype(int)
+    data = encode_lossless_jpeg(numbers.reshape(height, width // 2, 2), 12)
+    sensor = seen_by_the_sensor((width, height), 1, 12, LOSSLESS_JPEG) | {
+        273: (LONG, [Place(data)]),
+        278: (LONG, [height]),
+        279: (LONG, [len(data)]),
+        33421: (SHORT, [2, 2]),
+        33422: (BYTE, list(pattern)),
+        50714: (LONG, [black]),
+        50717: (LONG, [white]),
+    }
+    first = finished_photo(encode_jpeg(finished), size) | about_the_photo(6, about_the_shot())
+    first |= dng_version((1, 1)) | camera_colors(neutral) | {330: (LONG, [Place(sensor)])}
+    target.write_bytes(TiffFile("<").write([first]))
+
+
 def write_nikon_photo(target: Path, picture: Image.Image) -> None:
     """The first directory only has a tiny picture. The photo is in the colours of Adobe, and nobody calls it one. The
     camera has already turned it, but not what the sensor has seen."""
@@ -544,6 +613,7 @@ def main() -> None:
     write_linear_photo(FOLDER / "picture-half-linear.dng", half)
     write_mosaic_photo(FOLDER / "picture-half-mosaic.dng", half)
     write_sorted_mosaic(FOLDER / "picture-mosaic.dng", picture)
+    write_camera_photo(FOLDER / "picture-camera.dng")
     write_nikon_photo(FOLDER / "picture.nef", picture)
     write_olympus_photo(FOLDER / "picture.orf", picture)
     write_minolta_photo(FOLDER / "picture.mrw", picture)

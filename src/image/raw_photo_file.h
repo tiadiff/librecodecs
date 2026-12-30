@@ -32,11 +32,13 @@ struct EmbeddedPhoto
 class RawPhotoFile
 {
 public:
-    // Throws WINCODEC_ERR_UNKNOWNIMAGEFORMAT when it is an ordinary TIFF file, or when there is nothing to be shown.
+    // Throws WINCODEC_ERR_UNKNOWNIMAGEFORMAT when it is an ordinary TIFF file.
     explicit RawPhotoFile(InputStream& input);
 
-    // The largest one comes first. The others are the same photo in smaller sizes.
+    // The largest one comes first. The others are the same photo in smaller sizes. There may be none.
     const std::vector<EmbeddedPhoto>& Photos() const noexcept { return m_photos; }
+    // Whether the sensor has seen clearly more than there is in these photos, as far as is known.
+    bool MayHaveMore() const noexcept;
     // When there is no finished photo that is large enough, and we can make one. Otherwise it is null.
     const Negative* Undeveloped() const noexcept { return m_negative.get(); }
     // How the photos have to be turned, with the numbers of Exif from 1 to 8.

@@ -5,6 +5,7 @@
 // what only experts would miss.
 
 #include "common/ffmpeg.h"
+#include "image/camera_look.h"
 #include "image/raw_tile.h"
 #include "image/tiff_file.h"
 
@@ -13,12 +14,40 @@
 namespace lc
 {
 
+// Which colour every pixel of a sensor sees: red is 0, green 1 and blue 2. This is repeated all over it.
+struct MosaicPattern
+{
+    static constexpr int kLargest = 6; // for the cameras of Fujifilm
+    int size = 2;
+    std::array<uint8_t, kLargest * kLargest> colors{};
+
+    int At(int row, int column) const noexcept
+    {
+        return colors[static_cast<size_t>(row % size * size + column % size)];
+    }
+};
+
+// What somebody else has already read from a file.
+struct SensorPicture
+{
+    int width = 0;
+    int height = 0;
+    bool isMosaic = false; // one number for every pixel instead of three
+    MosaicPattern mosaic;
+    std::vector<uint16_t> values; // from black to white
+    std::array<float, 3> neutral = {1, 1,
+                                    1}; // what the sensor has seen of something white, with 1 for the highest number
+    Matrix toScreen{};       // from the colours of the camera, in which white is 1 everywhere, to ordinary ones
+    bool isBalanced = false; // or nobody knows what was white
+};
+
 class Negative
 {
 public:
     // The properties of the photo and those of the picture that has not been developed, which may be the same ones.
     // Throws WINCODEC_ERR_UNSUPPORTEDOPERATION when there is something about it that we do not know.
     Negative(AVIOContext* file, const TiffFile& tiff, const TiffDirectory& photo, const TiffDirectory& picture);
+    explicit Negative(SensorPicture picture);
 
     // The size before turning.
     int Width() const noexcept { return m_visible.width; }
@@ -27,6 +56,13 @@ public:
     // Takes only as many pixels as are necessary when the longer side does not have to be longer than `maxSize`. Throws
     // when something is missing, unless a part of the picture is better than nothing.
     FramePtr Develop(int maxSize, bool isPartEnough) const;
+
+    // A small picture in the colours of the camera, but with white at 1 in all of them, and what is necessary to find
+    // out what else the camera does. That is what the photo looks like from then on. Only for what has already been
+    // read.
+    LightPicture Shrink(int maxSize) const;
+    SensorColors Colors() const noexcept;
+    void SetLook(const CameraLook& look);
 
 private:
     struct Rectangle
@@ -80,6 +116,7 @@ private:
     };
 
     bool IsMosaic() const noexcept { return m_format.channels == 1; }
+    bool IsRead() const noexcept { return !m_samples.values.empty(); }
     void ReadTiles(const TiffFile& tiff, const TiffDirectory& picture);
     void ReadLevels(const TiffFile& tiff, const TiffDirectory& picture);
     void ReadColors(const TiffFile& tiff, const TiffDirectory& photo);
@@ -91,7 +128,7 @@ private:
     void ApplyGains(Samples& samples) const;
     void DevelopRows(const Samples& samples, int step, int first, int last, AVFrame& target) const;
 
-    AVIOContext* const m_file;
+    AVIOContext* const m_file = nullptr;
     int m_width = 0; // of everything that is stored
     int m_height = 0;
     Rectangle m_active;  // where the sensor has seen something
@@ -107,18 +144,21 @@ private:
     bool m_isTiled = false; // or it consists of strips
     int m_rowFields = 1;    // whether the rows are stored one after the other, or every second one first
     int m_columnFields = 1;
-    std::array<int, 4> m_mosaic{}; // the colours of two pixels in two rows
-    std::vector<float> m_linear;   // what the numbers mean, if they are not proportional to the light
+    MosaicPattern m_mosaic;
+    std::vector<float> m_linear; // what the numbers mean, if they are not proportional to the light
     int m_blackRows = 1;
     int m_blackColumns = 1;
     std::vector<float> m_black;
     std::array<float, 3> m_white{};
     std::vector<Gains> m_gains;
-    std::array<float, 3> m_neutral{}; // what the sensor has seen of something white
-    std::array<float, 9> m_toWide{};  // from the balanced colours of the camera to very wide ones, for all the rest
+    std::array<float, 3> m_neutral{};  // what the sensor has seen of something white
+    std::array<float, 9> m_toWide{};   // from the balanced colours of the camera to very wide ones, for all the rest
+    std::array<float, 9> m_toScreen{}; // from these to ordinary ones, or to those the maker of the camera likes
     float m_exposure = 1;
     LocalTones m_localTones;
     std::vector<float> m_curve; // how bright everything becomes on paper
+    Samples m_samples;          // if all has been read
+    bool m_isBalanced = true;
 };
 
 } // namespace lc

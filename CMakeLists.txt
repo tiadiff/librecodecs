@@ -53,6 +53,8 @@ find_package(wil CONFIG REQUIRED)
 find_package(zstd CONFIG REQUIRED)
 
 find_path(LIBRECODECS_BCDEC bcdec.h REQUIRED)
+find_path(LIBRECODECS_LIBRAW libraw/libraw.h REQUIRED)
+find_library(LIBRECODECS_LIBRAW_LIBRARY raw REQUIRED)
 
 # libjxl does not come with a description for CMake. The libraries it needs follow those that need them.
 add_library(lc_jxl INTERFACE)
@@ -151,6 +153,8 @@ add_library(lc_core STATIC
     src/common/text.h
     src/image/blend.cpp
     src/image/blend.h
+    src/image/camera_look.cpp
+    src/image/camera_look.h
     src/image/codec_picture_reader.cpp
     src/image/codec_picture_reader.h
     src/image/color_matrix.cpp
@@ -184,6 +188,8 @@ add_library(lc_core STATIC
     src/image/light.h
     src/image/negative.cpp
     src/image/negative.h
+    src/image/noise.cpp
+    src/image/noise.h
     src/image/open_picture.cpp
     src/image/open_picture.h
     src/image/picture.cpp
@@ -203,6 +209,8 @@ add_library(lc_core STATIC
     src/image/raw_photo_reader.h
     src/image/raw_tile.cpp
     src/image/raw_tile.h
+    src/image/sensor_photo.cpp
+    src/image/sensor_photo.h
     src/image/svg_reader.cpp
     src/image/svg_reader.h
     src/image/thumbnail_provider.cpp
@@ -313,14 +321,14 @@ lc_add_shader(lc_core src/transforms/dolby_vision.hlsl ps_4_0 ReshapeChroma)
 lc_add_shader(lc_core src/transforms/dolby_vision.hlsl ps_4_0 ConvertLuma)
 lc_add_shader(lc_core src/transforms/dolby_vision.hlsl ps_4_0 ConvertChroma)
 target_include_directories(lc_core PUBLIC src PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
-target_include_directories(lc_core SYSTEM PRIVATE "${LIBRECODECS_BCDEC}")
+target_include_directories(lc_core SYSTEM PRIVATE "${LIBRECODECS_BCDEC}" "${LIBRECODECS_LIBRAW}")
 target_precompile_headers(lc_core PRIVATE src/pch.h)
 target_link_libraries(lc_core
     PUBLIC lc_options WIL::WIL
     # Before FFmpeg: that has these identifiers too, in an object file that drags in all of its decoders.
     PRIVATE dxguid
     PUBLIC FFmpeg::decoders
-    PRIVATE lc_jxl lcms2::lcms2 lunasvg::lunasvg zstd::libzstd_static
+    PRIVATE lc_jxl lcms2::lcms2 lunasvg::lunasvg zstd::libzstd_static "${LIBRECODECS_LIBRAW_LIBRARY}"
     PRIVATE d3d11 dwrite dxgi mf mfplat mfuuid strmiids propsys shcore shell32 shlwapi windowscodecs gdi32 advapi32 ole32 oleaut32
     PRIVATE runtimeobject # the class factories of WRL, and the runtime classes of Windows
 )
