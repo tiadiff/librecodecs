@@ -18,9 +18,13 @@ Il lettore offre anche i sottotitoli che Windows non vede: quelli delle registra
 di Rai e Mediaset, e immagini DVB), di Blu-ray e DVD, il testo degli `.mp4` e il WebVTT; nei file che apre LibreCodec
 anche SRT e ASS.
 
-Oltre a HEIC e AVIF si aprono, con le miniature in Esplora file, le immagini JPEG XL, JPEG 2000, Photoshop
-(`.psd`, `.psb`), OpenEXR, Radiance HDR, Targa, QOI, PCX, Netpbm, DPX, SGI, Sun raster, FITS, Photo CD, PICT, IFF e
-XPM, e i disegni SVG.
+Oltre a HEIC e AVIF si aprono, con le miniature in Esplora file, le immagini JPEG XL, JPEG 2000, OpenEXR, Radiance HDR,
+Targa, QOI, PCX, Netpbm, DPX, SGI, Sun raster, FITS, Photo CD, PICT, IFF e XPM, e i disegni SVG.
+
+**Si aprono anche i file dei programmi di grafica che non hai**: i loghi e i disegni di Adobe Illustrator (`.ai`),
+Photoshop (`.psd`, `.psb`), GIMP (`.xcf`), Krita (`.kra`) e OpenRaster (`.ora`), oltre alle texture dei videogiochi
+(`.dds`). E così le **immagini mediche** dei CD di ospedali e dentisti (`.dcm`): radiografie, TAC, risonanze ed
+ecografie, da guardare ma non per una diagnosi.
 
 **Si aprono anche le foto RAW**: quelle di Canon, Nikon, Sony, Fujifilm, Panasonic, Olympus, Pentax, Samsung, Leica e Sigma
 (`.cr2`, `.cr3`, `.nef`, `.arw`, `.raf`, `.rw2`, `.orf`, `.pef`, …), per cui Windows 11 rimanda a un'estensione dello Store,
@@ -34,16 +38,16 @@ sorveglianza, GoPro e vecchi videogiochi, i messaggi dei dittafoni, i file MIDI 
 
 C'è anche l'AV2, il successore dell'AV1 uscito quest'anno: i primi programmi che lo producono sono appena arrivati.
 
-I MIDI li suona il lettore multimediale di Windows 11, che da solo non li apre, con gli strumenti che ogni Windows ha già.
-**Se contengono le parole diventano un vero karaoke**: a tutto schermo, in caratteri grandi, con le sillabe che si colorano
-mentre si cantano, i versi successivi sotto e il conto alla rovescia prima di ogni strofa.
+I MIDI li suona il lettore multimediale di Windows 11, che da solo non li apre, con gli strumenti che ogni Windows ha
+già. **Se contengono le parole diventano un vero karaoke**: a tutto schermo, in caratteri grandi, con le sillabe che si
+colorano mentre si cantano, i versi successivi sotto e il conto alla rovescia prima di ogni strofa.
 
 L'elenco dei formati, i dettagli e le prestazioni misurate sono nel [README in inglese](README.md). LibreCodec è stato
 provato anche con 3912 filmati e suoni della raccolta di FFmpeg, più di metà dei quali mandati agli sviluppatori dagli
 utenti, spesso per un problema: il motore del lettore multimediale di Windows 11 da solo ne riproduce 985, con
 LibreCodec 3875. Di 466 foto HEIC e AVIF da telefoni, fotocamere e raccolte di collaudo restano chiuse solo le sette
-rovinate apposta. Di 703 immagini negli altri formati, prese da raccolte simili, se ne aprono 678, e di 197 foto RAW da
-circa 150 fotocamere e telefoni 174.
+rovinate apposta. Di 1013 immagini negli altri formati, prese da raccolte simili e dal web, se ne aprono 988, e di 197
+foto RAW da circa 150 fotocamere e telefoni 174.
 
 ## Installazione
 
@@ -172,9 +176,9 @@ serve, disinstallale da *Impostazioni > App* e le immagini le aprirà LibreCodec
 usare quella: sviluppa la foto da capo, ci mette di più e il risultato è diverso, ma si vede ogni pixel. I `.dng` più recenti
 non li conosce, e quelli li apre LibreCodec.
 
-**Le immagini JPEG XL** si aprono in Foto. Gli altri nuovi tipi, come `.psd`, `.exr` e `.tga`, l'app non li accetta:
-se nessun programma se ne occupa, il doppio clic li apre nel *Visualizzatore foto di Windows*, che in Windows c'è sempre
-stato. Possono aprirli anche gli altri programmi che usano il componente di Windows per le immagini.
+**Le immagini JPEG XL** si aprono in Foto. Gli altri nuovi tipi, come `.psd`, `.ai`, `.xcf` e `.dcm`, l'app non li
+accetta: se nessun programma se ne occupa, il doppio clic li apre nel *Visualizzatore foto di Windows*, che in Windows
+c'è sempre stato. Possono aprirli anche gli altri programmi che usano il componente di Windows per le immagini.
 
 **I browser** decodificano da soli quasi tutti i filmati, ma non l'HEVC:
 
@@ -205,7 +209,12 @@ Store e le immagini HEIC, dopo un nuovo accesso: Windows lo gestisce separatamen
 - Le foto RAW sono grandi quanto la foto finita che la fotocamera ha messo nel file. Di solito è a piena risoluzione, ma con
   le Panasonic e molte Sony, come la α7 III, ha solo 2 megapixel, e ancora meno con Hasselblad, Leaf e Minolta. Quando
   manca o è piccola, LibreCodec sa sviluppare soltanto i `.dng`. I `.gpr` delle GoPro non si aprono.
-- I disegni (`.svg`) si vedono senza filtri, animazioni e script.
+- I disegni `.svg` si vedono senza filtri, animazioni e script. Quelli di Adobe Illustrator devono essere salvati con
+  l'opzione *Crea file PDF compatibile*, che di solito è attiva, e con la versione 9 o una successiva. Gli `.eps` non si
+  aprono.
+- Se in un file ci sono più immagini, come le sezioni di una TAC o le pagine di un disegno, se ne vede una sola. Le
+  immagini mediche non sono abbastanza precise per una diagnosi. Nei file di GIMP mancano i filtri che la versione 3
+  applica ai livelli.
 - I MIDI usano gli strumenti di Windows: niente altri banchi di suoni, come gli `.sf2`, né le regolazioni che conosce solo
   il sintetizzatore di una marca.
 - I contenuti protetti, come i Blu-ray e lo streaming, non si possono decodificare.

@@ -24,7 +24,7 @@ the media player of Windows 11, Photos, Explorer, Firefox and other programs tha
 |---|---|
 | **Video** | HEVC (H.265) and AV1, also with HDR10, HLG and Dolby Vision, their successors VVC (H.266) and AV2, H.264 with 10 bits, VP8, VP9, MPEG-1, MPEG-2, VC-1, AVS+, Theora, VP3 to VP7, Flash, RealVideo, Cinepak, Indeo, … |
 | **Video production** | H.264, HEVC and MPEG-2 with 4:2:2 as cameras record them, ProRes, also RAW, DNxHD, DNxHR and DNxUncompressed, CineForm, DV and DVCPRO, FFV1, HuffYUV, Ut Video, MagicYUV, Lagarith, JPEG 2000, Hap, Dirac, APV, … |
-| **Pictures** | HEIC, HEIF, AVIF, JPEG XL, JPEG 2000, raw photos of cameras and phones (`.dng` `.cr2` `.cr3` `.nef` `.arw` `.raf` `.rw2` `.orf` …), drawings (`.svg`), Photoshop (`.psd`, `.psb`), OpenEXR, Radiance HDR, Targa, QOI, PCX, Netpbm, DPX, SGI and Sun raster, FITS, Photo CD, PICT, IFF, XPM, …, with thumbnails in Explorer |
+| **Pictures** | HEIC, HEIF, AVIF, JPEG XL, JPEG 2000, raw photos of cameras and phones (`.dng` `.cr2` `.cr3` `.nef` `.arw` `.raf` `.rw2` `.orf` …), drawings (`.svg`, Adobe Illustrator `.ai`), Photoshop (`.psd` `.psb`), GIMP (`.xcf`), Krita (`.kra`), OpenRaster (`.ora`), medical devices (`.dcm`), textures of games (`.dds`), OpenEXR, Radiance HDR, Targa, QOI, PCX, Netpbm, DPX, SGI and Sun raster, FITS, Photo CD, PICT, IFF, XPM, …, with thumbnails in Explorer |
 | **Audio** | Dolby Digital, Dolby Digital Plus, AC-4, TrueHD, DTS and DTS-HD, Opus and AAC with more channels than Windows supports, PCM in `.mkv` files, Vorbis, Monkey's Audio, WavPack, TTA, TAK, Musepack, DSD, dictation machines, … |
 | **Music of notes** | MIDI files (`.mid` `.rmi`), with the instruments that every Windows has, and karaoke (`.kar`), with the words on the screen while they are sung. Music from trackers (`.mod` `.xm` `.s3m` `.it` …) and from game consoles (`.nsf` `.spc` `.vgm` `.gbs` …) |
 | **Games and old computers** | Bink, Smacker, FLIC, RoQ, CRI, ATRAC, ADX and about a hundred others |
@@ -49,8 +49,9 @@ the media player of Windows 11, Photos, Explorer, Firefox and other programs tha
   in, and tries hundreds of damaged files. LibreCodec has also been tried with 3912 films and sounds from the collection
   of FFmpeg, more than half of which users have sent to its developers, often because something was wrong with them:
   that engine plays 985 of them alone, and 3875 with LibreCodec. Of 466 HEIC and AVIF pictures from phones, cameras and
-  the collections for testing such programs, only the seven that are broken on purpose stay closed. Of 703 pictures in
-  the other formats from such collections, 678 open, and 174 of 197 raw photos from about 150 cameras and phones.
+  the collections for testing such programs, only the seven that are broken on purpose stay closed. Of 1013 pictures in
+  the other formats from such collections and from the web, 988 open, and 174 of 197 raw photos from about 150 cameras
+  and phones.
 
 ## Installation
 
@@ -167,9 +168,9 @@ them in *Settings > Apps*: then LibreCodec opens the pictures alone.
 Image Extension* of Microsoft is installed, programs use that one instead. It develops the photo again, which takes
 longer and looks different, but shows every pixel. It does not know the newest `.dng` files, so LibreCodec opens those.
 
-**JPEG XL pictures** open in Photos. The app does not take the other new kinds, like `.psd`, `.exr` or `.tga`. If no
-program is responsible for one of them, a double click opens it in *Windows Photo Viewer*, which has been in Windows all
-the time. Other programs that use the imaging component of Windows can open them, too.
+**JPEG XL pictures** open in Photos. The app does not take the other new kinds, like `.psd`, `.ai`, `.xcf` or `.dcm`. If
+no program is responsible for one of them, a double click opens it in *Windows Photo Viewer*, which has been in Windows
+all the time. Other programs that use the imaging component of Windows can open them, too.
 
 ## The control tool
 
@@ -222,7 +223,12 @@ Stream 0: video, HEVC (H.265), 3840x2160
   only 2 megapixels with Panasonic and many Sony cameras, like the α7 III, and even less with Hasselblad, Leaf and
   Minolta. Only `.dng` files can be developed when there is no such photo, or a small one. The `.gpr` files of GoPro do
   not open.
-- Drawings (`.svg`) are shown without filters, animations and scripts.
+- Drawings in `.svg` files are shown without filters, animations and scripts. Those of Adobe Illustrator have to be
+  saved with the option *Create PDF Compatible File*, which is on by itself, and with version 9 or later. `.eps` files
+  do not open.
+- Of files with several pictures, such as the slices of a tomography or the pages of a drawing, only one is shown.
+  Medical images are not shown exactly enough for a diagnosis. Files of GIMP lack the filters that version 3 can put on
+  a layer.
 - MIDI files are played with the instruments of Windows. Other sound banks, like `.sf2`, are not used, and neither are
   settings that only one maker of synthesizers knows.
 - Protected content, like films from a Blu-ray Disc or a streaming service, cannot be decoded.

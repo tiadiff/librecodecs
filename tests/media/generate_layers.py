@@ -1,6 +1,7 @@
-"""Generates the files of painting programs of the test suite: GIMP, Krita and OpenRaster.
+"""Generates the files of painting programs of the test suite: GIMP, Krita, OpenRaster and Adobe Illustrator.
 
-All of them look like picture.png, picture-alpha.png or picture-half.png when their layers are put together correctly.
+All of them look like picture.png, picture-alpha.png or picture-half.png when their layers are put together correctly,
+except for the last one: that consists of shapes.
 The files are committed, so running this script is only needed to add or change one.
 
 They are written here instead of by the programs, so that every one of them can have what is hard about these formats.
@@ -208,6 +209,37 @@ def write_archive(target: Path, kind: str, picture: Image.Image, *, is_packed: b
         archive.writestr(zipfile.ZipInfo("mergedimage.png"), content.getvalue(), zipfile.ZIP_DEFLATED)
 
 
+def write_drawing(target: Path) -> None:
+    """A PDF document that says it is from Illustrator. On the first page there is nothing."""
+    shapes = b"""
+        0.9 0.95 1 rg 0 0 320 240 re f
+        0.8 0.13 0.13 rg 40 160 66 50 re f
+        0.13 0.13 0.8 rg 200 210 m 280 210 l 280 160 l h f
+        0.13 0.75 0.13 rg 240 75 m 240 100 222 120 200 120 c 178 120 160 100 160 75 c 160 50 178 30 200 30 c
+        222 30 240 50 240 75 c f"""
+    metadata = b"<xmp:CreatorTool>Adobe Illustrator 28.0 (Windows)</xmp:CreatorTool>"
+    page = b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 320 240]/Resources<<>>/Contents %d 0 R>>"
+    objects = [
+        b"<</Type/Catalog/Pages 2 0 R/Metadata 3 0 R>>",
+        b"<</Type/Pages/Count 2/Kids[4 0 R 5 0 R]>>",
+        b"<</Type/Metadata/Subtype/XML/Length %d>>\nstream\n%s\nendstream" % (len(metadata), metadata),
+        page % 6,
+        page % 7,
+        b"<</Length 0>>\nstream\n\nendstream",
+        b"<</Length %d>>\nstream\n%s\nendstream" % (len(shapes), shapes),
+    ]
+    data = b"%PDF-1.5\n"
+    places = []
+    for number, content in enumerate(objects, 1):
+        places.append(len(data))
+        data += b"%d 0 obj\n%s\nendobj\n" % (number, content)
+    table = b"".join(b"%010d 00000 n \n" % place for place in places)
+    data += b"xref\n0 %d\n0000000000 65535 f \n%s" % (len(objects) + 1, table) + (
+        b"trailer\n<</Size %d/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF\n" % (len(objects) + 1, len(data))
+    )
+    target.write_bytes(data)
+
+
 def main() -> None:
     picture = Image.open(FOLDER / "picture.png").convert("RGB")
     half = Image.open(FOLDER / "picture-half.png").convert("RGB")
@@ -218,7 +250,8 @@ def main() -> None:
     write_palette(FOLDER / "picture-half-palette.xcf", half)
     write_archive(FOLDER / "picture.kra", "application/x-krita", picture, is_packed=True)
     write_archive(FOLDER / "picture-alpha.ora", "image/openraster", see_through, is_packed=False)
-    for kind in ("xcf", "kra", "ora"):
+    write_drawing(FOLDER / "picture-shapes.ai")
+    for kind in ("xcf", "kra", "ora", "ai"):
         for file in sorted(FOLDER.glob(f"*.{kind}")):
             print(f"{file.name:28} {file.stat().st_size:8,} bytes")
 

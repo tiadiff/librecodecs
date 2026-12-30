@@ -501,16 +501,16 @@ samples in some songs. In 160 songs from the [Lakh MIDI Dataset](https://colinra
 loud eight octaves are in every quarter of a second: usually, the difference is less than one decibel.
 
 What comes out of this looks like a Matroska file ([`Performance`](../src/midi/performance.cpp)), with the sound without
-compression. A second of it comes into being when somebody reads it, which takes about a hundredth of a second. So nothing
-else has to know anything about MIDI. To jump, the synthesizer goes through all that is before the place, but calculates
-no sound, and takes large steps where nothing changes. For a whole song, that is a few hundredths of a second. It only
-plays the last two seconds, because of the echo.
+compression. A second of it comes into being when somebody reads it, which takes about a hundredth of a second. So
+nothing else has to know anything about MIDI. To jump, the synthesizer goes through all that is before the place, but
+calculates no sound, and takes large steps where nothing changes. For a whole song, that is a few hundredths of a
+second. It only plays the last two seconds, because of the echo.
 
 **If somebody sings, this file has pictures too.** The words were subtitles at first, but the media player of Windows 11
 does not show any with music: the button for them is grey. Now [`SongScreen`](../src/midi/song_screen.cpp) draws 30
-pictures per second in Full HD, with the fonts of Windows. They are not compressed, because then the size of every one is
-known before it is drawn, and with that the place of everything in the file. Drawing one takes about a millisecond, since
-every line is only drawn once and then put into the picture in its colours.
+pictures per second in Full HD, with the fonts of Windows. They are not compressed, because then the size of every one
+is known before it is drawn, and with that the place of everything in the file. Drawing one takes about a millisecond,
+since every line is only drawn once and then put into the picture in its colours.
 
 The files say when a syllable begins, but not when it ends. That can be seen from the notes: in most of them one part
 plays what is to be sung, with a note for every syllable. [`ReadLines`](../src/midi/words.cpp) looks for that part and
@@ -593,15 +593,43 @@ searched that does not come from the sensor. For a thumbnail, a smaller version 
   when there is no finished one. It follows chapter 6 of the specification from the colours of the camera to those of the
   eye, and applies the maps that make up for dark corners and brighten the shadows. With the ProRAW photos of iPhones, the
   result differs from Apple's own by 1 to 2 percent. Lenses are not corrected, and nothing is done about noise.
-- Windows also takes the finished photo out of DNG files, but only up to version 1.4. Its decoders for TIFF and DNG are asked
-  before ours, because ours has a higher number in the registry (`ArbitrationPriority`). The one for raw photos from the
-  Store is always asked last, whatever the numbers say. It shows every pixel, so
-  [`ImageDecoder`](../src/image/image_decoder.cpp) asks it, and steps back when it knows the file.
+- Windows also takes photos out of DNG files, but only up to version 1.4, and it is content with the first one it finds.
+  That can be a preview with 960 by 720 pixels. Its decoders for TIFF and DNG are asked after ours, because ours has no
+  number in the registry (`ArbitrationPriority`). The one for raw photos from the Store is always asked last, whatever
+  the numbers say. So [`ImageDecoder`](../src/image/image_decoder.cpp) asks all of them itself, and steps back when they
+  show at least four of five pixels.
 
-Photos opens JPEG XL as soon as there is a decoder, because Windows knows the format. The same goes for raw photos. For most
-of the others Windows has no program. But the photo viewer of Windows 7 is still there, only registered for TIFF, and shows whatever WIC can
-decode. So Explorer opens them with it, unless another program is responsible. Their size is read by the property handler
-that Windows has for photos.
+**DICOM** is what medical devices store. [`DicomFile`](../src/image/dicom_file.cpp) reads the elements, in both byte
+orders and with or without their types, and [`DicomReader`](../src/image/dicom_reader.cpp) makes a picture of them. Most
+have 12 or 16 bits for something that is measured, like how much of an X-ray gets through. The file says which part of
+that becomes the range from black to white (the *window*), and if it does not, the darkest and the brightest pixel do.
+Most compressed ones are JPEG in one of its variants, JPEG 2000 or JPEG-LS, and FFmpeg decodes them. The results were
+compared with those of `pydicom`: the 177 pictures among its test files are the same, except for how they are rounded.
+
+**GIMP** leaves out the finished picture. [`XcfFile`](../src/image/xcf_file.cpp) reads the layers in every depth from 8
+bits to floating-point numbers, and [`XcfReader`](../src/image/xcf_reader.cpp) puts them together from the bottom to the
+top. There are two sets of ways to mix colours: those before version 2.10, which work with the numbers for the screen,
+and the new ones, which work with light ([`blend.cpp`](../src/image/blend.cpp)). A picture of 100 megapixels with 20
+layers would not fit into memory, so it is done in horizontal bands. **Krita and OpenRaster** put a finished picture
+beside the layers. The files are ZIP archives, and [`PaintingReader`](../src/image/painting_reader.cpp) takes it out of
+them.
+
+**DDS** files contain textures the way graphics cards want them, mostly compressed in blocks of 16 pixels.
+[`DdsReader`](../src/image/dds_reader.cpp) leaves these to [bcdec](https://github.com/iOrange/bcdec). A texture is there
+in several sizes, which is good for thumbnails. Many games use the opacity for something else, like how much something
+shines. If it is zero everywhere, it is ignored, because then nothing could be seen. Windows opens BC1 to BC3 itself,
+but only [if nobody is asked before](#what-we-had-to-find-out-about-windows). So the patterns in the registry leave
+these out, except for cubes, of which Windows only shows one side.
+
+Photos opens JPEG XL as soon as there is a decoder, because Windows knows the format. The same goes for raw photos. For
+most of the others Windows has no program. But the photo viewer of Windows 7 is still there, only registered for TIFF,
+and shows whatever WIC can decode. So Explorer opens them with it, unless another program is responsible. Their size is
+read by the property handler that Windows has for photos.
+
+Many names stand for pictures that Windows can decode, but does not know under this name, such as `.mpo` for two photos
+in one file. [A second table](../src/image/picture_formats.cpp) has those. There, only the names are registered,
+together with the thumbnails and properties of Windows. Files with the wrong name come to our thumbnails as well,
+because Explorer believes the name. If none of our readers knows them, the thumbnails of Windows are asked.
 
 ### Drawings
 
@@ -622,6 +650,13 @@ of that:
 - A line can have millions of dashes, or lead to a place that is not even a number. The library would divide it into
   shorter ones until there is no memory left. So what is a million pixels away is moved closer, where nobody sees it
   either, and a line with too many dashes has none.
+
+**Adobe Illustrator** stores its files as PDF documents with more inside, and Windows has a component that draws those,
+`Windows.Data.Pdf`. [`IllustratorReader`](../src/image/illustrator_reader.cpp) lets it draw into the memory of a
+processor instead of a graphics card, which takes about 50 ms, a thumbnail even less. WIC would now ask us about every
+PDF document, if a program takes one for a picture. So only those are opened that name Illustrator in their first 16
+KiB. Without paper, one can see what is on a page. If that is nothing, the next page is shown, and if nearly everything
+is white, the paper becomes dark.
 
 ## File properties
 
@@ -756,6 +791,13 @@ With `MFT_ENUM_FLAG_SORTANDFILTER_APPROVED_ONLY` it applies the rules for Store 
 AVIF file, whatever `ArbitrationPriority` or the patterns of other decoders say, and only accept approved decoders for
 what is inside. That is why `lcctl install` puts ours on the list of the user. Without the extensions WIC uses our image
 decoder. Removing them for good is not possible: Paint, for one, installs them again as soon as it opens such a picture.
+
+**A decoder that says no can break the one of Windows.** WIC asks every decoder whose patterns fit whether it knows a
+file, and then opens it with the same object. The decoders of Windows for DDS and PNG do not expect that, and answer
+`WINCODEC_ERR_WRONGSTATE`. As long as they are the only ones that fit, they are not asked and everything works. So a
+pattern that fits too much makes files fail that have always opened, although our decoder has done nothing but refuse
+them. The one for TIFF can cope with it. We have tried our patterns with 36,000 icons, photos and pictures of other
+programs, and none fits.
 
 **The HEIF extensions want every photo in the right format.** They take the first one that a decoder offers, and decide
 about colours and transparency themselves. The latter they ignore. In NV12 they use the matrix of BT.709 whenever the
@@ -960,6 +1002,9 @@ The library parses files from anywhere inside the processes of others. Therefore
   are our own.
 - dav2d is young, so AV2 got the same treatment in version 0.16.0: 68 000 damaged streams and files, some of which were
   put together from several. Nothing was found.
+- So did the readers for medical devices, GIMP, Krita and the textures of games, with 320 000 damaged files, and the
+  words of karaoke files with 10 000. The drawings of Illustrator are read by a component of Windows, which gets its
+  corrections from Microsoft.
 - The tags and covers of films and music were tried as well, since Explorer shows them. They are read in
   [processes of their own](#file-properties), and there were 64 000 damaged files.
 - Everything is compiled with Control Flow Guard and marked as compatible with shadow stacks. Imported libraries are
@@ -974,6 +1019,6 @@ The library parses files from anywhere inside the processes of others. Therefore
 
 ## Dependencies
 
-FFmpeg, dav1d, dav2d, libjxl, Little CMS and the libraries for music and drawings are linked statically, with the static
-C runtime. A program that brings its own FFmpeg does not notice, and there is nothing to go missing. The versions are
-pinned by the baseline in `vcpkg-configuration.json` and by our own `ports`.
+FFmpeg, dav1d, dav2d, libjxl, Little CMS, bcdec and the libraries for music and drawings are linked statically, with the
+static C runtime. A program that brings its own FFmpeg does not notice, and there is nothing to go missing. The versions
+are pinned by the baseline in `vcpkg-configuration.json` and by our own `ports`.

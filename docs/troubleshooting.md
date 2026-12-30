@@ -72,6 +72,9 @@ then LibreCodec opens these files.
 **A Photoshop file is white, with a note.** Whoever saved it has switched *Maximize Compatibility* off. Then only
 Photoshop can put the layers together. The thumbnail in Explorer comes from a small preview in the file.
 
+**An Illustrator file only shows a text about PDF content.** Whoever saved it has switched *Create PDF Compatible File*
+off. Then only Illustrator knows what is in it. Files of version 8 and older do not open at all.
+
 **A raw photo is smaller than the camera has taken it.** LibreCodec shows the finished photo that the camera has put into the
 file, and some cameras only store a small one: 2 megapixels with Panasonic and many from Sony, and even less with
 Hasselblad, Leaf and Minolta. The free *Raw Image Extension* from the Microsoft Store develops such photos in full size.

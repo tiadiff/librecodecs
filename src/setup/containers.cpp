@@ -63,6 +63,8 @@ constexpr Container kContainers[] = {
     {L".insv", L"video/x-insv", L"Insta360 video", true},
     {L".lrv", L"video/x-lrv", L"GoPro preview", true},
     {L".360", L"video/x-gopro-360", L"GoPro 360 video", true},
+    {L".lrf", L"video/x-lrf", L"DJI preview", true},
+    {L".osv", L"video/x-osv", L"DJI 360 video", true},
     {L".ismv", L"video/x-ismv", L"Smooth Streaming video", true},
     {L".cmfv", L"video/x-cmfv", L"CMAF video", true},
     {L".mj2", L"video/mj2", L"Motion JPEG 2000", true},

@@ -3,7 +3,7 @@
 The format follows [Keep a Changelog](https://keepachangelog.com), the versions
 [Semantic Versioning](https://semver.org).
 
-## [0.16.0-alpha.1] - 2026-12-30
+## [0.16.0-alpha.2] - 2026-12-30
 
 ### Raw photos of cameras and phones
 
@@ -22,7 +22,31 @@ The format follows [Keep a Changelog](https://keepachangelog.com), the versions
   that file only has 12.
 - Of 197 raw photos from about 150 cameras and phones, taken between 1996 and 2025, 174 open. The others are from GoPro,
   from before 2007, or were made with unofficial software for the camera.
+- **Some that Windows opens itself are no longer small.** Of the `.dng` files of many cameras and drones, Windows 11
+  takes a preview. That has 960 by 720 pixels with a drone by DJI, and even less with a Leica T or a Ricoh GR. Now all
+  12 or 16 megapixels are there.
 - Where Microsoft's *Raw Image Extension* is installed, programs go on using that one for what it knows.
+
+### Drawings, paintings and other pictures
+
+All of these have thumbnails in Explorer now, and a double click shows them in *Windows Photo Viewer* if no other
+program is responsible for them.
+
+- **Drawings of Adobe Illustrator** (`.ai`), so nobody has to ask for a logo again because it does not open. White ones
+  get a dark background, on which they can be seen. All 69 files that we have found on the web open, made with versions
+  from CS4 to 2024.
+- **GIMP** (`.xcf`), **Krita** (`.kra`) and **OpenRaster** (`.ora`). GIMP does not store the finished picture, so
+  LibreCodec puts the layers together, with groups, masks and all of its ways to mix colours. Only the filters of GIMP 3
+  are left out.
+- **Pictures of medical devices** (`.dcm`): what hospitals and dentists give their patients on a disc, from X-rays to
+  ultrasound, in every kind of compression that is in use. If there are several, the one in the middle is shown. This is
+  for looking at them, not for a diagnosis: a screen shows fewer shades of grey than the files have.
+- **Textures of games** (`.dds`). Windows opens three kinds of them, and now all others open as well, up to the newest
+  ones, those with high dynamic range, and cubes, which are unfolded.
+- **Photos under names that Windows does not know**: those for two eyes (`.mpo`, `.jps`) and of Insta360 (`.insp`), the
+  small ones that cameras put beside a film (`.thm`), and what browsers make of a name, like `.jif` and `.jpg_large`.
+  Pictures that have got the wrong name on their way, like a JPEG that is called `.heic`, have a thumbnail as well.
+- **Films of DJI**: the small versions of the newer drones and cameras (`.lrf`) and those for all directions (`.osv`).
 
 ### Films in AV2
 
@@ -574,7 +598,7 @@ The first version.
 - A package that offers the decoders to Store apps.
 - `lcctl` to install and remove all of this, and to find out who decodes what.
 
-[0.16.0-alpha.1]: https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/releases/tag/v0.16.0-alpha.1
+[0.16.0-alpha.2]: https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/releases/tag/v0.16.0-alpha.2
 [0.15.0]: https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/releases/tag/v0.15.0
 [0.14.0]: https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/releases/tag/v0.14.0
 [0.13.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.13.0

@@ -68,7 +68,8 @@ foreach ($file in 'flac.flac', 'aac-51-side.mp4', 'aac-51-side.ts') {
     if ("$result" -notmatch '(0\.9|1\.0)\d s of sound') { throw "Something is missing from $file." }
 }
 foreach ($file in 'picture.heic', 'picture.jxl', 'picture.psd', 'picture.exr', 'picture-half.tga', 'picture-phone.dng',
-    'picture-half-mosaic.dng', 'picture.nef', 'picture.orf', 'picture.mrw', 'picture.raf', 'picture.cr3') {
+    'picture-half-mosaic.dng', 'picture.nef', 'picture.orf', 'picture.mrw', 'picture.raf', 'picture.cr3',
+    'picture-half-film.dcm', 'picture-alpha.xcf', 'picture.kra', 'picture-half-blocks.dds', 'picture-shapes.ai') {
     & $tool probe (Join-Path $PSScriptRoot "media\$file") | Tee-Object -Variable result
     Assert-Success "Decoding $file"
     if ("$result" -notmatch 'LibreCodecs') { throw "$file was opened by somebody else." }
