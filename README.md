@@ -1,6 +1,10 @@
 <p align="center"><img src="docs/logo.svg" width="112" alt=""></p>
 <h1 align="center">HEVC, HEIC, &amp; More LibreCodec</h1>
 <p align="center">Free, open source HEVC, HEIC and AV1 codecs for Windows 11 and 10.<br>Open more videos, photos and audio files in the apps you already use.</p>
+<p align="center"><b><a href="SHOWCASE.md">🖼️&nbsp;Showcase</a></b> &ensp;·&ensp;
+  <b><a href="https://tiadiff.github.io/librecodec/">Website and guides</a></b>, also in
+  <a href="https://tiadiff.github.io/librecodec/it/">Italiano</a>, <a href="https://tiadiff.github.io/librecodec/de/">Deutsch</a>, <a href="https://tiadiff.github.io/librecodec/es/">Español</a>,
+  <a href="https://tiadiff.github.io/librecodec/fr/">Français</a> and <a href="https://tiadiff.github.io/librecodec/pt/">Português</a></p>
 <p align="center">
   <a href="https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/actions/workflows/ci.yml"><img src="https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/actions/workflows/codeql.yml"><img src="https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/actions/workflows/codeql.yml/badge.svg" alt="Code analysis"></a>
