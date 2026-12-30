@@ -683,9 +683,11 @@ Nobody but AutoCAD can show a drawing of AutoCAD, but it puts a small picture in
 of these files, because a viewer for photos is no good place for a drawing or a letter.
 
 Many of them are archives, and only the name of the picture in them is different
-([`ZipFile`](../src/image/zip_file.cpp)). A comic has none, so the first page has to do, and a book says in its
-description which picture is the cover. The others have formats of their own, of which most is unknown. But the picture
-is easy to find, because it is a PNG file or a bitmap:
+([`ZipFile`](../src/image/zip_file.cpp)). A comic has none, so the first page has to do. It may also be packed by WinRAR
+or 7-Zip, whatever its name says, and [libarchive](https://www.libarchive.org) knows how
+([`ReadFirstPage()`](../src/image/comic_file.cpp)). A book says in its description which picture is the cover, those for
+the Kindle in a list with a number for everything. The others have formats of their own, of which most is unknown. But
+the picture is easy to find, because it is a PNG file or a bitmap:
 
 - Since 2015, SolidWorks writes pieces that look like those of an archive. The two halves of every letter of their names
   are exchanged, and there are also pieces that only look like one. So a picture has to begin and end like one.
@@ -699,6 +701,25 @@ is easy to find, because it is a PNG file or a bitmap:
 
 This was tried with 459 files of 35 programs that others have put on GitHub: 366 have such a picture, and it is shown.
 If the program is installed, its own thumbnails stay.
+
+### Models
+
+Models have no picture, but they can be drawn. [`ReadModel()`](../src/image/model_file.cpp) makes a list of triangles
+from what is in `.stl`, `.obj`, `.ply` and `.3mf` files, and [`ReadGltf()`](../src/image/gltf_file.cpp) does so with
+`.glb` files, whose surfaces also have pictures and may be glass. [`ModelReader`](../src/image/model_reader.cpp) draws
+them without the graphics card, which takes some hundredths of a second for most, and gives the same result everywhere.
+Every spot of a canvas that is three times as fine as the thumbnail remembers what is closest there. In the end, edges
+become darker, as in a drawing.
+
+- STL and OBJ do not say what they are. A binary STL file is one if its length fits the number of triangles, and an OBJ
+  file if its first lines begin with the right words. Compilers call their files `.obj` as well.
+- For printers, the third axis goes up, and for the screen, mostly the second one. PLY files have both, and nothing in
+  them says which. But something that only stands on a flat bottom when it is turned probably has to be turned.
+- Scans often consist of points without any surface. They become dots, which are the larger the fewer there are, and
+  their neighbours tell how the light falls on them.
+- What is half transparent covers only some of the spots of a pixel, so nothing has to be sorted.
+- Models that are packed with Draco stay closed, and so do `.gltf` files that leave everything to other files: whoever
+  makes a thumbnail only gets this one.
 
 ## File properties
 
@@ -1062,6 +1083,6 @@ The library parses files from anywhere inside the processes of others. Therefore
 
 ## Dependencies
 
-FFmpeg, dav1d, dav2d, libjxl, Little CMS, bcdec, Zstandard and the libraries for music and drawings are linked
-statically, with the static C runtime. A program that brings its own FFmpeg does not notice, and there is nothing to go
-missing. The versions are pinned by the baseline in `vcpkg-configuration.json` and by our own `ports`.
+FFmpeg, dav1d, dav2d, libjxl, Little CMS, bcdec, libarchive, Zstandard and the libraries for music and drawings are
+linked statically, with the static C runtime. A program that brings its own FFmpeg does not notice, and there is nothing
+to go missing. The versions are pinned by the baseline in `vcpkg-configuration.json` and by our own `ports`.

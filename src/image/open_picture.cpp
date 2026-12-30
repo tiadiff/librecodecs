@@ -4,6 +4,7 @@
 #include "image/codec_picture_reader.h"
 #include "image/dds_reader.h"
 #include "image/dicom_reader.h"
+#include "image/embedded_picture_reader.h"
 #include "image/heif_reader.h"
 #include "image/illustrator_reader.h"
 #include "image/jxl_reader.h"
@@ -12,6 +13,9 @@
 #include "image/raw_photo_reader.h"
 #include "image/svg_reader.h"
 #include "image/xcf_reader.h"
+
+#include <shlwapi.h>
+#include <wincodec.h>
 
 namespace lc
 {
@@ -30,7 +34,9 @@ const PictureFormat* FindPictureFormat(std::span<const PictureFormat> formats, I
     {
         return nullptr;
     }
-    const bool isDrawing = data[0] != 0x1f || IsCompressedText(data);
+    // Some books are written in the same language as drawings.
+    const std::string_view text(reinterpret_cast<const char*>(data.data()), data.size());
+    const bool isDrawing = (data[0] != 0x1f || IsCompressedText(data)) && text.find("<FictionBook") == text.npos;
     return found->codec != AV_CODEC_ID_SVG || isDrawing ? &*found : nullptr;
 }
 
@@ -78,6 +84,22 @@ std::unique_ptr<PictureReader> OpenPicture(const PictureFormat& format, std::uni
     default:
         return std::make_unique<CodecPictureReader>(std::move(input), format.codec);
     }
+}
+
+std::unique_ptr<PictureReader> OpenPicture(std::span<const uint8_t> file)
+{
+    if (EmbeddedPictureReader::Knows(file))
+    {
+        return std::make_unique<EmbeddedPictureReader>(file);
+    }
+    THROW_HR_IF(WINCODEC_ERR_BADIMAGE, file.empty());
+    wil::com_ptr<IStream> stream;
+    stream.attach(SHCreateMemStream(file.data(), static_cast<UINT>(file.size())));
+    THROW_IF_NULL_ALLOC(stream);
+    auto input = InputStream::Create(stream.get());
+    const PictureFormat* const format = FindPictureFormat(*input);
+    THROW_HR_IF(WINCODEC_ERR_UNKNOWNIMAGEFORMAT, !format || format->kind != PictureKind::Codec);
+    return OpenPicture(*format, std::move(input));
 }
 
 } // namespace lc

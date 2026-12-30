@@ -48,6 +48,7 @@ set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib")
 
 find_package(ffmpeg-decoders CONFIG REQUIRED)
 find_package(lcms2 CONFIG REQUIRED)
+find_package(LibArchive REQUIRED)
 find_package(lunasvg CONFIG REQUIRED)
 find_package(wil CONFIG REQUIRED)
 find_package(zstd CONFIG REQUIRED)
@@ -147,8 +148,12 @@ add_library(lc_core STATIC
     src/common/guids.h
     src/common/input_stream.cpp
     src/common/input_stream.h
+    src/common/json.cpp
+    src/common/json.h
     src/common/log.cpp
     src/common/log.h
+    src/common/tags.cpp
+    src/common/tags.h
     src/common/text.cpp
     src/common/text.h
     src/image/blend.cpp
@@ -161,6 +166,8 @@ add_library(lc_core STATIC
     src/image/color_matrix.h
     src/image/color_profile.cpp
     src/image/color_profile.h
+    src/image/comic_file.cpp
+    src/image/comic_file.h
     src/image/dds_reader.cpp
     src/image/dds_reader.h
     src/image/dicom_file.cpp
@@ -173,6 +180,8 @@ add_library(lc_core STATIC
     src/image/exif.h
     src/image/exr_header.cpp
     src/image/exr_header.h
+    src/image/gltf_file.cpp
+    src/image/gltf_file.h
     src/image/half.h
     src/image/heif_file.cpp
     src/image/heif_file.h
@@ -186,6 +195,10 @@ add_library(lc_core STATIC
     src/image/jxl_reader.h
     src/image/light.cpp
     src/image/light.h
+    src/image/model_file.cpp
+    src/image/model_file.h
+    src/image/model_reader.cpp
+    src/image/model_reader.h
     src/image/negative.cpp
     src/image/negative.h
     src/image/noise.cpp
@@ -330,7 +343,8 @@ target_link_libraries(lc_core
     # Before FFmpeg: that has these identifiers too, in an object file that drags in all of its decoders.
     PRIVATE dxguid
     PUBLIC FFmpeg::decoders
-    PRIVATE lc_jxl lcms2::lcms2 lunasvg::lunasvg zstd::libzstd_static "${LIBRECODECS_LIBRAW_LIBRARY}"
+    PRIVATE lc_jxl lcms2::lcms2 LibArchive::LibArchive lunasvg::lunasvg zstd::libzstd_static
+    PRIVATE "${LIBRECODECS_LIBRAW_LIBRARY}"
     PRIVATE d3d11 dwrite dxgi mf mfplat mfuuid strmiids propsys shcore shell32 shlwapi windowscodecs gdi32 advapi32 ole32 oleaut32
     PRIVATE runtimeobject # the class factories of WRL, and the runtime classes of Windows
 )

@@ -1,7 +1,10 @@
 #include "pch.h"
 
 #include "image/previews.h"
-#include "image/embedded_picture_reader.h"
+#include "common/tags.h"
+#include "common/text.h"
+#include "image/comic_file.h"
+#include "image/model_reader.h"
 #include "image/open_picture.h"
 #include "image/zip_file.h"
 
@@ -181,39 +184,6 @@ std::string ToString(const Bytes& data)
     return std::string(ToText(data));
 }
 
-// Of a tag. Empty if there is none.
-std::string_view AttributeOf(std::string_view tag, std::string_view name) noexcept
-{
-    constexpr std::string_view kSpace = " \t\r\n";
-    for (size_t place = tag.find(name); place != tag.npos; place = tag.find(name, place + 1))
-    {
-        const size_t sign = tag.find_first_not_of(kSpace, place + name.size());
-        const size_t quote = tag.find_first_not_of(kSpace, sign + 1);
-        const bool isWhole = place > 0 && kSpace.find(tag[place - 1]) != kSpace.npos;
-        if (isWhole && quote != tag.npos && tag[sign] == '=' && (tag[quote] == '"' || tag[quote] == '\''))
-        {
-            return Between(tag, quote + 1, tag.substr(quote, 1));
-        }
-    }
-    return {};
-}
-
-// All tags with a name, whatever stands in front of a colon.
-std::vector<std::string_view> TagsOf(std::string_view text, std::string_view name)
-{
-    std::vector<std::string_view> tags;
-    for (size_t place = text.find('<'); place != text.npos; place = text.find('<', place + 1))
-    {
-        const std::string_view tag = Between(text, place + 1, ">");
-        const std::string_view whole = tag.substr(0, tag.find_first_of(" \t\r\n/"));
-        if (whole.substr(whole.find(':') + 1) == name)
-        {
-            tags.push_back(tag);
-        }
-    }
-    return tags;
-}
-
 bool Contains(std::string_view text, const char* part)
 {
     return av_stristr(std::string(text).c_str(), part) != nullptr;
@@ -284,41 +254,13 @@ Bytes FindCoverOfBook(const ZipFile& archive)
     return archive.Extract(*entry);
 }
 
-// A comic is an archive with nothing but its pages, and maybe a description.
-Bytes FindFirstPage(const ZipFile& archive)
+// The first page, if it is a comic
+Bytes FindInComic(const ZipFile& archive)
 {
-    constexpr int kMostOthers = 3;
-    const auto isPicture = [](const std::string& name) {
-        const size_t dot = name.rfind('.');
-        return dot != name.npos && av_match_name(name.c_str() + dot + 1, "jpg,jpeg,png,gif,bmp,webp,avif,jxl,tif,tiff");
-    };
-    // A Mac adds a second file to every one that has something to say about it.
-    const auto isIgnored = [](const std::string& name) {
-        return name.ends_with('/') || name.starts_with("__MACOSX/") || name.find("/._") != name.npos;
-    };
-    const ZipFile::Entry* first = nullptr;
-    int others = 0;
-    for (const ZipFile::Entry& entry : archive.Entries())
-    {
-        if (isIgnored(entry.name))
-        {
-            continue;
-        }
-        if (!isPicture(entry.name))
-        {
-            ++others;
-            continue;
-        }
-        // Page 2 comes before page 10.
-        const bool isBefore =
-            !first || StrCmpLogicalW(std::wstring(entry.name.begin(), entry.name.end()).c_str(),
-                                     std::wstring(first->name.begin(), first->name.end()).c_str()) < 0;
-        first = isBefore ? &entry : first;
-    }
-    // Pictures inside of a document say nothing about it.
-    const bool isDocument = others > kMostOthers || archive.Find("[Content_Types].xml") || archive.Find("mimetype");
-    THROW_HR_IF(WINCODEC_ERR_BADIMAGE, !first || isDocument);
-    return archive.Extract(*first);
+    std::vector<std::wstring> names;
+    std::ranges::transform(archive.Entries(), std::back_inserter(names),
+                           [](const ZipFile::Entry& entry) { return ToWide(entry.name.c_str()); });
+    return archive.Extract(archive.Entries()[FindFirstPage(names)]);
 }
 
 Bytes FindInArchive(AVIOContext* file)
@@ -350,7 +292,11 @@ Bytes FindInArchive(AVIOContext* file)
     {
         return archive.Extract(*entry);
     }
-    return archive.Find("META-INF/container.xml") ? FindCoverOfBook(archive) : FindFirstPage(archive);
+    if (HasModel(archive))
+    {
+        return {}; // but it can be drawn
+    }
+    return archive.Find("META-INF/container.xml") ? FindCoverOfBook(archive) : FindInComic(archive);
 }
 
 // --- Drawings ------------------------------------------------------------------------------------------------------
@@ -826,6 +772,77 @@ Bytes FindInDatabase(AVIOContext* file)
     return {};
 }
 
+// --- Books ---------------------------------------------------------------------------------------------------------
+
+// Those for the Kindle are a list of pieces. The first one describes the book, and every picture is one of its own.
+Bytes FindInKindle(AVIOContext* file)
+{
+    constexpr size_t kList = 78;
+    constexpr size_t kEntry = 8;
+    const Bytes header = Read(file, 0, kList + kEntry * UINT16_MAX);
+    THROW_HR_IF(WINCODEC_ERR_BADIMAGE, header.size() < kList);
+    const size_t count = std::min<size_t>(AV_RB16(&header[76]), (header.size() - kList) / kEntry);
+    const auto beginOf = [&](size_t piece) {
+        return piece < count ? int64_t{AV_RB32(&header[kList + kEntry * piece])} : avio_size(file);
+    };
+    const auto read = [&](size_t piece) {
+        THROW_HR_IF(WINCODEC_ERR_BADIMAGE, piece >= count);
+        return Read(file, beginOf(piece), std::min(beginOf(piece + 1) - beginOf(piece), kLargestFile));
+    };
+    constexpr size_t kShortest = 112;
+    const Bytes description = read(0);
+    THROW_HR_IF(WINCODEC_ERR_BADIMAGE, description.size() < kShortest);
+    const size_t firstPicture = AV_RB32(&description[108]);
+
+    // The number of the cover is in another list behind the header. Old books do not have it, but begin with the cover.
+    constexpr uint32_t kCover = 201;
+    size_t cover = 0;
+    const std::string_view text = ToText(description);
+    size_t place = 16 + size_t{AV_RB32(&description[20])};
+    for (place = text.substr(std::min(place, text.size())).starts_with("EXTH") ? place + 12 : text.size();
+         place + 12 <= text.size();)
+    {
+        const uint32_t length = AV_RB32(&description[place + 4]);
+        const uint32_t number = AV_RB32(&description[place + 8]);
+        if (length < 8 || length > text.size() - place)
+        {
+            break;
+        }
+        cover = AV_RB32(&description[place]) == kCover && number < count ? number : cover;
+        place += length;
+    }
+    return read(firstPicture + cover);
+}
+
+// A FictionBook is one text, with everything in it.
+Bytes FindInFictionBook(AVIOContext* file)
+{
+    const Bytes data = ReadAll(file);
+    std::string_view text = ToText(data);
+    std::string_view cover;
+    bool isCover = false;
+    for (std::string_view tag = NextTag(text); !tag.empty(); tag = NextTag(text))
+    {
+        const std::string_view name = NameOf(tag);
+        isCover = name == "coverpage" || (isCover && !tag.starts_with('/'));
+        if (name == "image" && isCover && cover.empty())
+        {
+            for (const std::string_view attribute : {"l:href", "xlink:href", "href"})
+            {
+                cover = cover.empty() ? AttributeOf(tag, attribute) : cover;
+            }
+            cover.remove_prefix(cover.starts_with('#') ? 1 : 0);
+        }
+        // Without a cover, the first picture has to do.
+        const bool isPicture = name == "binary" && AttributeOf(tag, "content-type").starts_with("image/");
+        if (isPicture && (cover.empty() || AttributeOf(tag, "id") == cover))
+        {
+            return DecodeBase64(Between(text, 0, "<"));
+        }
+    }
+    return {};
+}
+
 // --- All of them ---------------------------------------------------------------------------------------------------
 
 Bytes FindInAffinity(AVIOContext* file)
@@ -854,8 +871,9 @@ struct Kind
     std::string_view beginning;
     size_t position;
     Bytes (*find)(AVIOContext* file);
-    std::string_view soon = {}; // what has to follow somewhere in the first 64 bytes
+    std::string_view soon = {}; // what has to follow somewhere in what is read
 };
+constexpr int64_t kBeginning = 1024;
 
 constexpr Kind kKinds[] = {
     {"PK\3\4"sv, 0, FindInArchive},
@@ -878,22 +896,17 @@ constexpr Kind kKinds[] = {
     {"\x28\xb5\x2f\xfd"sv, 0, FindInBlender},
     {"\x1f\x8b\x08"sv, 0, FindInBlender},
     {";"sv, 0, FindInInstructions},
+    {"BOOKMOBI"sv, 60, FindInKindle},
+    {"<?xml"sv, 0, FindInFictionBook, "<FictionBook"sv},
+    {"\xef\xbb\xbf<?xml"sv, 0, FindInFictionBook, "<FictionBook"sv},
+    {"Rar!"sv, 0, ReadFirstPage},
+    {"7z\xbc\xaf\x27\x1c"sv, 0, ReadFirstPage},
+    {"ustar"sv, 257, ReadFirstPage},
 };
 
-std::unique_ptr<PictureReader> OpenFound(const Bytes& picture)
+std::unique_ptr<PictureReader> OpenModel(Model model)
 {
-    THROW_HR_IF(WINCODEC_ERR_BADIMAGE, picture.empty());
-    if (EmbeddedPictureReader::Knows(picture))
-    {
-        return std::make_unique<EmbeddedPictureReader>(picture);
-    }
-    wil::com_ptr<IStream> stream;
-    stream.attach(SHCreateMemStream(picture.data(), static_cast<UINT>(picture.size())));
-    THROW_IF_NULL_ALLOC(stream);
-    auto input = InputStream::Create(stream.get());
-    const PictureFormat* const format = FindPictureFormat(*input);
-    THROW_HR_IF(WINCODEC_ERR_UNKNOWNIMAGEFORMAT, !format || format->kind != PictureKind::Codec);
-    return OpenPicture(*format, std::move(input));
+    return std::make_unique<ModelReader>(std::move(model));
 }
 
 } // namespace
@@ -905,7 +918,7 @@ std::unique_ptr<PictureReader> OpenPainting(InputStream& input)
     {
         if (const ZipFile::Entry* entry = archive.Find(name))
         {
-            return OpenFound(archive.Extract(*entry));
+            return OpenPicture(archive.Extract(*entry));
         }
     }
     THROW_HR(WINCODEC_ERR_BADIMAGE);
@@ -913,14 +926,22 @@ std::unique_ptr<PictureReader> OpenPainting(InputStream& input)
 
 std::unique_ptr<PictureReader> OpenPreview(InputStream& input)
 {
-    const Bytes beginning = Read(input.Context(), 0, 64);
+    const Bytes beginning = Read(input.Context(), 0, kBeginning);
     avio_seek(input.Context(), 0, SEEK_SET); // for others, if it is a film
     const std::string_view text = ToText(beginning);
     const auto kind = std::ranges::find_if(kKinds, [&](const Kind& each) {
         return text.size() > each.position && text.substr(each.position).starts_with(each.beginning) &&
                text.find(each.soon) != text.npos;
     });
-    return kind != std::end(kKinds) ? OpenFound(kind->find(input.Context())) : nullptr;
+    if (kind != std::end(kKinds))
+    {
+        const Bytes picture = kind->find(input.Context());
+        const bool isArchive = kind->find == FindInArchive;
+        return picture.empty() && isArchive ? OpenModel(ReadModel(ZipFile(input.Context()))) : OpenPicture(picture);
+    }
+    auto model = ReadModel(input);
+    avio_seek(input.Context(), 0, SEEK_SET);
+    return model ? OpenModel(std::move(*model)) : nullptr;
 }
 
 } // namespace lc

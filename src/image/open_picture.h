@@ -18,4 +18,7 @@ const PictureFormat* FindPictureFormat(InputStream& input);
 std::unique_ptr<PictureReader> OpenPicture(const PictureFormat& format, std::unique_ptr<InputStream> input,
                                            int maxSize = 0);
 
+// The same for one that is inside of another file. Throws if nobody knows it.
+std::unique_ptr<PictureReader> OpenPicture(std::span<const uint8_t> file);
+
 } // namespace lc

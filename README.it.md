@@ -27,12 +27,14 @@ Photoshop (`.psd`, `.psb`), GIMP (`.xcf`), Krita (`.kra`) e OpenRaster (`.ora`),
 (`.dds`). E così le **immagini mediche** dei CD di ospedali e dentisti (`.dcm`): radiografie, TAC, risonanze ed
 ecografie, da guardare ma non per una diagnosi.
 
-**Esplora file mostra la prima pagina dei PDF e che cosa c'è nei file dei programmi che non hai**, invece di un foglio
-bianco: disegni di AutoCAD (`.dwg`), modelli di SolidWorks, Inventor, Fusion, Rhino, SketchUp, 3ds Max, Blender e
-FreeCAD, `.3mf` e `.gcode` per le stampanti 3D, CorelDRAW (`.cdr`), InDesign (`.indd`), `.eps`, Affinity, Sketch e
-Procreate, i documenti del Mac (`.pages`, `.numbers`, `.key`), di PowerPoint e di LibreOffice, e le copertine di libri
-(`.epub`) e fumetti (`.cbz`). È l'immagine che il programma ha messo nel file quando l'ha salvato: per vederlo tutto
-serve il programma.
+**In Esplora file si vede che cosa c'è dentro**, invece di un foglio bianco: la prima pagina dei PDF, i modelli 3D da
+stampare o per lo schermo (`.stl`, `.3mf`, `.obj`, `.ply`, `.glb`) con i loro colori, le copertine dei libri (`.epub`,
+`.mobi`, `.azw3`, `.fb2`) e dei fumetti (`.cbz`, `.cbr`, `.cb7`).
+
+**Lo stesso vale per i file dei programmi che non hai**: disegni di AutoCAD (`.dwg`), modelli di SolidWorks, Inventor,
+Fusion, Rhino, SketchUp, 3ds Max, Blender e FreeCAD, `.gcode` per le stampanti 3D, CorelDRAW (`.cdr`), InDesign
+(`.indd`), `.eps`, Affinity, Sketch e Procreate, i documenti del Mac (`.pages`, `.numbers`, `.key`), di PowerPoint e di
+LibreOffice. È l'immagine che il programma ha messo nel file quando l'ha salvato: per vederlo tutto serve il programma.
 
 **Si aprono anche le foto RAW**: quelle di Canon, Nikon, Sony, Fujifilm, Panasonic, Olympus, Pentax, Samsung, Leica,
 Sigma e GoPro (`.cr2`, `.cr3`, `.nef`, `.arw`, `.raf`, `.rw2`, `.orf`, `.pef`, `.gpr`, …), per cui Windows 11 rimanda a

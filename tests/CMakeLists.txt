@@ -14,6 +14,7 @@ add_executable(lc_tests
     image_test.cpp
     lateness_test.cpp
     midi_test.cpp
+    model_test.cpp
     packet_history_test.cpp
     picture_times_test.cpp
     player_test.cpp
@@ -34,6 +35,8 @@ add_executable(lc_tests
     update_test.cpp
     support/app_player.cpp
     support/app_player.h
+    support/made_files.cpp
+    support/made_files.h
     support/media.cpp
     support/media.h
     support/player.cpp

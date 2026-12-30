@@ -5,6 +5,7 @@
 #include "image/picture_formats.h"
 #include "image/previews.h"
 #include "image/thumbnail_provider.h"
+#include "support/made_files.h"
 #include "support/media.h"
 
 #include <gtest/gtest.h>
@@ -12,6 +13,7 @@
 #include <wincodec.h>
 #include <zlib.h>
 
+#include <format>
 #include <set>
 
 namespace lctest
@@ -20,14 +22,6 @@ namespace
 {
 
 using namespace std::string_literals;
-
-wil::com_ptr<IStream> ToStream(const std::string& data)
-{
-    wil::com_ptr<IStream> stream;
-    stream.attach(SHCreateMemStream(reinterpret_cast<const BYTE*>(data.data()), static_cast<UINT>(data.size())));
-    THROW_IF_NULL_ALLOC(stream);
-    return stream;
-}
 
 // The colour of the picture in a file. 0 if there is none, or nobody knows the file.
 uint32_t ColorOf(const std::string& file)
@@ -54,45 +48,6 @@ constexpr uint32_t kRed = 0xff0000;
 constexpr uint32_t kGreen = 0x00ff00;
 constexpr uint32_t kBlue = 0x0000ff;
 
-template <typename Number>
-std::string Bytes(Number number)
-{
-    return {reinterpret_cast<const char*>(&number), sizeof(number)};
-}
-
-std::string Pack(const std::string& data, int bits)
-{
-    std::string packed(data.size() + 100, '\0');
-    z_stream stream{};
-    THROW_HR_IF(E_FAIL, deflateInit2(&stream, 9, Z_DEFLATED, bits, 8, Z_DEFAULT_STRATEGY) != Z_OK);
-    stream.next_in = reinterpret_cast<Bytef*>(const_cast<char*>(data.data()));
-    stream.avail_in = static_cast<uInt>(data.size());
-    stream.next_out = reinterpret_cast<Bytef*>(packed.data());
-    stream.avail_out = static_cast<uInt>(packed.size());
-    deflate(&stream, Z_FINISH);
-    packed.resize(stream.total_out);
-    deflateEnd(&stream);
-    return packed;
-}
-
-// One pixel
-std::string MakePng(uint32_t color)
-{
-    std::string file = "\x89PNG\r\n\x1a\n";
-    const auto add = [&](const std::string& content) {
-        const auto length = static_cast<uint32_t>(content.size() - 4);
-        const auto checksum = static_cast<uint32_t>(
-            crc32(0, reinterpret_cast<const Bytef*>(content.data()), static_cast<uInt>(content.size())));
-        file += Bytes(_byteswap_ulong(length)) + content + Bytes(_byteswap_ulong(checksum));
-    };
-    const std::string pixel = {0, static_cast<char>(color >> 16), static_cast<char>(color >> 8),
-                               static_cast<char>(color)};
-    add("IHDR" + Bytes(_byteswap_ulong(1)) + Bytes(_byteswap_ulong(1)) + "\x08\x02\0\0\0"s);
-    add("IDAT" + Pack(pixel, MAX_WBITS));
-    add("IEND");
-    return file;
-}
-
 // Without the header of a file
 std::string MakeBitmap(uint32_t color)
 {
@@ -101,67 +56,11 @@ std::string MakeBitmap(uint32_t color)
     return Bytes(header) + Bytes(color);
 }
 
-std::string EncodeBase64(const std::string& data)
-{
-    constexpr char kLetters[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    std::string text;
-    for (size_t i = 0; i < data.size(); i += 3)
-    {
-        uint32_t bits = 0;
-        for (size_t j = 0; j < 3; ++j)
-        {
-            bits = bits << 8 | (i + j < data.size() ? static_cast<uint8_t>(data[i + j]) : 0);
-        }
-        for (int shift = 18; shift >= 0; shift -= 6)
-        {
-            text += kLetters[bits >> shift & 63];
-        }
-    }
-    return text;
-}
-
 // In the way of Zstandard, but nothing becomes smaller.
 std::string PackZstandard(const std::string& data)
 {
     const auto length = static_cast<uint32_t>(data.size());
     return "\x28\xb5\x2f\xfd\xa0"s + Bytes(length) + Bytes(length << 3 | 1).substr(0, 3) + data;
-}
-
-struct ArchivedFile
-{
-    std::string name;
-    std::string content;
-};
-
-// Nothing is compressed. With large numbers, all of them are somewhere else.
-std::string MakeArchive(const std::vector<ArchivedFile>& files, bool isLarge = false)
-{
-    std::string archive;
-    std::string list;
-    for (const auto& [name, content] : files)
-    {
-        const auto size = static_cast<uint32_t>(content.size());
-        const auto place = static_cast<uint32_t>(archive.size());
-        const std::string sizes = Bytes(isLarge ? UINT32_MAX : size) + Bytes(isLarge ? UINT32_MAX : size);
-        const std::string more =
-            isLarge ? "\1\0\x18\0"s + Bytes(uint64_t{size}) + Bytes(uint64_t{size}) + Bytes(uint64_t{place}) : "";
-        const std::string lengths =
-            Bytes(static_cast<uint16_t>(name.size())) + Bytes(static_cast<uint16_t>(more.size()));
-        archive += "PK\3\4\x14\0\0\0\0\0\0\0\0\0\0\0\0\0"s + sizes + lengths + name + more + content;
-        list += "PK\1\2\x14\0\x14\0\0\0\0\0\0\0\0\0\0\0\0\0"s + sizes + lengths + std::string(10, '\0') +
-                Bytes(isLarge ? UINT32_MAX : place) + name + more;
-    }
-    const auto place = static_cast<uint32_t>(archive.size());
-    const auto length = static_cast<uint32_t>(list.size());
-    archive += list;
-    if (isLarge)
-    {
-        const uint64_t end = archive.size();
-        archive += "PK\6\6"s + std::string(36, '\0') + Bytes(uint64_t{length}) + Bytes(uint64_t{place});
-        archive += "PK\6\7\0\0\0\0"s + Bytes(end) + "\1\0\0\0"s;
-    }
-    return archive + "PK\5\6"s + std::string(8, '\0') + Bytes(isLarge ? UINT32_MAX : length) +
-           Bytes(isLarge ? UINT32_MAX : place) + "\0\0"s;
 }
 
 TEST(Preview, IsInTheArchivesOfManyPrograms)
@@ -215,6 +114,113 @@ TEST(Preview, IsTheFirstPageOfAComic)
                                    {"__MACOSX/._page1.png", "remarks of a Mac"},
                                    {"ComicInfo.xml", "text"}})),
               kRed);
+}
+
+// The same pages in archives of other programs. That of 7-Zip is a file, because it is compressed.
+TEST(Preview, IsTheFirstPageOfAComicInAnyArchive)
+{
+    const std::vector<ArchivedFile> files = {
+        {"page 10.png", MakePng(kBlue)},
+        {"ComicInfo.xml", "text"},
+        {"page 2.png", MakePng(kRed)},
+        {"page 3.png", MakePng(kBlue)},
+    };
+    std::string tar;
+    const auto makeNumber = [](size_t number, int digits) { return std::format("{:0{}o}", number, digits) + '\0'; };
+    for (const auto& [name, content] : files)
+    {
+        std::string header = name;
+        header.resize(100);
+        header += makeNumber(0644, 7) + makeNumber(0, 7) + makeNumber(0, 7); // rights and owners
+        header += makeNumber(content.size(), 11) + makeNumber(0, 11) + "        0";
+        header.resize(257);
+        header += "ustar" + makeNumber(0, 0) + "0";
+        header.resize(512);
+        uint32_t sum = 0;
+        std::ranges::for_each(header, [&](char byte) { sum += static_cast<uint8_t>(byte); });
+        header.replace(148, 7, makeNumber(sum, 6));
+        tar += header + content;
+        tar.resize((tar.size() + 511) / 512 * 512);
+    }
+    EXPECT_EQ(ColorOf(tar + std::string(1024, '\0')), kRed);
+
+    const auto checksum = [](const std::string& data) {
+        return static_cast<uint32_t>(
+            crc32(0, reinterpret_cast<const Bytef*>(data.data()), static_cast<uInt>(data.size())));
+    };
+    const auto makeBlock = [&](const std::string& block) {
+        return Bytes(static_cast<uint16_t>(checksum(block))) + block;
+    };
+    std::string rar = "Rar!\x1a\x07\0"s + makeBlock("\x73\0\0\x0d\0"s + std::string(6, '\0'));
+    for (const auto& [name, content] : files)
+    {
+        const auto size = static_cast<uint32_t>(content.size());
+        rar += makeBlock("\x74\0\x80"s + Bytes(static_cast<uint16_t>(32 + name.size())) + Bytes(size) + Bytes(size) +
+                         "\2"s + Bytes(checksum(content)) + Bytes(0x58210000u) + "\x14\x30"s +
+                         Bytes(static_cast<uint16_t>(name.size())) + Bytes(0x20u) + name) +
+               content;
+    }
+    rar += "\xc4\x3d\x7b\0\x40\x07\0"s;
+    EXPECT_EQ(ColorOf(rar), kRed);
+    EXPECT_EQ(ColorOf(rar.substr(0, rar.size() / 2)), kBlue) << "This is all that has been copied.";
+
+    const std::vector<uint8_t> packed = ReadFile(MediaPath("comic.cb7"));
+    EXPECT_EQ(ColorOf({packed.begin(), packed.end()}), kRed);
+}
+
+TEST(Preview, IsInBooksForKindles)
+{
+    const auto makeBook = [](const std::string& more, const std::vector<std::string>& pictures) {
+        std::string description(16 + 232, '\0');
+        description.replace(16, 8, "MOBI" + Bytes(_byteswap_ulong(232)));
+        description.replace(108, 4, Bytes(_byteswap_ulong(2)));
+        std::vector<std::string> pieces = {description + more, "the text"};
+        pieces.insert(pieces.end(), pictures.begin(), pictures.end());
+        std::string file = "a book";
+        file.resize(60);
+        file += "BOOKMOBI";
+        file.resize(76);
+        file += Bytes(_byteswap_ushort(static_cast<uint16_t>(pieces.size())));
+        auto place = static_cast<uint32_t>(file.size() + 8 * pieces.size());
+        for (const std::string& piece : pieces)
+        {
+            file += Bytes(_byteswap_ulong(place)) + Bytes(0u);
+            place += static_cast<uint32_t>(piece.size());
+        }
+        for (const std::string& piece : pieces)
+        {
+            file += piece;
+        }
+        return file;
+    };
+    const auto makeEntry = [](uint32_t kind, const std::string& content) {
+        const auto length = static_cast<uint32_t>(8 + content.size());
+        return Bytes(_byteswap_ulong(kind)) + Bytes(_byteswap_ulong(length)) + content;
+    };
+    const std::string cover = "EXTH" + Bytes(_byteswap_ulong(60)) + Bytes(_byteswap_ulong(2)) +
+                              makeEntry(100, "somebody") + makeEntry(201, Bytes(_byteswap_ulong(1)));
+    EXPECT_EQ(ColorOf(makeBook(cover, {MakePng(kBlue), MakePng(kRed)})), kRed);
+    EXPECT_EQ(ColorOf(makeBook("", {MakePng(kBlue), MakePng(kRed)})), kBlue) << "Old books begin with it.";
+    EXPECT_EQ(ColorOf(makeBook(cover, {})), 0u);
+}
+
+TEST(Preview, IsInFictionBooks)
+{
+    const auto makeBook = [](const std::string& cover) {
+        return R"(<?xml version="1.0" encoding="utf-8"?><FictionBook xmlns:l="http://www.w3.org/1999/xlink">)"
+               R"(<description><title-info>)" +
+               cover + R"(</title-info></description><body><image l:href="#map.png"/></body>)" +
+               R"(<binary id="map.png" content-type="image/png">)" + EncodeBase64(MakePng(kBlue)) +
+               R"(</binary><binary id="cover.png" content-type="image/png">)" + EncodeBase64(MakePng(kRed)) +
+               "</binary></FictionBook>";
+    };
+    const std::string cover = R"(<coverpage><image l:href="#cover.png"/></coverpage>)";
+    EXPECT_EQ(ColorOf(makeBook(cover)), kRed);
+    EXPECT_EQ(ColorOf("\xef\xbb\xbf" + makeBook(cover)), kRed);
+    EXPECT_EQ(ColorOf(makeBook("")), kBlue) << "The first picture has to do.";
+    EXPECT_EQ(lc::CreateThumbnail(ToStream(makeBook(cover)).get(), L"book.fb2", 256).width, 1)
+        << "Drawings begin in the same way.";
+    EXPECT_EQ(ColorOf(R"(<?xml version="1.0"?><other/>)"), 0u);
 }
 
 TEST(Preview, IsInDrawings)

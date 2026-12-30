@@ -409,7 +409,12 @@ std::span<const wchar_t* const> PreviewExtensions() noexcept
         L".max",
         L".blend",
         L".fcstd",
-        // 3D printers
+        // 3D printers and scanners
+        L".stl",
+        L".obj",
+        L".ply",
+        L".glb",
+        L".gltf",
         L".3mf",
         L".gcode",
         L".gco",
@@ -455,7 +460,14 @@ std::span<const wchar_t* const> PreviewExtensions() noexcept
         L".xmind",
         L".mscz",
         L".epub",
+        L".mobi",
+        L".azw",
+        L".azw3",
+        L".fb2",
         L".cbz",
+        L".cbr",
+        L".cb7",
+        L".cbt",
     };
     return kExtensions;
 }

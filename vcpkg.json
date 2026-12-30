@@ -9,6 +9,13 @@
     "bcdec",
     "ffmpeg-decoders",
     "lcms",
+    {
+      "name": "libarchive",
+      "default-features": false,
+      "features": [
+        "lzma"
+      ]
+    },
     "libjxl",
     "libraw",
     "lunasvg",

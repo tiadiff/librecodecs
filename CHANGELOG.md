@@ -58,16 +58,24 @@ program is responsible for them.
 **PDF documents look like their first page.** Windows 11 shows the same icon for all of them, unless some program for
 documents changes that, and Edge does not.
 
+**Models look like what they are**: those for 3D printers (`.stl`, `.3mf`), those of scanners (`.ply`), and those for
+the screen (`.obj`, `.glb`), which many websites give away and most programs for models exchange. They are seen from the
+front, from the right and from above, with their colours, the pictures on their surfaces, and what is behind glass. Of
+271 models from the collections of three projects for such programs, all are shown that have something in them, except for
+one that is packed in a special way and two whose parts are in other files. One with 5 million triangles takes less than
+a second.
+
 **Many programs put a small picture of what is inside into their files. But Explorer only shows it on computers that
-have the program**, and everybody else sees white sheets. Now it does so for almost 60 kinds of files:
+have the program**, and everybody else sees white sheets. Now it does so for more than 60 kinds of files:
 
 - **Construction and models:** AutoCAD (`.dwg`), SolidWorks (`.sldprt`, `.sldasm`), Inventor (`.ipt`, `.iam`), Fusion
   (`.f3d`), Revit (`.rvt`), Rhino (`.3dm`), SketchUp (`.skp`), 3ds Max (`.max`), Blender (`.blend`), FreeCAD (`.FCStd`),
-  and what 3D printers get (`.3mf`, `.gcode`).
+  and the instructions for 3D printers (`.gcode`).
 - **Design and painting:** CorelDRAW (`.cdr`), InDesign (`.indd`), PostScript (`.eps`), Affinity, Sketch, Adobe XD,
   Procreate, Clip Studio Paint, paint.net and PaintShop Pro.
-- **Documents, books and comics:** what comes from a Mac (`.pages`, `.numbers`, `.key`), PowerPoint, LibreOffice, music
-  from MuseScore, and the covers of `.epub` and `.cbz` files.
+- **Books and comics:** the covers of `.epub`, `.fb2`, and of books for the Kindle (`.mobi`, `.azw3`), and the first page
+  of comics, whichever program has packed them (`.cbz`, `.cbr`, `.cb7`).
+- **Documents:** what comes from a Mac (`.pages`, `.numbers`, `.key`), PowerPoint, LibreOffice, and music from MuseScore.
 
 Nothing else changes for these files: a double click opens the same program as before. Where the program itself makes
 such pictures, they stay. Some files have none, because it can be switched off, and in Word, Excel and FreeCAD it has to
