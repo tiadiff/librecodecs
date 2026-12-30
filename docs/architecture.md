@@ -501,10 +501,21 @@ samples in some songs. In 160 songs from the [Lakh MIDI Dataset](https://colinra
 loud eight octaves are in every quarter of a second: usually, the difference is less than one decibel.
 
 What comes out of this looks like a Matroska file ([`Performance`](../src/midi/performance.cpp)), with the sound without
-compression and the words as subtitles. A second of it comes into being when somebody reads it, which takes about a
-hundredth of a second. So nothing else has to know anything about MIDI: neither the source nor the subtitles. To jump,
-the synthesizer goes through all that is before the place, but calculates no sound, and takes large steps where nothing
-changes. For a whole song, that is a few hundredths of a second. It only plays the last two seconds, because of the echo.
+compression. A second of it comes into being when somebody reads it, which takes about a hundredth of a second. So nothing
+else has to know anything about MIDI. To jump, the synthesizer goes through all that is before the place, but calculates
+no sound, and takes large steps where nothing changes. For a whole song, that is a few hundredths of a second. It only
+plays the last two seconds, because of the echo.
+
+**If somebody sings, this file has pictures too.** The words were subtitles at first, but the media player of Windows 11
+does not show any with music: the button for them is grey. Now [`SongScreen`](../src/midi/song_screen.cpp) draws 30
+pictures per second in Full HD, with the fonts of Windows. They are not compressed, because then the size of every one is
+known before it is drawn, and with that the place of everything in the file. Drawing one takes about a millisecond, since
+every line is only drawn once and then put into the picture in its colours.
+
+The files say when a syllable begins, but not when it ends. That can be seen from the notes: in most of them one part
+plays what is to be sung, with a note for every syllable. [`ReadLines`](../src/midi/words.cpp) looks for that part and
+takes the lengths from it. It finds one in 2,834 of 3,355 songs with words from the collection below. In the others, a
+syllable takes until the next one begins, but not more than a second.
 
 Most of these files are old. Some were sent as a text, so that every line feed became two bytes; that can be undone. Others
 have lost bytes, and a track does not begin where the one before it ends. In some, nothing happens for hours. All of these

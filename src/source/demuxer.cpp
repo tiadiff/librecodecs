@@ -396,7 +396,7 @@ constexpr auto kPatience = std::chrono::milliseconds(50); // the player is waiti
 } // namespace
 
 Demuxer::Demuxer(std::unique_ptr<InputStream> input, const wchar_t* url, Purpose purpose)
-    : m_purpose(purpose), m_input(PerformNotes(std::move(input))), m_url(url ? url : L""),
+    : m_purpose(purpose), m_input(PerformNotes(std::move(input), purpose == Purpose::Playback)), m_url(url ? url : L""),
       m_context(Open(*m_input, m_url.c_str(), purpose))
 {
     THROW_HR_IF_MSG(MF_E_UNSUPPORTED_BYTESTREAM_TYPE, IsLocked(*m_context), "the file is protected");

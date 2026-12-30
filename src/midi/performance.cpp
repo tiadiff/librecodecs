@@ -3,7 +3,7 @@
 #include "midi/performance.h"
 #include "common/text.h"
 #include "midi/performer.h"
-#include "midi/words.h"
+#include "midi/song_screen.h"
 
 #include <bit>
 
@@ -64,15 +64,16 @@ public:
 };
 
 constexpr int kSoundTrack = 1;
-constexpr int kWordTrack = 2;
+constexpr int kPictureTrack = 2;
 
-// The times in the file are in milliseconds. A block has one packet of sound. A cluster has the blocks of a second, and
-// is calculated when somebody reads it.
+// The times in the file are in milliseconds. A block has one packet of sound, or one picture. A cluster has all blocks
+// of some time, and is calculated when somebody reads it. With pictures it is shorter, because these are large.
 constexpr int64_t kMillisecond = kTicksPerSecond / 1000;
 constexpr int64_t kClusterTime = 1000;
+constexpr int64_t kClusterTimeWithPictures = 200;
 constexpr int64_t kBlockTime = 20;
-constexpr int64_t kBlocksInCluster = kClusterTime / kBlockTime;
 constexpr size_t kSamplesInBlock = Performer::kRate * kBlockTime / 1000 * Performer::kChannels;
+constexpr size_t kSoundSize = kSamplesInBlock * sizeof(int16_t);
 constexpr size_t kBlockHeader = 4; // the track, the time and what is special about it
 
 std::string Convert(const std::string& text)
@@ -83,16 +84,18 @@ std::string Convert(const std::string& text)
 class Performance final : public InputStream
 {
 public:
-    Performance(MidiFile piece, std::shared_ptr<const SoundBank> bank)
-        : InputStream(false), m_piece(std::move(piece)), m_lines(ToLines(m_piece.words, m_piece.duration)),
+    Performance(MidiFile piece, std::shared_ptr<const SoundBank> bank, bool withPictures)
+        : InputStream(false), m_piece(std::move(piece)), m_screen(withPictures ? SongScreen::Create(m_piece) : nullptr),
+          m_clusterTime(m_screen ? kClusterTimeWithPictures : kClusterTime),
           m_blocks((m_piece.duration / kMillisecond + kBlockTime - 1) / kBlockTime),
           m_performer(m_piece, std::move(bank))
     {
         m_places.push_back(0);
-        for (int64_t cluster = 0; cluster * kBlocksInCluster < m_blocks; ++cluster)
+        for (int64_t cluster = 0; cluster * m_clusterTime < m_blocks * kBlockTime; ++cluster)
         {
-            const int64_t size = static_cast<int64_t>(BeginningOf(cluster).size() + SoundSizeOf(cluster));
-            m_places.push_back(m_places.back() + size);
+            ElementWriter beginning;
+            BeginCluster(beginning, cluster);
+            m_places.push_back(m_places.back() + static_cast<int64_t>(beginning.data.size() + SizeOfBlocks(cluster)));
         }
         // The description says how far away the clusters are, and they come after it. Its size is always the same.
         const Bytes description = Describe(static_cast<int64_t>(Describe(0).size()));
@@ -155,15 +158,11 @@ private:
         track.AddNumber(0x23e383, kBlockTime * 1'000'000);
         track.Add(0xe1, sound);
         ElementWriter tracks;
-        tracks.Add(0xae, track);
-        if (!m_lines.empty())
+        if (m_screen)
         {
-            track = BeginTrack(kWordTrack, 17, "S_TEXT/UTF8");
-            track.AddNumber(0x88, 0); // not for everybody
-            track.AddText(0x22b59c, "und");
-            track.AddText(0x536e, "Lyrics");
-            tracks.Add(0xae, track);
+            tracks.Add(0xae, DescribePictures());
         }
+        tracks.Add(0xae, track);
 
         ElementWriter tags;
         AddTag(tags, "TITLE", m_piece.title);
@@ -173,12 +172,12 @@ private:
         ElementWriter index;
         for (size_t cluster = 0; cluster + 1 < m_places.size(); ++cluster)
         {
-            AddPlace(index, static_cast<int64_t>(cluster) * kClusterTime, kSoundTrack, size + m_places[cluster]);
-        }
-        for (const WordLine& line : m_lines)
-        {
-            const int64_t time = line.begin / kMillisecond;
-            AddPlace(index, time, kWordTrack, size + m_places[static_cast<size_t>(time / kClusterTime)]);
+            const int64_t time = static_cast<int64_t>(cluster) * m_clusterTime;
+            AddPlace(index, time, kSoundTrack, size + m_places[cluster]);
+            if (m_screen)
+            {
+                AddPlace(index, time, kPictureTrack, size + m_places[cluster]);
+            }
         }
 
         ElementWriter description;
@@ -187,6 +186,26 @@ private:
         description.Add(0x1254c367, tags);
         description.Add(0x1c53bb6b, index);
         return description.data;
+    }
+
+    static ElementWriter DescribePictures()
+    {
+        constexpr int kBt709 = 1;
+        ElementWriter color;
+        color.AddNumber(0x55b1, kBt709);
+        color.AddNumber(0x55b9, 1); // from 16 to 235
+        color.AddNumber(0x55ba, kBt709);
+        color.AddNumber(0x55bb, kBt709);
+        ElementWriter picture;
+        picture.AddNumber(0x9a, 2); // not interlaced
+        picture.AddNumber(0xb0, SongScreen::kWidth);
+        picture.AddNumber(0xba, SongScreen::kHeight);
+        picture.AddText(0x2eb524, "NV12");
+        picture.Add(0x55b0, color);
+        ElementWriter track = BeginTrack(kPictureTrack, 1, "V_UNCOMPRESSED");
+        track.AddNumber(0x23e383, 1'000'000'000 / SongScreen::kRate);
+        track.Add(0xe0, picture);
+        return track;
     }
 
     static ElementWriter BeginTrack(int number, int kind, std::string_view codec)
@@ -226,51 +245,47 @@ private:
         index.Add(0xbb, point);
     }
 
-    int64_t BlocksOf(int64_t cluster) const noexcept
+    // The numbers of the first block in a cluster and of the first one behind it, if so many come in a second.
+    std::pair<int64_t, int64_t> BlocksOf(int64_t cluster, int64_t rate) const noexcept
     {
-        return std::min(m_blocks - cluster * kBlocksInCluster, kBlocksInCluster);
+        const int64_t begin = cluster * m_clusterTime;
+        const int64_t end = std::min(begin + m_clusterTime, m_blocks * kBlockTime);
+        return {(begin * rate + 999) / 1000, (end * rate + 999) / 1000};
+    }
+    std::pair<int64_t, int64_t> SoundsOf(int64_t cluster) const noexcept
+    {
+        return BlocksOf(cluster, 1000 / kBlockTime);
+    }
+    std::pair<int64_t, int64_t> PicturesOf(int64_t cluster) const noexcept
+    {
+        return BlocksOf(cluster, m_screen ? SongScreen::kRate : 0);
     }
 
-    static void BeginBlock(ElementWriter& writer, uint32_t id, int track, int64_t time, size_t size)
+    static void BeginBlock(ElementWriter& writer, int track, int64_t time, size_t size)
     {
         constexpr int kIsComplete = 0x80; // nothing before it is needed
-        writer.Begin(id, kBlockHeader + size);
+        writer.Begin(0xa3, kBlockHeader + size);
         writer.Number(0x80 | static_cast<uint64_t>(track), 1);
         writer.Number(static_cast<uint64_t>(time), 2);
         writer.Number(kIsComplete, 1);
     }
 
-    static size_t SizeOfSoundBlock()
+    size_t SizeOfBlocks(int64_t cluster) const
     {
-        constexpr size_t kSize = kSamplesInBlock * sizeof(int16_t);
-        ElementWriter writer;
-        BeginBlock(writer, 0xa3, kSoundTrack, 0, kSize);
-        return writer.data.size() + kSize;
+        const auto sizeOf = [](std::pair<int64_t, int64_t> blocks, size_t size) {
+            ElementWriter beginning;
+            BeginBlock(beginning, 1, 0, size);
+            return static_cast<size_t>(blocks.second - blocks.first) * (beginning.data.size() + size);
+        };
+        return sizeOf(SoundsOf(cluster), kSoundSize) + sizeOf(PicturesOf(cluster), SongScreen::kSize);
     }
 
-    size_t SoundSizeOf(int64_t cluster) const { return static_cast<size_t>(BlocksOf(cluster)) * SizeOfSoundBlock(); }
-
-    // What comes before the sound: the time, and the lines of the song that begin in this second.
-    Bytes BeginningOf(int64_t cluster) const
+    void BeginCluster(ElementWriter& writer, int64_t cluster) const
     {
-        const int64_t begin = cluster * kClusterTime;
-        ElementWriter content;
-        content.AddNumber(0xe7, begin);
-        const auto isBefore = [](const WordLine& line, int64_t time) { return line.begin / kMillisecond < time; };
-        auto line = std::lower_bound(m_lines.begin(), m_lines.end(), begin, isBefore);
-        for (; line != m_lines.end() && line->begin / kMillisecond < begin + kClusterTime; ++line)
-        {
-            const int64_t time = line->begin / kMillisecond;
-            ElementWriter group;
-            BeginBlock(group, 0xa1, kWordTrack, time - begin, line->text.size());
-            group.data.insert(group.data.end(), line->text.begin(), line->text.end());
-            group.AddNumber(0x9b, line->end / kMillisecond - time);
-            content.Add(0xa0, group);
-        }
-        ElementWriter writer;
-        writer.Begin(0x1f43b675, content.data.size() + SoundSizeOf(cluster));
-        writer.data.insert(writer.data.end(), content.data.begin(), content.data.end());
-        return std::move(writer.data);
+        ElementWriter time;
+        time.AddNumber(0xe7, cluster * m_clusterTime);
+        writer.Begin(0x1f43b675, time.data.size() + SizeOfBlocks(cluster));
+        writer.data.insert(writer.data.end(), time.data.begin(), time.data.end());
     }
 
     const Bytes& ClusterAt(int64_t cluster)
@@ -280,27 +295,50 @@ private:
             return m_cluster;
         }
         m_clusterNumber = -1;
-        const auto blocks = static_cast<size_t>(BlocksOf(cluster));
-        m_samples.resize(blocks * kSamplesInBlock);
-        m_performer.Play(cluster * kClusterTime * Performer::kRate / 1000, m_samples);
-
-        ElementWriter writer{.data = BeginningOf(cluster)};
-        writer.data.reserve(static_cast<size_t>(m_places[cluster + 1] - m_places[cluster]));
-        for (size_t block = 0; block < blocks; ++block)
-        {
-            const auto samples = std::span(std::as_const(m_samples)).subspan(block * kSamplesInBlock, kSamplesInBlock);
-            const std::span sound(reinterpret_cast<const uint8_t*>(samples.data()), samples.size_bytes());
-            BeginBlock(writer, 0xa3, kSoundTrack, static_cast<int64_t>(block) * kBlockTime, sound.size());
-            writer.data.insert(writer.data.end(), sound.begin(), sound.end());
-        }
+        ElementWriter writer{.data = std::move(m_cluster)};
+        writer.data.clear();
+        const auto index = static_cast<size_t>(cluster);
+        writer.data.reserve(static_cast<size_t>(m_places[index + 1] - m_places[index]));
+        BeginCluster(writer, cluster);
+        AddSounds(writer, cluster);
+        AddPictures(writer, cluster);
         m_cluster = std::move(writer.data);
         m_clusterNumber = cluster;
         return m_cluster;
     }
 
+    void AddSounds(ElementWriter& writer, int64_t cluster)
+    {
+        const auto [first, last] = SoundsOf(cluster);
+        m_samples.resize(static_cast<size_t>(last - first) * kSamplesInBlock);
+        m_performer.Play(cluster * m_clusterTime * Performer::kRate / 1000, m_samples);
+        std::span<const int16_t> samples = m_samples;
+        for (int64_t block = first; block < last; ++block)
+        {
+            const auto* sound = reinterpret_cast<const uint8_t*>(samples.data());
+            BeginBlock(writer, kSoundTrack, block * kBlockTime - cluster * m_clusterTime, kSoundSize);
+            writer.data.insert(writer.data.end(), sound, sound + kSoundSize);
+            samples = samples.subspan(kSamplesInBlock);
+        }
+    }
+
+    void AddPictures(ElementWriter& writer, int64_t cluster)
+    {
+        const auto [first, last] = PicturesOf(cluster);
+        for (int64_t block = first; block < last; ++block)
+        {
+            const int64_t time = (block * 1000 + SongScreen::kRate / 2) / SongScreen::kRate;
+            BeginBlock(writer, kPictureTrack, time - cluster * m_clusterTime, SongScreen::kSize);
+            const size_t begin = writer.data.size();
+            writer.data.resize(begin + SongScreen::kSize);
+            m_screen->Draw(time * kMillisecond, std::span(writer.data).subspan(begin));
+        }
+    }
+
     const MidiFile m_piece;
-    const std::vector<WordLine> m_lines;
-    const int64_t m_blocks;
+    const std::unique_ptr<SongScreen> m_screen; // if there are words
+    const int64_t m_clusterTime;
+    const int64_t m_blocks; // of the sound
     Performer m_performer;
     Bytes m_header;
     std::vector<int64_t> m_places; // where the clusters begin, and where the last one ends
@@ -312,7 +350,7 @@ private:
 
 } // namespace
 
-std::unique_ptr<InputStream> PerformNotes(std::unique_ptr<InputStream> file)
+std::unique_ptr<InputStream> PerformNotes(std::unique_ptr<InputStream> file, bool withPictures)
 {
     constexpr int64_t kLargest = 8 * 1024 * 1024; // some people make larger ones for fun, with millions of notes
     if (!file->IsSeekable() || avio_size(file->Context()) < static_cast<int64_t>(kMidiBeginning))
@@ -329,8 +367,8 @@ std::unique_ptr<InputStream> PerformNotes(std::unique_ptr<InputStream> file)
     const PacketPtr content = ReadWhole(*file);
     std::shared_ptr<const SoundBank> bank = SoundBank::OfWindows();
     THROW_HR_IF_MSG(MF_E_UNSUPPORTED_BYTESTREAM_TYPE, !bank, "there are no instruments");
-    return std::make_unique<Performance>(ReadMidi({content->data, static_cast<size_t>(content->size)}),
-                                         std::move(bank));
+    return std::make_unique<Performance>(ReadMidi({content->data, static_cast<size_t>(content->size)}), std::move(bank),
+                                         withPictures);
 }
 
 bool IsPerformance(const InputStream& stream) noexcept

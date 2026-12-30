@@ -4,7 +4,7 @@
 #include "pch.h"
 
 #include "midi/performer.h"
-#include "midi/words.h"
+#include "midi/song_screen.h"
 #include "properties/file_properties.h"
 #include "source/demuxer.h"
 #include "support/media.h"
@@ -311,15 +311,17 @@ TEST(MidiFile, CanBeDamaged)
 
 // --- Words ----------------------------------------------------------------------------------------------------------
 
-std::vector<std::string> LinesOf(const lc::MidiFile& file)
+std::vector<std::wstring> LinesOf(const lc::MidiFile& file)
 {
-    std::vector<std::string> lines;
-    for (const lc::WordLine& line : lc::ToLines(file.words, file.duration))
+    std::vector<std::wstring> lines;
+    for (const lc::SongLine& line : lc::ReadLines(file))
     {
         lines.push_back(line.text);
     }
     return lines;
 }
+
+using Texts = std::vector<std::wstring>;
 
 TEST(MidiWords, BecomeLines)
 {
@@ -335,11 +337,19 @@ TEST(MidiWords, BecomeLines)
     const lc::MidiFile file = lc::ReadMidi(MakeMidi({karaoke, notes}));
     EXPECT_EQ(file.title, "The Title");
     EXPECT_EQ(file.artist, "The Singer");
-    EXPECT_EQ(LinesOf(file), (std::vector<std::string>{"<b>Hello you</b>\nGoodbye", "<b>Goodbye</b>"}));
-    const auto lines = lc::ToLines(file.words, file.duration);
-    EXPECT_EQ(lines[0].begin, 0) << "a second before somebody sings";
-    EXPECT_EQ(lines[1].begin, lines[0].end);
-    EXPECT_LE(lines[1].begin, 25 * kSecond / 10) << "not later than the first word";
+    EXPECT_EQ(LinesOf(file), (Texts{L"Hello you", L"Goodbye"}));
+
+    const std::vector<lc::Syllable> syllables = lc::ReadLines(file).front().syllables;
+    ASSERT_EQ(syllables.size(), 3u);
+    const double begins[] = {1, 1.25, 1.5};
+    const size_t lengths[] = {3, 2, 4};
+    for (size_t i = 0; i < syllables.size(); ++i)
+    {
+        EXPECT_EQ(syllables[i].begin, static_cast<int64_t>(begins[i] * kSecond));
+        EXPECT_EQ(syllables[i].length, lengths[i]);
+    }
+    EXPECT_EQ(syllables[0].end, syllables[1].begin);
+    EXPECT_EQ(syllables[2].end, 5 * kSecond / 2) << "until the next line";
 }
 
 // Other files have them as lyrics, with the end of a line at the end of a word, and hyphens within words.
@@ -348,18 +358,173 @@ TEST(MidiWords, CanBeLyrics)
     const Bytes lyrics = MakeTrack({{0, Text(5, "Hel-")},
                                     {50, Text(5, "lo ")},
                                     {50, Text(5, "you\r")},
-                                    {50, Text(5, "a <b> \x80")},
+                                    {50, Text(5, "and me")},
                                     {50, Text(1, "Chorus")},
                                     kNote});
-    const auto lines = LinesOf(lc::ReadMidi(MakeMidi({lyrics})));
-    ASSERT_EQ(lines.size(), 2u);
-    EXPECT_EQ(lines[0].substr(0, 16), "<b>Hello you</b>");
-    EXPECT_EQ(lines[1].substr(0, 9), "<b>a  b  ") << "nothing in the file can be a tag";
+    EXPECT_EQ(LinesOf(lc::ReadMidi(MakeMidi({lyrics}))), (Texts{L"Hello you", L"and me"}));
 
     const Bytes words = MakeTrack({{0, Text(5, "Good")}, {50, Text(5, "mor-")}, {50, Text(5, "ning")}, kNote});
-    EXPECT_EQ(LinesOf(lc::ReadMidi(MakeMidi({words}))), (std::vector<std::string>{"<b>Good morning</b>"}));
+    EXPECT_EQ(LinesOf(lc::ReadMidi(MakeMidi({words}))), (Texts{L"Good morning"}));
     const Bytes remarks = MakeTrack({{0, Text(1, "Verse 1")}, {50, Text(1, "Verse 2")}, kNote});
     EXPECT_TRUE(LinesOf(lc::ReadMidi(MakeMidi({remarks}))).empty()) << "nobody sings that";
+}
+
+// The syllables of a line are all of its text, also if a letter needs several bytes, or if there is too much of it.
+TEST(MidiWords, HaveTheRightLengths)
+{
+    const Bytes lyrics = MakeTrack({{0, Text(5, "perch\xc3\xa9 ")},
+                                    {50, Text(5, "\xe2\x82")},
+                                    {50, Text(5, "\xac\r")},
+                                    {50, Text(5, std::string(100, 'a'))},
+                                    {50, Text(5, std::string(90, 'b'))},
+                                    {50, Text(5, std::string(100, 'c'))},
+                                    {50, Text(5, std::string(100, 'd'))},
+                                    kNote});
+    const std::vector<lc::SongLine> lines = lc::ReadLines(lc::ReadMidi(MakeMidi({lyrics})));
+    ASSERT_EQ(lines.size(), 2u);
+    EXPECT_EQ(lines.front().text, L"perch\u00e9 \u20ac");
+    EXPECT_EQ(lines.back().syllables.size(), 3u) << "nobody can read more than that";
+    for (const lc::SongLine& line : lines)
+    {
+        size_t length = 0;
+        for (const lc::Syllable& syllable : line.syllables)
+        {
+            EXPECT_GT(syllable.length, 0u);
+            EXPECT_GE(syllable.end, syllable.begin);
+            length += syllable.length;
+        }
+        EXPECT_EQ(length, line.text.size());
+        EXPECT_LE(length, 200u);
+    }
+}
+
+// A word is as long as the note that is sung with it. The drums are not a melody, even if they always fit.
+TEST(MidiWords, AreAsLongAsTheirNotes)
+{
+    std::vector<Message> words;
+    std::vector<Message> melody;
+    std::vector<Message> drums;
+    for (int i = 0; i < 4; ++i)
+    {
+        words.push_back({i == 0 ? 0u : 400u, Text(5, i == 3 ? "last" : "word ")});
+        melody.push_back({i == 0 ? 0u : 100u, {0x93, 60, 100}});
+        melody.push_back({300, {0x83, 60, 0}});
+        drums.push_back({i == 0 ? 0u : 390u, {0x99, 40, 100}});
+        drums.push_back({10, {0x89, 40, 0}});
+    }
+    const auto endsOf = [&](const std::vector<Bytes>& tracks) {
+        const std::vector<lc::SongLine> lines = lc::ReadLines(lc::ReadMidi(MakeMidi(tracks)));
+        std::vector<double> ends;
+        for (const lc::Syllable& syllable : lines.front().syllables)
+        {
+            ends.push_back(static_cast<double>(syllable.end) / kSecond);
+        }
+        return ends;
+    };
+    EXPECT_EQ(endsOf({MakeTrack(words), MakeTrack(melody), MakeTrack(drums)}), (std::vector{1.5, 3.5, 5.5, 7.5}));
+    EXPECT_EQ(endsOf({MakeTrack(words), MakeTrack(drums)}), (std::vector{1.0, 3.0, 5.0, 7.0}));
+}
+
+// --- Words on the screen --------------------------------------------------------------------------------------------
+
+// The words are white, and become yellow when they are sung.
+struct Letters
+{
+    int white = 0;
+    int yellow = 0;
+    double middleOfYellow = 0; // from the left to the right
+};
+
+Letters LookAt(lc::SongScreen& screen, double seconds)
+{
+    constexpr int kWidth = lc::SongScreen::kWidth;
+    constexpr int kHeight = lc::SongScreen::kHeight;
+    std::vector<uint8_t> picture(lc::SongScreen::kSize);
+    screen.Draw(static_cast<int64_t>(seconds * kSecond), picture);
+    Letters letters;
+    for (int y = 0; y < kHeight; ++y)
+    {
+        for (int x = 0; x < kWidth; ++x)
+        {
+            const uint8_t* const chroma = picture.data() + ptrdiff_t{kWidth} * (kHeight + y / 2) + (x & ~1);
+            if (picture[ptrdiff_t{kWidth} * y + x] > 150)
+            {
+                const bool isYellow = chroma[0] < 90;
+                letters.white += !isYellow;
+                letters.yellow += isYellow;
+                letters.middleOfYellow += isYellow ? x : 0;
+            }
+        }
+    }
+    letters.middleOfYellow /= std::max(letters.yellow, 1);
+    return letters;
+}
+
+std::unique_ptr<lc::SongScreen> Show(const std::vector<Message>& words)
+{
+    return lc::SongScreen::Create(
+        lc::ReadMidi(MakeMidi({MakeTrack(words), MakeTrack({kNote, {3000, {0x80, 60, 0}}})})));
+}
+
+TEST(SongScreen, ShowsWhatIsSung)
+{
+    const auto screen = Show({{0, Text(1, "@KMIDI KARAOKE FILE")},
+                              {0, Text(1, "@TThe Title")},
+                              {1200, Text(1, "\\Hel")}, // after six seconds
+                              {200, Text(1, "lo ")},
+                              {200, Text(1, "you")}});
+    ASSERT_TRUE(screen);
+    const Letters title = LookAt(*screen, 1);
+    EXPECT_GT(title.white, 1000);
+    EXPECT_EQ(title.yellow, 0);
+
+    const Letters waiting = LookAt(*screen, 5.95);
+    EXPECT_GT(waiting.white, 1000);
+    EXPECT_LT(waiting.yellow, 200) << "the last dot before somebody sings";
+    int sung = 0;
+    for (const double time : {6.2, 6.7, 7.2, 7.7, 8.2, 8.7})
+    {
+        const Letters letters = LookAt(*screen, time);
+        EXPECT_GT(letters.white, 0) << time;
+        EXPECT_GT(letters.yellow, sung) << time;
+        sung = letters.yellow;
+    }
+    const Letters all = LookAt(*screen, 9.5);
+    EXPECT_LT(all.white, all.yellow / 10) << "only at the edges";
+    EXPECT_NEAR(LookAt(*screen, 14).white, title.white, 10) << "nobody sings any more";
+}
+
+// The place of a picture in a film may not depend on what was seen before.
+TEST(SongScreen, IsTheSameAfterAJump)
+{
+    std::vector<Message> words;
+    for (int line = 0; line < 12; ++line)
+    {
+        words.push_back({100, Text(5, "Some words ")});
+        words.push_back({100, Text(5, "to sing\r")});
+    }
+    const auto screen = Show(words);
+    ASSERT_TRUE(screen);
+    std::vector<uint8_t> first(lc::SongScreen::kSize);
+    std::vector<uint8_t> second(lc::SongScreen::kSize);
+    screen->Draw(kSecond * 5, first);
+    screen->Draw(kSecond * 11, second);
+    EXPECT_NE(first, second);
+    screen->Draw(kSecond * 5, second);
+    EXPECT_EQ(first, second);
+}
+
+TEST(SongScreen, ReadsHebrewFromTheRight)
+{
+    const auto screen =
+        Show({{0, Text(5, "\xd7\xa9\xd7\x9c\xd7\x95\xd7\x9d ")}, {400, Text(5, "\xd7\xa2\xd7\x95\xd7\x9c\xd7\x9d\r")}});
+    ASSERT_TRUE(screen);
+    EXPECT_GT(LookAt(*screen, 0.5).middleOfYellow, lc::SongScreen::kWidth / 2.0);
+}
+
+TEST(SongScreen, NeedsWords)
+{
+    EXPECT_FALSE(Show({{0, Text(3, "A Song")}}));
 }
 
 // --- Instruments ----------------------------------------------------------------------------------------------------
@@ -873,18 +1038,19 @@ TEST_F(MidiPlayback, IsInTune)
 TEST_F(MidiPlayback, LooksLikeARecording)
 {
     const auto demuxer = Open(ReadFile(MediaPath("song.kar")), L"song.kar");
-    ASSERT_EQ(demuxer->Streams().size(), 1u);
-    ASSERT_EQ(demuxer->Subtitles().size(), 1u);
+    ASSERT_EQ(demuxer->Streams().size(), 2u);
+    ASSERT_EQ(demuxer->Streams()[0].kind, lc::MediaKind::Video);
+    EXPECT_TRUE(demuxer->Subtitles().empty()) << "the words are in the pictures";
     EXPECT_TRUE(demuxer->CanSeek());
     EXPECT_TRUE(demuxer->HasOnlyNotes());
     EXPECT_NEAR(static_cast<double>(demuxer->Duration()) / kSecond, 6, 0.1);
 
     std::vector<int16_t> sound;
-    std::vector<std::string> lines;
+    int64_t pictures = 0;
     while (const auto unit = demuxer->Read())
     {
         const AVPacket& packet = *unit->packet;
-        if (unit->stream == 0)
+        if (unit->stream == 1)
         {
             EXPECT_EQ(packet.pts, static_cast<int64_t>(sound.size() / 2) * kSecond / kRate);
             const auto* samples = reinterpret_cast<const int16_t*>(packet.data);
@@ -892,11 +1058,13 @@ TEST_F(MidiPlayback, LooksLikeARecording)
         }
         else
         {
-            lines.emplace_back(reinterpret_cast<const char*>(packet.data), static_cast<size_t>(packet.size));
+            EXPECT_NEAR(static_cast<double>(packet.pts) / kSecond, static_cast<double>(pictures) / 30, 0.0006);
+            EXPECT_EQ(static_cast<size_t>(packet.size), lc::SongScreen::kSize);
+            EXPECT_NE(packet.flags & AV_PKT_FLAG_KEY, 0);
+            ++pictures;
         }
     }
-    EXPECT_EQ(lines, (std::vector<std::string>{"<b>Fra Martino</b>\ncampanaro", "<b>campanaro</b>\ndormi tu?",
-                                               "<b>dormi tu?</b>"}));
+    EXPECT_NEAR(static_cast<double>(pictures) / 30, 6, 0.1);
     EXPECT_NEAR(static_cast<double>(sound.size()) / 2 / kRate, 6, 0.1);
     EXPECT_GT(Peak(sound), 3000);
     EXPECT_LT(Peak({sound.end() - kRate / 50, sound.end()}), 100);
@@ -904,16 +1072,28 @@ TEST_F(MidiPlayback, LooksLikeARecording)
     for (const double target : {2.5, 0.5, 5.0, 0.0})
     {
         demuxer->Seek(static_cast<int64_t>(target * kSecond));
-        std::optional<lc::Demuxer::Unit> unit;
-        do
+        std::array<std::optional<double>, 2> times;
+        while (!times[0] || !times[1])
         {
-            unit = demuxer->Read();
+            const auto unit = demuxer->Read();
             ASSERT_TRUE(unit) << target;
-        } while (unit->stream != 0);
-        const double time = static_cast<double>(unit->packet->pts) / kSecond;
-        EXPECT_LE(time, target + 0.0001);
-        EXPECT_GT(time, target - 0.05);
+            std::optional<double>& time = times[unit->stream];
+            time = time.value_or(static_cast<double>(unit->packet->pts) / kSecond);
+        }
+        for (const std::optional<double>& time : times)
+        {
+            EXPECT_LE(*time, target + 0.0001);
+            EXPECT_GT(*time, target - 0.21);
+        }
     }
+}
+
+// Without words there is nothing to look at.
+TEST_F(MidiPlayback, HasNoPicturesWithoutWords)
+{
+    const auto demuxer = Open(MakeMidi({MakeTrack({kNote, kNoteEnd})}), L"song.mid");
+    ASSERT_EQ(demuxer->Streams().size(), 1u);
+    EXPECT_EQ(demuxer->Streams()[0].kind, lc::MediaKind::Audio);
 }
 
 TEST_F(MidiPlayback, HasATitleInExplorer)
@@ -945,6 +1125,7 @@ TEST_F(MidiPlayback, WorksInThePlayerOfWindows)
     }
     EXPECT_HRESULT_SUCCEEDED(playback.result);
     EXPECT_TRUE(playback.hasAudio);
+    EXPECT_GT(playback.pictures, 0);
 }
 
 } // namespace

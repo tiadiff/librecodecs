@@ -35,7 +35,8 @@ sorveglianza, GoPro e vecchi videogiochi, i messaggi dei dittafoni, i file MIDI 
 C'è anche l'AV2, il successore dell'AV1 uscito quest'anno: i primi programmi che lo producono sono appena arrivati.
 
 I MIDI li suona il lettore multimediale di Windows 11, che da solo non li apre, con gli strumenti che ogni Windows ha già.
-Se contengono le parole, si possono scegliere come sottotitoli: in grassetto quello che si canta, sotto il verso dopo.
+**Se contengono le parole diventano un vero karaoke**: a tutto schermo, in caratteri grandi, con le sillabe che si colorano
+mentre si cantano, i versi successivi sotto e il conto alla rovescia prima di ogni strofa.
 
 L'elenco dei formati, i dettagli e le prestazioni misurate sono nel [README in inglese](README.md). LibreCodec è stato
 provato anche con 3912 filmati e suoni della raccolta di FFmpeg, più di metà dei quali mandati agli sviluppatori dagli

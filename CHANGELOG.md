@@ -41,8 +41,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com), the versions
 
 - **MIDI files play in the media player of Windows 11** (`.mid`, `.midi`, `.rmi`), with the instruments that every
   Windows has. That player does not open them by itself, and the old one that does is not on new computers any more.
-- **Karaoke files** (`.kar`), and all other MIDI files with words, show them as subtitles: what is sung in bold, and the
-  next line below it.
+- **Karaoke files** (`.kar`), and all other MIDI files with words, become a karaoke film. The words are on the screen in
+  large letters and turn yellow while they are sung, as long as the notes of the singer. The next lines are below, three
+  dots count down the seconds before a verse, and the title is there while nobody sings.
 - Everything else works as with other music. It is possible to jump to any place at once, and Explorer shows the title,
   the artist and the length.
 - They sound like in the old player of Windows, only better: high tones are clear, nothing is distorted when many

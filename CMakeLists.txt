@@ -195,10 +195,14 @@ add_library(lc_core STATIC
     src/midi/performance.h
     src/midi/performer.cpp
     src/midi/performer.h
+    src/midi/song_screen.cpp
+    src/midi/song_screen.h
     src/midi/sound_bank.cpp
     src/midi/sound_bank.h
     src/midi/synthesizer.cpp
     src/midi/synthesizer.h
+    src/midi/text_painter.cpp
+    src/midi/text_painter.h
     src/midi/words.cpp
     src/midi/words.h
     src/properties/file_properties.cpp
@@ -290,7 +294,7 @@ target_link_libraries(lc_core
     PRIVATE dxguid
     PUBLIC FFmpeg::decoders
     PRIVATE lc_jxl lcms2::lcms2 lunasvg::lunasvg
-    PRIVATE d3d11 dxgi mf mfplat mfuuid strmiids propsys shell32 shlwapi windowscodecs gdi32 advapi32 ole32 oleaut32
+    PRIVATE d3d11 dwrite dxgi mf mfplat mfuuid strmiids propsys shell32 shlwapi windowscodecs gdi32 advapi32 ole32 oleaut32
     PRIVATE runtimeobject # the class factories of WRL, and the runtime classes of Windows
 )
 
