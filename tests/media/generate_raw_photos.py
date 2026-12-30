@@ -451,6 +451,32 @@ def write_olympus_photo(target: Path, picture: Image.Image) -> None:
     target.write_bytes(TiffFile("<", magic=b"RO").write([first]))
 
 
+def write_minolta_photo(target: Path, picture: Image.Image) -> None:
+    """A TIFF file in a block of its own. The notes of the maker hold the photo, but its first byte is wrong."""
+    exif = about_the_shot() | {37500: (UNDEFINED, b"MLT0" + b"\0" + encode_jpeg(picture)[1:])}
+    main = {256: (SHORT, [picture.width]), 257: (SHORT, [picture.height])} | about_the_photo(1, exif)
+    tiff = TiffFile(">").write([main])
+    blocks = b"\0PRD" + struct.pack(">I", 24) + bytes(24) + b"\0TTW" + struct.pack(">I", len(tiff)) + tiff
+    target.write_bytes(b"\0MRM" + struct.pack(">I", len(blocks)) + blocks + bytes(64))
+
+
+def write_mamiya_photo(target: Path, picture: Image.Image) -> None:
+    """The photo is not compressed, and there is a smaller one as well."""
+
+    def plain(photo: Image.Image) -> dict:
+        pixels = photo.tobytes()
+        return finished_photo(pixels, photo.size, 0) | {259: (SHORT, [1]), 262: (SHORT, [2])}
+
+    black = bytes(picture.width * picture.height // 8)
+    sensor = seen_by_the_sensor((picture.height, picture.width), 1, 12, 1) | {
+        273: (LONG, [Place(black)]),
+        279: (LONG, [len(black)]),
+    }
+    first = plain(store_as(picture.resize((40, 30)), 6)) | about_the_photo(6, about_the_shot())
+    first |= {330: (LONG, [Place(sensor), Place(plain(store_as(picture, 6)))])}
+    target.write_bytes(TiffFile(">").write([first]))
+
+
 def write_fujifilm_photo(target: Path, picture: Image.Image) -> None:
     """The photo has Exif data of its own, which is all there is."""
     exif = TiffFile("<").write([about_the_photo(6, about_the_shot())])
@@ -520,11 +546,13 @@ def main() -> None:
     write_sorted_mosaic(FOLDER / "picture-mosaic.dng", picture)
     write_nikon_photo(FOLDER / "picture.nef", picture)
     write_olympus_photo(FOLDER / "picture.orf", picture)
+    write_minolta_photo(FOLDER / "picture.mrw", picture)
+    write_mamiya_photo(FOLDER / "picture-half.mef", half)
     write_fujifilm_photo(FOLDER / "picture.raf", picture)
     write_canon_photo(FOLDER / "picture.cr3", picture)
     write_old_canon_photo(FOLDER / "picture.crw", picture)
     for file in sorted(FOLDER.iterdir()):
-        if file.suffix in (".dng", ".nef", ".orf", ".raf", ".cr3", ".crw"):
+        if file.suffix in (".dng", ".nef", ".orf", ".mrw", ".mef", ".raf", ".cr3", ".crw"):
             print(f"{file.name:24} {file.stat().st_size:8,} bytes")
 
 

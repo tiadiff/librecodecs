@@ -47,6 +47,29 @@ FramePtr DecodeJpeg(std::span<const uint8_t> data, int reduction)
     return frame;
 }
 
+// What is missing at the end is black.
+FramePtr WrapPlainPicture(std::span<const uint8_t> data, int width, int height)
+{
+    FramePtr frame = AllocateFrame();
+    frame->format = AV_PIX_FMT_RGB24;
+    frame->width = width;
+    frame->height = height;
+    frame->colorspace = AVCOL_SPC_RGB;
+    frame->color_range = AVCOL_RANGE_JPEG;
+    ThrowIfAvFailed(av_frame_get_buffer(frame.get(), 0));
+    const size_t stride = size_t{3} * static_cast<size_t>(width);
+    for (size_t y = 0; y < static_cast<size_t>(height); ++y)
+    {
+        uint8_t* row = frame->data[0] + frame->linesize[0] * static_cast<ptrdiff_t>(y);
+        std::fill_n(row, stride, uint8_t{0});
+        if (y * stride < data.size())
+        {
+            std::ranges::copy(data.subspan(y * stride, std::min(stride, data.size() - y * stride)), row);
+        }
+    }
+    return frame;
+}
+
 } // namespace
 
 RawPhotoReader::RawPhotoReader(std::unique_ptr<InputStream> input)
@@ -83,7 +106,7 @@ const EmbeddedPhoto& RawPhotoReader::Choose(int maxSize) const noexcept
         const double shape = (double{1} * photo.width * choice->height) / (double{1} * photo.height * choice->width);
         constexpr double kTolerance = 0.02;
         if (maxSize > 0 && std::max(photo.width, photo.height) >= maxSize && std::abs(shape - 1) < kTolerance &&
-            photo.isJpegXl == choice->isJpegXl && photo.profile == choice->profile)
+            photo.profile == choice->profile)
         {
             choice = &photo;
         }
@@ -96,7 +119,7 @@ std::vector<uint8_t> RawPhotoReader::ReadPhoto(const EmbeddedPhoto& photo) const
     THROW_HR_IF(HRESULT_FROM_WIN32(ERROR_FILE_TOO_LARGE), photo.size > INT_MAX - AV_INPUT_BUFFER_PADDING_SIZE);
     AVIOContext* file = m_input->Context();
     std::vector<uint8_t> data(static_cast<size_t>(photo.size));
-    THROW_HR_IF(WINCODEC_ERR_BADIMAGE, avio_seek(file, photo.place, SEEK_SET) < 0);
+    THROW_HR_IF(WINCODEC_ERR_BADIMAGE, data.empty() || avio_seek(file, photo.place, SEEK_SET) < 0);
     const int read = ThrowIfAvFailed(avio_read(file, data.data(), static_cast<int>(photo.size)));
     data.resize(static_cast<size_t>(read)); // the end may be missing
     return data;
@@ -104,8 +127,8 @@ std::vector<uint8_t> RawPhotoReader::ReadPhoto(const EmbeddedPhoto& photo) const
 
 Picture RawPhotoReader::DecodePhoto(const EmbeddedPhoto& photo, int maxSize) const
 {
-    const std::vector<uint8_t> data = ReadPhoto(photo);
-    if (photo.isJpegXl)
+    std::vector<uint8_t> data = ReadPhoto(photo);
+    if (photo.coding == PhotoCoding::JpegXl)
     {
         wil::com_ptr<IStream> stream;
         stream.attach(SHCreateMemStream(data.data(), static_cast<UINT>(data.size())));
@@ -129,6 +152,11 @@ Picture RawPhotoReader::DecodePhoto(const EmbeddedPhoto& photo, int maxSize) con
         options.width = m_orientation.SwapsSides() ? m_height : m_width; // It may stand in for a larger one.
         options.height = m_orientation.SwapsSides() ? m_width : m_height;
     }
+    if (photo.coding == PhotoCoding::Plain)
+    {
+        return RenderPicture(*WrapPlainPicture(data, photo.width, photo.height), options);
+    }
+    data.front() = 0xff; // not all cameras have written this
     return RenderPicture(*DecodeJpeg(data, reduction), options);
 }
 

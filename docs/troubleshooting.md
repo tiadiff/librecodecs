@@ -73,8 +73,9 @@ then LibreCodec opens these files.
 Photoshop can put the layers together. The thumbnail in Explorer comes from a small preview in the file.
 
 **A raw photo is smaller than the camera has taken it.** LibreCodec shows the finished photo that the camera has put into the
-file, and some cameras only store a small one: 2 megapixels with Panasonic and many from Sony. The free *Raw Image
-Extension* from the Microsoft Store develops such photos in full size. Programs use it as soon as it is installed.
+file, and some cameras only store a small one: 2 megapixels with Panasonic and many from Sony, and even less with
+Hasselblad, Leaf and Minolta. The free *Raw Image Extension* from the Microsoft Store develops such photos in full size.
+Programs use it as soon as it is installed.
 
 **A file opens in a program that cannot show it.** Windows remembers what somebody has chosen for a file type, or used
 last. With a right click, *Open with > Choose another app* also offers the media player of Windows 11 for the films and

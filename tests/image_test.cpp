@@ -192,6 +192,8 @@ const PictureCase kPictures[] = {
     {"picture-mosaic.dng", false, false, true, 30},
     {"picture.nef", false, true, true, 38},
     {"picture.orf", false, false, true, 38},
+    {"picture.mrw", false, false, true, 38},
+    {"picture-half.mef", false, false, true, 99},
     {"picture.raf", false, false, true, 38},
     {"picture.cr3", false, false, true, 38},
     {"picture.crw", false, false, true, 38},

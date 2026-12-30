@@ -30,6 +30,7 @@ enum Tag : uint16_t
     kModel = 272,
     kStripOffsets = 273,
     kOrientation = 274,
+    kSamplesPerPixel = 277,
     kStripByteCounts = 279,
     kPanasonicSecondPhoto = 295,
     kSoftware = 305,
@@ -38,9 +39,11 @@ enum Tag : uint16_t
     kTileOffsets = 324,
     kTileByteCounts = 325,
     kSubdirectories = 330,
+    kJpegTables = 347,
     kJpegOffset = 513,
     kJpegSize = 514,
     kCopyright = 33432,
+    kLeafData = 34310,
     kExifDirectory = 34665,
     kGpsDirectory = 34853,
     kOriginalDateTime = 36867,
@@ -62,7 +65,9 @@ constexpr int kLinearRaw = 34892;
 // Pictures that are no photos: what is sky or skin, how far away everything is, and other versions of the same photo.
 constexpr int kOtherKinds[] = {4, 5, 8, 9, 0x10001, 0x10004};
 
+constexpr int kUncompressed = 1;
 constexpr int kJpegXlCompression = 52546;
+constexpr int kRedGreenBlue = 2; // what the numbers of an ordinary picture are
 
 // If the longer side of the best photo is shorter than this, there may be a better one that nothing points to.
 constexpr int kGoodSize = 1000;
@@ -100,7 +105,7 @@ bool StartsWith(std::span<const uint8_t> data, std::string_view text) noexcept
 // for people: what comes from the sensor is often stored as a kind of JPEG as well, one without losses.
 std::optional<JpegHeader> ReadJpegHeader(AVIOContext* file, int64_t place)
 {
-    constexpr int kBeginning = 0xffd8;
+    constexpr int kBeginning = 0xd8;
     constexpr int kFirstFrame = 0xc0;
     constexpr int kLastLossyFrame = 0xc2;
     constexpr int kLastFrame = 0xcf;
@@ -112,7 +117,8 @@ std::optional<JpegHeader> ReadJpegHeader(AVIOContext* file, int64_t place)
     constexpr int kProfile = 0xe2;
     constexpr int kMostSegments = 500;
 
-    if (avio_seek(file, place, SEEK_SET) < 0 || avio_rb16(file) != kBeginning)
+    // The first byte does not have to be right: Minolta and Epson have overwritten it.
+    if (avio_seek(file, place + 1, SEEK_SET) < 0 || avio_r8(file) != kBeginning)
     {
         return std::nullopt;
     }
@@ -175,8 +181,21 @@ std::optional<JpegHeader> ReadJpegHeader(AVIOContext* file, int64_t place)
     return std::nullopt;
 }
 
+// What a JPEG file begins with, apart from the first byte. One of these has to follow, which all are followed by more.
+size_t FindBeginning(std::string_view content) noexcept
+{
+    constexpr auto kNext = "\xdb\xe0\xe1\xc4\xc0"sv;
+    size_t place = content.find("\xd8\xff"sv);
+    while (place != content.npos && (place + 2 >= content.size() || kNext.find(content[place + 2]) == kNext.npos))
+    {
+        place = content.find("\xd8\xff"sv, place + 1);
+    }
+    return place;
+}
+
 // Where some bytes are, if they are between two places of a file.
-std::optional<int64_t> Find(AVIOContext* file, int64_t begin, int64_t end, std::string_view bytes)
+template <typename Search>
+std::optional<int64_t> Find(AVIOContext* file, int64_t begin, int64_t end, size_t length, Search search)
 {
     std::vector<char> block(256 * 1024);
     size_t kept = 0; // from the block before, because what is searched may be in both
@@ -193,15 +212,20 @@ std::optional<int64_t> Find(AVIOContext* file, int64_t begin, int64_t end, std::
             break;
         }
         const std::string_view content(block.data(), kept + static_cast<size_t>(read));
-        if (const size_t found = content.find(bytes); found != content.npos)
+        if (const size_t found = search(content); found != content.npos)
         {
             return begin - static_cast<int64_t>(kept) + static_cast<int64_t>(found);
         }
         begin += read;
-        kept = std::min(bytes.size() - 1, content.size());
+        kept = std::min(length - 1, content.size());
         memmove(block.data(), content.data() + content.size() - kept, kept);
     }
     return std::nullopt;
+}
+
+std::optional<int64_t> Find(AVIOContext* file, int64_t begin, int64_t end, std::string_view bytes)
+{
+    return Find(file, begin, end, bytes.size(), [=](std::string_view content) { return content.find(bytes); });
 }
 
 // Whether a property tells how a photo was taken, and belongs into the directory that Exif has for that.
@@ -324,8 +348,9 @@ void RawPhotoFile::ReadTiff(int64_t place, bool isKnown)
             const int bits = file.ReadWholeNumber(directory, kBitsPerSample);
             const bool isFromSensor =
                 photometric == kColorFilterArray || photometric == kLinearRaw || (bits > 8 && bits < 16);
-            // The last one is where Sony hides the key to the rest.
-            isRaw = isRaw || isFromSensor || directory.Find(kDngVersion) || directory.Find(kPrivateData);
+            // Sony hides the key to the rest in the second one, and Leaf stores everything in the third one.
+            isRaw = isRaw || isFromSensor || directory.Find(kDngVersion) || directory.Find(kPrivateData) ||
+                    directory.Find(kLeafData);
             if (isFromSensor && file.ReadWholeNumber(directory, kSubfileType) == 0)
             {
                 m_rawWidth = file.ReadWholeNumber(directory, kImageWidth);
@@ -333,7 +358,10 @@ void RawPhotoFile::ReadTiff(int64_t place, bool isKnown)
                 raw = directory;
             }
             isEdited = isEdited || directory.Find(kPreviewProgram);
-            FindInDirectory(file, directory, place);
+            const bool hasPhoto = FindInDirectory(file, directory, place);
+            // If the first picture is a complete JPEG file, it is the right one, whatever the rest is. This is how the
+            // last cameras of Kodak did it.
+            isRaw = isRaw || (i == 0 && hasPhoto && !directory.Find(kJpegTables));
             places.push_back(directory.next);
             const std::vector<uint32_t> children = file.ReadWholeNumbers(directory, kSubdirectories);
             places.insert(places.end(), children.begin(),
@@ -367,26 +395,35 @@ void RawPhotoFile::ReadTiff(int64_t place, bool isKnown)
         try
         {
             m_negative = std::make_unique<Negative>(m_file, file, main, *raw);
+            // Nobody has seen the ones without compression. They can have the colours of the sensor.
+            std::erase_if(m_photos, [](const EmbeddedPhoto& photo) { return photo.coding == PhotoCoding::Plain; });
         }
         CATCH_LOG(); // a small photo is better than none
     }
 }
 
-// Looks for photos where a directory says that there are some, and remembers where the rest is.
-void RawPhotoFile::FindInDirectory(const TiffFile& file, const TiffDirectory& directory, int64_t base)
+// Looks for photos where a directory says that there are some, and remembers where the rest is. Returns whether there
+// is one that is compressed.
+bool RawPhotoFile::FindInDirectory(const TiffFile& file, const TiffDirectory& directory, int64_t base)
 {
+    bool hasPhoto = false;
     for (const uint16_t tag : {kPanasonicPhoto, kPanasonicSecondPhoto})
     {
         const TiffEntry* entry = directory.Find(tag);
         if (entry && entry->count > entry->field.size())
         {
-            AddPhoto(base + file.PlaceOf(*entry), entry->count);
+            hasPhoto = AddPhoto(base + file.PlaceOf(*entry), entry->count) || hasPhoto;
         }
     }
     const int compression = file.ReadWholeNumber(directory, kCompression);
     const int kind = file.ReadWholeNumber(directory, kSubfileType);
     const bool isOther = std::ranges::find(kOtherKinds, kind) != std::end(kOtherKinds);
     const bool isPreview = kind == 1;
+    const int width = file.ReadWholeNumber(directory, kImageWidth);
+    const int height = file.ReadWholeNumber(directory, kImageLength);
+    const bool isPlain =
+        compression == kUncompressed && file.ReadWholeNumber(directory, kPhotometric) == kRedGreenBlue &&
+        file.ReadWholeNumber(directory, kBitsPerSample) == 8 && file.ReadWholeNumber(directory, kSamplesPerPixel) == 3;
     for (const auto& [placeTag, sizeTag] :
          {std::pair{kJpegOffset, kJpegSize}, std::pair{kStripOffsets, kStripByteCounts},
           std::pair{kTileOffsets, kTileByteCounts}})
@@ -399,20 +436,21 @@ void RawPhotoFile::FindInDirectory(const TiffFile& file, const TiffDirectory& di
         }
         const int64_t place = base + places.front();
         const int64_t size = sizes.front();
-        if (places.size() == 1 && compression == kJpegXlCompression && isPreview)
+        const bool isWhole = places.size() == 1 && !isOther && width > 0 && height > 0 && size > 0 && place < m_size;
+        if (isWhole && compression == kJpegXlCompression && isPreview)
         {
-            const int width = file.ReadWholeNumber(directory, kImageWidth);
-            const int height = file.ReadWholeNumber(directory, kImageLength);
-            if (width > 0 && height > 0 && size > 0 && place < m_size)
-            {
-                m_photos.push_back({.place = place,
-                                    .size = std::min(size, m_size - place),
-                                    .width = width,
-                                    .height = height,
-                                    .isJpegXl = true});
-            }
+            m_photos.push_back({place, std::min(size, m_size - place), width, height, PhotoCoding::JpegXl});
+            hasPhoto = true;
         }
-        else if (places.size() != 1 || isOther || !AddPhoto(place, size))
+        else if (isWhole && isPlain && size / 3 / width >= height)
+        {
+            m_photos.push_back({place, std::min(size, m_size - place), width, height, PhotoCoding::Plain});
+        }
+        else if (places.size() == 1 && !isOther && AddPhoto(place, size))
+        {
+            hasPhoto = true;
+        }
+        else if (placeTag != kJpegOffset) // which some cameras count from the wrong place
         {
             Area area{.begin = place, .end = place};
             for (size_t i = 0; i < places.size(); ++i)
@@ -426,6 +464,7 @@ void RawPhotoFile::FindInDirectory(const TiffFile& file, const TiffDirectory& di
     }
     constexpr int kAdobeRgb = 3;
     m_isAdobeRgb = m_isAdobeRgb || file.ReadWholeNumber(directory, kPreviewColors) == kAdobeRgb;
+    return hasPhoto;
 }
 
 // Remembers a photo if there is one at a place, and returns whether there is.
@@ -686,18 +725,21 @@ void RawPhotoFile::Search(int64_t begin, int64_t end)
 {
     while (begin < end && m_photos.size() < kMostPhotos && m_tries++ < kMostTries)
     {
-        const auto place = Find(m_file, begin, end, "\xff\xd8\xff"sv);
-        if (!place)
+        const auto second = Find(m_file, begin, end, 3, FindBeginning);
+        if (!second)
         {
             return;
         }
-        begin = *place + 2;
-        if (const auto header = ReadJpegHeader(m_file, *place))
+        begin = *second + 2;
+        const int64_t place = *second - 1;
+        if (const auto header = ReadJpegHeader(m_file, place))
         {
             const auto last = Find(m_file, header->data, end, "\xff\xd9"sv);
-            const int64_t after = last ? *last + 2 : end;
-            AddPhoto(*place, after - *place);
-            begin = after;
+            if (last || end == m_size) // or it has been cut off
+            {
+                begin = last ? *last + 2 : end;
+                AddPhoto(place, begin - place);
+            }
         }
     }
 }

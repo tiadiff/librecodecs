@@ -50,7 +50,7 @@ the media player of Windows 11, Photos, Explorer, Firefox and other programs tha
   of FFmpeg, more than half of which users have sent to its developers, often because something was wrong with them:
   that engine plays 985 of them alone, and 3875 with LibreCodec. Of 466 HEIC and AVIF pictures from phones, cameras and
   the collections for testing such programs, only the seven that are broken on purpose stay closed. Of 703 pictures in
-  the other formats from such collections, 678 open, and 90 of 100 raw photos from more than 60 cameras and phones.
+  the other formats from such collections, 678 open, and 174 of 197 raw photos from about 150 cameras and phones.
 
 ## Installation
 
@@ -219,8 +219,9 @@ Stream 0: video, HEVC (H.265), 3840x2160
   an ordinary screen. OpenEXR files with several values per pixel and depth, or with colours in a lower resolution, do
   not open. Neither do Photoshop files in the mode *Multichannel*.
 - Raw photos are as large as the camera has made the finished photo in the file. That is the full size with most, but
-  only 2 megapixels with Panasonic and many Sony cameras, like the α7 III. Only `.dng` files can be developed when there is
-  no such photo, or a small one. The `.gpr` files of GoPro do not open.
+  only 2 megapixels with Panasonic and many Sony cameras, like the α7 III, and even less with Hasselblad, Leaf and
+  Minolta. Only `.dng` files can be developed when there is no such photo, or a small one. The `.gpr` files of GoPro do
+  not open.
 - Drawings (`.svg`) are shown without filters, animations and scripts.
 - MIDI files are played with the instruments of Windows. Other sound banks, like `.sf2`, are not used, and neither are
   settings that only one maker of synthesizers knows.

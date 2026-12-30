@@ -11,13 +11,20 @@
 namespace lc
 {
 
+enum class PhotoCoding
+{
+    Jpeg,
+    JpegXl,
+    Plain, // three bytes for every pixel
+};
+
 struct EmbeddedPhoto
 {
     int64_t place = 0;
     int64_t size = 0;
     int width = 0;
     int height = 0;
-    bool isJpegXl = false;
+    PhotoCoding coding = PhotoCoding::Jpeg;
     std::vector<uint8_t> profile; // what its colours mean, may be empty
     std::vector<uint8_t> exif;    // may be empty
 };
@@ -54,7 +61,7 @@ private:
     void ReadCanonTracks();
     void ReadTrack(std::span<const uint8_t> track);
     void ReadCanonHeaps();
-    void FindInDirectory(const TiffFile& file, const TiffDirectory& directory, int64_t base);
+    bool FindInDirectory(const TiffFile& file, const TiffDirectory& directory, int64_t base);
     bool AddPhoto(int64_t place, int64_t size);
     void SearchEverywhere();
     void Search(int64_t begin, int64_t end);

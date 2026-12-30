@@ -41,8 +41,8 @@ L'elenco dei formati, i dettagli e le prestazioni misurate sono nel [README in i
 provato anche con 3912 filmati e suoni della raccolta di FFmpeg, più di metà dei quali mandati agli sviluppatori dagli
 utenti, spesso per un problema: il motore del lettore multimediale di Windows 11 da solo ne riproduce 985, con
 LibreCodec 3875. Di 466 foto HEIC e AVIF da telefoni, fotocamere e raccolte di collaudo restano chiuse solo le sette
-rovinate apposta. Di 703 immagini negli altri formati, prese da raccolte simili, se ne aprono 678, e di 100 foto RAW da
-più di 60 fotocamere e telefoni 90.
+rovinate apposta. Di 703 immagini negli altri formati, prese da raccolte simili, se ne aprono 678, e di 197 foto RAW da
+circa 150 fotocamere e telefoni 174.
 
 ## Installazione
 
@@ -202,8 +202,8 @@ Store e le immagini HEIC, dopo un nuovo accesso: Windows lo gestisce separatamen
   uno schermo normale. Non si aprono gli OpenEXR con più valori di profondità per pixel o con i colori a risoluzione
   ridotta, né i file di Photoshop in modalità *Multicanale*.
 - Le foto RAW sono grandi quanto la foto finita che la fotocamera ha messo nel file. Di solito è a piena risoluzione, ma con
-  le Panasonic e molte Sony, come la α7 III, ha solo 2 megapixel. Quando manca o è piccola, LibreCodec sa sviluppare
-  soltanto i `.dng`. I `.gpr` delle GoPro non si aprono.
+  le Panasonic e molte Sony, come la α7 III, ha solo 2 megapixel, e ancora meno con Hasselblad, Leaf e Minolta. Quando
+  manca o è piccola, LibreCodec sa sviluppare soltanto i `.dng`. I `.gpr` delle GoPro non si aprono.
 - I disegni (`.svg`) si vedono senza filtri, animazioni e script.
 - I MIDI usano gli strumenti di Windows: niente altri banchi di suoni, come gli `.sf2`, né le regolazioni che conosce solo
   il sintetizzatore di una marca.
