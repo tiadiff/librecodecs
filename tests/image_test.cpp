@@ -459,7 +459,34 @@ wil::com_ptr<IStream> WriteTiffFile()
     return stream;
 }
 
-// Windows opens these itself, but asks us when it does not like something about them.
+// Windows asks us first, although it also knows these files, as long as they are not too new. It shows the finished
+// photo in them, but does not mind if that is a small one.
+TEST(RawPhoto, StaysWithWindowsIfThatShowsAsMuch)
+{
+    const auto isOurs = [](const char* name, bool isOlder) {
+        std::vector<uint8_t> file = ReadFile(MediaPath(name));
+        if (isOlder)
+        {
+            // The version that a program has to know is 1.7, and becomes 1.4.
+            constexpr std::array<uint8_t, 9> kVersion = {0xc6, 0x13, 0, 1, 0, 0, 0, 4, 1};
+            constexpr std::array<uint8_t, 9> kLittleEndianVersion = {0x13, 0xc6, 1, 0, 4, 0, 0, 0, 1};
+            const auto rest = std::ranges::search(file, file[0] == 'I' ? kLittleEndianVersion : kVersion).end();
+            THROW_HR_IF(E_UNEXPECTED, rest == file.end());
+            *rest = 4;
+        }
+        wil::com_ptr<IStream> stream;
+        stream.attach(SHCreateMemStream(file.data(), static_cast<UINT>(file.size())));
+        DWORD capability = 0;
+        const auto decoder = CreateComponent<IWICBitmapDecoder>(lc::CLSID_RawPhotoDecoder);
+        return SUCCEEDED(decoder->QueryCapability(stream.get(), &capability));
+    };
+    EXPECT_TRUE(isOurs("picture-phone.dng", false));
+    EXPECT_FALSE(isOurs("picture-phone.dng", true));
+    EXPECT_TRUE(isOurs("picture-phone-large.dng", true)) << "the finished photo has half of the size";
+    EXPECT_TRUE(isOurs("picture-half.mef", false)) << "a very small one comes first";
+}
+
+// Windows opens these itself.
 TEST(RawPhoto, IsNoOrdinaryTiffFile)
 {
     const auto stream = WriteTiffFile();

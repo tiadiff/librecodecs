@@ -253,19 +253,45 @@ std::unique_ptr<PictureReader> Open(const ImagingClass& type, IStream* stream)
     return OpenPicture(*format, std::move(input));
 }
 
-// The decoder for raw photos that Microsoft has in its Store makes a photo in full size of what the sensor has seen.
-// Where it is installed, that has to stay so, but Windows always asks it last.
-bool CanWindowsOpen(IStream* stream)
+// How many pixels Windows shows of a raw photo if we do not open it. Its decoders for DNG and TIFF files are content
+// with a small picture that stands for the photo. The one for raw photos that Microsoft has in its Store shows all that
+// the sensor has seen, but Windows only asks it when the others have refused.
+int64_t PixelsWithoutUs(IStream* stream)
 {
+    for (const GUID& id : {CLSID_WICAdngDecoder, CLSID_WICTiffDecoder})
+    {
+        wil::com_ptr_nothrow<IWICBitmapDecoder> decoder;
+        wil::com_ptr_nothrow<IWICBitmapFrameDecode> frame;
+        UINT width = 0;
+        UINT height = 0;
+        if (SUCCEEDED(CoCreateInstance(id, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&decoder))) &&
+            SUCCEEDED(stream->Seek({}, STREAM_SEEK_SET, nullptr)) &&
+            SUCCEEDED(decoder->Initialize(stream, WICDecodeMetadataCacheOnDemand)) &&
+            SUCCEEDED(decoder->GetFrame(0, &frame)) && SUCCEEDED(frame->GetSize(&width, &height)))
+        {
+            return int64_t{width} * height;
+        }
+    }
     // {41945702-8302-44A6-9445-AC98E8AFA086}
     constexpr GUID kRawDecoder = {0x41945702, 0x8302, 0x44a6, {0x94, 0x45, 0xac, 0x98, 0xe8, 0xaf, 0xa0, 0x86}};
     wil::com_ptr_nothrow<IWICBitmapDecoder> decoder;
     DWORD capability = 0;
-    return SUCCEEDED(CoCreateInstance(kRawDecoder, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&decoder))) &&
-           SUCCEEDED(stream->Seek({}, STREAM_SEEK_SET, nullptr)) &&
-           SUCCEEDED(decoder->QueryCapability(stream, &capability)) &&
-           (capability &
-            (WICBitmapDecoderCapabilityCanDecodeAllImages | WICBitmapDecoderCapabilityCanDecodeSomeImages)) != 0;
+    const bool canOpen =
+        SUCCEEDED(CoCreateInstance(kRawDecoder, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&decoder))) &&
+        SUCCEEDED(stream->Seek({}, STREAM_SEEK_SET, nullptr)) &&
+        SUCCEEDED(decoder->QueryCapability(stream, &capability)) &&
+        (capability &
+         (WICBitmapDecoderCapabilityCanDecodeAllImages | WICBitmapDecoderCapabilityCanDecodeSomeImages)) != 0;
+    return canOpen ? INT64_MAX : 0;
+}
+
+// Windows asks us first. What it does well itself stays with it.
+bool IsBetterWithoutUs(const PictureReader& reader, IStream* stream)
+{
+    constexpr double kNearlyAll = 0.8;
+    const auto* photo = dynamic_cast<const RawPhotoReader*>(&reader);
+    return photo && !photo->IsTooNewForWindows() &&
+           static_cast<double>(PixelsWithoutUs(stream)) >= kNearlyAll * reader.Width() * reader.Height();
 }
 
 } // namespace
@@ -284,8 +310,7 @@ try
         stream->Seek(target, STREAM_SEEK_SET, nullptr);
     });
     const auto reader = Open(m_type, stream);
-    const auto* raw = dynamic_cast<const RawPhotoReader*>(reader.get());
-    if (raw && !raw->IsTooNewForWindows() && CanWindowsOpen(stream))
+    if (IsBetterWithoutUs(*reader, stream))
     {
         return WINCODEC_ERR_UNKNOWNIMAGEFORMAT;
     }

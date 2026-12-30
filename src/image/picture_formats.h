@@ -42,8 +42,6 @@ struct ImagingClass
     GUID container; // stands for the kind of file
     const wchar_t* name;
     std::vector<PictureFormat> formats;
-    // Windows asks the decoders for a file in this order. Its own ones have numbers up to 10.
-    uint32_t place = 0;
 };
 
 const std::vector<ImagingClass>& ImagingClasses();

@@ -386,22 +386,6 @@ TEST_F(RegistrationTest, TellsWindowsOtherNamesOfItsPictures)
     lc::Unregister(lc::Scope::CurrentUser);
 }
 
-// Its own decoders for TIFF files and for older raw photos have the numbers 1 to 10.
-TEST_F(RegistrationTest, LetsWindowsAskItsOwnDecodersForRawPhotosFirst)
-{
-    lc::Register(lc::Scope::CurrentUser, Everything());
-    for (const lc::ImagingClass& type : lc::ImagingClasses())
-    {
-        wchar_t clsid[39] = {};
-        ASSERT_NE(StringFromGUID2(type.clsid, clsid, ARRAYSIZE(clsid)), 0);
-        const auto place = wil::reg::try_get_value_dword(
-            HKEY_CURRENT_USER, (std::wstring(L"Software\\Classes\\CLSID\\") + clsid).c_str(), L"ArbitrationPriority");
-        EXPECT_EQ(place.has_value(), type.clsid == lc::CLSID_RawPhotoDecoder);
-        EXPECT_GT(place.value_or(11), 10u);
-    }
-    lc::Unregister(lc::Scope::CurrentUser);
-}
-
 // What is written for all users goes to the same place here. In reality only an administrator can do that.
 class SharedRegistrationTest : public RegistrationTest
 {

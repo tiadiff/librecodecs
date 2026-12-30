@@ -226,8 +226,8 @@ const std::vector<ImagingClass>& ImagingClasses()
                 .name = L"LibreCodecs Raw Photo Decoder",
                 .formats =
                     {
-                        // Most of these are TIFF files. Windows also asks us about ordinary ones that it cannot open
-                        // itself, and the reader refuses them.
+                        // Most of these are TIFF files. Windows also asks us about ordinary ones, before it looks at
+                        // them itself, and the reader refuses them.
                         {{L".dng", L".cr2", L".cr3", L".crw", L".nef", L".nrw", L".arw", L".sr2", L".srf",
                           L".raf", L".rw2", L".rwl", L".orf", L".ori", L".pef", L".srw", L".3fr", L".fff",
                           L".iiq", L".mos", L".mef", L".mrw", L".dcr", L".kdc", L".erf", L".x3f"},
@@ -238,7 +238,6 @@ const std::vector<ImagingClass>& ImagingClasses()
                          AV_CODEC_ID_NONE,
                          PictureKind::RawPhoto},
                     },
-                .place = 20,
             },
         };
     return classes;
