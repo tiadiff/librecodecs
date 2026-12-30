@@ -32,6 +32,10 @@ macchine disegnati con qualunque CAD (`.step`, `.iges`), i disegni per il taglio
 da stampare o per lo schermo (`.stl`, `.3mf`, `.obj`, `.ply`, `.glb`, `.fbx`, `.3ds`, `.dae`, `.wrl`, `.vox`) con i loro
 colori, le copertine dei libri (`.epub`, `.mobi`, `.azw3`, `.fb2`) e dei fumetti (`.cbz`, `.cbr`, `.cb7`).
 
+**Anche ciò che hai scansionato con il telefono si vede com'è**: gli oggetti e i mobili da mettere nella stanza con un
+iPhone (`.usdz`), e le scansioni che sembrano una foto da ogni lato (`.splat`, `.spz`, `.ksplat`, `.sog` e molti `.ply`).
+Le nuvole di punti di laser scanner e droni (`.las`, `.pcd`, `.pts`, `.xyz`) diventano colline e case.
+
 **I ricami si vedono come finiti**, con i fili colorati e lucidi: sono i file per le macchine Brother (`.pes`), Tajima
 (`.dst`), Janome (`.jef`, `.sew`), Husqvarna Viking e Pfaff (`.vp3`, `.hus`, `.vip`), Bernina e Melco (`.exp`), Singer
 (`.xxx`) e per quelle industriali.
@@ -229,8 +233,9 @@ Store e le immagini HEIC, dopo un nuovo accesso: Windows lo gestisce separatamen
 - Le immagini alla fine hanno 8 bit per colore: OpenEXR, Radiance HDR e quelle ad alta gamma dinamica vengono adattate a
   uno schermo normale. Non si aprono gli OpenEXR con più valori di profondità per pixel o con i colori a risoluzione
   ridotta, né i file di Photoshop in modalità *Multicanale*.
-- Le miniature di modelli, ricami e istruzioni per le macchine sono disegnate apposta: nessun programma apre questi file.
-  Mancano le immagini che un modello tiene in file separati, e ciò che una macchina calcola da sé con le variabili.
+- Le miniature di modelli, scansioni, ricami e istruzioni per le macchine sono disegnate apposta: nessun programma apre
+  questi file. Mancano le immagini che un modello tiene in file separati, e ciò che una macchina calcola da sé con le
+  variabili. Una stanza scansionata si vede da fuori. I `.laz`, cioè i `.las` compressi, non si aprono.
 - Le foto RAW non si possono regolare: si vedono come le voleva la fotocamera, e ciò che è troppo scuro o troppo chiaro
   non si recupera. Se corregge l'obiettivo in un modo tutto suo, i bordi possono essere un po' diversi. Le prime due
   fotocamere di Sigma non sono riconosciute.

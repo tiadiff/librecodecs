@@ -728,7 +728,14 @@ are drawn right away.
 Models for the screen in older formats have a scene, in which the same thing can be at several places:
 [COLLADA](../src/image/collada_file.cpp) and [X3D](../src/image/vrml_file.cpp) are written in [XML](../src/common/xml.h),
 and VRML says the same with brackets. [Others](../src/image/simple_models.cpp) only are lists. Where a format says which
-edges are sharp, [`AddSurface()`](../src/image/model_builder.cpp) makes the others round.
+edges are sharp, [`AddSurface()`](../src/image/model_builder.cpp) makes the others round. Faces with many corners can go
+inwards, which `FaceSplitter` takes care of.
+
+**USDZ** files are archives with pictures and a scene in one of the formats of Pixar. [`UsdLayer`](../src/image/usd_layer.h)
+reads both of them, the text and the one with numbers, whose parts are compressed. In the second one, everything is in
+one list, and other lists say where in the tree it belongs. [`ReadUsd()`](../src/image/usd_file.cpp) goes through the tree:
+things can refer to others, also in another file of the archive, have several variants, and be moved by a skeleton. If
+there is a film, only its beginning counts. Colours are stored as light and not as eyes see them.
 
 **DXF** files consist of lines, circles and splines with the numbers of a palette as colours.
 [`OpenDxf()`](../src/image/dxf_reader.cpp) puts them on white paper. What is white there becomes black, because the
@@ -739,11 +746,23 @@ Letters are too small to be read in a thumbnail, so there are bars instead of th
   file if its first lines begin with the right words. Compilers call their files `.obj` as well.
 - For printers, the third axis goes up, and for the screen, mostly the second one. PLY files have both, and nothing in
   them says which. But something that only stands on a flat bottom when it is turned probably has to be turned.
-- Scans often consist of points without any surface. They become dots, which are the larger the fewer there are, and
-  their neighbours tell how the light falls on them.
+- [Scans](../src/image/cloud_file.cpp) often consist of points without any surface. They become dots, which are the
+  larger the fewer there are, and their neighbours tell how the light falls on them.
 - What is half transparent covers only some of the spots of a pixel, so nothing has to be sorted.
 - Models that are packed with Draco stay closed, and so do `.gltf` files that leave everything to other files: whoever
   makes a thumbnail only gets this one.
+
+### Scans that look like photos
+
+A Gaussian splat is a small cloud with a colour, a size along three axes, and a direction. Millions of them look like the
+photos from which a computer has learned them. [`ReadSplats()`](../src/image/splat_file.cpp) knows six formats, which all
+store the same numbers with more or fewer bits. [`SplatReader`](../src/image/splat_reader.cpp) sorts them by how far away
+they are. Seen from one side, every one is an ellipse, and it covers what is behind it a little. What is smaller than a
+pixel becomes fainter instead, so nothing flickers when the picture is small.
+
+Whoever scans something also scans what is around it, though with few splats. So only those count that are not much farther
+away from the middle than most others. A small picture is drawn first, which tells how large the real one has to be. Rooms are
+seen from outside, because nobody knows where the camera was.
 
 ### What machines get
 
@@ -755,7 +774,8 @@ about them comes from [pyembroidery](https://github.com/EmbroidePy/pyembroidery)
 [libembroidery](https://github.com/Embroidermodder/libembroidery). In 1787 of 1811 files,
 [`OpenEmbroidery()`](../src/image/embroidery_reader.cpp) finds the same stitches as the first of them, and in most of the
 others, the same embroidery in another format shows that ours are right. Most formats only say how far the needle goes
-next, in tenths of a millimetre, and when to change the thread. Some have the number of the thread in the shop. Half of the formats do not say what they are, so the name of the file has to: Explorer hands it over.
+next, in tenths of a millimetre, and when to change the thread. Some have the number of the thread in the shop. Half of
+the formats do not say what they are, so the name of the file has to: Explorer hands it over.
 A thread shines more in some directions than in others, and has dark edges, which makes the parts of a picture look
 different even in one colour.
 

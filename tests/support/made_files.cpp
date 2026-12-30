@@ -33,12 +33,7 @@ std::string Pack(const std::string& data, int bits)
     return packed;
 }
 
-std::string MakePng(uint32_t color)
-{
-    return MakePng(std::vector{color});
-}
-
-std::string MakePng(const std::vector<uint32_t>& colors)
+static std::string MakePng(const std::vector<uint32_t>& colors, bool isSheer)
 {
     std::string file = "\x89PNG\r\n\x1a\n";
     const auto add = [&](const std::string& content) {
@@ -51,12 +46,29 @@ std::string MakePng(const std::vector<uint32_t>& colors)
     for (const uint32_t color : colors)
     {
         row += {static_cast<char>(color >> 16), static_cast<char>(color >> 8), static_cast<char>(color)};
+        row += isSheer ? std::string(1, static_cast<char>(color >> 24)) : "";
     }
     const auto width = static_cast<uint32_t>(colors.size());
-    add("IHDR" + Bytes(_byteswap_ulong(width)) + Bytes(_byteswap_ulong(1)) + "\x08\x02\0\0\0"s);
+    add("IHDR" + Bytes(_byteswap_ulong(width)) + Bytes(_byteswap_ulong(1)) +
+        (isSheer ? "\x08\x06\0\0\0"s : "\x08\x02\0\0\0"s));
     add("IDAT" + Pack(row, MAX_WBITS));
     add("IEND");
     return file;
+}
+
+std::string MakePng(uint32_t color)
+{
+    return MakePng(std::vector{color}, false);
+}
+
+std::string MakePng(const std::vector<uint32_t>& colors)
+{
+    return MakePng(colors, false);
+}
+
+std::string MakeSheerPng(const std::vector<uint32_t>& colors)
+{
+    return MakePng(colors, true);
 }
 
 std::string EncodeBase64(const std::string& data)

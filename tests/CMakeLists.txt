@@ -23,6 +23,7 @@ add_executable(lc_tests
     property_test.cpp
     raw_photo_test.cpp
     recording_test.cpp
+    scan_test.cpp
     setup_test.cpp
     source_test.cpp
     store_app_test.cpp

@@ -472,7 +472,6 @@ private:
     // The place of the thing itself is already in this one.
     void VisitAt(const Source& source, const Thing& thing, Outer own, int depth)
     {
-        constexpr int kMostVisits = 500'000;
         if (depth >= kDeepest || ++m_visits > kMostVisits)
         {
             return;
@@ -536,7 +535,7 @@ private:
         }
         const std::vector<int32_t> which = layer.Integers(thing.Find("protoIndices"));
         const Movements moves(layer, thing, "positions", "orientations", "scales");
-        for (size_t i = 0; i < std::min(which.size(), moves.Count()); ++i)
+        for (size_t i = 0; i < std::min(which.size(), moves.Count()) && m_visits < kMostVisits; ++i)
         {
             const auto kind = static_cast<size_t>(which[i]);
             if (kind < things.size() && things[kind])
@@ -1071,6 +1070,11 @@ private:
 
     void DrawSolid(const UsdLayer& layer, const Thing& thing, Surface solid, const Outer& outer)
     {
+        constexpr size_t kMostTriangles = 4'000'000;
+        if (m_model.triangles.size() > kMostTriangles)
+        {
+            return; // More would not be seen.
+        }
         const Look& look = m_looks[FindUsualLook(layer, thing, outer.look)];
         const std::vector<float> own = layer.Numbers(thing.Find("primvars:displayColor"));
         solid.faceColors = {own.size() >= 3 && !look.isKnown ? ToColor(own) : ToColor(look.color)};
@@ -1084,6 +1088,8 @@ private:
             m_model.covers.back().material = look.material;
         }
     }
+
+    static constexpr int kMostVisits = 500'000;
 
     Library* m_library = nullptr;
     std::vector<Look> m_looks; // The first one is for things without a material.

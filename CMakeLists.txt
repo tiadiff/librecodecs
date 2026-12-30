@@ -164,6 +164,8 @@ add_library(lc_core STATIC
     src/image/blend.h
     src/image/camera_look.cpp
     src/image/camera_look.h
+    src/image/cloud_file.cpp
+    src/image/cloud_file.h
     src/image/codec_picture_reader.cpp
     src/image/codec_picture_reader.h
     src/image/collada_file.cpp
@@ -248,6 +250,10 @@ add_library(lc_core STATIC
     src/image/sensor_photo.h
     src/image/simple_models.cpp
     src/image/simple_models.h
+    src/image/splat_file.cpp
+    src/image/splat_file.h
+    src/image/splat_reader.cpp
+    src/image/splat_reader.h
     src/image/sprite_reader.cpp
     src/image/sprite_reader.h
     src/image/step_file.cpp

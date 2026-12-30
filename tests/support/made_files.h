@@ -23,6 +23,8 @@ std::string Pack(const std::string& data, int bits);
 // One pixel, or a row of them. The colours are written like 0xrrggbb.
 std::string MakePng(uint32_t color);
 std::string MakePng(const std::vector<uint32_t>& colors);
+// The same, with the opacity in front: 0xaarrggbb
+std::string MakeSheerPng(const std::vector<uint32_t>& colors);
 
 std::string EncodeBase64(const std::string& data);
 

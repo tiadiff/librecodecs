@@ -3,7 +3,7 @@
 The format follows [Keep a Changelog](https://keepachangelog.com), the versions
 [Semantic Versioning](https://semver.org).
 
-## [0.16.0-alpha.5] - 2026-12-30
+## [0.16.0-alpha.6] - 2026-12-31
 
 ### Raw photos of cameras and phones
 
@@ -92,9 +92,16 @@ from the front, from the right and from above, with their colours, the pictures 
 glass. Of 271 models from the collections of three projects for such programs, all are shown that have something in them,
 except for one that is packed in a special way and two whose parts are in other files. Another collection has models for
 games in every version of their format, and all 656 that have a surface are shown. One with 5 million triangles takes
-less than a second. Windows itself only shows `.3mf` files into which somebody has put a picture. Older formats are there
+less than a second. Windows itself only shows `.3mf` files into which somebody has put a picture. **What iPhones show in
+a room is there, too** (`.usdz`): things that somebody has scanned, and furniture from the websites of shops, as well as
+the formats of Pixar that are in these files (`.usdc`, `.usda`). Figures stand as their film begins. Older formats are there
 as well, from 3D Studio (`.3ds`), COLLADA (`.dae`) and the first models for the web (`.wrl`, `.x3d`) to those of
 MagicaVoxel (`.vox`), which consist of cubes, `.amf` and `.off`.
+
+**Scans that look like a photo from every side look like one in Explorer.** Apps for phones make them from a film of
+something, and they are known as Gaussian splats (`.splat`, `.spz`, `.ksplat`, `.sog`, and many `.ply` files). Until now,
+one had to open a website to see what is in such a file. The street around a thing that was scanned is left out. Laser
+scanners, drones and cars only see points (`.las`, `.pcd`, `.pts`, `.xyz`). These become hills, trees and houses.
 
 **Figures for games keep their sharp pixels** (`.aseprite`), and fonts for websites show their letters (`.woff`,
 `.woff2`), as Windows does with others.

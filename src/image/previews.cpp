@@ -3,6 +3,7 @@
 #include "image/previews.h"
 #include "common/tags.h"
 #include "common/text.h"
+#include "image/cloud_file.h"
 #include "image/comic_file.h"
 #include "image/dxf_reader.h"
 #include "image/embroidery_reader.h"
@@ -10,6 +11,7 @@
 #include "image/model_reader.h"
 #include "image/open_picture.h"
 #include "image/plotter_reader.h"
+#include "image/splat_reader.h"
 #include "image/sprite_reader.h"
 #include "image/toolpath_reader.h"
 #include "image/track_reader.h"
@@ -1091,6 +1093,14 @@ std::unique_ptr<PictureReader> OpenPreview(InputStream& input, const wchar_t* na
     {
         return OpenDxf(ReadAll(input.Context()));
     }
+    if (auto scan = ReadSplats(input, name))
+    {
+        return std::make_unique<SplatReader>(std::move(*scan));
+    }
+    if (auto cloud = ReadCloud(input, name))
+    {
+        return OpenModel(std::move(*cloud));
+    }
     if (auto model = ReadModel(input))
     {
         return OpenModel(std::move(*model));
@@ -1134,6 +1144,10 @@ std::unique_ptr<PictureReader> OpenPreview(InputStream& input, const wchar_t* na
     if (isArchive)
     {
         const ZipFile archive(input.Context());
+        if (HasSplats(archive))
+        {
+            return std::make_unique<SplatReader>(ReadSplats(archive));
+        }
         const auto map = std::ranges::find_if(archive.Entries(),
                                               [](const ZipFile::Entry& entry) { return entry.name.ends_with(".kml"); });
         if (map != archive.Entries().end() && !HasModel(archive))
