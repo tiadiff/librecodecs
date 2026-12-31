@@ -148,6 +148,8 @@ add_library(lc_core STATIC
     src/codecs/temporal_layer.h
     src/codecs/video_decoder.cpp
     src/codecs/video_decoder.h
+    src/common/encoded_text.cpp
+    src/common/encoded_text.h
     src/common/ffmpeg.cpp
     src/common/ffmpeg.h
     src/common/guids.h
@@ -309,6 +311,8 @@ add_library(lc_core STATIC
     src/office/binary_workbook.cpp
     src/office/binary_workbook.h
     src/office/bytes.h
+    src/office/cards.cpp
+    src/office/cards.h
     src/office/chart.cpp
     src/office/chart.h
     src/office/diagram.cpp
@@ -366,6 +370,8 @@ add_library(lc_core STATIC
     src/office/sheet.h
     src/office/sheet_parts.cpp
     src/office/sheet_parts.h
+    src/office/simple_page.cpp
+    src/office/simple_page.h
     src/office/slides.cpp
     src/office/slides.h
     src/office/web_page.cpp

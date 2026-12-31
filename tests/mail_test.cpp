@@ -88,8 +88,8 @@ TEST(WebPage, LooksComeFromTheBeginning)
 {
     const Web page(
         R"(<html><head><title>no</title><style>/* a remark */ .other, div.wide { background: #f00 } )"
-        R"(@media print { div { background: #000 } } #one { background: #00f } p span { background: #000 } </style></head>)"
-        R"(<body><div class="wide">a</div><div id="one" class="wide">b</div><div CLASS='x other'>c</div>)"
+        R"(@media print { div { background: #000 } } #one { background: #00f } p span { background: #000 } </style>)"
+        R"(</head><body><div class="wide">a</div><div id="one" class="wide">b</div><div CLASS='x other'>c</div>)"
         R"(<div class=wide style="background: #0f0">d</div><div>e</div></body></html>)");
     const float line = page.Find(kBlue, 150);
     ASSERT_GT(line, 5);
@@ -178,12 +178,7 @@ const std::string kHead =
     " carlo@example.org\r\nSubject: Hello\r\nDate: Thu, 31 Dec 2026 06:10:11 +0100\r\n"
     "MIME-Version: 1.0\r\n";
 
-lc::Picture Show(const std::string& file)
-{
-    const auto reader = lc::OpenPreview(*lc::InputStream::Create(ToStream(file).get()), L"letter.eml");
-    THROW_HR_IF_NULL(E_FAIL, reader);
-    return reader->Decode(1000);
-}
+constexpr const wchar_t* kName = L"letter.eml";
 
 TEST(Mail, HasTextsAndPictures)
 {
@@ -207,12 +202,11 @@ TEST(Mail, HasTextsAndPictures)
 TEST(Mail, EverythingInItIsSeen)
 {
     const std::string text = "Content-Type: text/plain; charset=\"iso-8859-1\"\r\n";
-    const std::string plain = kHead + text + "\r\ncaff\xe8 = 1\r\n";
-    const lc::Picture usual = Show(plain);
-    const auto with = [&](const std::string& before, const std::string& after) {
-        std::string changed = plain;
+    const std::string usual = kHead + text + "\r\ncaff\xe8 = 1\r\n";
+    const auto isTheSameWith = [&](const std::string& before, const std::string& after) {
+        std::string changed = usual;
         changed.replace(changed.find(before), before.size(), after);
-        return Show(changed).pixels;
+        return LookTheSame(changed, usual, kName);
     };
     for (const auto& [before, after] : std::vector<std::pair<std::string, std::string>>{{"Hello", "Goodbye"},
                                                                                         {"Rossi", "Verdi"},
@@ -221,31 +215,30 @@ TEST(Mail, EverythingInItIsSeen)
                                                                                         {"31 Dec", "30 Dec"},
                                                                                         {"caff", "the"}})
     {
-        EXPECT_NE(with(before, after), usual.pixels) << before;
+        EXPECT_FALSE(isTheSameWith(before, after)) << before;
     }
     // The same letters in other ways
-    EXPECT_EQ(with("Subject: Hello", "Subject: =?iso-8859-1?B?SGVs?=\r\n =?iso-8859-1?B?bG8=?="), usual.pixels);
-    EXPECT_EQ(with("=?utf-8?Q?Andr=C3=A9?=", "=?utf-8?Q?Andr=C3?= =?utf-8?Q?=A9?="), usual.pixels) << "cut in two";
-    EXPECT_EQ(with(text + "\r\ncaff\xe8 = 1", "Content-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: "
-                                              "quoted-printable\r\n\r\nca=\r\nff=C3=A8 =3D 1"),
-              usual.pixels);
-    EXPECT_EQ(with("Date: Thu, 31 Dec 2026 06:10:11 +0100", "Date: 31 dec 26 06:10 GMT"), usual.pixels);
-    EXPECT_EQ(with("From: ", "From somebody Thu Dec 31 06:10:11 2026\r\nFrom: "), usual.pixels) << "from a mailbox";
+    EXPECT_TRUE(isTheSameWith("Subject: Hello", "Subject: =?iso-8859-1?B?SGVs?=\r\n =?iso-8859-1?B?bG8=?="));
+    EXPECT_TRUE(isTheSameWith("=?utf-8?Q?Andr=C3=A9?=", "=?utf-8?Q?Andr=C3?= =?utf-8?Q?=A9?=")) << "cut in two";
+    EXPECT_TRUE(isTheSameWith(text + "\r\ncaff\xe8 = 1",
+                              "Content-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: "
+                              "quoted-printable\r\n\r\nca=\r\nff=C3=A8 =3D 1"));
+    EXPECT_TRUE(isTheSameWith("Date: Thu, 31 Dec 2026 06:10:11 +0100", "Date: 31 dec 26 06:10 GMT"));
+    EXPECT_TRUE(isTheSameWith("From: ", "From somebody Thu Dec 31 06:10:11 2026\r\nFrom: ")) << "from a mailbox";
 }
 
 TEST(Mail, FilesInItHaveAName)
 {
-    const auto show = [](const std::string& disposition) {
-        return Show(kHead +
-                    "Content-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\n\r\ntext\r\n--b\r\nContent-Type: "
-                    "application/pdf\r\nContent-Disposition: attachment" +
-                    disposition + "\r\n\r\n%PDF\r\n--b--")
-            .pixels;
+    const auto makeWith = [](const std::string& disposition) {
+        return kHead +
+               "Content-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\n\r\ntext\r\n--b\r\nContent-Type: "
+               "application/pdf\r\nContent-Disposition: attachment" +
+               disposition + "\r\n\r\n%PDF\r\n--b--";
     };
-    const auto usual = show("; filename=\"caff\xc3\xa8 1.pdf\"");
-    EXPECT_NE(show(""), usual);
-    EXPECT_EQ(show("; filename*=UTF-8''caff%C3%A8%201.pdf"), usual);
-    EXPECT_EQ(show(";\r\n\tfilename=\"=?utf-8?B?Y2FmZsOoIDEucGRm?=\""), usual);
+    const std::string usual = makeWith("; filename=\"caff\xc3\xa8 1.pdf\"");
+    EXPECT_FALSE(LookTheSame(makeWith(""), usual, kName));
+    EXPECT_TRUE(LookTheSame(makeWith("; filename*=UTF-8''caff%C3%A8%201.pdf"), usual, kName));
+    EXPECT_TRUE(LookTheSame(makeWith(";\r\n\tfilename=\"=?utf-8?B?Y2FmZsOoIDEucGRm?=\""), usual, kName));
 }
 
 TEST(Mail, OutlookStoresTheSame)
@@ -299,7 +292,10 @@ TEST(Mail, LettersMayBeDamaged)
             {
                 try
                 {
-                    Show(each);
+                    if (const auto reader = lc::OpenPreview(*lc::InputStream::Create(ToStream(each).get()), kName))
+                    {
+                        reader->Decode(1000);
+                    }
                 }
                 catch (const wil::ResultException&) // It only has to end.
                 {

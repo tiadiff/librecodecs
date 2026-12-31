@@ -5,6 +5,7 @@ add_executable(lc_tests
     app_test.cpp
     audio_test.cpp
     binary_workbook_test.cpp
+    card_test.cpp
     dds_test.cpp
     decode_test.cpp
     diagram_test.cpp

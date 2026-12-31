@@ -43,4 +43,23 @@ bool Page::Has(uint32_t color, float left, float top, float right, float bottom)
     return false;
 }
 
+bool LookTheSame(const std::string& one, const std::string& other, const wchar_t* name)
+{
+    const auto draw = [&](const std::string& file) {
+        const auto reader = lc::OpenPreview(*lc::InputStream::Create(ToStream(file).get()), name);
+        THROW_HR_IF_NULL(E_FAIL, reader);
+        constexpr int kSize = 800;
+        return reader->Decode(kSize).pixels;
+    };
+    constexpr int kTries = 3;
+    for (int i = 0; i < kTries; ++i)
+    {
+        if (draw(one) == draw(other))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 } // namespace lctest

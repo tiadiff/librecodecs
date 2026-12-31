@@ -7,6 +7,7 @@
 #include "image/previews.h"
 #include "office/invoice.h"
 #include "support/made_files.h"
+#include "support/printed_page.h"
 
 #include <gtest/gtest.h>
 
@@ -16,15 +17,6 @@ namespace
 {
 
 using namespace std::string_literals;
-
-using Pixels = std::vector<uint8_t>;
-
-Pixels Show(const std::string& file)
-{
-    const auto reader = lc::OpenPreview(*lc::InputStream::Create(ToStream(file).get()), L"invoice.xml");
-    THROW_HR_IF_NULL(E_FAIL, reader);
-    return reader->Decode(800).pixels;
-}
 
 // What can be different in one of them
 struct Content
@@ -150,9 +142,9 @@ std::string MakeItalian(const Content& content)
 
 TEST(Invoice, LooksTheSameInBothFormatsOfEurope)
 {
-    EXPECT_EQ(Show(MakeUbl({})), Show(MakeCii({})));
+    EXPECT_TRUE(LookTheSame(MakeUbl({}), MakeCii({})));
     const Content other = {.number = "9", .date = "2025-01-02", .seller = "Bakery", .goods = "Bread", .total = "3"};
-    EXPECT_EQ(Show(MakeUbl(other)), Show(MakeCii(other)));
+    EXPECT_TRUE(LookTheSame(MakeUbl(other), MakeCii(other)));
 }
 
 TEST(Invoice, EverythingInItIsSeen)
@@ -162,13 +154,12 @@ TEST(Invoice, EverythingInItIsSeen)
                               {.price = "481.00"}, {.total = "3513.61"},   {.kind = "381"}};
     for (const auto make : {MakeUbl, MakeCii, MakeItalian})
     {
-        const Pixels usual = Show(make({}));
         for (const Content& other : others)
         {
-            EXPECT_NE(Show(make(other)), usual) << (&other - others);
+            EXPECT_FALSE(LookTheSame(make(other), make({}))) << (&other - others);
         }
     }
-    EXPECT_NE(Show(MakeUbl({.country = "FR"})), Show(MakeUbl({}))) << "It is in the language of the seller.";
+    EXPECT_FALSE(LookTheSame(MakeUbl({.country = "FR"}), MakeUbl({}))) << "It is in the language of the seller.";
 }
 
 TEST(Invoice, TheSumIsSeenAfterManyPositions)
@@ -183,13 +174,13 @@ TEST(Invoice, TheSumIsSeenAfterManyPositions)
         }
         return file;
     };
-    EXPECT_NE(Show(makeLong("1.00")), Show(makeLong("2.00")));
+    EXPECT_FALSE(LookTheSame(makeLong("1.00"), makeLong("2.00")));
 }
 
 TEST(Invoice, SomeBeginWithALicence)
 {
     const std::string remark = "<!-- " + std::string(5000, 'x') + " <other> -->\n";
-    EXPECT_EQ(Show("<?xml version='1.0'?>" + remark + MakeCii({})), Show(MakeCii({})));
+    EXPECT_TRUE(LookTheSame("<?xml version='1.0'?>" + remark + MakeCii({}), MakeCii({}), L"invoice.xml"));
     const auto isPicture = [](const std::string& text) {
         return lc::FindPictureFormat(*lc::InputStream::Create(ToStream(text).get())) != nullptr;
     };
@@ -208,7 +199,8 @@ TEST(Invoice, OthersAreNone)
     EXPECT_FALSE(isInvoice("<html><!-- <FatturaElettronica> --></html>"));
     EXPECT_FALSE(isInvoice("FatturaElettronica"));
     EXPECT_FALSE(isInvoice(""));
-    EXPECT_THROW(Show("<FatturaElettronica/>"), wil::ResultException) << "There is nothing in it.";
+    const std::string empty = "<FatturaElettronica/>";
+    EXPECT_THROW(LookTheSame(empty, empty), wil::ResultException) << "There is nothing in it.";
 }
 
 } // namespace

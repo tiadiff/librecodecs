@@ -580,6 +580,8 @@ std::span<const wchar_t* const> PreviewExtensions() noexcept
         L".xml", // only electronic invoices
         L".eml",
         L".msg",
+        L".vcf",
+        L".ics",
         L".pages",
         L".numbers",
         L".key",

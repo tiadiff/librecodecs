@@ -26,6 +26,7 @@
 #include "image/track_reader.h"
 #include "image/zip_file.h"
 #include "office/binary_workbook.h"
+#include "office/cards.h"
 #include "office/diagram.h"
 #include "office/invoice.h"
 #include "office/mail.h"
@@ -1512,6 +1513,10 @@ std::unique_ptr<PictureReader> OpenPreview(InputStream& input, const wchar_t* na
     if (IsMail(beginning, name))
     {
         return OpenMail(ReadAll(input.Context()));
+    }
+    if (IsCard(beginning))
+    {
+        return OpenCard(ReadAll(input.Context()));
     }
     if (IsEmbroidery(beginning, name))
     {

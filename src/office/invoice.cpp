@@ -2,8 +2,8 @@
 
 #include "office/invoice.h"
 #include "common/xml.h"
-#include "office/flow.h"
 #include "office/number_format.h"
+#include "office/simple_page.h"
 
 #include <charconv>
 #include <cmath>
@@ -402,8 +402,6 @@ private:
 
 // --- Writing --------------------------------------------------------------------------------------------------------
 
-constexpr uint32_t kBlack = 0xff202020;
-constexpr uint32_t kGrey = 0xff707070;
 constexpr uint32_t kStrong = 0xff2b579a;
 constexpr uint32_t kPale = 0xfff1f4f9;
 
@@ -424,7 +422,7 @@ public:
         const float bottom = kPaper.bottom - kMargin;
         auto page = std::make_unique<PrintedPage>(kPaper.right, kPaper.bottom);
 
-        const LaidText seller(m_typesetter, MakeParty(m_invoice.seller, 15, kBlack), width * kHalf);
+        const LaidText seller(m_typesetter, MakeParty(m_invoice.seller, 15, kInk), width * kHalf);
         const LaidText title(m_typesetter, MakeTitle(), width * (1 - kHalf) - kPadding);
         seller.Draw(*page, left, kMargin);
         title.Draw(*page, left + width * kHalf + kPadding, kMargin);
@@ -467,18 +465,6 @@ private:
         return found != std::end(kOthers) ? *found : kEnglish;
     }
 
-    static Block MakeBlock(std::wstring text, float size, uint32_t color, bool isBold = false, Side side = Side::Left)
-    {
-        // Somebody may have written a whole letter into it.
-        constexpr size_t kMost = 1500;
-        text.resize(std::min(text.size(), kMost));
-        const Letters letters = {.font = L"Segoe UI", .size = size, .color = color, .isBold = isBold};
-        Block block;
-        block.paragraph = Paragraph{.end = letters, .side = side};
-        block.paragraph->pieces.push_back({.text = std::move(text), .letters = letters});
-        return block;
-    }
-
     std::wstring ToMoney(double amount) const { return WriteNumber(amount, "#,##0.00", m_signs).text; }
 
     std::wstring WithCurrency(double amount) const
@@ -504,20 +490,17 @@ private:
         const SYSTEMTIME date = {.wYear = static_cast<WORD>(number / 10'000),
                                  .wMonth = static_cast<WORD>(number / 100 % 100),
                                  .wDay = static_cast<WORD>(number % 100)};
-        std::array<wchar_t, 80> written{};
-        const bool isDate = digits.size() == 8 && error == std::errc() &&
-                            GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, DATE_SHORTDATE, &date, nullptr, written.data(),
-                                            static_cast<int>(written.size()), nullptr) > 0;
-        return isDate ? std::wstring(written.data()) : FromXml(text);
+        const std::wstring written = digits.size() == 8 && error == std::errc() ? WriteDay(date) : L"";
+        return written.empty() ? FromXml(text) : written;
     }
 
     static std::vector<Block> MakeParty(const Party& party, float size, uint32_t color)
     {
         std::vector<Block> blocks;
-        blocks.push_back(MakeBlock(party.name, size, color, true));
+        blocks.push_back(MakeLine(party.name, size, color, true));
         for (const std::wstring& line : party.lines)
         {
-            blocks.push_back(MakeBlock(line, 9, kGrey));
+            blocks.push_back(MakeLine(line, 9, kPaleInk));
         }
         return blocks;
     }
@@ -528,16 +511,16 @@ private:
                                     : m_invoice.kind == Kind::DebitNote ? m_words.debitNote
                                                                         : m_words.invoice;
         std::vector<Block> blocks;
-        blocks.push_back(MakeBlock(kind, 23, kStrong, true, Side::Right));
-        blocks.push_back(MakeBlock(Join({m_words.number, m_invoice.number}), 11, kBlack, true, Side::Right));
-        blocks.push_back(MakeBlock(ToDate(m_invoice.date), 11, kBlack, false, Side::Right));
+        blocks.push_back(MakeLine(kind, 23, kStrong, true, Side::Right));
+        blocks.push_back(MakeLine(Join({m_words.number, m_invoice.number}), 11, kInk, true, Side::Right));
+        blocks.push_back(MakeLine(ToDate(m_invoice.date), 11, kInk, false, Side::Right));
         return blocks;
     }
 
     std::vector<Block> MakeBuyer() const
     {
-        std::vector<Block> blocks = MakeParty(m_invoice.buyer, 12, kBlack);
-        blocks.insert(blocks.begin(), MakeBlock(m_words.customer, 8, kStrong, true));
+        std::vector<Block> blocks = MakeParty(m_invoice.buyer, 12, kInk);
+        blocks.insert(blocks.begin(), MakeLine(m_words.customer, 8, kStrong, true));
         return blocks;
     }
 
@@ -547,7 +530,7 @@ private:
         std::vector<Block> blocks;
         for (size_t i = 0; i < std::min(m_invoice.remarks.size(), kMost); ++i)
         {
-            blocks.push_back(MakeBlock(m_invoice.remarks[i].substr(0, 300), 9, kGrey));
+            blocks.push_back(MakeLine(m_invoice.remarks[i].substr(0, 300), 9, kPaleInk));
         }
         return blocks;
     }
@@ -555,7 +538,8 @@ private:
     static Cell MakeCell(std::wstring text, float size, uint32_t color, bool isBold, Side side)
     {
         Cell cell;
-        cell.blocks.push_back(MakeBlock(std::move(text), size, color, isBold, side));
+        constexpr size_t kMost = 1500; // Somebody may have written a whole letter into it.
+        cell.blocks.push_back(MakeLine(std::move(text), size, color, isBold, side, kMost));
         cell.margins = {5, 3.5f, 5, 3.5f};
         return cell;
     }
@@ -597,12 +581,12 @@ private:
         for (const Position& position : m_invoice.positions)
         {
             Row& row = table.rows.emplace_back();
-            row.cells.push_back(MakeCell(position.text, 9.5f, kBlack, false, Side::Left));
+            row.cells.push_back(MakeCell(position.text, 9.5f, kInk, false, Side::Left));
             for (const Column& column : columns)
             {
                 const std::optional<double> value = position.*column.value;
                 row.cells.push_back(
-                    MakeCell(value ? (this->*column.write)(*value) : L"", 9.5f, kBlack, false, Side::Right));
+                    MakeCell(value ? (this->*column.write)(*value) : L"", 9.5f, kInk, false, Side::Right));
             }
             std::ranges::for_each(row.cells, [](Cell& cell) { cell.edges[3] = {.color = 0xffd9d9d9, .width = 0.5f}; });
         }
@@ -621,8 +605,8 @@ private:
         const auto add = [&](std::wstring name, const std::wstring& value, bool isLast) {
             Row& row = table.rows.emplace_back();
             const float size = isLast ? 13.0f : 9.5f;
-            row.cells.push_back(MakeCell(std::move(name), size, isLast ? kStrong : kGrey, isLast, Side::Left));
-            row.cells.push_back(MakeCell(value, size, kBlack, isLast, Side::Right));
+            row.cells.push_back(MakeCell(std::move(name), size, isLast ? kStrong : kPaleInk, isLast, Side::Left));
+            row.cells.push_back(MakeCell(value, size, kInk, isLast, Side::Right));
             if (isLast)
             {
                 std::ranges::for_each(row.cells, [](Cell& cell) { cell.edges[1] = {.color = kStrong, .width = 1.2f}; });
@@ -654,11 +638,11 @@ private:
         std::vector<Block> blocks;
         if (!m_invoice.due.empty())
         {
-            blocks.push_back(MakeBlock(Join({m_words.due, ToDate(m_invoice.due)}), 9.5f, kBlack));
+            blocks.push_back(MakeLine(Join({m_words.due, ToDate(m_invoice.due)}), 9.5f, kInk));
         }
         if (!m_invoice.account.empty())
         {
-            blocks.push_back(MakeBlock(Join({L"IBAN", m_invoice.account}), 9.5f, kBlack));
+            blocks.push_back(MakeLine(Join({L"IBAN", m_invoice.account}), 9.5f, kInk));
         }
         return blocks;
     }

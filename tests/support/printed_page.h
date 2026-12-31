@@ -33,4 +33,8 @@ private:
     float m_scale = 1;
 };
 
+// Whether two files have the same thumbnail. The fonts of a computer can change at any moment, for example when another
+// program brings its own. So both are drawn again before the answer is no.
+bool LookTheSame(const std::string& one, const std::string& other, const wchar_t* name = nullptr);
+
 } // namespace lctest
