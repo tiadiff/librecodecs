@@ -24,6 +24,8 @@ public:
     // Everything in a list or an object
     const std::vector<Json>& Items() const noexcept { return m_items; }
 
+    // What it is called in an object
+    std::string_view Name() const noexcept { return m_name; }
     bool IsNothing() const noexcept { return m_text.empty(); }
     bool IsTrue() const noexcept { return m_text == "true"; }
     double Number(double usual = 0) const noexcept;

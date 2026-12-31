@@ -2,6 +2,8 @@
 
 #include "image/model_file.h"
 #include "common/tags.h"
+#include "image/block_build.h"
+#include "image/blockbench_file.h"
 #include "image/collada_file.h"
 #include "image/fbx_file.h"
 #include "image/gltf_file.h"
@@ -957,27 +959,31 @@ std::optional<Model> ReadModel(InputStream& input)
     const bool isVrml = IsVrml(beginning);
     const bool isUsd = IsUsd(beginning);
     const bool isSimple = IsSimpleModel(beginning);
+    const bool isBuild = IsBlockBuild(beginning);
+    const bool isBlockbench = IsBlockbench(text);
     const bool isKnown = isBinaryStl || isTextStl || isPly || isGltf || isFbx || isStep || isIges || isCollada ||
-                         isVrml || isUsd || isSimple;
+                         isVrml || isUsd || isSimple || isBuild || isBlockbench;
     if (!isKnown && !IsObj(text, size <= kEnough))
     {
         return std::nullopt;
     }
     THROW_HR_IF(HRESULT_FROM_WIN32(ERROR_FILE_TOO_LARGE), size > kLargestFile);
     const std::vector<uint8_t> all = ReadBeginning(file, size);
-    return isBinaryStl ? ReadBinaryStl(all)
-           : isTextStl ? ReadTextStl(ToText(all))
-           : isGltf    ? ReadGltf(all)
-           : isFbx     ? ReadFbx(all)
-           : isIfc     ? ReadIfc(all)
-           : isStep    ? ReadStep(all)
-           : isIges    ? ReadIges(all)
-           : isCollada ? ReadCollada(all)
-           : isVrml    ? ReadVrml(all)
-           : isUsd     ? ReadUsd(all)
-           : isSimple  ? ReadSimpleModel(all)
-           : isPly     ? PlyFile(ToText(all)).Read()
-                       : ReadObj(ToText(all));
+    return isBinaryStl    ? ReadBinaryStl(all)
+           : isTextStl    ? ReadTextStl(ToText(all))
+           : isGltf       ? ReadGltf(all)
+           : isFbx        ? ReadFbx(all)
+           : isIfc        ? ReadIfc(all)
+           : isStep       ? ReadStep(all)
+           : isIges       ? ReadIges(all)
+           : isCollada    ? ReadCollada(all)
+           : isVrml       ? ReadVrml(all)
+           : isUsd        ? ReadUsd(all)
+           : isSimple     ? ReadSimpleModel(all)
+           : isBuild      ? ReadBlockBuild(all)
+           : isPly        ? PlyFile(ToText(all)).Read()
+           : isBlockbench ? ReadBlockbench(ToText(all))
+                          : ReadObj(ToText(all));
 }
 
 bool HasModel(const ZipFile& archive) noexcept

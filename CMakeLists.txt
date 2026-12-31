@@ -206,6 +206,12 @@ add_library(lc_core STATIC
     src/image/blend.h
     src/image/camera_look.cpp
     src/image/camera_look.h
+    src/image/block_build.cpp
+    src/image/block_build.h
+    src/image/block_looks.cpp
+    src/image/block_looks.h
+    src/image/blockbench_file.cpp
+    src/image/blockbench_file.h
     src/image/brush_file.cpp
     src/image/brush_file.h
     src/image/cloud_file.cpp
@@ -285,6 +291,8 @@ add_library(lc_core STATIC
     src/image/model_file.h
     src/image/model_reader.cpp
     src/image/model_reader.h
+    src/image/nbt_file.cpp
+    src/image/nbt_file.h
     src/image/negative.cpp
     src/image/negative.h
     src/image/noise.cpp

@@ -9,6 +9,7 @@ add_executable(lc_tests
     dds_test.cpp
     decode_test.cpp
     diagram_test.cpp
+    block_test.cpp
     djvu_test.cpp
     electronics_test.cpp
     dolby_vision_test.cpp
