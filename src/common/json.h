@@ -3,6 +3,7 @@
 // Reads texts in the format JSON.
 
 #include <cstdint>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -38,5 +39,8 @@ private:
     std::string_view m_text; // everything that belongs to this value
     std::vector<Json> m_items;
 };
+
+// A text without the signs that stand for some letters, such as \n for the end of a line. In UTF-8.
+std::string FromJson(std::string_view text);
 
 } // namespace lc

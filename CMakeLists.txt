@@ -358,6 +358,8 @@ add_library(lc_core STATIC
     src/office/letters.h
     src/office/mail.cpp
     src/office/mail.h
+    src/office/markdown.cpp
+    src/office/markdown.h
     src/office/metafile.cpp
     src/office/metafile.h
     src/office/mind_map.cpp

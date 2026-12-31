@@ -23,6 +23,7 @@ add_executable(lc_tests
     lateness_test.cpp
     machine_test.cpp
     mail_test.cpp
+    markdown_test.cpp
     mind_map_test.cpp
     paint_test.cpp
     metafile_test.cpp

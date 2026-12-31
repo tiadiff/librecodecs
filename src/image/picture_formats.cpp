@@ -658,6 +658,9 @@ std::span<const wchar_t* const> PreviewExtensions() noexcept
         L".pps",
         L".pot",
         L".rtf",
+        L".md",
+        L".markdown",
+        L".ipynb",
         L".wps", // the same by WPS Office
         L".wpt",
         L".et",

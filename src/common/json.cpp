@@ -1,6 +1,7 @@
 #include "pch.h"
 
 #include "common/json.h"
+#include "common/text.h"
 
 #include <algorithm>
 #include <charconv>
@@ -120,6 +121,48 @@ size_t Json::Index(size_t usual) const noexcept
     size_t index = 0;
     const auto [end, error] = std::from_chars(m_text.data(), m_text.data() + m_text.size(), index);
     return error == std::errc() ? index : usual;
+}
+
+std::string FromJson(std::string_view text)
+{
+    if (text == "\"\"") // That is how an empty one is kept.
+    {
+        return {};
+    }
+    std::wstring letters; // written with numbers, of which some need two
+    std::string plain;
+    const auto finish = [&] {
+        plain += ToUtf8(letters);
+        letters.clear();
+    };
+    while (!text.empty())
+    {
+        const size_t sign = std::min(text.find('\\'), text.size());
+        if (sign > 0)
+        {
+            finish();
+            plain += text.substr(0, sign);
+        }
+        const char kind = sign + 1 < text.size() ? text[sign + 1] : '\0';
+        text.remove_prefix(std::min(sign + 2, text.size()));
+        if (kind == 'u')
+        {
+            uint32_t letter = 0;
+            std::from_chars(text.data(), text.data() + std::min<size_t>(text.size(), 4), letter, 16);
+            letters += static_cast<wchar_t>(letter);
+            text.remove_prefix(std::min<size_t>(text.size(), 4));
+        }
+        else if (kind != '\0')
+        {
+            finish();
+            constexpr std::string_view kSigns = "nrtbf";
+            constexpr std::string_view kMeant = "\n\r\t\b\f";
+            const size_t known = kSigns.find(kind);
+            plain += known != kSigns.npos ? kMeant[known] : kind;
+        }
+    }
+    finish();
+    return plain;
 }
 
 } // namespace lc

@@ -36,6 +36,7 @@
 #include "office/diagram.h"
 #include "office/invoice.h"
 #include "office/mail.h"
+#include "office/markdown.h"
 #include "office/metafile.h"
 #include "office/mind_map.h"
 #include "office/odf_file.h"
@@ -1599,6 +1600,14 @@ std::unique_ptr<PictureReader> OpenPreview(InputStream& input, const wchar_t* na
     if (IsInvoice(beginning))
     {
         return OpenInvoice(ReadAll(input.Context()));
+    }
+    if (IsMarkdown(beginning, name))
+    {
+        return OpenMarkdown(ReadAll(input.Context()));
+    }
+    if (IsNotebook(beginning))
+    {
+        return OpenNotebook(ReadAll(input.Context()));
     }
     if (IsMindMap(beginning))
     {
