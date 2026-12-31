@@ -17,4 +17,7 @@ std::wstring FromCodePage(std::string_view text, UINT page);
 // space is written differently.
 std::string FromQuotedPrintable(std::string_view text, bool isWord = false);
 
+// "%20" is a space, as in addresses of websites.
+std::string FromPercent(std::string_view text);
+
 } // namespace lc

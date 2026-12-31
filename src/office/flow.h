@@ -108,8 +108,10 @@ public:
 
     // How far down it goes
     float Bottom() const noexcept { return m_lowest; }
-    // The width of the longest line
+    // How far to the right it goes
     float Width() const noexcept { return m_width; }
+    // How much width is enough for the longest line and the widest table
+    float Enough() const noexcept { return m_enough; }
     // Of all notes to which somebody refers here
     const std::vector<int>& Notes() const noexcept { return m_notes; }
     void Draw(PrintedPage& page, float left, float top) const;
@@ -148,6 +150,7 @@ private:
     float m_top = 0;    // where the next thing is
     float m_lowest = 0;
     float m_width = 0;
+    float m_enough = 0;
     float m_space = 0; // after the last paragraph
     bool m_isSpaceAutomatic = false;
     std::vector<int> m_notes;
@@ -161,7 +164,8 @@ class LaidText
 public:
     LaidText(Typesetter& typesetter, std::vector<Block> blocks, float width);
 
-    float Width() const noexcept { return m_flow->Width(); } // of the longest line
+    float Width() const noexcept { return m_flow->Width(); } // to the end of the longest line
+    float Enough() const noexcept { return m_flow->Enough(); }
     float Height() const noexcept { return m_flow->Bottom(); }
     void Draw(PrintedPage& page, float left, float top) const { m_flow->Draw(page, left, top); }
     // At its top, in its middle, or at its bottom

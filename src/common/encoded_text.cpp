@@ -39,14 +39,23 @@ std::wstring FromCodePage(std::string_view text, UINT page)
     return wide;
 }
 
-std::string FromQuotedPrintable(std::string_view text, bool isWord)
+// Of the two digits at this place. Less than 0 if they are none.
+static int ByteAt(std::string_view text, size_t place) noexcept
 {
-    const auto digitOf = [](char letter) {
+    const auto digitAt = [&](size_t index) {
+        const char letter = index < text.size() ? text[index] : ' ';
         return letter >= '0' && letter <= '9'   ? letter - '0'
                : letter >= 'A' && letter <= 'F' ? letter - 'A' + 10
                : letter >= 'a' && letter <= 'f' ? letter - 'a' + 10
                                                 : -1;
     };
+    const int high = digitAt(place);
+    const int low = digitAt(place + 1);
+    return high >= 0 && low >= 0 ? high * 16 + low : -1;
+}
+
+std::string FromQuotedPrintable(std::string_view text, bool isWord)
+{
     std::string result;
     result.reserve(text.size());
     for (size_t i = 0; i < text.size(); ++i)
@@ -56,17 +65,28 @@ std::string FromQuotedPrintable(std::string_view text, bool isWord)
             result += isWord && text[i] == '_' ? ' ' : text[i];
             continue;
         }
-        const int high = i + 1 < text.size() ? digitOf(text[i + 1]) : -1;
-        const int low = i + 2 < text.size() ? digitOf(text[i + 2]) : -1;
-        if (high >= 0 && low >= 0)
+        if (const int byte = ByteAt(text, i + 1); byte >= 0)
         {
-            result += static_cast<char>(high * 16 + low);
+            result += static_cast<char>(byte);
             i += 2;
         }
         else
         {
             i = std::min(text.find('\n', i), text.size() - 1);
         }
+    }
+    return result;
+}
+
+std::string FromPercent(std::string_view text)
+{
+    std::string result;
+    result.reserve(text.size());
+    for (size_t i = 0; i < text.size(); ++i)
+    {
+        const int byte = text[i] == '%' ? ByteAt(text, i + 1) : -1;
+        result += byte >= 0 ? static_cast<char>(byte) : text[i];
+        i += byte >= 0 ? 2 : 0;
     }
     return result;
 }

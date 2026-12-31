@@ -1,7 +1,9 @@
 #include "pch.h"
 
 #include "office/shapes.h"
+#include "common/encoded_text.h"
 #include "common/text.h"
+#include "common/unpack.h"
 #include "image/open_picture.h"
 #include "office/metafile.h"
 #include "office/outlines.h"
@@ -304,6 +306,27 @@ std::shared_ptr<const Picture> LoadPicture(const ZipFile& archive, const std::st
     {
         const ZipFile::Entry* const entry = name.empty() ? nullptr : archive.Find(name);
         return entry ? LoadPicture(archive.Extract(*entry), enough) : nullptr;
+    }
+    CATCH_LOG();
+    return nullptr;
+}
+
+std::shared_ptr<const Picture> LoadInside(std::string_view address, int enough) noexcept
+{
+    try
+    {
+        const size_t comma = address.find(',');
+        if (!address.starts_with("data:image/"sv) || comma == address.npos)
+        {
+            return nullptr;
+        }
+        const std::string_view data = address.substr(comma + 1);
+        if (data.starts_with('<') || data.starts_with('%'))
+        {
+            const std::string text = FromPercent(data);
+            return LoadPicture({text.begin(), text.end()}, enough);
+        }
+        return LoadPicture(FromBase64(data), enough);
     }
     CATCH_LOG();
     return nullptr;

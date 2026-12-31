@@ -697,6 +697,11 @@ std::span<const wchar_t* const> PreviewExtensions() noexcept
         L".mmap",
         L".mm", // and FreeMind
         L".opml",
+        L".drawio",
+        L".dio",
+        L".excalidraw",
+        L".bpmn",
+        L".graphml",
         L".mscz",
         L".epub",
         L".mobi",

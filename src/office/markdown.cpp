@@ -552,13 +552,6 @@ std::unique_ptr<PictureReader> DrawPage(const std::string& web, const FindPictur
     return page;
 }
 
-std::shared_ptr<const Picture> LoadInside(std::string_view address)
-{
-    constexpr int kEnough = 1600;
-    const size_t begin = address.find(";base64,"sv);
-    return begin == address.npos ? nullptr : LoadPicture(FromBase64(address.substr(begin + 8)), kEnough);
-}
-
 // Some programs write the title and other things into the first lines, between two rows of minus signs.
 std::string_view WithoutHead(std::string_view text, std::string& title)
 {
@@ -722,7 +715,7 @@ std::unique_ptr<PictureReader> OpenMarkdown(const std::vector<uint8_t>& file)
     std::string title;
     const std::string_view text = WithoutHead(ToText(file).substr(0, kMost), title);
     const std::string head = title.empty() ? "" : "<h1>" + ToWeb(title) + "</h1>";
-    return DrawPage(head + FromMarkdown(text), LoadInside);
+    return DrawPage(head + FromMarkdown(text), [](std::string_view address) { return LoadInside(address); });
 }
 
 bool IsNotebook(std::span<const uint8_t> beginning) noexcept

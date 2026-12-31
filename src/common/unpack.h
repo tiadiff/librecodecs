@@ -15,6 +15,9 @@ bool IsPacked(std::span<const uint8_t> file) noexcept;
 // Of a damaged file, what comes before the damage. Empty if it is longer than allowed.
 std::vector<uint8_t> Unpack(std::span<const uint8_t> file, size_t most);
 
+// The same for data without a beginning that says so, such as those in archives.
+std::vector<uint8_t> UnpackBare(std::span<const uint8_t> data, size_t most);
+
 // Only the first bytes, for finding out what it is.
 std::vector<uint8_t> UnpackBeginning(std::span<const uint8_t> beginning, size_t count);
 

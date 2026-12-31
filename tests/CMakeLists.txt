@@ -16,6 +16,7 @@ add_executable(lc_tests
     frame_writer_test.cpp
     game_test.cpp
     graphics_card_test.cpp
+    flow_chart_test.cpp
     heif_test.cpp
     ifc_test.cpp
     illustrator_test.cpp

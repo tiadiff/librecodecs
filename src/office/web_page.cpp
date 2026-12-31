@@ -383,68 +383,17 @@ private:
     std::vector<Rule> m_rules;
 };
 
-// 0 if it is none.
-uint32_t ToColor(std::string_view text) noexcept
-{
-    constexpr std::pair<std::string_view, uint32_t> kNames[] = {
-        {"black", 0x000000},     {"white", 0xffffff},     {"red", 0xff0000},        {"green", 0x008000},
-        {"blue", 0x0000ff},      {"yellow", 0xffff00},    {"gray", 0x808080},       {"grey", 0x808080},
-        {"silver", 0xc0c0c0},    {"orange", 0xffa500},    {"navy", 0x000080},       {"purple", 0x800080},
-        {"teal", 0x008080},      {"maroon", 0x800000},    {"olive", 0x808000},      {"lime", 0x00ff00},
-        {"aqua", 0x00ffff},      {"cyan", 0x00ffff},      {"fuchsia", 0xff00ff},    {"magenta", 0xff00ff},
-        {"pink", 0xffc0cb},      {"brown", 0xa52a2a},     {"gold", 0xffd700},       {"lightblue", 0xadd8e6},
-        {"lightgray", 0xd3d3d3}, {"lightgrey", 0xd3d3d3}, {"darkgray", 0xa9a9a9},   {"darkblue", 0x00008b},
-        {"darkred", 0x8b0000},   {"darkgreen", 0x006400}, {"whitesmoke", 0xf5f5f5}, {"windowtext", 0x000000},
-        {"window", 0xffffff},    {"crimson", 0xdc143c},   {"tomato", 0xff6347},     {"steelblue", 0x4682b4},
-        {"dimgray", 0x696969},   {"indigo", 0x4b0082},    {"royalblue", 0x4169e1},  {"dodgerblue", 0x1e90ff},
-    };
-    text = Trim(text);
-    if (text.starts_with("rgb"sv))
-    {
-        std::array<float, 4> parts = {0, 0, 0, 1};
-        text.remove_prefix(std::min(text.find('('), text.size() - 1) + 1);
-        for (float& part : parts)
-        {
-            text.remove_prefix(std::min(text.find_first_not_of(" ,/"), text.size()));
-            const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), part);
-            text.remove_prefix(static_cast<size_t>(end - text.data()));
-        }
-        const auto toByte = [](float part) { return static_cast<uint32_t>(std::clamp(part, 0.0f, 255.0f)); };
-        return parts[3] < 0.05f ? 0 : 0xff000000 | toByte(parts[0]) << 16 | toByte(parts[1]) << 8 | toByte(parts[2]);
-    }
-    const bool isNumber = text.starts_with('#');
-    text.remove_prefix(isNumber ? 1 : 0);
-    uint32_t color = 0;
-    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), color, 16);
-    if (error == std::errc() && end == text.data() + text.size() &&
-        (text.size() == 6 || (text.size() == 3 && isNumber)))
-    {
-        color =
-            text.size() == 6 ? color : (color >> 8 & 15) * 0x110000 | (color >> 4 & 15) * 0x1100 | (color & 15) * 0x11;
-        return color | 0xff000000;
-    }
-    // This also is the beginning of longer ones, such as "white url(...)".
-    char name[16]{};
-    const size_t length = std::min(text.find_first_of(" ;"), text.size());
-    for (size_t i = 0; i < length && length < std::size(name); ++i)
-    {
-        name[i] = static_cast<char>(tolower(static_cast<unsigned char>(text[i])));
-    }
-    const auto found = std::ranges::find(kNames, std::string_view(name), &std::pair<std::string_view, uint32_t>::first);
-    return found != std::end(kNames) ? found->second | 0xff000000 : 0;
-}
-
 // Of a background, which can have several parts
 uint32_t FindColor(std::string_view text) noexcept
 {
-    if (const uint32_t color = ToColor(text))
+    if (const uint32_t color = ColorFromCss(text))
     {
         return color;
     }
     while (!text.empty())
     {
         const std::string_view word = text.substr(0, text.find_first_of(kSpaces));
-        if (const uint32_t color = ToColor(word))
+        if (const uint32_t color = ColorFromCss(word))
         {
             return color;
         }
@@ -538,7 +487,7 @@ void ApplyLetters(const Declarations& own, Letters& letters)
     letters.isUnderlined = line.empty() ? letters.isUnderlined : line.find("underline"sv) != line.npos;
     letters.isStruck = letters.isStruck || line.find("line-through"sv) != line.npos;
     letters.isCapital = letters.isCapital || get("text-transform") == "uppercase"sv;
-    const uint32_t color = ToColor(Get(own, "color"));
+    const uint32_t color = ColorFromCss(Get(own, "color"));
     letters.color = color != 0 ? color : letters.color;
 }
 
@@ -596,7 +545,7 @@ Pen ToPen(std::string_view text)
                                                                 : rest.substr(0, rest.find_first_of(kSpaces));
         rest.remove_prefix(std::min(std::max<size_t>(word.size(), 1), rest.size()));
         const std::optional<float> width = ToLength(word, 0, 10);
-        const uint32_t color = ToColor(word);
+        const uint32_t color = ColorFromCss(word);
         pen.width = width && !word.starts_with('#') ? std::clamp(*width, 0.25f, 20.0f) : pen.width;
         pen.color = color != 0 ? color : pen.color;
         pen.dashes = word == "dotted"sv ? Pen::Dashes::Dots : word == "dashed"sv ? Pen::Dashes::Dashes : pen.dashes;
@@ -756,7 +705,7 @@ private:
         if (name == "font"sv)
         {
             constexpr std::array<float, 8> kSizes = {10, 7.5f, 10, 12, 13.5f, 18, 24, 36};
-            const uint32_t color = ToColor(element["color"]);
+            const uint32_t color = ColorFromCss(element["color"]);
             letters.color = color != 0 ? color : letters.color;
             const std::wstring font = ToFont(element["face"]);
             letters.font = font.empty() ? letters.font : font;
@@ -934,7 +883,7 @@ private:
     void AddLine(const Declarations& own, const Look& look, std::vector<Block>& blocks)
     {
         const Pen top = ToPen(Get(own, "border-top"));
-        const uint32_t color = ToColor(Get(own, "color"));
+        const uint32_t color = ColorFromCss(Get(own, "color"));
         AddSpace(6);
         Paragraph& paragraph = OpenParagraph(look, blocks);
         paragraph.lineHeight = {LineHeight::Kind::Exactly, 1};
@@ -1088,7 +1037,7 @@ private:
     {
         const uint32_t color = FindColor(Get(own, "background-color"));
         const uint32_t all = color != 0 ? color : FindColor(Get(own, "background"));
-        return all != 0 ? all : ToColor(element["bgcolor"]);
+        return all != 0 ? all : ColorFromCss(element["bgcolor"]);
     }
 
     // The attribute, or what the styles say. A share is one of the space.
@@ -1414,6 +1363,56 @@ std::wstring FromHtml(std::string_view text)
                letter == 0x34f;
     });
     return letters;
+}
+
+uint32_t ColorFromCss(std::string_view text) noexcept
+{
+    constexpr std::pair<std::string_view, uint32_t> kNames[] = {
+        {"black", 0x000000},     {"white", 0xffffff},     {"red", 0xff0000},        {"green", 0x008000},
+        {"blue", 0x0000ff},      {"yellow", 0xffff00},    {"gray", 0x808080},       {"grey", 0x808080},
+        {"silver", 0xc0c0c0},    {"orange", 0xffa500},    {"navy", 0x000080},       {"purple", 0x800080},
+        {"teal", 0x008080},      {"maroon", 0x800000},    {"olive", 0x808000},      {"lime", 0x00ff00},
+        {"aqua", 0x00ffff},      {"cyan", 0x00ffff},      {"fuchsia", 0xff00ff},    {"magenta", 0xff00ff},
+        {"pink", 0xffc0cb},      {"brown", 0xa52a2a},     {"gold", 0xffd700},       {"lightblue", 0xadd8e6},
+        {"lightgray", 0xd3d3d3}, {"lightgrey", 0xd3d3d3}, {"darkgray", 0xa9a9a9},   {"darkblue", 0x00008b},
+        {"darkred", 0x8b0000},   {"darkgreen", 0x006400}, {"whitesmoke", 0xf5f5f5}, {"windowtext", 0x000000},
+        {"window", 0xffffff},    {"crimson", 0xdc143c},   {"tomato", 0xff6347},     {"steelblue", 0x4682b4},
+        {"dimgray", 0x696969},   {"indigo", 0x4b0082},    {"royalblue", 0x4169e1},  {"dodgerblue", 0x1e90ff},
+    };
+    text = Trim(text);
+    if (text.starts_with("rgb"sv))
+    {
+        std::array<float, 4> parts = {0, 0, 0, 1};
+        text.remove_prefix(std::min(text.find('('), text.size() - 1) + 1);
+        for (float& part : parts)
+        {
+            text.remove_prefix(std::min(text.find_first_not_of(" ,/"), text.size()));
+            const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), part);
+            text.remove_prefix(static_cast<size_t>(end - text.data()));
+        }
+        const auto toByte = [](float part) { return static_cast<uint32_t>(std::clamp(part, 0.0f, 255.0f)); };
+        return parts[3] < 0.05f ? 0 : 0xff000000 | toByte(parts[0]) << 16 | toByte(parts[1]) << 8 | toByte(parts[2]);
+    }
+    const bool isNumber = text.starts_with('#');
+    text.remove_prefix(isNumber ? 1 : 0);
+    uint32_t color = 0;
+    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), color, 16);
+    if (error == std::errc() && end == text.data() + text.size() &&
+        (text.size() == 6 || (text.size() == 3 && isNumber)))
+    {
+        color =
+            text.size() == 6 ? color : (color >> 8 & 15) * 0x110000 | (color >> 4 & 15) * 0x1100 | (color & 15) * 0x11;
+        return color | 0xff000000;
+    }
+    // This also is the beginning of longer ones, such as "white url(...)".
+    char name[16]{};
+    const size_t length = std::min(text.find_first_of(" ;"), text.size());
+    for (size_t i = 0; i < length && length < std::size(name); ++i)
+    {
+        name[i] = static_cast<char>(tolower(static_cast<unsigned char>(text[i])));
+    }
+    const auto found = std::ranges::find(kNames, std::string_view(name), &std::pair<std::string_view, uint32_t>::first);
+    return found != std::end(kNames) ? found->second | 0xff000000 : 0;
 }
 
 std::vector<Block> ReadWebPage(const WebPage& page)

@@ -13,12 +13,12 @@ bool IsPacked(std::span<const uint8_t> file) noexcept
 }
 
 // Stops after so many bytes, which may be fewer than there are.
-static std::vector<uint8_t> UnpackSome(std::span<const uint8_t> file, size_t most)
+static std::vector<uint8_t> UnpackSome(std::span<const uint8_t> file, size_t most, bool isBare = false)
 {
     constexpr size_t kPart = 1 << 20;
     std::vector<uint8_t> data;
     z_stream stream{};
-    if (!IsPacked(file) || inflateInit2(&stream, 16 + MAX_WBITS) != Z_OK)
+    if ((!isBare && !IsPacked(file)) || inflateInit2(&stream, isBare ? -MAX_WBITS : 16 + MAX_WBITS) != Z_OK)
     {
         return data;
     }
@@ -42,6 +42,12 @@ std::vector<uint8_t> Unpack(std::span<const uint8_t> file, size_t most)
 {
     std::vector<uint8_t> data = UnpackSome(file, most + 1);
     return data.size() <= most ? std::move(data) : std::vector<uint8_t>();
+}
+
+std::vector<uint8_t> UnpackBare(std::span<const uint8_t> data, size_t most)
+{
+    std::vector<uint8_t> unpacked = UnpackSome(data, most + 1, true);
+    return unpacked.size() <= most ? std::move(unpacked) : std::vector<uint8_t>();
 }
 
 std::vector<uint8_t> UnpackBeginning(std::span<const uint8_t> beginning, size_t count)

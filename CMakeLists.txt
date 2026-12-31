@@ -174,6 +174,16 @@ add_library(lc_core STATIC
     src/common/unpack.h
     src/common/xml.cpp
     src/common/xml.h
+    src/diagrams/canvas.cpp
+    src/diagrams/canvas.h
+    src/diagrams/graph_model.cpp
+    src/diagrams/graph_model.h
+    src/diagrams/graphml_file.cpp
+    src/diagrams/graphml_file.h
+    src/diagrams/process_map.cpp
+    src/diagrams/process_map.h
+    src/diagrams/whiteboard.cpp
+    src/diagrams/whiteboard.h
     src/electronics/board.cpp
     src/electronics/board.h
     src/electronics/circuit.cpp

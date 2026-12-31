@@ -187,6 +187,7 @@ bool Flow::PutParagraph(const Block& block, const Block* previous, const Block* 
         }
         const float left = m_columns[m_column].first;
         m_width = std::max(m_width, line.left + line.width);
+        m_enough = std::max(m_enough, paragraph.left + line.width + paragraph.right);
         for (const Line::Part& part : line.parts)
         {
             if (part.piece->note != 0)
@@ -252,6 +253,7 @@ bool Flow::PutTable(const Table& table)
     // With something beside it, a table begins below that.
     std::vector<float> places = {0};
     std::ranges::for_each(table.columns, [&](float column) { places.push_back(places.back() + column); });
+    m_enough = std::max(m_enough, table.left + places.back());
     const auto isContinued = [&](size_t row, size_t column) {
         size_t place = row < table.rows.size() ? static_cast<size_t>(table.rows[row].skipped) : 0;
         for (const Cell& cell : row < table.rows.size() ? std::span(table.rows[row].cells) : std::span<const Cell>())

@@ -5,6 +5,10 @@
 #include "common/tags.h"
 #include "common/text.h"
 #include "common/unpack.h"
+#include "diagrams/graph_model.h"
+#include "diagrams/graphml_file.h"
+#include "diagrams/process_map.h"
+#include "diagrams/whiteboard.h"
 #include "common/xml.h"
 #include "electronics/eagle_file.h"
 #include "electronics/gerber_file.h"
@@ -1612,6 +1616,22 @@ std::unique_ptr<PictureReader> OpenPreview(InputStream& input, const wchar_t* na
     if (IsMindMap(beginning))
     {
         return OpenMindMap(ReadAll(input.Context()));
+    }
+    if (IsGraphModel(beginning))
+    {
+        return OpenGraphModel(ReadAll(input.Context()));
+    }
+    if (IsWhiteboard(beginning))
+    {
+        return OpenWhiteboard(ReadAll(input.Context()));
+    }
+    if (IsProcessMap(beginning))
+    {
+        return OpenProcessMap(ReadAll(input.Context()));
+    }
+    if (IsGraphMl(beginning))
+    {
+        return OpenGraphMl(ReadAll(input.Context()));
     }
     if (IsMail(beginning, name))
     {

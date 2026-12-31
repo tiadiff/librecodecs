@@ -140,45 +140,6 @@ Matrix ReadTransform(std::string_view text)
     return matrix;
 }
 
-// An arc of an ellipse, as SVG describes it: with both ends, and which of four possible ones it is
-void AddArcTo(Outline& outline, Point from, float width, float height, float angle, bool isLarge, bool isClockwise,
-              Point to)
-{
-    width = std::abs(width);
-    height = std::abs(height);
-    if (width < 1e-6f || height < 1e-6f || (from.x == to.x && from.y == to.y))
-    {
-        outline.LineTo(to.x, to.y);
-        return;
-    }
-    const float cosine = std::cos(angle);
-    const float sine = std::sin(angle);
-    const float x = (cosine * (from.x - to.x) + sine * (from.y - to.y)) / 2;
-    const float y = (cosine * (from.y - to.y) - sine * (from.x - to.x)) / 2;
-    const float size = x * x / (width * width) + y * y / (height * height);
-    if (size > 1)
-    {
-        width *= std::sqrt(size);
-        height *= std::sqrt(size);
-    }
-    const float all = width * width * y * y + height * height * x * x;
-    const float share = std::sqrt(std::max((width * width * height * height - all) / all, 0.0f)) *
-                        (isLarge == isClockwise ? -1.0f : 1.0f);
-    const Point middle = {share * width * y / height, -share * height * x / width};
-    const Point center = {cosine * middle.x - sine * middle.y + (from.x + to.x) / 2,
-                          sine * middle.x + cosine * middle.y + (from.y + to.y) / 2};
-    const float begin = std::atan2((y - middle.y) / height, (x - middle.x) / width);
-    float sweep = std::atan2((-y - middle.y) / height, (-x - middle.x) / width) - begin;
-    sweep += isClockwise && sweep < 0 ? 2 * kPi : !isClockwise && sweep > 0 ? -2 * kPi : 0;
-    const int steps = std::max(2, static_cast<int>(std::ceil(std::abs(sweep) / (kPi / 24))));
-    for (int i = 1; i <= steps; ++i)
-    {
-        const float at = begin + sweep * static_cast<float>(i) / static_cast<float>(steps);
-        const Point place = {width * std::cos(at), height * std::sin(at)};
-        outline.LineTo(center.x + cosine * place.x - sine * place.y, center.y + sine * place.x + cosine * place.y);
-    }
-}
-
 // What SVG calls a path, such as "M0 0 L10 10 z". Every place is given to a function that says where it really is.
 Outline ReadPath(std::string_view text, const std::function<Point(Point place)>& toPage)
 {
