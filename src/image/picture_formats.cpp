@@ -442,7 +442,6 @@ std::span<const wchar_t* const> PreviewExtensions() noexcept
         L".gtl",
         L".gbl",
         L".gts",
-        L".gbs",
         L".gto",
         L".gbo",
         L".gtp",

@@ -514,12 +514,14 @@ void FindBonds(Molecule& molecule)
         parts[numberOf(place.x, place.y, place.z)].push_back(i);
     }
     constexpr size_t kMostNeighbours = 12;
+    constexpr size_t kMostTries = 400; // In a damaged file, everything can be in the same place.
     for (size_t i = 0; i < atoms.size(); ++i)
     {
         const Vector place = atoms[i].place * (1 / kPart);
         const float radius = FindElement(atoms[i].element).radius;
         size_t count = 0;
-        for (int part = 0; part < 27; ++part)
+        size_t tries = 0;
+        for (int part = 0; part < 27 && tries < kMostTries; ++part)
         {
             const auto found =
                 parts.find(numberOf(place.x + part % 3 - 1, place.y + part / 3 % 3 - 1, place.z + part / 9 - 1));
@@ -533,6 +535,10 @@ void FindBonds(Molecule& molecule)
                     ++count <= kMostNeighbours)
                 {
                     molecule.bonds.push_back({i, other});
+                }
+                if (++tries >= kMostTries)
+                {
+                    break;
                 }
             }
         }

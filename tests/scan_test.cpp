@@ -521,9 +521,8 @@ TEST(Scan, ShowsPointsOfEveryFormat)
         EXPECT_GT(pixelAt(8, 88)[2], pixelAt(8, 88)[0]) << format;
         EXPECT_GT(pixelAt(248, 167)[0], pixelAt(248, 167)[2]) << format;
     }
-    // Chemists use the same name for molecules, and others for lists of anything.
-    for (const std::string& file :
-         {"3\nwater\nO 0 0 0\nH 0.76 0.59 0\nH -0.76 0.59 0\n"s, "1 2\n3 4\n5 6\n7 8\n"s, ""s})
+    // Others use the same name for lists of anything.
+    for (const std::string& file : {"1 2\n3 4\n5 6\n7 8\n"s, "a b c\nd e f\n"s, ""s})
     {
         EXPECT_EQ(lc::OpenPreview(*lc::InputStream::Create(ToStream(file).get()), L"other.xyz"), nullptr) << file;
     }

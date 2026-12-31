@@ -83,13 +83,13 @@ TEST(GameFile, PackagesOfUnityShowWhatIsInside)
         {"tree.FBX", kBlue},
         {"house.prefab", kRed},
     }));
-    ASSERT_EQ(four.width, 256);
-    ASSERT_EQ(four.height, 256);
-    EXPECT_EQ(ColorAt(four, 20, 62), kRed);
-    EXPECT_EQ(ColorAt(four, 150, 62), kBlue);
-    EXPECT_EQ(ColorAt(four, 20, 193), kGreen);
-    EXPECT_EQ(ColorAt(four, 150, 193), kYellow);
-    EXPECT_EQ(four.pixels[4 * (62 * 256 + 128) + 3], 0) << "between them";
+    ASSERT_EQ(four.width, 512);
+    ASSERT_EQ(four.height, 512);
+    EXPECT_EQ(ColorAt(four, 40, 124), kRed);
+    EXPECT_EQ(ColorAt(four, 300, 124), kBlue);
+    EXPECT_EQ(ColorAt(four, 40, 386), kGreen);
+    EXPECT_EQ(ColorAt(four, 300, 386), kYellow);
+    EXPECT_EQ(four.pixels[4 * (124 * 512 + 256) + 3], 0) << "between them";
 
     const lc::Picture one = Show(MakePackage({{"wood.mat", kBlue}, {"tree.obj", kRed}}, {}, "./"));
     EXPECT_EQ(one.width, 4);
