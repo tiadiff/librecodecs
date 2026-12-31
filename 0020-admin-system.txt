@@ -1,0 +1,139 @@
+exit code 0, 20.3 s
+Windows 10 Enterprise Evaluation 25H2 26200.6584 EnterpriseEval
+
+
+Caption        : Microsoft Windows 11 Enterprise Evaluation
+Version        : 10.0.26200
+OSArchitecture : 64-bit
+MUILanguages   : {en-US}
+InstallDate    : 1/1/2027 12:04:30 AM
+
+
+
+
+Memory: 10 GB; processor: Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz
+User: Tester; elevated: True
+UAC: 1 prompt 5
+
+
+AMRunningMode                 : Normal
+RealTimeProtectionEnabled     : True
+AntivirusSignatureVersion     : 1.403.7.0
+AntivirusSignatureLastUpdated : 12/5/2023 11:12:39 PM
+
+
+
+
+Store apps:
+  1527c705-839a-4832-9118-54d4Bd6a0c89 10.0.19640.1000
+  c5e2524a-ea46-4f67-841f-6a9465d9d515 10.0.26100.1
+  Clipchamp.Clipchamp 3.0.10220.0
+  E2A4F912-2574-4A75-9BB0-0D023378592B 10.0.19640.1000
+  F46D4000-FD22-4DB4-AC8E-4E1DDDE828FE 10.0.26100.1
+  Microsoft.AAD.BrokerPlugin 1000.19580.1000.2
+  Microsoft.AccountsControl 10.0.26100.1
+  Microsoft.ApplicationCompatibilityEnhancements 1.2401.10.0
+  Microsoft.AsyncTextService 10.0.26100.1
+  Microsoft.AV1VideoExtension 1.1.61781.0
+  Microsoft.AVCEncoderVideoExtension 1.0.271.0
+  Microsoft.BingNews 1.0.2.0
+  Microsoft.BingSearch 1.1.37.0
+  Microsoft.BingWeather 3.2.9.0
+  Microsoft.BioEnrollment 10.0.19587.1000
+  Microsoft.CredDialogHost 10.0.19595.1001
+  Microsoft.DesktopAppInstaller 1.21.10120.0
+  Microsoft.ECApp 10.0.26100.4061
+  Microsoft.GamingApp 2402.900.28.0
+  Microsoft.GetHelp 10.2302.10601.0
+  Microsoft.HEIFImageExtension 1.0.63001.0
+  Microsoft.HEVCVideoExtension 2.0.61931.0
+  Microsoft.LockApp 10.0.26100.4202
+  Microsoft.MicrosoftEdge.Stable 140.0.3485.66
+  Microsoft.MicrosoftEdgeDevToolsClient 1000.25128.1000.0
+  Microsoft.MicrosoftOfficeHub 18.2308.1034.0
+  Microsoft.MicrosoftSolitaireCollection 4.19.3190.0
+  Microsoft.MicrosoftStickyNotes 4.0.4602.0
+  Microsoft.MPEG2VideoExtension 1.0.61931.0
+  Microsoft.OutlookForWindows 1.0.0.0
+  Microsoft.Paint 11.2302.20.0
+  Microsoft.PowerAutomateDesktop 1.0.1080.0
+  Microsoft.RawImageExtension 2.3.171.0
+  Microsoft.ScreenSketch 11.2307.52.0
+  Microsoft.SecHealthUI 1000.26100.1.0
+  Microsoft.StorePurchaseApp 22312.1400.6.0
+  Microsoft.Todos 0.104.62421.0
+  Microsoft.VP9VideoExtensions 1.1.451.0
+  Microsoft.WebMediaExtensions 1.0.62931.0
+  Microsoft.WebpImageExtension 1.0.62681.0
+  Microsoft.Win32WebViewHost 10.0.26100.1
+  Microsoft.Windows.Apprep.ChxApp 1000.25128.1000.0
+  Microsoft.Windows.AssignedAccessLockApp 1000.25128.1000.0
+  Microsoft.Windows.CapturePicker 10.0.19580.1000
+  Microsoft.Windows.CloudExperienceHost 10.0.26100.1
+  Microsoft.Windows.ContentDeliveryManager 10.0.26100.1
+  Microsoft.Windows.DevHome 0.0.0.0
+  Microsoft.Windows.NarratorQuickStart 10.0.26100.1
+  Microsoft.Windows.OOBENetworkCaptivePortal 10.0.26100.1000
+  Microsoft.Windows.OOBENetworkConnectionFlow 10.0.21302.1000
+  Microsoft.Windows.ParentalControls 1000.25128.1000.0
+  Microsoft.Windows.PeopleExperienceHost 10.0.26100.1
+  Microsoft.Windows.Photos 24.24010.29003.0
+  Microsoft.Windows.PinningConfirmationDialog 1000.25140.1001.0
+  Microsoft.Windows.PrintQueueActionCenter 1.0.2.0
+  Microsoft.Windows.SecureAssessmentBrowser 10.0.26100.1
+  Microsoft.Windows.ShellExperienceHost 10.0.26100.5074
+  Microsoft.Windows.StartMenuExperienceHost 10.0.26100.4768
+  Microsoft.Windows.XGpuEjectDialog 10.0.26100.1
+  Microsoft.WindowsAlarms 1.0.188.0
+  Microsoft.WindowsCalculator 11.2311.0.0
+  Microsoft.WindowsCamera 2023.2312.3.0
+  Microsoft.WindowsFeedbackHub 1.2401.20253.0
+  Microsoft.WindowsNotepad 11.2312.18.0
+  Microsoft.WindowsSoundRecorder 1.0.76.0
+  Microsoft.WindowsStore 22401.1400.6.0
+  Microsoft.WindowsTerminal 1.18.10301.0
+  Microsoft.Xbox.TCUI 1.23.28005.0
+  Microsoft.XboxGameCallableUI 1000.25128.1000.0
+  Microsoft.XboxGamingOverlay 2.624.1111.0
+  Microsoft.XboxIdentityProvider 12.110.15002.0
+  Microsoft.XboxSpeechToTextOverlay 1.97.17002.0
+  Microsoft.YourPhone 0.24012.105.0
+  Microsoft.ZuneMusic 11.2312.8.0
+  MicrosoftCorporationII.QuickAssist 2.0.29.0
+  MicrosoftWindows.54792954.Filons 1000.26100.6584.0
+  MicrosoftWindows.Client.CBS 1000.26100.234.0
+  MicrosoftWindows.Client.Core 1000.26100.78.0
+  MicrosoftWindows.Client.CoreAI 1000.26100.6584.0
+  MicrosoftWindows.Client.FileExp 1000.26100.4.0
+  MicrosoftWindows.Client.OOBE 1000.26100.15.0
+  MicrosoftWindows.Client.Photon 1000.26100.10.0
+  MicrosoftWindows.Client.WebExperience 424.1301.270.9
+  MicrosoftWindows.CrossDevice 0.23101.22.0
+  MicrosoftWindows.UndockedDevKit 10.0.26100.1
+  MSTeams 26334.1708.5530.6563
+  Windows.CBSPreview 10.0.19580.1000
+  windows.immersivecontrolpanel 10.0.8.1000
+  Windows.PrintDialog 6.2.3.0
+Choices of the user:
+  .mp4 WMP11.AssocFile.MP4 6ab/ecw6UPU=
+  .mkv WMP11.AssocFile.MKV ITtGsCYVTFI=
+  .flac WMP11.AssocFile.FLAC iu7Lb2cLC70=
+  .avi WMP11.AssocFile.AVI tFwi0TxVb+E=
+  .tif PhotoViewer.FileAssoc.Tiff XlWVnj1XKtw=
+  .svg IE.AssocFile.SVG aFmziexW2rw=
+  .heic AppX43hnxtbyyps62jhe9sqpdzxn1790zetc ZBMR8YsmxBI=
+  .jpg AppX43hnxtbyyps62jhe9sqpdzxn1790zetc p3Hc1CnVrgs=
+  .png AppX43hnxtbyyps62jhe9sqpdzxn1790zetc xi6HKushVuk=
+  .docx  
+  .pdf MSEdgePDF Nc/bzbKUeKo=
+  .xml MSEdgeHTM IFlzHF7lc3o=
+  .dng AppXvvwq6wxamf7qhxd0vn6wm1wwehyxrdd6 xvNLFqdbzZU=
+Files: 478
+
+Deployment Image Servicing and Management tool
+Version: 10.0.26100.5074
+
+Image Version: 10.0.26200.6584
+
+The operation completed successfully.
+
