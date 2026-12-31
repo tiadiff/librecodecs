@@ -15,6 +15,13 @@ namespace lc::step
 
 constexpr double kTurn = 2 * std::numbers::pi;
 
+// How many parts something gets. If nobody can say it, because the numbers of a damaged file are infinite, it gets the
+// least.
+inline size_t CountOf(double parts, size_t least, size_t most) noexcept
+{
+    return parts > static_cast<double>(least) ? static_cast<size_t>(std::min(parts, static_cast<double>(most))) : least;
+}
+
 struct Vector
 {
     double x = 0;

@@ -44,6 +44,7 @@ EagleRotation RotationOfEagle(const Xml& item) noexcept
     if (begin != text.npos)
     {
         std::from_chars(text.data() + begin + 1, text.data() + text.size(), rotation.angle);
+        rotation.angle = std::isfinite(rotation.angle) ? rotation.angle : 0;
     }
     return rotation;
 }

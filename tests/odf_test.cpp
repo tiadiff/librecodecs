@@ -367,6 +367,10 @@ TEST(OpenDocument, ShapesHaveAnyOutline)
         EXPECT_EQ(page.At(138, 62), kWhite) << shape;
         EXPECT_EQ(page.At(62, 138), kWhite) << shape;
     }
+    // Nobody has the time to go around that often.
+    const Page endless = ShowDrawing("<draw:ellipse " + place +
+                                     R"(draw:kind="cut" draw:start-angle="0" draw:end-angle="100000000000"/>)");
+    EXPECT_EQ(endless.At(40, 100), kWhite);
 }
 
 TEST(OpenDocument, ShapesCanBeTurned)

@@ -3,6 +3,7 @@
 
 #include "pch.h"
 
+#include "image/drawing.h"
 #include "image/open_picture.h"
 #include "image/previews.h"
 #include "support/made_files.h"
@@ -14,6 +15,7 @@
 #include <filesystem>
 #include <format>
 #include <functional>
+#include <limits>
 
 namespace lctest
 {
@@ -868,11 +870,54 @@ TEST(Track, HasAreasAndPlaces)
     EXPECT_TRUE(HasColorNear(places, 0.06, 0.94, 0x1862b2));
 }
 
+// --- Numbers that are none ------------------------------------------------------------------------------------------
+
+// Some programs write "nan" if they could not calculate something, and in a damaged file there can be anything.
+TEST(Drawing, LeavesOutWhatIsNowhere)
+{
+    constexpr double kInfinite = std::numeric_limits<double>::infinity();
+    const auto draw = [](const std::vector<lc::Drawing::Place>& strange, double width) {
+        std::vector<lc::Drawing::Place> line = {{0, 0}, {10, 0}, {10, 10}, {0, 10}, {0, 0}};
+        line.insert(line.begin() + 2, strange.begin(), strange.end());
+        // An area with a hole in it
+        std::vector<lc::Drawing::Place> area = {{2, 2}, {8, 2}, {8, 8}, {2, 8}};
+        area.insert(area.end(), strange.begin(), strange.end());
+        const size_t end = area.size();
+        area.insert(area.end(), {{4, 4}, {6, 4}, {6, 6}, {4, 6}});
+        lc::Drawing drawing;
+        drawing.strokes = {{.places = line, .color = {200, 0, 0}, .width = width},
+                           {.places = area, .color = {0, 0, 200}, .isArea = true, .ends = {end, area.size()}},
+                           {.places = strange}};
+        return lc::DrawingReader(std::move(drawing)).Decode(200);
+    };
+    const lc::Picture usual = draw({}, 0);
+    EXPECT_TRUE(IsLike(ColorAt(usual, 0.3, 0.5), 0x0000c8));
+    EXPECT_EQ(ColorAt(usual, 0.5, 0.5), (Color{255, 255, 255}));
+    for (const double strange : {std::numeric_limits<double>::quiet_NaN(), kInfinite, -kInfinite, 1e308, -1e300})
+    {
+        EXPECT_EQ(draw({{strange, 5}, {5, -strange}}, 0).pixels, usual.pixels) << strange;
+        EXPECT_EQ(draw({}, strange).pixels, usual.pixels) << strange;
+    }
+    EXPECT_NO_THROW(draw({{1e14, -1e14}}, 1e14)) << "far away, but somewhere";
+}
+
+TEST(ToolPath, NumbersMayBeNone)
+{
+    for (const char* const strange : {"Xnan", "Y-1e308\nY1e308", "X4294967295", "Xinf Ynan", "Znan", "Fnan"})
+    {
+        EXPECT_NO_THROW(Draw("(a square)\nG90\nG0 X0 Y0 Z0\nG1 X10 Z-1\n"s + strange + "\nY10\nX0\nY0\nM30\n", L"a.nc"))
+            << strange;
+        // Somebody may refuse this one, but nothing else may happen.
+        IsRefused("G90\nG28\nG1 X10 Y0 E1\n"s + strange + " E2\nG1 X10 Y10 E3\nG1 X0 Y0 E4\n", L"a.gcode");
+    }
+}
+
 // --- Plotters -------------------------------------------------------------------------------------------------------
 
 TEST(Plot, IsDrawnWithPens)
 {
-    // A square in red, and nothing where the pen is up. The same in four ways.
+    // A square in red, and nothing where the pen is up. The same in many ways.
+    const std::string square = "PU10,10;PD1010,10,1010,1010,10,1010,10,10;PU;";
     for (const std::string& text :
          {"IN;SP2;PU10,10;PD1010,10,1010,1010,10,1010,10,10;PU1010,1010;"s,
           "\x1b.(;\x1b%0BIN;DF;SP2;PA10,10;PD;PR1000,0;PR0,1000;PR-1000,0;PR0,-1000;PU;PA500,500;"s,

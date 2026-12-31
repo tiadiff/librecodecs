@@ -2,6 +2,7 @@
 
 #include "office/page.h"
 
+#include <array>
 #include <cmath>
 #include <numbers>
 
@@ -342,6 +343,22 @@ void PrintedPage::DrawArrow(D2D1_POINT_2F tip, D2D1_POINT_2F from, const Pen& pe
     Fill(std::move(arrow), Paint{.color = pen.color}, {});
 }
 
+// Direct2D cuts a line into all of its dashes, also into those that are beside the paper. In a damaged file, a line can
+// be so long that this never ends.
+Pen PrintedPage::WithoutTooManyDashes(Pen pen, std::span<const D2D1_POINT_2F> places) noexcept
+{
+    constexpr float kMost = 1'000'000;
+    float length = 0;
+    for (size_t i = 1; i < places.size() && pen.dashes != Pen::Dashes::None; ++i)
+    {
+        length += std::hypot(places[i].x - places[i - 1].x, places[i].y - places[i - 1].y) / pen.width;
+    }
+    const bool isPossible = m_dashed + length < kMost;
+    m_dashed += isPossible ? length : 0;
+    pen.dashes = isPossible ? pen.dashes : Pen::Dashes::None;
+    return pen;
+}
+
 void PrintedPage::Draw(Outline outline, const Pen& pen)
 {
     if (!pen.IsNothing() && !outline.steps.empty())
@@ -356,7 +373,8 @@ void PrintedPage::Draw(Outline outline, const Pen& pen)
             DrawArrow(places.back(), places[places.size() - 2], pen);
         }
         const Frame around = FrameOf(outline);
-        Add(around, [pen, outline = std::move(outline)](ID2D1RenderTarget& target) {
+        const Pen possible = WithoutTooManyDashes(pen, places);
+        Add(around, [pen = possible, outline = std::move(outline)](ID2D1RenderTarget& target) {
             target.DrawGeometry(MakeGeometry(target, outline).get(), MakeBrush(target, pen.color).get(), pen.width,
                                 MakeStyle(target, pen).get());
         });
@@ -368,7 +386,8 @@ void PrintedPage::DrawLine(D2D1_POINT_2F from, D2D1_POINT_2F to, const Pen& pen)
     if (!pen.IsNothing())
     {
         const Frame around = {from.x, from.y, to.x, to.y};
-        Add(around, [=](ID2D1RenderTarget& target) {
+        const std::array places = {from, to};
+        Add(around, [=, pen = WithoutTooManyDashes(pen, places)](ID2D1RenderTarget& target) {
             target.DrawLine(from, to, MakeBrush(target, pen.color).get(), pen.width, MakeStyle(target, pen).get());
         });
     }

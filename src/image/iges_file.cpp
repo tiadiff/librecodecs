@@ -326,10 +326,7 @@ private:
 
     // --- Curves ----------------------------------------------------------------------------------------------------
 
-    static size_t PartsOf(double turn) noexcept
-    {
-        return static_cast<size_t>(std::clamp(std::ceil(std::abs(turn) / 0.13), 1.0, 64.0));
-    }
+    static size_t PartsOf(double turn) noexcept { return step::CountOf(std::ceil(std::abs(turn) / 0.13), 1, 64); }
 
     // From its beginning to its end
     Points ReadCurve(size_t number, const Matrix& outer, int depth)

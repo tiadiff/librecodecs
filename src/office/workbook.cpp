@@ -232,6 +232,7 @@ private:
         {
             cell.kind = SheetCell::Kind::Number;
             std::from_chars(value.data(), value.data() + value.size(), cell.number);
+            cell.number = std::isfinite(cell.number) ? cell.number : 0;
         }
         return cell;
     }

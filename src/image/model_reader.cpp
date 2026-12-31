@@ -159,8 +159,9 @@ public:
     int Size() const noexcept { return m_size; }
     const Spot& At(int x, int y) const noexcept { return m_spots[size_t{1} * y * m_size + x]; }
 
-    // Something that nobody has made as a model could go on for minutes.
-    bool IsTooMuch() const noexcept { return m_tries > kMostTries; }
+    // Something that nobody has made as a model could go on for minutes. Real ones put up to 30 things on top of each
+    // other.
+    bool IsTooMuch() const noexcept { return m_tries / m_size / m_size > kMostTries; }
 
     void DrawDot(const Point& middle, float width, const Color& color) noexcept
     {
@@ -278,11 +279,12 @@ public:
     }
 
 private:
-    static constexpr int64_t kMostTries = 1'000'000'000;
+    static constexpr int64_t kMostTries = 250; // for every spot
 
     int ToSpot(float place) const noexcept
     {
-        return static_cast<int>(std::clamp(place, 0.0f, static_cast<float>(m_size - 1)));
+        // What is no number is at the beginning.
+        return place > 0 ? static_cast<int>(std::min(place, static_cast<float>(m_size - 1))) : 0;
     }
 
     static Point NormalAt(const Paint& paint, const Point& shares, const Point& flat) noexcept
@@ -377,10 +379,38 @@ float BrightnessOf(const Canvas& canvas, int x, int y) noexcept
     return IsEdge(canvas, x, y) ? 0.6f * bright : bright;
 }
 
+// A damaged file can say that something is infinitely far away, or at no place at all. Nobody could calculate with
+// that, so it is left out.
+void KeepRealTriangles(Model& model) noexcept
+{
+    const auto isReal = [](const Model::Triangle& triangle) {
+        constexpr float kFarthest = 1e12f;
+        return std::ranges::all_of(triangle.corners, [](const Point& corner) {
+            return std::ranges::all_of(corner, [](float number) { return std::abs(number) < kFarthest; });
+        });
+    };
+    size_t kept = 0;
+    for (size_t i = 0; i < model.triangles.size(); ++i)
+    {
+        if (!isReal(model.triangles[i]))
+        {
+            continue;
+        }
+        if (i < model.covers.size())
+        {
+            model.covers[kept] = model.covers[i];
+        }
+        model.triangles[kept++] = model.triangles[i];
+    }
+    model.triangles.resize(kept);
+    model.covers.resize(std::min(model.covers.size(), kept));
+}
+
 } // namespace
 
 ModelReader::ModelReader(Model model) : m_model(std::move(model))
 {
+    KeepRealTriangles(m_model);
     THROW_HR_IF(WINCODEC_ERR_BADIMAGE, m_model.triangles.empty());
 }
 

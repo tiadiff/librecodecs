@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <charconv>
+#include <cmath>
 
 namespace lc
 {
@@ -113,7 +114,7 @@ double Json::Number(double usual) const noexcept
 {
     double number = 0;
     const auto [end, error] = std::from_chars(m_text.data(), m_text.data() + m_text.size(), number);
-    return error == std::errc() ? number : usual;
+    return error == std::errc() && std::isfinite(number) ? number : usual;
 }
 
 size_t Json::Index(size_t usual) const noexcept

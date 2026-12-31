@@ -112,13 +112,18 @@ private:
             const auto found = lengths.find(index);
             return found != lengths.end() ? found->second : Sheet::Length();
         };
+        // In a damaged file, a row can be less high than nothing. Then nobody would ever get below it.
+        const auto inside = [](float points) {
+            constexpr float kLongest = 10'000;
+            return std::clamp(points, 0.0f, kLongest);
+        };
         // One more than there are, so that a small table is not cut off.
         m_columns = {0};
         for (int i = 0; i <= std::min(m_last.column + 1, Sheet::kMostColumns - 1); ++i)
         {
             const Sheet::Length length = lengthOf(m_sheet.columns, i);
             const float width = length.points ? *length.points : std::max(m_sheet.usualWidth, NeededWidth(i));
-            m_columns.push_back(m_columns.back() + (length.isHidden ? 0 : width));
+            m_columns.push_back(m_columns.back() + (length.isHidden ? 0 : inside(width)));
         }
         m_rows = {0};
         constexpr float kEnough = 1200; // Nobody sees what is below.
@@ -128,7 +133,7 @@ private:
             const float height = length.isHidden ? 0
                                  : length.points ? *length.points
                                                  : std::max(m_sheet.usualHeight, NeededHeight(i));
-            m_rows.push_back(m_rows.back() + height);
+            m_rows.push_back(m_rows.back() + inside(height));
         }
     }
 

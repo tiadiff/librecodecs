@@ -150,7 +150,7 @@ private:
         ScalerPtr scaler(sws_alloc_context());
         THROW_IF_NULL_ALLOC(scaler.get());
         scaler->flags = SWS_POINT | SWS_ACCURATE_RND | SWS_FULL_CHR_H_INT | SWS_FULL_CHR_H_INP;
-        scaler->threads = 0;
+        scaler->threads = ThreadsFor(int64_t{m_frame->width} * m_frame->height);
         m_frame->color_primaries = AVCOL_PRI_UNSPECIFIED;
         m_frame->color_trc = AVCOL_TRC_UNSPECIFIED;
         FramePtr target = AllocateFrame();
@@ -256,7 +256,8 @@ Light Develop(Light light, const Exposure& exposure) noexcept
 
 uint8_t ToScreen(float light, const uint8_t* numbers) noexcept
 {
-    return numbers[static_cast<size_t>(std::clamp(light, 0.0f, 1.0f) * (kScreenSteps - 1) + 0.5f)];
+    // What is no number is black.
+    return numbers[light > 0 ? static_cast<size_t>(std::min(light, 1.0f) * (kScreenSteps - 1) + 0.5f) : 0];
 }
 
 } // namespace

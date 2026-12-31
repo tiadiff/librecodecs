@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <bit>
+#include <cmath>
 
 #include <wincodec.h>
 
@@ -157,7 +158,8 @@ std::vector<double> TiffFile::ReadNumbers(const TiffDirectory& directory, uint16
     std::vector<double> numbers(bytes.size() / size);
     for (size_t i = 0; i < numbers.size(); ++i)
     {
-        numbers[i] = ToNumber(entry->type, std::span(bytes).subspan(i * size, size));
+        const double number = ToNumber(entry->type, std::span(bytes).subspan(i * size, size));
+        numbers[i] = std::isfinite(number) ? number : 0;
     }
     return numbers;
 }

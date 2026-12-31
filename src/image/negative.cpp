@@ -1332,7 +1332,10 @@ private:
 
 void Negative::DevelopRows(const Samples& samples, int step, int first, int last, AVFrame& target) const
 {
-    const uint8_t* const screen = ScreenNumbers().data();
+    const auto toScreen = [numbers = ScreenNumbers().data()](float light) {
+        // What is no number is black.
+        return numbers[light > 0 ? static_cast<size_t>(std::min(light, 1.0f) * (kScreenSteps - 1) + 0.5f) : 0];
+    };
 
     std::optional<Mosaic> mosaic;
     std::optional<LargeMosaic> largeMosaic;
@@ -1477,7 +1480,7 @@ void Negative::DevelopRows(const Samples& samples, int step, int first, int last
             {
                 const float sum =
                     m_toScreen[3 * i] * color[0] + m_toScreen[3 * i + 1] * color[1] + m_toScreen[3 * i + 2] * color[2];
-                pixel[2 - i] = screen[static_cast<size_t>(std::clamp(sum, 0.0f, 1.0f) * (kScreenSteps - 1) + 0.5f)];
+                pixel[2 - i] = toScreen(sum);
             }
             pixel[3] = 255;
         }

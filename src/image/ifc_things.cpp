@@ -116,4 +116,15 @@ void File::Work(uint64_t steps)
     THROW_HR_IF(HRESULT_FROM_WIN32(ERROR_FILE_TOO_LARGE), m_work > kMostWork);
 }
 
+void File::Cut(step::Solid& solid, const step::Block& tool)
+{
+    constexpr uint64_t kMostCuts = 2'000'000'000;
+    if (m_cuts < kMostCuts)
+    {
+        const uint64_t steps = std::min(step::Cut(solid, tool), kMostCuts);
+        m_cuts += steps;
+        Work(steps);
+    }
+}
+
 } // namespace lc::ifc

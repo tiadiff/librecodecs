@@ -450,7 +450,7 @@ private:
     size_t PartsOf(double length) const noexcept
     {
         constexpr double kFinest = 500; // for the largest pictures
-        return static_cast<size_t>(std::clamp(kFinest * length / m_size, 6.0, 300.0));
+        return CountOf(kFinest * length / m_size, 6, 300);
     }
 
     static double LengthOf(const Curve& curve) noexcept
@@ -501,7 +501,7 @@ private:
             way = isClosed || way < 1e-9 ? kTurn : way;
             way = isForward ? way : isClosed ? -kTurn : way - kTurn;
             const double step = StepOf(std::max(curve.width, curve.height));
-            add(begin, begin + way, static_cast<size_t>(std::ceil(std::abs(way) / step)));
+            add(begin, begin + way, CountOf(std::ceil(std::abs(way) / step), 1, 300));
         }
         else if (curve.kind == Curve::Kind::Hyperbola)
         {

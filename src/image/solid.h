@@ -65,6 +65,8 @@ void Append(Solid& solid, Solid&& other);
 // The blocks of a body, or itself if none of its corners goes inwards. Nothing if nobody knows.
 std::vector<Block> BlocksOf(const Solid& solid);
 
-void Cut(Solid& solid, const Block& tool);
+// Says how much work it was, about one step for every nanosecond. With each cut, there can be more pieces for the next
+// one.
+uint64_t Cut(Solid& solid, const Block& tool);
 
 } // namespace lc::step

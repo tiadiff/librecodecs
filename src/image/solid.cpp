@@ -228,12 +228,15 @@ std::optional<Block> Behind(const Block& block, const Plane& plane, double exact
     return result;
 }
 
-void Cut(Facet&& facet, const Block& tool, double exactness, std::vector<Facet>& result)
+// Says how many times a piece had to be cut.
+size_t Cut(Facet&& facet, const Block& tool, double exactness, std::vector<Facet>& result)
 {
     // Leave it as it is if nothing of it is inside.
+    size_t cuts = 0;
     Facet inside = facet;
     for (const Plane& plane : tool.planes)
     {
+        ++cuts;
         const bool isOn = IsOn(inside, plane, exactness);
         if (isOn && Dot(NormalOf(inside), plane.normal) > 0)
         {
@@ -243,7 +246,7 @@ void Cut(Facet&& facet, const Block& tool, double exactness, std::vector<Facet>&
         if (inside.empty())
         {
             result.push_back(std::move(facet));
-            return;
+            return cuts;
         }
     }
     Facet rest = std::move(facet);
@@ -258,6 +261,7 @@ void Cut(Facet&& facet, const Block& tool, double exactness, std::vector<Facet>&
             rest = Behind(rest, plane, exactness);
         }
     }
+    return 3 * cuts;
 }
 
 } // namespace
@@ -455,7 +459,7 @@ Solid Revolve(const Area& area, const Vector& origin, const Vector& axis, double
         return {};
     }
     const double turn = std::clamp(angle, -kTurn, kTurn);
-    const auto count = static_cast<size_t>(std::ceil(std::abs(turn) / kTurn * 24));
+    const size_t count = CountOf(std::ceil(std::abs(turn) / kTurn * 24), 1, 24);
     std::vector<Frame> frames;
     for (size_t i = 0; i <= count; ++i)
     {
@@ -548,10 +552,15 @@ void Append(Solid& solid, Solid&& other)
     std::ranges::move(other.blocks, std::back_inserter(solid.blocks));
 }
 
+static bool IsSimple(const Solid& solid) noexcept
+{
+    constexpr size_t kMostFacets = 500;
+    return solid.facets.size() >= 4 && solid.facets.size() <= kMostFacets;
+}
+
 std::vector<Block> BlocksOf(const Solid& solid)
 {
-    constexpr size_t kMostFacets = 500; // Those with more are not that simple.
-    if (!solid.blocks.empty() || solid.facets.size() < 4 || solid.facets.size() > kMostFacets)
+    if (!solid.blocks.empty() || !IsSimple(solid))
     {
         return solid.blocks;
     }
@@ -583,18 +592,20 @@ std::vector<Block> BlocksOf(const Solid& solid)
                                                                        : std::vector<Block>();
 }
 
-void Cut(Solid& solid, const Block& tool)
+uint64_t Cut(Solid& solid, const Block& tool)
 {
     if (solid.facets.empty() || tool.planes.empty())
     {
-        return;
+        return 0;
     }
     const double exactness = 1e-6 * SizeOf(solid);
+    // Nobody knew its blocks until now, so all sides are compared with each other.
+    size_t cuts = solid.blocks.empty() && IsSimple(solid) ? solid.facets.size() * solid.facets.size() / 50 : 0;
     solid.blocks = BlocksOf(solid);
     std::vector<Facet> facets;
     for (Facet& facet : solid.facets)
     {
-        Cut(std::move(facet), tool, exactness, facets);
+        cuts += Cut(std::move(facet), tool, exactness, facets);
     }
     std::vector<Block> blocks;
     for (Block& block : solid.blocks)
@@ -609,6 +620,7 @@ void Cut(Solid& solid, const Block& tool)
             continue;
         }
         // One can see the sides of the tool where the body goes on behind them.
+        cuts += 2 * tool.planes.size() * (tool.planes.size() + block.planes.size());
         for (size_t i = 0; i < tool.planes.size(); ++i)
         {
             Facet side = SideOf(tool.planes[i], block, exactness);
@@ -634,6 +646,8 @@ void Cut(Solid& solid, const Block& tool)
     }
     solid.facets = std::move(facets);
     solid.blocks = std::move(blocks);
+    constexpr uint64_t kSteps = 100; // for one cut
+    return kSteps * cuts;
 }
 
 } // namespace lc::step

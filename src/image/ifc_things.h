@@ -3,6 +3,7 @@
 // What files with models of buildings consist of: the industry foundation classes (IFC, ISO 16739) in the text of STEP
 // files. Every kind of thing has the same values in the same order.
 
+#include "image/solid.h"
 #include "image/step_geometry.h"
 #include "image/step_text.h"
 
@@ -47,11 +48,15 @@ public:
 
     // Throws if there is so much to do that somebody must have made the file for that.
     void Work(uint64_t steps);
+    // Leaves the body as it is if cutting has already taken too long. One can see what a building is without the last
+    // of its windows.
+    void Cut(step::Solid& solid, const step::Block& tool);
 
 private:
     std::vector<step::Thing> m_things;
     double m_radians = 1; // of the unit for angles
     uint64_t m_work = 0;
+    uint64_t m_cuts = 0; // the part of it that was for cutting
 };
 
 // (1.,2.,3.), for example

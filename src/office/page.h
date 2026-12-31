@@ -5,6 +5,7 @@
 #include "image/picture_reader.h"
 
 #include <functional>
+#include <span>
 #include <string>
 
 #include <d2d1_1.h>
@@ -133,6 +134,7 @@ private:
     };
 
     void Add(const Frame& frame, std::function<void(ID2D1RenderTarget& target)> draw);
+    Pen WithoutTooManyDashes(Pen pen, std::span<const D2D1_POINT_2F> places) noexcept;
     void SetSize(float width, float height);
     void DrawArrow(D2D1_POINT_2F tip, D2D1_POINT_2F from, const Pen& pen);
 
@@ -147,6 +149,7 @@ private:
     std::optional<Frame> m_window;
     std::optional<Frame> m_used;
     std::vector<Thing> m_things;
+    float m_dashed = 0; // how long all lines with dashes are, measured with their own width
 };
 
 } // namespace lc

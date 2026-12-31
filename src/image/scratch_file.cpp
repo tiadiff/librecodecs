@@ -56,7 +56,7 @@ float ToNumber(std::string_view text) noexcept
 {
     float number = 0;
     std::from_chars(text.data(), text.data() + text.size(), number);
-    return number;
+    return std::isfinite(number) ? number : 0;
 }
 
 // Where a drawing begins, and how wide it is on the stage. We make it larger when we draw it.

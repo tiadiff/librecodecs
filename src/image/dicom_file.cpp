@@ -3,6 +3,7 @@
 #include "image/dicom_file.h"
 
 #include <charconv>
+#include <cmath>
 
 extern "C"
 {
@@ -438,7 +439,8 @@ std::vector<double> DicomFile::Numbers(const Element& element) const
         const size_t end = std::min(text.find('\\', begin), text.size());
         const size_t digits = std::min(text.find_first_not_of(" +", begin), end);
         double number = 0;
-        if (std::from_chars(text.data() + digits, text.data() + end, number).ec != std::errc())
+        const std::errc error = std::from_chars(text.data() + digits, text.data() + end, number).ec;
+        if (error != std::errc() || !std::isfinite(number))
         {
             break;
         }

@@ -450,8 +450,7 @@ private:
                 {
                     if (shape.colors.empty())
                     {
-                        m_file.Work(100 * uint64_t{shape.solid.facets.size() + 10 * shape.solid.blocks.size()});
-                        Cut(shape.solid, tool);
+                        m_file.Cut(shape.solid, tool);
                     }
                 }
             }

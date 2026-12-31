@@ -1253,6 +1253,52 @@ TEST(Model, MayBeDamaged)
     EXPECT_THROW(draw(MakeGlb(R"({"scenes":[{"nodes":[0]}],"nodes":[{"children":[0]}]})", "")), wil::ResultException);
 }
 
+// Some programs write "nan" if they could not calculate something, and in a damaged file there can be anything.
+TEST(Model, LeavesOutWhatIsNowhere)
+{
+    const std::string square = "v 0 0 0\nv 2 0 0\nv 2 0 1\nv 0 0 1\nf 1 2 3\nf 1 3 4\n";
+    const lc::Picture whole = Draw(square);
+    for (const std::string& strange : {"nan 0 0"s, "0 inf 0"s, "0 0 -inf"s, "1e30 0 1"s})
+    {
+        EXPECT_EQ(Draw(square + "v " + strange + "\nf 1 2 5\n").pixels, whole.pixels) << strange;
+    }
+    const auto showFaces = [](const std::string& more) {
+        std::string file =
+            "0 SECTION 2 ENTITIES 0 3DFACE 10 0 20 0 30 0 11 2 21 0 31 0 12 2 22 0 32 1 13 0 23 0 33 1 " + more +
+            "0 ENDSEC 0 EOF ";
+        std::ranges::replace(file, ' ', '\n');
+        return Draw(file).pixels;
+    };
+    EXPECT_EQ(showFaces("0 3DFACE 10 0 20 0 30 0 11 1e308 21 0 31 0 12 0 22 -1e308 32 1 "), showFaces(""));
+}
+
+// Such numbers are infinite as soon as somebody calculates with them. Nobody can say how many parts something then has.
+TEST(Model, NumbersMayBeTooLarge)
+{
+    StepWriter file;
+    const std::string frame = file.AddFrame({0, 0, 0}, {0, 0, 1}, {1, 0, 0});
+    const std::string arc = file.AddEdge({2, 0, 0}, {0, 2, 0}, file.Add("CIRCLE(''," + frame + ",2.)"));
+    const std::string sides =
+        file.AddLoop({arc, file.AddLine({0, 2, 0}, {0, 0, 0}), file.AddLine({0, 0, 0}, {2, 0, 0})});
+    file.AddBody(file.AddFace(sides, file.Add("PLANE(''," + frame + ")")));
+    const std::string quarter = file.Finish();
+    EXPECT_EQ(Draw(quarter).width, 256);
+
+    const auto replace = [](std::string text, const std::string& number, const std::string& other) {
+        for (size_t place = text.find(number); place != text.npos; place = text.find(number, place + other.size()))
+        {
+            text.replace(place, number.size(), other);
+        }
+        return text;
+    };
+    for (const auto& [least, most] :
+         {std::pair("-1e308"s, "1e308"s), std::pair("0."s, "1e308"s), std::pair("1e308"s, "2."s)})
+    {
+        const std::string strange = replace(replace(quarter, "2.000000", most), "0.000000", least);
+        EXPECT_THROW(Draw(strange), wil::ResultException) << least << " " << most;
+    }
+}
+
 // Scanners often only know points, and every one of them becomes a dot.
 TEST(Model, MayConsistOfPoints)
 {
@@ -1512,6 +1558,9 @@ TEST(Json, KnowsWhatIsThere)
     EXPECT_TRUE(json["x"]["y"][3]["z"].IsNothing());
     EXPECT_EQ(json["x"].Number(4), 4);
     EXPECT_EQ(json["x"].Index(), SIZE_MAX);
+    // Python writes this, although nobody may.
+    EXPECT_EQ(lc::Json::Parse("[NaN]")[0].Number(4), 4);
+    EXPECT_EQ(lc::Json::Parse("[-Infinity]")[0].Number(4), 4);
 }
 
 TEST(Json, MustBeWhole)

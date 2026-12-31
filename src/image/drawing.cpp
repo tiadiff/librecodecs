@@ -144,10 +144,36 @@ void DrawThread(Picture& picture, const Place& from, const Place& to, double wid
     DrawLine(picture, from, to, kMiddle * width, Lit(color, 1.1 * light));
 }
 
+// A damaged file can say that something is infinitely far away, or at no place at all. Nobody could calculate with
+// that, so it is left out.
+void KeepRealPlaces(Drawing::Stroke& stroke) noexcept
+{
+    constexpr double kFarthest = 1e15;
+    const auto isReal = [](double number) { return std::abs(number) < kFarthest; };
+    size_t kept = 0;
+    auto end = stroke.ends.begin();
+    for (size_t i = 0; i < stroke.places.size(); ++i)
+    {
+        for (; end != stroke.ends.end() && *end <= i; ++end)
+        {
+            *end = kept;
+        }
+        const Place place = stroke.places[i];
+        if (isReal(place.x) && isReal(place.y))
+        {
+            stroke.places[kept++] = place;
+        }
+    }
+    std::fill(end, stroke.ends.end(), kept);
+    stroke.places.resize(kept);
+    stroke.width = isReal(stroke.width) ? stroke.width : 0;
+}
+
 } // namespace
 
 DrawingReader::DrawingReader(Drawing drawing) : m_drawing(std::move(drawing))
 {
+    std::ranges::for_each(m_drawing.strokes, KeepRealPlaces);
     std::erase_if(m_drawing.strokes, [](const Drawing::Stroke& stroke) { return stroke.places.empty(); });
     THROW_HR_IF(WINCODEC_ERR_BADIMAGE, m_drawing.strokes.empty());
     FindEdges();

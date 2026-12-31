@@ -488,6 +488,32 @@ TEST(Negative, ShowsNoColorsThatAreNotThere)
     EXPECT_LT(highest, 60);
 }
 
+// In a damaged file, white can be so close to nothing that nobody can divide by it.
+TEST(Negative, WhatIsNoNumberIsBlack)
+{
+    constexpr int kSide = 16;
+    for (const bool isMosaic : {true, false})
+    {
+        lc::MosaicPattern bayer{.size = 2};
+        std::ranges::copy(std::array<uint8_t, 4>{0, 1, 1, 2}, bayer.colors.begin());
+        lc::SensorPicture seen{
+            .width = kSide,
+            .height = kSide,
+            .isMosaic = isMosaic,
+            .mosaic = bayer,
+            .neutral = {0, 1, 1},
+            .toScreen = {1, 0, 0, 0, 1, 0, 0, 0, 1},
+            .isBalanced = true,
+        };
+        seen.values.resize(size_t{kSide} * kSide * (isMosaic ? 1 : 3));
+        const std::vector<uint8_t> pixels = ToPixels(*lc::Negative(std::move(seen)).Develop(0, true));
+        for (size_t i = 0; i < pixels.size(); ++i)
+        {
+            ASSERT_EQ(pixels[i], i % 4 == 3 ? 255 : 0) << isMosaic;
+        }
+    }
+}
+
 std::unique_ptr<lc::InputStream> OpenMemory(std::span<const uint8_t> data)
 {
     wil::com_ptr<IStream> stream;

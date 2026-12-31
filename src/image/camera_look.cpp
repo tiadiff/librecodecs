@@ -1223,8 +1223,9 @@ FramePtr Straighten(const AVFrame& photo, const CameraLook& look)
             {
                 const double right = (x + 0.5 - photo.width / 2.0) / half;
                 const double scale = ScaleAt(look.lens, right * right + down * down) * half;
-                const double column = right * scale + photo.width / 2.0 - 0.5;
-                const double row = down * scale + photo.height / 2.0 - 0.5;
+                // Outside, there is only the edge.
+                const double column = std::clamp(right * scale + photo.width / 2.0 - 0.5, -2.0, photo.width + 1.0);
+                const double row = std::clamp(down * scale + photo.height / 2.0 - 0.5, -2.0, photo.height + 1.0);
                 const int left = static_cast<int>(std::floor(column));
                 const int top = static_cast<int>(std::floor(row));
                 const auto& acrossWeights = weights[static_cast<size_t>((column - left) * kFractions + 0.5)];

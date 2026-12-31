@@ -422,6 +422,20 @@ TEST(Office, CellsHaveTheirPlace)
     EXPECT_EQ(page.At(25, 70), kWhite);
 }
 
+// There, the lines between the cells would never get to the end of the page.
+TEST(Office, RowsAreNeverLessThanNothing)
+{
+    const Page page(
+        Write(Workbook{.sheet = R"(<sheetViews><sheetView showRowColHeaders="0"/></sheetViews><cols>)"
+                                R"(<col min="1" max="1" width="10"/><col min="2" max="2" width="-9e9"/></cols>)"
+                                R"(<sheetData><row r="1" ht="-1e15"><c r="A1" s="1"/></row><row r="2" ht="20">)"
+                                R"(<c r="A2" s="2"/><c r="C2" s="3"/></row></sheetData>)",
+                       .styles = MakeStyles()}),
+        210);
+    EXPECT_EQ(page.At(25, 10), kGreen);
+    EXPECT_EQ(page.At(80, 10), kBlue);
+}
+
 TEST(Office, TheRightSheetIsSeen)
 {
     const std::string red = kView + R"(<sheetData><row r="1"><c r="A1" s="1"/></row></sheetData>)"s;
@@ -675,6 +689,37 @@ TEST(Office, ThingsTurnToTheRight)
     const D2D1_POINT_2F other = lc::Rotation(-45).TransformPoint({10, 10});
     EXPECT_NEAR(other.x, std::sqrt(200.0f), 1e-5);
     EXPECT_NEAR(other.y, 0, 1e-5);
+}
+
+// Direct2D would go on with the dashes until the end of the world.
+TEST(Office, LinesMayHaveNoEnd)
+{
+    lc::PrintedPage page(100, 100);
+    const auto draw = [&](float y, float side, uint32_t color) {
+        const lc::Pen pen = {.color = color, .width = 4, .dashes = lc::Pen::Dashes::Dashes};
+        page.DrawLine({-side, y}, {side, y}, pen);
+        lc::Outline line;
+        line.MoveTo(-side, y + 20);
+        line.CurveTo({0, y + 20}, {0, y + 20}, {side, y + 20});
+        page.Draw(std::move(line), pen);
+    };
+    draw(10, 1e8f, 0xffff0000);
+    draw(50, 200, 0xff0000ff);
+    const lc::Picture picture = page.Decode(100);
+    const auto covered = [&](int y) {
+        int count = 0;
+        for (int x = 0; x < picture.width; ++x)
+        {
+            count += picture.pixels[size_t{4} * (size_t{1} * y * picture.width + x) + 1] < 128 ? 1 : 0;
+        }
+        return count;
+    };
+    EXPECT_EQ(covered(10), 100);
+    EXPECT_EQ(covered(30), 100);
+    for (const int y : {50, 70})
+    {
+        EXPECT_NEAR(covered(y), 50, 8) << "This one still has dashes.";
+    }
 }
 
 TEST(Office, TextsInXmlHaveDescribedLetters)

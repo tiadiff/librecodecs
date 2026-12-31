@@ -110,7 +110,7 @@ Order ReadOrder(std::string_view text) noexcept
         double number = 0;
         const char* const begin = text.data() + std::min(i, text.size());
         const auto [end, error] = std::from_chars(begin, text.data() + text.size(), number, std::chars_format::fixed);
-        if (error != std::errc())
+        if (error != std::errc() || !std::isfinite(number))
         {
             return {};
         }

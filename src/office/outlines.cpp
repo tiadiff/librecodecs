@@ -1305,6 +1305,8 @@ float ToCircle(float angle, float width, float height) noexcept
 
 void AddArc(Outline& outline, D2D1_POINT_2F middle, float width, float height, float begin, float sweep, bool isNew)
 {
+    // Nobody goes around more often than this, except in a damaged file.
+    sweep = std::clamp(sweep, -4 * kPi, 4 * kPi);
     const int parts = std::max(1, static_cast<int>(std::ceil(std::abs(sweep) / kQuarter - 0.001f)));
     const float step = sweep / static_cast<float>(parts);
     const float pull = 4.0f / 3 * std::tan(step / 4);

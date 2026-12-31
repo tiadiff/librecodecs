@@ -679,16 +679,21 @@ TEST(PictureFormats, KnowTheArchivesOfPaintingPrograms)
     }
 }
 
+lc::Picture DecodeFile(std::string_view file)
+{
+    wil::com_ptr<IStream> stream;
+    stream.attach(SHCreateMemStream(reinterpret_cast<const BYTE*>(file.data()), static_cast<UINT>(file.size())));
+    auto input = lc::InputStream::Create(stream.get());
+    const lc::PictureFormat* format = lc::FindPictureFormat(*input);
+    THROW_HR_IF_NULL(E_UNEXPECTED, format);
+    return lc::OpenPicture(*format, std::move(input))->Decode();
+}
+
 // Many a first program that calculates a picture writes it like this, and with numbers that cannot be.
 TEST(PortableText, MayBeALittleWrong)
 {
     const auto show = [](std::string_view file) {
-        wil::com_ptr<IStream> stream;
-        stream.attach(SHCreateMemStream(reinterpret_cast<const BYTE*>(file.data()), static_cast<UINT>(file.size())));
-        auto input = lc::InputStream::Create(stream.get());
-        const lc::PictureFormat* format = lc::FindPictureFormat(*input);
-        THROW_HR_IF_NULL(E_UNEXPECTED, format);
-        const lc::Picture picture = lc::OpenPicture(*format, std::move(input))->Decode();
+        const lc::Picture picture = DecodeFile(file);
         std::vector<int> numbers = {picture.width, picture.height};
         for (size_t i = 0; i < picture.pixels.size(); i += 4)
         {
@@ -719,6 +724,54 @@ TEST(PictureFormats, FindTheFinishedPictureOfARenderer)
     EXPECT_EQ(film.layer, "");
     ASSERT_TRUE(film.chromaticities);
     EXPECT_FLOAT_EQ((*film.chromaticities)[0], 0.708f);
+}
+
+// Medical files write some of their numbers as a text, and pictures can consist of fractions. In a damaged file, both
+// can be something that is no number.
+TEST(MedicalPicture, NumbersMayBeNone)
+{
+    using namespace std::string_literals;
+    const auto draw = [](const char* name, const std::vector<std::pair<std::string, std::string>>& changes,
+                         const std::vector<float>& numbers = {}) {
+        const std::vector<uint8_t> bytes = ReadFile(MediaPath(name));
+        std::string file(bytes.begin(), bytes.end());
+        for (const auto& [from, to] : changes)
+        {
+            const size_t place = file.rfind(from); // The first one can belong to a small picture for lists.
+            THROW_HR_IF(E_UNEXPECTED, place == file.npos);
+            file.replace(place, to.size(), to);
+        }
+        memcpy(file.data() + (numbers.empty() ? 0 : file.rfind("\xe0\x7f\x08\0"s) + 8), numbers.data(),
+               numbers.size() * sizeof(float));
+        return DecodeFile(file);
+    };
+    const char* const scan = "picture-half-grey-scan.dcm";
+    EXPECT_EQ(draw(scan, {{"520.5", "nan  "}}).pixels, draw(scan, {{"520.5", "none "}}).pixels);
+    const lc::Picture usual = draw(scan, {});
+    const std::string darkness = "\x28\0\x50\x10"
+                                 "DS\x08\0"
+                                 "520.5\\0 "s;
+    const lc::Picture endless = draw(scan, {{darkness, "\x28\0\x30\0"
+                                                       "DS\x08\0"
+                                                       "inf\\inf "s}}); // is how large the pixels are
+    EXPECT_EQ(endless.width, usual.width);
+    EXPECT_EQ(endless.height, usual.height);
+
+    // A palette says what colour a number has.
+    const auto show = [&](const std::vector<float>& numbers) {
+        return draw("picture-half-slices.dcm",
+                    {{"\x28\0\0\1\2\0\0\0\x08\0"s, "\x28\0\0\1\2\0\0\0\x20\0"s},
+                     {"\x28\0\1\1\2\0\0\0\x08\0"s, "\x28\0\1\1\2\0\0\0\x20\0"s},
+                     {"\x28\0\x08\0\2\0\0\0"
+                      "3 "s,
+                      "\x28\0\x08\0\2\0\0\0"
+                      "1 "s},
+                     {"\xe0\x7f\x10\0"s, "\xe0\x7f\x08\0"s}},
+                    numbers)
+            .pixels;
+    };
+    constexpr float kEndless = std::numeric_limits<float>::infinity();
+    EXPECT_EQ(show({std::numeric_limits<float>::quiet_NaN(), kEndless, -kEndless, 1e30f}), show({0, 255, 0, 255}));
 }
 
 // --- Light -------------------------------------------------------------------------------------------------------

@@ -201,8 +201,10 @@ Numbers ReadGrey(const Decoded& decoded, const DicomPicture& picture, int excess
 
 double LookUp(const DicomTable& table, double number) noexcept
 {
+    // What is no number is at the beginning.
+    const double place = number - table.first;
     const auto last = static_cast<double>(table.entries.size() - 1);
-    return table.entries[static_cast<size_t>(std::clamp(std::floor(number - table.first), 0.0, last))];
+    return table.entries[place > 0 ? static_cast<size_t>(std::min(place, last)) : 0];
 }
 
 // Turns what was measured into brightness, from 0 to 1.

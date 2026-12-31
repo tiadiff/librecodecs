@@ -1317,6 +1317,14 @@ The library parses files from anywhere inside the processes of others. Therefore
 - Documents of Office, old and new, those of Visio and pictures recorded by Windows were tried with 25 000 damaged
   files. In archives, only the texts were damaged, because nobody would get any farther otherwise. Printed files and the
   recorded pictures themselves are drawn by components of Windows.
+- Everything that Explorer draws was tried once more before version 0.16.0 was finished: 4489 files of 230 kinds and
+  1872 pictures that others have put on the web, and 210 000 damaged copies of them. In many of these, numbers were
+  replaced by some that are none, infinite, or far too large. With eight mistakes that this has found, such a file could
+  end the process in which Explorer lets thumbnails be made, or keep it busy forever.
+- Every comparison with something that is no number is false. `std::clamp()` leaves it as it is, and a whole number made
+  of it can be anything. So what comes from a file only becomes a place in a list or a count after somebody has asked
+  whether it is above the least one, as `CountOf()` in [`step_geometry.h`](../src/image/step_geometry.h) does. What is
+  nowhere is left out before anything is drawn.
 - The tags and covers of films and music were tried as well, since Explorer shows them. They are read in
   [processes of their own](#file-properties), and there were 64 000 damaged files.
 - Everything is compiled with Control Flow Guard and marked as compatible with shadow stacks. Imported libraries are

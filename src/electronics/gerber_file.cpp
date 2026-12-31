@@ -64,7 +64,11 @@ class Formula
 public:
     Formula(std::string_view text, const std::map<int, double>& numbers) noexcept : m_rest(text), m_numbers(numbers) {}
 
-    double Calculate() { return ReadSum(0); }
+    double Calculate()
+    {
+        const double result = ReadSum(0);
+        return std::isfinite(result) ? result : 0;
+    }
 
 private:
     char Next() const noexcept { return m_rest.empty() ? '\0' : m_rest[0]; }
