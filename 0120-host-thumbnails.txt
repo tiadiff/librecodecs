@@ -1,0 +1,30 @@
+exit code 0, 14.6 s
+
+Count Name            
+----- ----            
+   96 own, 0x00000000 
+    1 own, 0x8004B200 
+    1 own, 0x8007065E 
+  115 real, 0x00000000
+
+
+
+
+Set Name             Status     Size Milliseconds
+--- ----             ------     ---- ------------
+own other.xml        0x8004B200                39
+own picture-half.pfm 0x8007065E                53
+
+
+
+
+Name           Id Handles PrivateMiB PeakMiB  Ours Command                               
+----           -- ------- ---------- -------  ---- -------                               
+explorer.exe 2520    2310       47.9    48.1 False C:\Windows\Explorer.EXE               
+dllhost.exe  5604     251        5.7       6 False {3EB3C877-1F16-487C-9050-104DBCD66683}
+dllhost.exe  4432     317       37.5    66.6  True {AB8902B4-09CA-4BB6-B78D-A8F59079A8D5}
+
+
+
+Crashes:
+
