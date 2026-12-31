@@ -1,0 +1,80 @@
+exit code 0, 278.0 s
+C:\Check\0.15.0\install.cmd
+C:\Check\0.15.0\lcctl.exe
+C:\Check\0.15.0\librecodecs.dll
+C:\Check\0.15.0\LICENSE.txt
+C:\Check\0.15.0\THIRD-PARTY-NOTICES.txt
+C:\Check\0.15.0\x86\librecodecs.dll
+
+None 
+HEVC, HEIC, & More LibreCodec 0.15.0 with FFmpeg 9.1
+Installed for all    C:\Program Files\LibreCodecs\librecodecs.dll
+Store apps           supported
+Updates              automatic
+HEIC and AVIF        supported
+Other pictures       JPEG XL, JPEG 2000, Photoshop, OpenEXR, Radiance HDR, Targa and older ones
+
+VIDEO                                DECODER
+HEVC (H.265)                         LibreCodecs Video Decoder
+AV1                                  LibreCodecs Video Decoder
+VP9                                  VP9VideoExtensionDecoder
+VP8                                  VP9VideoExtensionDecoder
+VVC (H.266)                          LibreCodecs Video Decoder
+MPEG-2                               LibreCodecs Video Decoder
+MPEG-1                               LibreCodecs Video Decoder
+H.264 (AVC)                          Microsoft H264 Video Decoder MFT
+MPEG-4 Part 2 (DivX, Xvid)           LibreCodecs Video Decoder
+Microsoft MPEG-4 v3 (DivX 3)         Mpeg43 Decoder MFT
+H.263                                LibreCodecs Video Decoder
+Apple ProRes                         LibreCodecs Video Decoder
+Avid DNxHD / DNxHR                   LibreCodecs Video Decoder
+GoPro CineForm                       LibreCodecs Video Decoder
+FFV1                                 LibreCodecs Video Decoder
+DV, DVCPRO, DVCPRO HD                DV Decoder MFT
+Motion JPEG                          MJPEG Decoder MFT
+Theora                               LibreCodecs Video Decoder
+On2 VP6 (Flash)                      LibreCodecs Video Decoder
+Sorenson Spark (Flash)               LibreCodecs Video Decoder
+RealVideo 9/10                       LibreCodecs Video Decoder
+
+AUDIO                                DECODER
+Dolby Digital (AC-3)                 Microsoft Dolby Digital Plus Decoder MFT
+Dolby Digital Plus (E-AC-3)          Microsoft Dolby Digital Plus Decoder MFT
+Dolby TrueHD                         LibreCodecs Audio Decoder
+DTS, DTS-HD                          LibreCodecs Audio Decoder
+Vorbis                               LibreCodecs Audio Decoder
+Opus                                 LibreCodecs Audio Decoder
+FLAC                                 Microsoft FLAC Audio Decoder MFT
+Apple Lossless                       Microsoft ALAC Audio Decoder MFT
+AAC                                  Microsoft AAC Audio Decoder MFT
+MP3                                  MP3 Decoder MFT
+Monkey's Audio                       LibreCodecs Audio Decoder
+WavPack                              LibreCodecs Audio Decoder
+True Audio                           LibreCodecs Audio Decoder
+DSD                                  LibreCodecs Audio Decoder
+Speex                                LibreCodecs Audio Decoder
+
+These are the common formats; lcctl status --all shows all 432.
+
+GPU DECODING
+Microsoft Basic Render Driver        -
+
+TaskName   State
+--------   -----
+Update     Ready
+User setup Ready
+
+
+
+
+  Length FullName                                            
+  ------ --------                                            
+  800256 C:\Program Files\LibreCodecs\lcctl.exe              
+23831552 C:\Program Files\LibreCodecs\librecodecs.dll        
+    1064 C:\Program Files\LibreCodecs\LICENSE.txt            
+   62785 C:\Program Files\LibreCodecs\THIRD-PARTY-NOTICES.txt
+17455104 C:\Program Files\LibreCodecs\x86\librecodecs.dll    
+
+
+
+
