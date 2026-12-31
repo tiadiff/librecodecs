@@ -346,12 +346,17 @@ TEST(Embroidery, OfMachinesForTheHome)
 TEST(Embroidery, IsNotEverythingWithItsName)
 {
     std::string text = "\xef\xbb\xbf";
+    std::string wide = "\xff\xfe";
     std::mt19937 random(20261231);
     std::string numbers;
     std::string program = "MZ";
     while (text.size() < 9000)
     {
         text += "TYPE Quantit\xc3\xa0 = REAL;\r\n\tWHERE Positive : SELF > 0;\r\nEND_TYPE;\r\n";
+        for (const char letter : "Export, 12 names\r\n"s)
+        {
+            wide += letter + "\0"s;
+        }
     }
     while (numbers.size() < 20'000)
     {
@@ -362,6 +367,7 @@ TEST(Embroidery, IsNotEverythingWithItsName)
                                       L"a.sew", L"a.exp", L"a.xxx", L"a.pcs", L"a.shv"})
     {
         EXPECT_TRUE(IsRefused(text, name)) << ToString(name);
+        EXPECT_TRUE(IsRefused(wide, name)) << ToString(name);
         EXPECT_TRUE(IsRefused(numbers, name)) << ToString(name);
         EXPECT_TRUE(IsRefused(program, name)) << ToString(name);
     }

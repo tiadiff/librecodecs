@@ -545,7 +545,8 @@ Drawing ReadTajima(Part data)
 Drawing ReadNewBarudan(Part data)
 {
     Sewing sewing;
-    THROW_HR_IF(kDamaged, !SewLike(kNewBarudan, Cursor(data, 256), sewing));
+    const bool isKnown = Cursor(data).IsAt("00000000"sv) && SewLike(kNewBarudan, Cursor(data, 256), sewing);
+    THROW_HR_IF(kDamaged, !isKnown);
     return std::move(sewing).Finish({});
 }
 
@@ -674,7 +675,7 @@ Drawing ReadMelco(Part data)
         return byte == 0x80 ? Cut : byte == 1 ? NextThread : byte == 2 ? Stitch : byte == 4 ? Jump : Unknown;
     });
     // Only the last few bytes can be something that nobody knows. Every stitch has two.
-    THROW_HR_IF(kDamaged, !isKnown && 3 * sewing.Count() < data.size());
+    THROW_HR_IF(kDamaged, !isKnown && 20 * sewing.Count() < 9 * data.size());
     return std::move(sewing).Finish({});
 }
 

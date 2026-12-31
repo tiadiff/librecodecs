@@ -36,9 +36,13 @@ std::string ToUtf8(std::wstring_view text)
 
 bool LooksLikeText(std::span<const uint8_t> data) noexcept
 {
+    // Some have two bytes for every letter. Then they begin with a mark, and one half of most letters is nothing.
+    const bool isWide = data.size() > 3 && ((data[0] == 0xff && data[1] == 0xfe && data[3] == 0) ||
+                                            (data[0] == 0xfe && data[1] == 0xff && data[2] == 0));
     constexpr std::string_view kBetween = "\t\n\f\r\x1a";
-    return std::ranges::all_of(
-        data, [](uint8_t byte) { return byte >= ' ' || kBetween.find(static_cast<char>(byte)) != kBetween.npos; });
+    return isWide || std::ranges::all_of(data, [](uint8_t byte) {
+               return byte >= ' ' || kBetween.find(static_cast<char>(byte)) != kBetween.npos;
+           });
 }
 
 } // namespace lc
