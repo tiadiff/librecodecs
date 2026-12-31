@@ -11,10 +11,12 @@ add_executable(lc_tests
     dolby_vision_test.cpp
     format_test.cpp
     frame_writer_test.cpp
+    game_test.cpp
     graphics_card_test.cpp
     heif_test.cpp
     illustrator_test.cpp
     image_test.cpp
+    invoice_test.cpp
     lateness_test.cpp
     machine_test.cpp
     metafile_test.cpp
@@ -34,6 +36,7 @@ add_executable(lc_tests
     rich_text_test.cpp
     scan_test.cpp
     setup_test.cpp
+    signed_test.cpp
     source_test.cpp
     store_app_test.cpp
     structure_test.cpp

@@ -3,7 +3,11 @@
 #include "support/made_files.h"
 
 #include <shlwapi.h>
+#include <wincodec.h>
 #include <zlib.h>
+
+#include <format>
+#include <map>
 
 namespace lctest
 {
@@ -71,6 +75,37 @@ std::string MakeSheerPng(const std::vector<uint32_t>& colors)
     return MakePng(colors, true);
 }
 
+std::string MakeJpeg(uint32_t color, int width, int height)
+{
+    const auto factory = wil::CoCreateInstance<IWICImagingFactory>(CLSID_WICImagingFactory);
+    wil::com_ptr<IStream> stream;
+    THROW_IF_FAILED(CreateStreamOnHGlobal(nullptr, TRUE, &stream));
+    wil::com_ptr<IWICBitmapEncoder> encoder;
+    THROW_IF_FAILED(factory->CreateEncoder(GUID_ContainerFormatJpeg, nullptr, &encoder));
+    THROW_IF_FAILED(encoder->Initialize(stream.get(), WICBitmapEncoderNoCache));
+    wil::com_ptr<IWICBitmapFrameEncode> frame;
+    THROW_IF_FAILED(encoder->CreateNewFrame(&frame, nullptr));
+    THROW_IF_FAILED(frame->Initialize(nullptr));
+    THROW_IF_FAILED(frame->SetSize(static_cast<UINT>(width), static_cast<UINT>(height)));
+    WICPixelFormatGUID format = GUID_WICPixelFormat24bppBGR;
+    THROW_IF_FAILED(frame->SetPixelFormat(&format));
+    std::string pixels;
+    for (int i = 0; i < width * height; ++i)
+    {
+        pixels += Bytes(color).substr(0, 3);
+    }
+    THROW_IF_FAILED(frame->WritePixels(static_cast<UINT>(height), static_cast<UINT>(3 * width),
+                                       static_cast<UINT>(pixels.size()), reinterpret_cast<BYTE*>(pixels.data())));
+    THROW_IF_FAILED(frame->Commit());
+    THROW_IF_FAILED(encoder->Commit());
+    STATSTG about{};
+    THROW_IF_FAILED(stream->Stat(&about, STATFLAG_NONAME));
+    std::string file(static_cast<size_t>(about.cbSize.QuadPart), '\0');
+    THROW_IF_FAILED(stream->Seek({}, STREAM_SEEK_SET, nullptr));
+    THROW_IF_FAILED(stream->Read(file.data(), static_cast<ULONG>(file.size()), nullptr));
+    return file;
+}
+
 std::string EncodeBase64(const std::string& data)
 {
     constexpr char kLetters[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -123,6 +158,28 @@ std::string MakeArchive(const std::vector<ArchivedFile>& files, bool isLarge)
            Bytes(isLarge ? UINT32_MAX : place) + "\0\0"s;
 }
 
+std::string MakeTar(const std::vector<ArchivedFile>& files)
+{
+    std::string tar;
+    const auto makeNumber = [](size_t number, int digits) { return std::format("{:0{}o}", number, digits) + '\0'; };
+    for (const auto& [name, content] : files)
+    {
+        std::string header = name;
+        header.resize(100);
+        header += makeNumber(0644, 7) + makeNumber(0, 7) + makeNumber(0, 7); // rights and owners
+        header += makeNumber(content.size(), 11) + makeNumber(0, 11) + "        0";
+        header.resize(257);
+        header += "ustar" + makeNumber(0, 0) + "0";
+        header.resize(512);
+        uint32_t sum = 0;
+        std::ranges::for_each(header, [&](char byte) { sum += static_cast<uint8_t>(byte); });
+        header.replace(148, 7, makeNumber(sum, 6));
+        tar += header + content;
+        tar.resize((tar.size() + 511) / 512 * 512);
+    }
+    return tar + std::string(1024, '\0');
+}
+
 std::string MakeStorage(const std::vector<ArchivedFile>& files)
 {
     wil::com_ptr<ILockBytes> bytes;
@@ -130,13 +187,22 @@ std::string MakeStorage(const std::vector<ArchivedFile>& files)
     THROW_IF_FAILED(CreateILockBytesOnHGlobal(nullptr, TRUE, &bytes));
     constexpr DWORD kWay = STGM_CREATE | STGM_READWRITE | STGM_SHARE_EXCLUSIVE;
     THROW_IF_FAILED(StgCreateDocfileOnILockBytes(bytes.get(), kWay, 0, &storage));
+    std::map<std::wstring, wil::com_ptr<IStorage>> folders;
     for (const ArchivedFile& file : files)
     {
+        const std::wstring path(file.name.begin(), file.name.end());
+        const size_t slash = path.find(L'/');
+        wil::com_ptr<IStorage>& folder = folders[slash == path.npos ? L"" : path.substr(0, slash)];
+        if (!folder && slash != path.npos)
+        {
+            THROW_IF_FAILED(storage->CreateStorage(path.substr(0, slash).c_str(), kWay, 0, 0, &folder));
+        }
         wil::com_ptr<IStream> stream;
-        const std::wstring name(file.name.begin(), file.name.end());
-        THROW_IF_FAILED(storage->CreateStream(name.c_str(), kWay, 0, 0, &stream));
+        const std::wstring name = path.substr(slash + 1); // 0 if there is none
+        THROW_IF_FAILED((folder ? folder : storage)->CreateStream(name.c_str(), kWay, 0, 0, &stream));
         THROW_IF_FAILED(stream->Write(file.content.data(), static_cast<ULONG>(file.content.size()), nullptr));
     }
+    folders.clear();
     THROW_IF_FAILED(storage->Commit(STGC_DEFAULT));
     storage.reset();
     STATSTG about{};

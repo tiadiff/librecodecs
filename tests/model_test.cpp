@@ -4,6 +4,7 @@
 #include "pch.h"
 
 #include "common/json.h"
+#include "image/gltf_file.h"
 #include "image/previews.h"
 #include "support/made_files.h"
 #include "support/usd_writer.h"
@@ -93,7 +94,7 @@ void ExpectCube(const std::string& file, const std::string& name)
     EXPECT_EQ(picture.pixels[3], 0) << name; // Nothing is in the corner.
 }
 
-// --- The formats ---------------------------------------------------------------------------------------------------
+// --- The formats ----------------------------------------------------------------------------------------------------
 
 std::string MakeTextStl()
 {
@@ -1446,6 +1447,39 @@ TEST(Model, MayHaveHolesAndGlass)
         R"("pbrMetallicRoughness":{"baseColorFactor":[0,0,1,1]},"extensions":{"KHR_materials_transmission":)"
         R"({"transmissionFactor":0.67}})";
     EXPECT_EQ(drawSheets(glass, false), kRed | kBlue) << "Both can be seen.";
+}
+
+// Figures in the format VRM. This one only consists of an arm, which goes from its body to the side.
+TEST(Model, FiguresStandLikePeople)
+{
+    const auto readTip = [](const std::string& extensions, const std::string& more = "") {
+        const std::string triangle =
+            Bytes(std::array{Point{0, 0, 0}, Point{1, 0, 0}, Point{0, 0, 0.5f}}); // Its tip is the second corner.
+        const std::string file =
+            R"({"asset":{"version":"2.0"},"scenes":[{"nodes":[0]}],"nodes":[{"children":[1],"translation":[1,5,0]},)"
+            R"({"mesh":0,"translation":[1,0,0]}],"meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}],)"
+            R"("accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"}],"bufferViews":[{"buffer":0,)"
+            R"("byteLength":36}],"buffers":[{"byteLength":36,"uri":"data:application/octet-stream;base64,)" +
+            EncodeBase64(triangle) + R"("}],"extensions":{)" + extensions + "}" + more + "}";
+        const lc::Model model = lc::ReadGltf({reinterpret_cast<const uint8_t*>(file.data()), file.size()});
+        return model.triangles.at(0).corners[1];
+    };
+    const auto expectPlace = [](const Point& place, const Point& expected) {
+        for (size_t axis = 0; axis < 3; ++axis)
+        {
+            EXPECT_NEAR(place[axis], expected[axis], 0.01f) << axis;
+        }
+    };
+    const std::string bones =
+        R"("VRMC_vrm":{"humanoid":{"humanBones":{"leftUpperArm":{"node":0},"leftLowerArm":{"node":1}}}})";
+    expectPlace(readTip(""), {3, 5, 0});
+    expectPlace(readTip(bones), {1 + 2 * 0.4226f, 5 - 2 * 0.9063f, 0});
+    expectPlace(readTip(bones, R"(,"extensionsUsed":["VRMC_node_constraint"])"), {3, 5, 0});
+    // Those of the first version look to the other side.
+    expectPlace(readTip(R"("VRM":{"humanoid":{"humanBones":[{"bone":"head","node":7}]}})"), {-3, 5, 0});
+    expectPlace(readTip(R"("VRM":{"humanoid":{"humanBones":[{"bone":"leftUpperArm","node":0},)"
+                        R"({"bone":"leftLowerArm","node":1}]}})"),
+                {-1 - 2 * 0.4226f, 5 - 2 * 0.9063f, 0});
 }
 
 TEST(Model, IsNotEverythingWithItsName)

@@ -191,4 +191,34 @@ std::wstring FromXml(std::string_view text)
     return ToWide(plain.c_str());
 }
 
+std::string_view NameOfRoot(std::string_view beginning) noexcept
+{
+    for (size_t place = beginning.find('<'); place != beginning.npos; place = beginning.find('<', place + 1))
+    {
+        const std::string_view rest = beginning.substr(place + 1);
+        if (rest.starts_with("!--"sv))
+        {
+            place = beginning.find("-->"sv, place);
+            if (place == beginning.npos)
+            {
+                break;
+            }
+        }
+        else if (!rest.starts_with('?') && !rest.starts_with('!'))
+        {
+            const size_t end = rest.find_first_of(" \t\r\n/>");
+            const std::string_view name = rest.substr(0, end);
+            return end == rest.npos ? std::string_view() : name.substr(name.find(':') + 1); // 0 if there is none
+        }
+    }
+    return {};
+}
+
+bool HasOnlyRemarks(std::string_view beginning) noexcept
+{
+    beginning.remove_prefix(beginning.starts_with("\xef\xbb\xbf"sv) ? 3 : 0);
+    beginning.remove_prefix(std::min(beginning.find_first_not_of(" \t\r\n"), beginning.size()));
+    return beginning.starts_with('<') && NameOfRoot(beginning).empty();
+}
+
 } // namespace lc

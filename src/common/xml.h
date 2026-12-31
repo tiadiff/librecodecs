@@ -54,4 +54,10 @@ private:
 // Such a text with the letters that have to be described in it, like the & in &amp;
 std::wstring FromXml(std::string_view text);
 
+// Tells by its beginning what a text is: the name of the outermost element, without what stands before a colon. Empty
+// if there are only remarks until there, or this is something else.
+std::string_view NameOfRoot(std::string_view beginning) noexcept;
+// Whether it could still begin, because everything until there says nothing
+bool HasOnlyRemarks(std::string_view beginning) noexcept;
+
 } // namespace lc

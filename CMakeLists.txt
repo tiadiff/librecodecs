@@ -157,6 +157,8 @@ add_library(lc_core STATIC
     src/common/json.h
     src/common/log.cpp
     src/common/log.h
+    src/common/signed_file.cpp
+    src/common/signed_file.h
     src/common/tags.cpp
     src/common/tags.h
     src/common/text.cpp
@@ -207,6 +209,8 @@ add_library(lc_core STATIC
     src/image/fbx_file.h
     src/image/font_reader.cpp
     src/image/font_reader.h
+    src/image/game_file.cpp
+    src/image/game_file.h
     src/image/gltf_file.cpp
     src/image/gltf_file.h
     src/image/half.h
@@ -238,6 +242,8 @@ add_library(lc_core STATIC
     src/image/noise.h
     src/image/open_picture.cpp
     src/image/open_picture.h
+    src/image/package_icon.cpp
+    src/image/package_icon.h
     src/image/picture.cpp
     src/image/picture.h
     src/image/picture_formats.cpp
@@ -311,6 +317,8 @@ add_library(lc_core STATIC
     src/office/flow.h
     src/office/format.cpp
     src/office/format.h
+    src/office/invoice.cpp
+    src/office/invoice.h
     src/office/letters.cpp
     src/office/letters.h
     src/office/metafile.cpp

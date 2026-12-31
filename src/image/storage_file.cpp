@@ -22,17 +22,41 @@ StorageFile::StorageFile(std::span<const uint8_t> file) : m_size(file.size())
     memory.release(); // It belongs to the others now.
     THROW_IF_FAILED(
         StgOpenStorageOnILockBytes(bytes.get(), nullptr, STGM_READ | STGM_SHARE_EXCLUSIVE, nullptr, 0, &m_storage));
-    wil::com_ptr<IEnumSTATSTG> streams;
-    THROW_IF_FAILED(m_storage->EnumElements(0, nullptr, 0, &streams));
+    ReadNames();
+}
+
+StorageFile::StorageFile(wil::com_ptr<IStorage> storage, size_t size) : m_storage(std::move(storage)), m_size(size)
+{
+    ReadNames();
+}
+
+void StorageFile::ReadNames()
+{
+    wil::com_ptr<IEnumSTATSTG> all;
+    THROW_IF_FAILED(m_storage->EnumElements(0, nullptr, 0, &all));
     constexpr size_t kMost = 10'000;
-    for (STATSTG each{}; m_names.size() < kMost && streams->Next(1, &each, nullptr) == S_OK; each = {})
+    STATSTG each{};
+    for (size_t i = 0; i < kMost && all->Next(1, &each, nullptr) == S_OK; ++i)
     {
         const wil::unique_cotaskmem_string name(each.pwcsName);
-        if (each.type == STGTY_STREAM)
+        if (each.type == STGTY_STREAM || each.type == STGTY_STORAGE)
         {
-            m_names.emplace_back(name.get());
+            (each.type == STGTY_STREAM ? m_names : m_folders).emplace_back(name.get());
         }
+        each = {};
     }
+}
+
+std::optional<StorageFile> StorageFile::Open(const std::wstring& folder) const
+{
+    if (std::ranges::find(m_folders, folder) == m_folders.end())
+    {
+        return std::nullopt;
+    }
+    wil::com_ptr<IStorage> storage;
+    THROW_IF_FAILED(
+        m_storage->OpenStorage(folder.c_str(), nullptr, STGM_READ | STGM_SHARE_EXCLUSIVE, nullptr, 0, &storage));
+    return StorageFile(std::move(storage), m_size);
 }
 
 bool StorageFile::Has(std::wstring_view name) const noexcept

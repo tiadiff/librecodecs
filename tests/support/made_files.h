@@ -25,6 +25,8 @@ std::string MakePng(uint32_t color);
 std::string MakePng(const std::vector<uint32_t>& colors);
 // The same, with the opacity in front: 0xaarrggbb
 std::string MakeSheerPng(const std::vector<uint32_t>& colors);
+// Only one colour, which can change a bit
+std::string MakeJpeg(uint32_t color, int width, int height);
 
 std::string EncodeBase64(const std::string& data);
 
@@ -37,7 +39,10 @@ struct ArchivedFile
 // Nothing is compressed. With large numbers, all of them are somewhere else.
 std::string MakeArchive(const std::vector<ArchivedFile>& files, bool isLarge = false);
 
-// The storage of old Office documents, which is a file with other ones in it
+// In the way of tar, which only puts them one after the other
+std::string MakeTar(const std::vector<ArchivedFile>& files);
+
+// The storage of old Office documents, which is a file with other ones in it. One of them can be in a folder.
 std::string MakeStorage(const std::vector<ArchivedFile>& files);
 
 } // namespace lctest

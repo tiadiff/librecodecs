@@ -2,6 +2,7 @@
 
 #include "image/open_picture.h"
 #include "common/unpack.h"
+#include "common/xml.h"
 #include "image/codec_picture_reader.h"
 #include "image/dds_reader.h"
 #include "image/dicom_reader.h"
@@ -21,31 +22,6 @@
 
 namespace lc
 {
-
-// Drawings are written in the same language as many other files, such as books. What the first element is called says
-// what it is.
-static bool IsOtherText(std::string_view text) noexcept
-{
-    for (size_t place = text.find('<'); place != text.npos; place = text.find('<', place + 1))
-    {
-        const std::string_view rest = text.substr(place + 1);
-        if (rest.starts_with("!--"))
-        {
-            place = text.find("-->", place);
-        }
-        else if (!rest.starts_with('?') && !rest.starts_with('!'))
-        {
-            const size_t end = rest.find_first_of(" \t\r\n/>");
-            const std::string_view name = rest.substr(0, end);
-            return end != rest.npos && name.substr(name.find(':') + 1) != "svg";
-        }
-        if (place == text.npos)
-        {
-            break;
-        }
-    }
-    return false; // There are only remarks until now.
-}
 
 const PictureFormat* FindPictureFormat(std::span<const PictureFormat> formats, InputStream& input)
 {
@@ -71,8 +47,24 @@ const PictureFormat* FindPictureFormat(std::span<const PictureFormat> formats, I
         const bool isDrawing = format && (format->codec == AV_CODEC_ID_SVG || format->kind == PictureKind::Metafile);
         format = isDrawing ? format : nullptr;
     }
-    const std::string_view text(reinterpret_cast<const char*>(data.data()), data.size());
-    return format && format->codec == AV_CODEC_ID_SVG && IsOtherText(text) ? nullptr : format;
+    if (!format || format->codec != AV_CODEC_ID_SVG)
+    {
+        return format;
+    }
+    // Drawings are written in the same language as many other files, such as books. Their first element says what they
+    // are, and some have long remarks in front of it.
+    std::string_view text(reinterpret_cast<const char*>(data.data()), data.size());
+    std::vector<uint8_t> more;
+    if (HasOnlyRemarks(text) && unpacked.empty())
+    {
+        constexpr size_t kLongest = 65'536;
+        more.resize(kLongest);
+        const int length = avio_read(input.Context(), more.data(), static_cast<int>(more.size()));
+        avio_seek(input.Context(), 0, SEEK_SET);
+        text = {reinterpret_cast<const char*>(more.data()), static_cast<size_t>(std::max(length, 0))};
+    }
+    const std::string_view name = NameOfRoot(text);
+    return name.empty() || name == "svg" ? format : nullptr;
 }
 
 const PictureFormat* FindPictureFormat(InputStream& input)

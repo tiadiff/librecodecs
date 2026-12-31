@@ -2,11 +2,16 @@
 
 #include "image/thumbnail_provider.h"
 #include "codecs/video_decoder.h"
+#include "common/signed_file.h"
+#include "common/text.h"
 #include "image/color_profile.h"
+#include "image/embedded_picture_reader.h"
 #include "image/open_picture.h"
 #include "image/previews.h"
+#include "office/plain_text.h"
 #include "source/demuxer.h"
 
+#include <shlwapi.h>
 #include <wincodec.h>
 
 namespace lc
@@ -132,9 +137,44 @@ void Premultiply(std::span<uint8_t> pixels) noexcept
 
 } // namespace
 
+static bool IsSignedFile(InputStream& input)
+{
+    std::array<uint8_t, 120> beginning{};
+    avio_seek(input.Context(), 0, SEEK_SET);
+    const int read = avio_read(input.Context(), beginning.data(), static_cast<int>(beginning.size()));
+    avio_seek(input.Context(), 0, SEEK_SET);
+    return IsSignedFile(std::span(beginning).first(static_cast<size_t>(std::max(read, 0))));
+}
+
+// Whatever somebody has signed, without the signature
+static Picture CreateThumbnailOfSigned(InputStream& input, const wchar_t* name, int size)
+{
+    const PacketPtr file = ReadWhole(input);
+    const std::vector<uint8_t> content = OpenSignedFile({file->data, static_cast<size_t>(file->size)});
+    if (EmbeddedPictureReader::Knows(content))
+    {
+        return OpenPicture(content)->Decode(size);
+    }
+    const std::wstring own = NameWithoutSignature(name ? name : L"");
+    if (own.ends_with(L".txt"))
+    {
+        const auto page = OpenPlainText(ToWide(std::string(content.begin(), content.end()).c_str()));
+        THROW_HR_IF_NULL(WTS_E_FAILEDEXTRACTION, page);
+        return page->Decode(size);
+    }
+    wil::com_ptr<IStream> stream;
+    stream.attach(SHCreateMemStream(content.data(), static_cast<UINT>(content.size())));
+    THROW_IF_NULL_ALLOC(stream);
+    return CreateThumbnail(stream.get(), own.c_str(), size);
+}
+
 Picture CreateThumbnail(IStream* stream, const wchar_t* name, int size)
 {
     auto input = InputStream::Create(stream);
+    if (IsSignedFile(*input))
+    {
+        return CreateThumbnailOfSigned(*input, name, size);
+    }
     const PictureFormat* const format = FindPictureFormat(*input);
     if (const auto reader = format ? OpenPicture(*format, std::move(input), size) : OpenPreview(*input, name, size))
     {

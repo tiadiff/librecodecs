@@ -8,6 +8,7 @@
 #include <cmath>
 #include <list>
 #include <map>
+#include <numbers>
 
 extern "C"
 {
@@ -138,10 +139,11 @@ public:
         ReadMaterials();
         const auto& nodes = m_root["nodes"].Items();
         m_places.resize(nodes.size());
-        std::vector<size_t> visible;
-        for (const Json& root : m_root["scenes"][m_root["scene"].Index(0)]["nodes"].Items())
+        m_turns.resize(nodes.size());
+        std::vector<size_t> visible = PlaceAll();
+        if (LowerArms())
         {
-            Place(root.Index(), {}, 0, visible);
+            visible = PlaceAll();
         }
         for (const size_t node : visible)
         {
@@ -456,6 +458,66 @@ private:
         return placement;
     }
 
+    // Figures in the first version of the format VRM look to the other side.
+    std::vector<size_t> PlaceAll()
+    {
+        constexpr Placement kTurned = {.to = {{{-1, 0, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 0}}}};
+        const Placement whole = m_root["extensions"]["VRM"].IsNothing() ? Placement() : kTurned;
+        std::vector<size_t> visible;
+        for (const Json& root : m_root["scenes"][m_root["scene"].Index(0)]["nodes"].Items())
+        {
+            Place(root.Index(), whole, 0, visible);
+        }
+        return visible;
+    }
+
+    // They also stand there with their arms to both sides, because that is easier for programs. Nobody stands like
+    // that.
+    bool LowerArms()
+    {
+        bool isTurned = false;
+        // Other parts can follow the arms, and nobody else would move them.
+        const auto& used = m_root["extensionsUsed"].Items();
+        if (std::ranges::any_of(used, [](const Json& name) { return name.Text() == "VRMC_node_constraint"sv; }))
+        {
+            return false;
+        }
+        for (const std::string_view side : {"left"sv, "right"sv})
+        {
+            const size_t upper = FindBone(std::string(side) + "UpperArm");
+            const size_t lower = FindBone(std::string(side) + "LowerArm");
+            if (upper >= m_places.size() || lower >= m_places.size())
+            {
+                continue;
+            }
+            const Point& from = m_places[upper].to[3];
+            const Point& to = m_places[lower].to[3];
+            const float across = to[0] - from[0];
+            const float up = to[1] - from[1];
+            if (std::abs(across) > 2 * std::abs(up))
+            {
+                constexpr float kAngle = 65 * std::numbers::pi_v<float> / 180;
+                m_turns[upper] = across > 0 ? -kAngle : kAngle;
+                isTurned = true;
+            }
+        }
+        return isTurned;
+    }
+
+    // The two versions have different lists.
+    size_t FindBone(const std::string& name) const
+    {
+        const Json& extensions = m_root["extensions"];
+        for (const Json& bone : extensions["VRM"]["humanoid"]["humanBones"].Items())
+        {
+            if (bone["bone"].Text() == name)
+            {
+                return bone["node"].Index();
+            }
+        }
+        return extensions["VRMC_vrm"]["humanoid"]["humanBones"][name]["node"].Index();
+    }
+
     void Place(size_t index, const Placement& parent, int depth, std::vector<size_t>& visible)
     {
         constexpr int kDeepest = 1000;
@@ -468,6 +530,16 @@ private:
         // Nothing stands in two places, so there are not more of them than there are nodes.
         Require(depth < kDeepest && visible.size() < m_places.size());
         m_places[index] = PlacementOf(node).Then(parent);
+        if (const float angle = m_turns[index]; angle != 0)
+        {
+            // Around itself, like the hand of a clock
+            for (size_t axis = 0; axis < 3; ++axis)
+            {
+                Point& to = m_places[index].to[axis];
+                to = {to[0] * std::cos(angle) - to[1] * std::sin(angle),
+                      to[0] * std::sin(angle) + to[1] * std::cos(angle), to[2]};
+            }
+        }
         visible.push_back(index);
         for (const Json& child : node["children"].Items())
         {
@@ -643,6 +715,7 @@ private:
     std::map<size_t, int> m_pictures;                  // the numbers in the file, and those in the model
     std::vector<Look> m_looks;                         // of the materials
     std::vector<Placement> m_places;                   // of the nodes
+    std::vector<float> m_turns;                        // and how far they are turned in addition, in radians
     Model m_model;
 };
 

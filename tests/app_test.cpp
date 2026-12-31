@@ -357,6 +357,101 @@ std::string MakeMacIcon(const std::vector<ArchivedFile>& parts)
     return "icns" + Bytes(_byteswap_ulong(static_cast<uint32_t>(8 + content.size()))) + content;
 }
 
+// In the way of the tools of Apple: red and blue are exchanged, the colours are multiplied with the opacity, and the
+// packed pixels have no beginning.
+std::string MakeApplePng(int side, uint32_t color)
+{
+    std::string file = "\x89PNG\r\n\x1a\n";
+    const auto add = [&](const std::string& content) {
+        const auto length = static_cast<uint32_t>(content.size() - 4);
+        file += Bytes(_byteswap_ulong(length)) + content + "sum "; // which nobody looks at
+    };
+    std::string pixels;
+    for (int row = 0; row < side; ++row)
+    {
+        pixels += '\0';
+        for (int column = 0; column < side; ++column)
+        {
+            const uint32_t opacity = color >> 24;
+            for (const int shift : {0, 8, 16})
+            {
+                pixels += static_cast<char>((color >> shift & 255) * opacity / 255);
+            }
+            pixels += static_cast<char>(opacity);
+        }
+    }
+    add("CgBI\x50\0\x20\6"s);
+    add("IHDR" + Bytes(_byteswap_ulong(side)) + Bytes(_byteswap_ulong(side)) + "\x08\x06\0\0\0"s);
+    add("IDAT" + Pack(pixels, -MAX_WBITS));
+    add("IEND");
+    return file;
+}
+
+TEST(App, ForAnIphoneHasARoundIcon)
+{
+    const auto show = [](const std::string& icon) {
+        return Show(MakeArchive({{"Payload/Some App.app/AppIcon60x60@2x.png", MakeApplePng(8, kOpaque | kBlue)},
+                                 {"Payload/Some App.app/Appicon76x76@2x~ipad.png", icon},
+                                 {"Payload/Some App.app/background.png", std::string(5000, 'x')},
+                                 {"Payload/Some App.app/PlugIns/Other.appex/AppIcon.png", std::string(5000, 'x')}}));
+    };
+    const lc::Picture icon = show(MakeApplePng(64, kOpaque | kRed));
+    ASSERT_EQ(icon.width, 64) << "the largest one";
+    EXPECT_EQ(ColorAt(icon, 32, 32), kOpaque | kRed);
+    EXPECT_EQ(ColorAt(icon, 1, 1), 0u) << "Its corners are cut off.";
+    EXPECT_EQ(ColorAt(icon, 1, 32), kOpaque | kRed);
+    const uint32_t sheer = ColorAt(show(MakeApplePng(64, 0x80ff0000)), 32, 32);
+    EXPECT_EQ(sheer >> 24, 0x80u);
+    EXPECT_GT(sheer >> 16 & 255, 250u);
+    EXPECT_EQ(sheer & 0xffff, 0u);
+    EXPECT_EQ(ColorOf(MakeArchive({{"Payload/Some App.app/Info.plist", "no icon"}})), 0u);
+    // What everybody else writes is all right as well.
+    EXPECT_EQ(ColorOf(MakeArchive({{"Payload/A.app/icon.png", MakePng(std::vector(40, kRed))}})), kRed);
+}
+
+TEST(App, OfTheShopOfMicrosoftHasAnIcon)
+{
+    const auto makeApp = [](const std::string& color, const std::vector<uint32_t>& icon) {
+        return MakeArchive({
+            {"AppxManifest.xml", R"(<Package><Properties><Logo>Assets\Store.png</Logo></Properties><Applications>)"
+                                 R"(<Application><uap:VisualElements BackgroundColor=")" +
+                                     color +
+                                     R"(" Square150x150Logo="Assets\Tile.png" Square44x44Logo="Assets\App.png"/>)"
+                                     "</Application></Applications></Package>"},
+            {"Assets/Store.png", MakePng(kGreen)},
+            {"Assets/Tile.scale-400.png", MakePng(kGreen)},
+            {"Assets/App.scale-100.png", MakePng(kBlue)},
+            {"Assets/App.targetsize-256.png", MakeSheerPng(icon)},
+            {"Assets/App.scale-400.png", MakePng(kBlue)},
+            {"Assets/App.targetsize-512_contrast-black.png", MakePng(kGreen)},
+        });
+    };
+    EXPECT_EQ(ColorOf(makeApp("transparent", {kOpaque | kRed})), kRed) << "the largest one that is for everybody";
+    EXPECT_EQ(ColorOf(makeApp("#FF0000", {0})), kRed) << "behind it";
+    EXPECT_EQ(ColorOf(makeApp("transparent", {0xffffffff, 0, 0})), 0x0078d4u)
+        << "White ones cannot be seen without it.";
+    const std::string bundle = MakeArchive({
+        {"AppxMetadata/AppxBundleManifest.xml",
+         R"(<Bundle><Packages><Package Type="resource" FileName="pictures.msix"/>)"
+         R"(<Package Type="application" FileName="x64.msix"/></Packages></Bundle>)"},
+        {"pictures.msix", "nothing"},
+        {"x64.msix", makeApp("transparent", {kOpaque | kRed})},
+    });
+    EXPECT_EQ(ColorOf(bundle), kRed);
+}
+
+TEST(App, IsMadeOfPackages)
+{
+    const auto makePackage = [](const std::string& icon) {
+        return MakeArchive(
+            {{"Some.Library.nuspec", "<package><metadata><id>Some</id>" + icon + "</metadata></package>"},
+             {"images/icon.png", MakePng(kRed)},
+             {"lib/other.png", MakePng(kBlue)}});
+    };
+    EXPECT_EQ(ColorOf(makePackage(R"(<icon>images\icon.png</icon>)")), kRed);
+    EXPECT_EQ(ColorOf(makePackage("")), 0u);
+}
+
 TEST(App, OfAMacHasAnIcon)
 {
     EXPECT_EQ(ColorOf(MakeMacIcon({{"TOC ", "text"}, {"ic07", MakePng(kBlue)}, {"ic09", MakePng(kRed)}})), kRed);

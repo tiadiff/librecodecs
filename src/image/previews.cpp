@@ -12,9 +12,11 @@
 #include "image/dxf_reader.h"
 #include "image/embroidery_reader.h"
 #include "image/font_reader.h"
+#include "image/game_file.h"
 #include "image/icon_file.h"
 #include "image/model_reader.h"
 #include "image/open_picture.h"
+#include "image/package_icon.h"
 #include "image/plotter_reader.h"
 #include "image/scratch_file.h"
 #include "image/splat_reader.h"
@@ -25,6 +27,7 @@
 #include "image/zip_file.h"
 #include "office/binary_workbook.h"
 #include "office/diagram.h"
+#include "office/invoice.h"
 #include "office/metafile.h"
 #include "office/odf_file.h"
 #include "office/old_slides.h"
@@ -632,10 +635,91 @@ Bytes FindMetafile(std::span<const uint8_t> description)
     return IsMetafile(found) ? Bytes(found.begin(), found.end()) : Bytes();
 }
 
-// SolidWorks until 2014, Inventor, Revit, 3ds Max and Publisher store their files like the old versions of Office.
+// How long a JPEG file is that begins here, and how large its picture is. The length is 0 if it does not end.
+struct JpegSize
+{
+    size_t length = 0;
+    int width = 0;
+    int height = 0;
+};
+
+JpegSize MeasureJpeg(std::span<const uint8_t> data) noexcept
+{
+    constexpr uint8_t kEnd = 0xd9;
+    constexpr uint8_t kPixels = 0xda;
+    JpegSize size;
+    size_t place = 2;
+    while (place + 2 <= data.size() && data[place] == 0xff)
+    {
+        const uint8_t kind = data[place + 1];
+        if (kind == kEnd)
+        {
+            size.length = place + 2;
+            return size;
+        }
+        if (place + 4 > data.size())
+        {
+            break;
+        }
+        // The first one of these kinds says how large it is. Three others only look like them.
+        if (kind >= 0xc0 && kind <= 0xcf && kind != 0xc4 && kind != 0xc8 && kind != 0xcc && place + 9 <= data.size())
+        {
+            size.height = AV_RB16(&data[place + 5]);
+            size.width = AV_RB16(&data[place + 7]);
+        }
+        place += 2 + size_t{AV_RB16(&data[place + 2])};
+        while (kind == kPixels && place + 2 <= data.size())
+        {
+            const uint8_t next = data[place + 1];
+            const bool isMark = data[place] == 0xff && next != 0 && next != 0xff && (next < 0xd0 || next > 0xd7);
+            if (isMark)
+            {
+                break;
+            }
+            ++place;
+        }
+    }
+    return size;
+}
+
+// CATIA, NX and Creo put a photo of the part somewhere between everything else. The drawings of NX also have the name
+// of its maker in them, which is much wider than high, and those of CATIA whatever somebody has inserted.
+Bytes FindInPart(AVIOContext* file)
+{
+    const Bytes data = ReadAll(file);
+    const std::string_view text = ToText(data);
+    constexpr std::string_view kPhoto = "\xff\xd8\xff\xe0\0\x10JFIF"sv;
+    const bool isLast = text.starts_with("V5_CFV2"sv);
+    Bytes picture;
+    for (size_t place = text.find(kPhoto); place != text.npos; place = text.find(kPhoto, place + 1))
+    {
+        const auto rest = std::span(data).subspan(place);
+        const JpegSize size = MeasureJpeg(rest);
+        if (size.length > 0 && size.height > 0 && size.width < 3 * size.height)
+        {
+            picture.assign(rest.begin(), rest.begin() + static_cast<ptrdiff_t>(size.length));
+            if (!isLast)
+            {
+                break;
+            }
+        }
+    }
+    return picture;
+}
+
+// SolidWorks until 2014, Inventor, Revit, 3ds Max, Solid Edge, older versions of NX, and Publisher store their files
+// like the old versions of Office.
 Bytes FindInStorage(AVIOContext* file)
 {
     const StorageFile storage(ReadAll(file));
+    if (const std::optional<StorageFile> pictures = storage.Open(L"images")) // NX
+    {
+        Bytes photo = pictures->Read(L"preview");
+        if (MeasureJpeg(photo).length > 0)
+        {
+            return photo;
+        }
+    }
     Bytes bitmap;
     Bytes metafile;
     for (const std::wstring& name : storage.Names())
@@ -1174,6 +1258,9 @@ constexpr Kind kKinds[] = {
     {"\xff\xfe\xff\x0eS\0k\0e\0t\0c\0h\0U\0p\0"sv, 0, FindInSketchUp},
     {"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"sv, 0, FindInStorage},
     {"\0\0\0\4"sv, 4, FindInSolidWorks, "\x14\0\6\0\x08\0"sv},
+    {"V5_CFV2"sv, 0, FindInPart},  // CATIA
+    {"SPLMSSTR"sv, 0, FindInPart}, // NX
+    {"#UGC:2"sv, 0, FindInPart},   // Creo
     {"CSFCHUNK"sv, 0, FindInDatabase},
     {"SQLite format 3\0"sv, 0, FindInDatabase},
     {"PDN3"sv, 0, FindInPaintNet},
@@ -1349,7 +1436,12 @@ std::unique_ptr<PictureReader> OpenPainting(InputStream& input)
 
 std::unique_ptr<PictureReader> OpenPreview(InputStream& input, const wchar_t* name, int size)
 {
-    const Bytes beginning = Read(input.Context(), 0, kBeginning);
+    Bytes beginning = Read(input.Context(), 0, kBeginning);
+    if (HasOnlyRemarks(ToText(beginning)))
+    {
+        constexpr int64_t kLongBeginning = 65'536; // Some have a licence in front of everything else.
+        beginning = Read(input.Context(), 0, kLongBeginning);
+    }
     if (IsDxf(beginning))
     {
         return OpenDxf(ReadAll(input.Context()));
@@ -1374,6 +1466,15 @@ std::unique_ptr<PictureReader> OpenPreview(InputStream& input, const wchar_t* na
     if (IsWebFont(beginning))
     {
         return OpenWebFont(ReadAll(input.Context()));
+    }
+    if (IsUnrealAsset(beginning))
+    {
+        constexpr int64_t kEnough = 32 * 1024 * 1024; // What is behind that are the things themselves.
+        return OpenUnrealAsset(Read(input.Context(), 0, kEnough));
+    }
+    if (IsUnityPackage(beginning))
+    {
+        return OpenUnityPackage(input.Context());
     }
     if (IsSprite(beginning))
     {
@@ -1403,6 +1504,10 @@ std::unique_ptr<PictureReader> OpenPreview(InputStream& input, const wchar_t* na
     {
         return OpenFlatOdfFile(ReadAll(input.Context()));
     }
+    if (IsInvoice(beginning))
+    {
+        return OpenInvoice(ReadAll(input.Context()));
+    }
     if (IsEmbroidery(beginning, name))
     {
         return OpenEmbroidery(ReadAll(input.Context()), name);
@@ -1430,6 +1535,10 @@ std::unique_ptr<PictureReader> OpenPreview(InputStream& input, const wchar_t* na
             return stage;
         }
         if (auto icon = OpenIconOfApp(archive))
+        {
+            return icon;
+        }
+        if (auto icon = OpenIconOfPackage(archive))
         {
             return icon;
         }

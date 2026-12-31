@@ -126,24 +126,7 @@ TEST(Preview, IsTheFirstPageOfAComicInAnyArchive)
         {"page 2.png", MakePng(kRed)},
         {"page 3.png", MakePng(kBlue)},
     };
-    std::string tar;
-    const auto makeNumber = [](size_t number, int digits) { return std::format("{:0{}o}", number, digits) + '\0'; };
-    for (const auto& [name, content] : files)
-    {
-        std::string header = name;
-        header.resize(100);
-        header += makeNumber(0644, 7) + makeNumber(0, 7) + makeNumber(0, 7); // rights and owners
-        header += makeNumber(content.size(), 11) + makeNumber(0, 11) + "        0";
-        header.resize(257);
-        header += "ustar" + makeNumber(0, 0) + "0";
-        header.resize(512);
-        uint32_t sum = 0;
-        std::ranges::for_each(header, [&](char byte) { sum += static_cast<uint8_t>(byte); });
-        header.replace(148, 7, makeNumber(sum, 6));
-        tar += header + content;
-        tar.resize((tar.size() + 511) / 512 * 512);
-    }
-    EXPECT_EQ(ColorOf(tar + std::string(1024, '\0')), kRed);
+    EXPECT_EQ(ColorOf(MakeTar(files)), kRed);
 
     const auto checksum = [](const std::string& data) {
         return static_cast<uint32_t>(
@@ -484,6 +467,34 @@ TEST(Preview, IsInModels)
         EXPECT_EQ(ColorOf(PackZstandard(blender)), kBlue) << isNew;
         EXPECT_EQ(ColorOf(Pack(blender, 16 + MAX_WBITS)), kBlue) << isNew;
     }
+}
+
+// Whether a JPEG file has this colour, which changes a bit in it
+bool IsNearly(uint32_t color, uint32_t expected)
+{
+    for (const int shift : {0, 8, 16})
+    {
+        if (std::abs(static_cast<int>(color >> shift & 255) - static_cast<int>(expected >> shift & 255)) > 8)
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+TEST(Preview, IsInPartsOfMachines)
+{
+    const std::string red = MakeJpeg(kRed, 16, 12);
+    const std::string blue = MakeJpeg(kBlue, 16, 12);
+    const std::string name = MakeJpeg(kBlue, 90, 12); // of the maker, which is on every drawing
+    const std::string junk = "numbers\xff\xd8\xff\xe0\0\x10JFIF and more of them"s;
+    EXPECT_TRUE(IsNearly(ColorOf("V5_CFV2\0\0"s + junk + blue + junk + red + junk), kRed)) << "the last one of CATIA";
+    EXPECT_TRUE(IsNearly(ColorOf("SPLMSSTR\6"s + junk + name + junk + red + junk + blue), kRed)) << "the first of NX";
+    EXPECT_TRUE(IsNearly(ColorOf("#UGC:2 PART 1607 \n"s + junk + red), kRed));
+    EXPECT_TRUE(
+        IsNearly(ColorOf(MakeStorage({{"UG_PART", junk}, {"images/other", blue}, {"images/preview", red}})), kRed));
+    EXPECT_EQ(ColorOf("#UGC:2 PART 1607 \n"s + junk + red.substr(0, red.size() - 2)), 0u) << "It does not end.";
+    EXPECT_EQ(ColorOf("SPLMSSTR\6"s + junk), 0u);
 }
 
 TEST(Preview, IsInTheRemarksForAPrinter)
