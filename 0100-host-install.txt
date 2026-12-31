@@ -1,0 +1,23 @@
+exit code 1, 256.4 s
+
+0 Exit code: 
+
+Traceback (most recent call last):
+  File "/home/runner/work/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/tests/desktops/run.py", line 331, in perform
+    exec(compile(content, file, "exec"), scope)
+  File "0100-host-install.py", line 30, in <module>
+  File "/home/runner/work/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/tests/desktops/checks.py", line 22, in must
+    raise RuntimeError(f"exit code {code}\n{output[-3000:]}")
+RuntimeError: exit code 1
+& : The term 'C:\Program Files\LibreCodecs\lcctl.exe' is not recognized as the name of a cmdlet, function, script 
+file, or operable program. Check the spelling of the name, or if a path was included, verify that the path is correct 
+and try again.
+At C:\Check\user\7.ps1:24 char:3
++ & 'C:\Program Files\LibreCodecs\lcctl.exe' version
++   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (C:\Program Files\LibreCodecs\lcctl.exe:String) [], ParentContainsErrorR 
+   ecordException
+    + FullyQualifiedErrorId : CommandNotFoundException
+ 
+
+
