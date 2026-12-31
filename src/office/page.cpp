@@ -42,6 +42,7 @@ wil::com_ptr<ID2D1Geometry> MakeGeometry(ID2D1RenderTarget& target, const Outlin
     THROW_IF_FAILED(FactoryOf(target)->CreatePathGeometry(&geometry));
     wil::com_ptr<ID2D1GeometrySink> sink;
     THROW_IF_FAILED(geometry->Open(&sink));
+    sink->SetFillMode(outline.isUnion ? D2D1_FILL_MODE_WINDING : D2D1_FILL_MODE_ALTERNATE);
     bool isOpen = false;
     const auto finish = [&](D2D1_FIGURE_END end) {
         if (std::exchange(isOpen, false))
@@ -149,16 +150,18 @@ wil::com_ptr<ID2D1Brush> MakeBrush(ID2D1RenderTarget& target, const Paint& paint
     return brush;
 }
 
-wil::com_ptr<ID2D1StrokeStyle> MakeStyle(ID2D1RenderTarget& target, Pen::Dashes dashes)
+wil::com_ptr<ID2D1StrokeStyle> MakeStyle(ID2D1RenderTarget& target, const Pen& pen)
 {
     wil::com_ptr<ID2D1StrokeStyle> style;
-    if (dashes != Pen::Dashes::None)
+    if (pen.dashes != Pen::Dashes::None || pen.isRound)
     {
-        const auto kind = dashes == Pen::Dashes::Dots ? D2D1_DASH_STYLE_DOT : D2D1_DASH_STYLE_DASH;
+        const auto kind = pen.dashes == Pen::Dashes::Dots     ? D2D1_DASH_STYLE_DOT
+                          : pen.dashes == Pen::Dashes::Dashes ? D2D1_DASH_STYLE_DASH
+                                                              : D2D1_DASH_STYLE_SOLID;
+        const auto cap = pen.isRound ? D2D1_CAP_STYLE_ROUND : D2D1_CAP_STYLE_FLAT;
+        const auto corner = pen.isRound ? D2D1_LINE_JOIN_ROUND : D2D1_LINE_JOIN_MITER;
         THROW_IF_FAILED(FactoryOf(target)->CreateStrokeStyle(
-            D2D1::StrokeStyleProperties(D2D1_CAP_STYLE_FLAT, D2D1_CAP_STYLE_FLAT, D2D1_CAP_STYLE_FLAT,
-                                        D2D1_LINE_JOIN_MITER, 10, kind),
-            nullptr, 0, &style));
+            D2D1::StrokeStyleProperties(cap, cap, D2D1_CAP_STYLE_FLAT, corner, 10, kind), nullptr, 0, &style));
     }
     return style;
 }
@@ -355,7 +358,7 @@ void PrintedPage::Draw(Outline outline, const Pen& pen)
         const Frame around = FrameOf(outline);
         Add(around, [pen, outline = std::move(outline)](ID2D1RenderTarget& target) {
             target.DrawGeometry(MakeGeometry(target, outline).get(), MakeBrush(target, pen.color).get(), pen.width,
-                                MakeStyle(target, pen.dashes).get());
+                                MakeStyle(target, pen).get());
         });
     }
 }
@@ -366,8 +369,7 @@ void PrintedPage::DrawLine(D2D1_POINT_2F from, D2D1_POINT_2F to, const Pen& pen)
     {
         const Frame around = {from.x, from.y, to.x, to.y};
         Add(around, [=](ID2D1RenderTarget& target) {
-            target.DrawLine(from, to, MakeBrush(target, pen.color).get(), pen.width,
-                            MakeStyle(target, pen.dashes).get());
+            target.DrawLine(from, to, MakeBrush(target, pen.color).get(), pen.width, MakeStyle(target, pen).get());
         });
     }
 }

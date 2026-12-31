@@ -151,6 +151,8 @@ add_library(lc_core STATIC
     src/codecs/temporal_layer.h
     src/codecs/video_decoder.cpp
     src/codecs/video_decoder.h
+    src/common/brackets.cpp
+    src/common/brackets.h
     src/common/encoded_text.cpp
     src/common/encoded_text.h
     src/common/ffmpeg.cpp
@@ -172,6 +174,22 @@ add_library(lc_core STATIC
     src/common/unpack.h
     src/common/xml.cpp
     src/common/xml.h
+    src/electronics/board.cpp
+    src/electronics/board.h
+    src/electronics/circuit.cpp
+    src/electronics/circuit.h
+    src/electronics/eagle_circuit.cpp
+    src/electronics/eagle_file.cpp
+    src/electronics/eagle_file.h
+    src/electronics/eagle_place.cpp
+    src/electronics/eagle_place.h
+    src/electronics/gerber_file.cpp
+    src/electronics/gerber_file.h
+    src/electronics/kicad_circuit.cpp
+    src/electronics/kicad_file.cpp
+    src/electronics/kicad_file.h
+    src/electronics/plan.cpp
+    src/electronics/plan.h
     src/image/app_file.cpp
     src/image/app_file.h
     src/image/blend.cpp

@@ -6,6 +6,9 @@
 #include "common/text.h"
 #include "common/unpack.h"
 #include "common/xml.h"
+#include "electronics/eagle_file.h"
+#include "electronics/gerber_file.h"
+#include "electronics/kicad_file.h"
 #include "image/app_file.h"
 #include "image/brush_file.h"
 #include "image/cloud_file.h"
@@ -1511,6 +1514,14 @@ std::unique_ptr<PictureReader> OpenPreview(InputStream& input, const wchar_t* na
     {
         return OpenModel(std::move(*model));
     }
+    if (IsGerber(beginning))
+    {
+        return OpenGerber(ReadAll(input.Context()), name);
+    }
+    if (IsDrillFile(beginning))
+    {
+        return OpenDrillFile(ReadAll(input.Context()));
+    }
     if (IsToolPath(beginning, name))
     {
         const Bytes picture = FindInInstructions(input.Context());
@@ -1519,6 +1530,14 @@ std::unique_ptr<PictureReader> OpenPreview(InputStream& input, const wchar_t* na
     if (IsBrush(beginning, name))
     {
         return OpenBrushes(ReadAll(input.Context()), name);
+    }
+    if (IsEagleFile(beginning))
+    {
+        return OpenEagleFile(ReadAll(input.Context()));
+    }
+    if (IsKicadFile(beginning))
+    {
+        return OpenKicadFile(ReadAll(input.Context()));
     }
     if (IsGameTexture(beginning))
     {

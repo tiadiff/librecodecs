@@ -38,6 +38,8 @@ struct Outline
     };
     std::vector<Step> steps;
     std::vector<D2D1_POINT_2F> places;
+    bool isUnion =
+        false; // Where two of its areas are, there is no hole. All of them have to go around in one direction.
 
     void MoveTo(float x, float y);
     void TraceFrom(float x, float y);
@@ -79,6 +81,7 @@ struct Pen
     Dashes dashes = Dashes::None;
     bool hasFirstArrow = false; // at the beginning of what it draws
     bool hasLastArrow = false;
+    bool isRound = false; // at its ends and corners
 
     bool IsNothing() const noexcept { return color >> 24 == 0 || !(width > 0); }
 };
