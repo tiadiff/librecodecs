@@ -1,5 +1,6 @@
 #include "pch.h"
 
+#include "common/text.h"
 #include "image/drawing.h"
 #include "image/embroidery_reader.h"
 
@@ -528,10 +529,12 @@ Drawing ReadTajima(Part data)
         SewLikeTajima(file, sewing);
         return std::move(sewing).Finish(threads);
     }
+    // Nothing is always the same in the others, so the text has to be there. AutoCAD uses one of the names as well.
+    const bool hasText = text.starts_with("LA:"sv);
     for (const Layout& layout : {kBarudan, kZsk, kNewBarudan})
     {
         Sewing sewing;
-        if (SewLike(layout, file, sewing))
+        if (hasText && SewLike(layout, file, sewing))
         {
             return std::move(sewing).Finish(threads);
         }
@@ -542,7 +545,7 @@ Drawing ReadTajima(Part data)
 Drawing ReadNewBarudan(Part data)
 {
     Sewing sewing;
-    SewLike(kNewBarudan, Cursor(data, 256), sewing);
+    THROW_HR_IF(kDamaged, !SewLike(kNewBarudan, Cursor(data, 256), sewing));
     return std::move(sewing).Finish({});
 }
 
@@ -556,7 +559,9 @@ Drawing ReadToyota(Part data)
 // Pfaff machines for the industry, .ksm. The needle stays up from one order to another.
 Drawing ReadIndustry(Part data)
 {
-    Cursor file(data, 512);
+    Cursor file(data, 504);
+    THROW_HR_IF(kDamaged, !file.IsAt("\0\0\0\0\0\0\0\0"sv)); // The header ends with nothing.
+    file.Skip(8);
     Sewing sewing;
     bool isUp = false;
     while (file.Left() >= 3)
@@ -641,8 +646,11 @@ Drawing ReadJanome(Part data)
 Drawing ReadOldJanome(Part data)
 {
     constexpr size_t kStitches = 0x1d78;
+    constexpr size_t kMostThreads = 255;
     Cursor file(data);
-    std::vector<Color> threads(std::min<size_t>(file.Little(2), file.Left() / 2));
+    const size_t count = file.Little(2);
+    THROW_HR_IF(kDamaged, count > kMostThreads);
+    std::vector<Color> threads(std::min(count, file.Left() / 2));
     for (Color& thread : threads)
     {
         thread = FromPalette(kOldJanome, file.Little(2));
@@ -665,14 +673,15 @@ Drawing ReadMelco(Part data)
     const bool isKnown = SewPairs(file, sewing, [](int byte) -> int {
         return byte == 0x80 ? Cut : byte == 1 ? NextThread : byte == 2 ? Stitch : byte == 4 ? Jump : Unknown;
     });
-    constexpr size_t kEnough = 100;
-    THROW_HR_IF(kDamaged, !isKnown && sewing.Count() < kEnough);
+    // Only the last few bytes can be something that nobody knows. Every stitch has two.
+    THROW_HR_IF(kDamaged, !isKnown && 3 * sewing.Count() < data.size());
     return std::move(sewing).Finish({});
 }
 
 // Singer, .xxx
 Drawing ReadSinger(Part data)
 {
+    THROW_HR_IF(kDamaged, !Cursor(data).IsAt("\0\0\0\0"sv));
     Cursor file(data, 0x27);
     const size_t count = file.Little(2);
     file = Cursor(data, 0x100);
@@ -839,15 +848,19 @@ Drawing ReadDesigner(Part data)
         size_t stitches = 0;
     };
     std::vector<Thread> parts(file.Byte());
+    size_t all = 0; // of the stitches
     file.Skip(18);
     std::vector<Color> threads;
     for (Thread& part : parts)
     {
         file.Skip(threads.empty() ? 0 : 9);
         part.stitches = file.Big(4);
+        all += part.stitches;
+        THROW_HR_IF(kDamaged, part.stitches > data.size());
         threads.push_back(FromPalette(kDesigner, file.Byte()));
     }
     file.Skip(7);
+    THROW_HR_IF(kDamaged, 4 * all < file.Left()); // Every stitch has two bytes, and hardly anything else follows.
 
     Sewing sewing;
     size_t thread = 0;
@@ -1178,6 +1191,8 @@ std::unique_ptr<PictureReader> OpenEmbroidery(std::span<const uint8_t> file, con
 {
     const Kind* const kind = FindKind(file, name);
     THROW_HR_IF_NULL(WINCODEC_ERR_UNKNOWNIMAGEFORMAT, kind);
+    // Others use some of the names as well, often for a text. Stitches are short, so they always have small numbers.
+    THROW_HR_IF(kDamaged, kind->extension && LooksLikeText(file));
     return std::make_unique<DrawingReader>(kind->read(file));
 }
 

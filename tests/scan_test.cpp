@@ -557,6 +557,13 @@ TEST(Scan, MayBeDamaged)
             EXPECT_TRUE(isHarmless(changed)) << name << " with another " << length;
         }
     }
+    // Letters are plausible numbers, but nobody has scanned this.
+    std::string text;
+    while (text.size() < 640)
+    {
+        text += "0.123 4.56 7.89\n1.5 2.5 3.5\n";
+    }
+    EXPECT_ANY_THROW(lc::OpenPreview(*lc::InputStream::Create(ToStream(text).get()), L"numbers.splat"));
 }
 
 } // namespace

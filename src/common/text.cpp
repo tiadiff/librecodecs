@@ -2,6 +2,8 @@
 
 #include "common/text.h"
 
+#include <algorithm>
+
 namespace lc
 {
 
@@ -30,6 +32,13 @@ std::string ToUtf8(std::wstring_view text)
     result.resize(static_cast<size_t>(WideCharToMultiByte(CP_UTF8, 0, text.data(), length, result.data(),
                                                           static_cast<int>(result.size()), nullptr, nullptr)));
     return result;
+}
+
+bool LooksLikeText(std::span<const uint8_t> data) noexcept
+{
+    constexpr std::string_view kBetween = "\t\n\f\r\x1a";
+    return std::ranges::all_of(
+        data, [](uint8_t byte) { return byte >= ' ' || kBetween.find(static_cast<char>(byte)) != kBetween.npos; });
 }
 
 } // namespace lc

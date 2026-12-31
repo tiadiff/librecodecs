@@ -2,6 +2,7 @@
 
 #include "image/splat_file.h"
 #include "common/json.h"
+#include "common/text.h"
 #include "common/unpack.h"
 #include "image/half.h"
 #include "image/open_picture.h"
@@ -109,7 +110,7 @@ Bytes ReadAll(AVIOContext* file)
 Splats ReadPlain(std::span<const uint8_t> file)
 {
     constexpr size_t kSize = 32;
-    Require(file.size() >= kSize && file.size() / kSize <= kMostSplats);
+    Require(file.size() >= kSize && file.size() / kSize <= kMostSplats && !LooksLikeText(file));
     Splats all;
     all.splats.resize(file.size() / kSize);
     size_t strange = 0;

@@ -916,9 +916,10 @@ about them comes from [pyembroidery](https://github.com/EmbroidePy/pyembroidery)
 [`OpenEmbroidery()`](../src/image/embroidery_reader.cpp) finds the same stitches as the first of them, and in most of
 the others, the same embroidery in another format shows that ours are right. Most formats only say how far the needle
 goes next, in tenths of a millimetre, and when to change the thread. Some have the number of the thread in the shop.
-Half of the formats do not say what they are, so the name of the file has to: Explorer hands it over. A thread shines
-more in some directions than in others, and has dark edges, which makes the parts of a picture look different even in
-one colour.
+Half of the formats do not say what they are, so the name of the file has to: Explorer hands it over. Others use the
+same names, and any text would become a tangle. So stitches need to have small numbers, the header has to look like that
+of all 1876 files, and everything has to end where it should. A thread shines more in some directions than in others,
+and has dark edges, which makes the parts of a picture look different even in one colour.
 
 **Instructions.** [`OpenToolPath()`](../src/image/toolpath_reader.cpp) follows the machine through a text with orders
 such as `G1 X10 Y20 E3`. If plastic comes out of a nozzle, every line becomes a box, and a model consists of them. Only
