@@ -1,0 +1,16 @@
+exit code 0, 32.6 s
+#### prepare: 0
+.lcthree kind=[LibreCodecs.Picture] command=[] key=[lcthreefile]
+.lcfour kind=[LibreCodecs.Picture] command=[] key=[lcfourfile]
+.dds kind=[Paint.NET.1] command=[] key=[SageThumbsImage.dds]
+.ai kind=[LibreCodecs.Picture] command=[] key=[LibreCodecs.Picture]
+.thm kind=[LibreCodecs.Picture] command=[] key=[LibreCodecs.Picture]
+
+#### open-lcthree: 0
+dllhost [sample - Windows Photo Viewer]
+OpenWith: 0
+
+#### open-lcfour: 0
+dllhost [sample - Windows Photo Viewer]
+OpenWith: 0
+
