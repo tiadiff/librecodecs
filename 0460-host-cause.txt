@@ -1,0 +1,17 @@
+exit code 0, 40.0 s
+Exit code: 0
+
+MediaSources\Preferred : 579 names
+Transforms\Preferred : 709 names
+handlers for all users: 617
+Microsoft.ZuneVideo_8wekyb3d8bbwe!Microsoft.ZuneVideo
+everything                                   tone.mp3 5265 5220   tone.wav 2293* 2272*
+no list of sources                           tone.mp3 3304 3280   tone.wav 391 371
+reg.exe : The operation completed successfully.
+At C:\Check\user\81.ps1:51 char:1
++ reg.exe import C:\Check\user\sources.reg 2>&1 | Out-Null
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (The operation completed successfully.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
