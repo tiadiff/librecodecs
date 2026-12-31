@@ -1,0 +1,20 @@
+exit code 0, 219.9 s
+hevc-main.mp4          front=explorer title=[pass-1] new=setup_wm
+av1-main.mkv           front=setup_wm title=[Windows Media Player] new=setup_wm
+flac.flac              front=setup_wm title=[Windows Media Player] new=setup_wm
+movie-flv.flv          front=explorer title=[pass-1] new=OpenWith
+dts-51.dts             front=explorer title=[pass-1] new=OpenWith
+picture.heic           front=explorer title=[pass-1] new=OpenWith
+picture.jxl            front=explorer title=[pass-1] new=OpenWith
+picture.psd            front=explorer title=[pass-1] new=OpenWith
+picture-phone.dng      front=ApplicationFrameHost title=[Photos] new=
+picture.nef            front=ApplicationFrameHost title=[Photos] new=
+picture.kra            front=ApplicationFrameHost title=[Photos] new=krita
+drawing.svg            front=ApplicationFrameHost title=[Photos] new=OpenWith
+samples.xlsx           front=ApplicationFrameHost title=[Photos] new=OpenWith
+paper.rtf              front=ApplicationFrameHost title=[Photos] new=OpenWith
+notes.md               front=ApplicationFrameHost title=[Photos] new=OpenWith
+invoice.xml            front=ApplicationFrameHost title=[Photos] new=OpenWith
+board.kicad_pcb        front=ApplicationFrameHost title=[Photos] new=pcbnew,SearchFilterHost,SearchProtocolHost
+message.eml            front=ApplicationFrameHost title=[Photos] new=OpenWith
+visit.ics              front=ApplicationFrameHost title=[Photos] new=OpenWith
