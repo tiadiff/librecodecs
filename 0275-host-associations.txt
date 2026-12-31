@@ -1,0 +1,28 @@
+exit code 0, 0.6 s
+
+#### P0-programs -> P3-removed, 64 bits: 0 associations
+
+#### P0-programs -> P3-removed, 32 bits: 0 associations
+
+#### P3-removed: who draws thumbnails
+  SageThumbs Shell Extension {4A34B3E3: 190: .ai .alias .als .apng .apx .bga .blk .bm .bmp .bpx .bw .cal .cals .cam .ch .cin .cit .clo .cloe .clp .cmt .cs1 .ct .cursor .dcx .dds .dib .dis .dpx .ei .eidi .emf .emz .epi .eps .ept .flc .fli .fx3 .fxd .fxm .fxo .fxr .fxs .g3n .gbr .gif .giff .gp4 .grey .gry .hdr .hdri .ia .icns .icon .iff .ilbm .img .int .inta .iris .itg .ivb .j .j6i .jbf .jbr .jfif .jif
+  Photo Thumbnail Provider {C7657C4A: 48: .3fr .ari .arw .avci .avcs .avif .avifs .bay .cap .cr2 .cr3 .crw .dcr .dcs .dng .drf .eip .erf .fff .heic .heics .heif .heifs .iiq .jxr .k25 .kdc .mef .mos .mrw .nef .nrw .orf .ori .pef .png .ptx .pxn .raf .raw .rw2 .rwl .sr2 .srf .srw .wdp .webp .x3f
+  Property Thumbnail Handler {9DBD2C50: 47: .3g2 .3gp .3gp2 .3gpp .asf .avi .dvr-ms .flac .library-ms .m1v .m2t .m2ts .m2v .m4a .m4b .m4p .m4v .mkv .mod .mov .mp2 .mp2v .mp3 .mp4 .mp4v .mpa .mpe .mpeg .mpg .mpv2 .mts .oga .ogg .ogm .ogv .ogx .opus .searchconnector-ms .tod .ts .tts .uvu .vob .wav .webm .wma .wmv
+  Microsoft PowerPoint Thumbnail Handler {35C5242B: 8: .potm .potx .ppam .ppsm .ppsx .pptm .pptx .thmx
+  Microsoft Visio Thumbnail Handler {AFE9E2F0: 6: .vsdm .vsdx .vssm .vssx .vstm .vstx
+  Microsoft Excel Thumbnail Handler {72B66649: 6: .xlam .xlsb .xlsm .xlsx .xltm .xltx
+  Microsoft Word Thumbnail Handler {355822FC: 4: .docm .docx .dotm .dotx
+  Paint.NET Thumbnail Provider {FBF113F1: 3: .hif .pdn .wmp
+  Krita Thumbnail Provider {C6806289: 3: .kra .krz .ora
+  Microsoft 3MF Shell Thumbnail and Preview Handler {E64164EB: 1: .3mf
+  Microsoft Access Thumbnail Handler {C41662BB: 1: .accdt
+  CLSID_AccountPictureThumbnailHandler {80FCA77A: 1: .accountpicture-ms
+  Typed Data Thumbnail Handler {7C67EB93: 1: .appcontent-ms
+  BgcodeThumbnailProvider {5C93A1E4: 1: .bgcode
+  GcodeThumbnailProvider {F2847CBE: 1: .gcode
+  ? {43372ADA: 1: .ico
+  Shortcut {00021401: 1: .lnk
+  QoiThumbnailProvider {AD856B15: 1: .qoi
+  StlThumbnailProvider {77257004: 1: .stl
+  SvgThumbnailProvider {10144713: 1: .svg
+  Windows Theme Thumbnail Preview {49C407EF: 1: .theme
