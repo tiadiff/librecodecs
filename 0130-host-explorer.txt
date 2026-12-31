@@ -1,0 +1,18 @@
+exit code 1, 2.8 s
+Traceback (most recent call last):
+  File "/home/runner/work/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/tests/desktops/run.py", line 330, in perform
+    exec(compile(content, file, "exec"), scope)
+  File "0130-host-explorer.py", line 6, in <module>
+  File "/home/runner/work/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/tests/desktops/checks.py", line 22, in must
+    raise RuntimeError(f"exit code {code}\n{output[-3000:]}")
+RuntimeError: exit code 1
+100 files, then 43 others
+Exception calling "Thumbnail" with "4" argument(s): "The path is not of a legal form."
+At C:\Check\explorer.ps1:91 char:17
++ ...         if ([Look]::Thumbnail("$path\$name", $size, 0x18, $null) -eq  ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [], ParentContainsErrorRecordException
+    + FullyQualifiedErrorId : ArgumentException
+ 
+
+
