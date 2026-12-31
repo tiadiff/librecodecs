@@ -17,6 +17,9 @@ $settings = @(
 )
 foreach ($setting in $settings) { reg.exe add $setting[0] /v $setting[1] /t REG_DWORD /d $setting[2] /f }
 
+# Otherwise Windows asks beside the desktop whether others may find this computer, and takes the keyboard.
+reg.exe add 'HKLM\SYSTEM\CurrentControlSet\Control\Network\NewNetworkWindowOff' /f
+
 # Under the headless host there is no window that could cover something, on Windows 11 neither.
 $user = "$env:COMPUTERNAME\$env:USERNAME"
 foreach ($role in 'admin', 'user') {

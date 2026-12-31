@@ -4,7 +4,7 @@ name: Desktops
 # virtual machine. Only on a branch of its own, because it takes hours. Nothing is published.
 on:
   push:
-    branches: [test/desktops]
+    branches: ['test/desktops*']
 
 permissions:
   contents: read
@@ -22,8 +22,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        system: [win10, win11]
-    name: ${{ matrix.system }}
+        include:
+          - { system: win11, name: win11a, folders: all }
+          - { system: win10, name: win10b, folders: b }
+          - { system: win11, name: win11b, folders: b }
+    name: ${{ matrix.name }}
     runs-on: ubuntu-24.04
     timeout-minutes: 355
     permissions:
@@ -60,12 +63,12 @@ jobs:
       - name: Install Windows and work with it
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: python3 tests/desktops/run.py ${{ matrix.system }} --mail
+        run: python3 tests/desktops/run.py ${{ matrix.system }} --mail ${{ matrix.name }}:${{ matrix.folders }}
 
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: desktop-${{ matrix.system }}
+          name: desktop-${{ matrix.name }}
           path: ${{ env.DESKTOP_WORK }}/results
           retention-days: 30
           if-no-files-found: warn

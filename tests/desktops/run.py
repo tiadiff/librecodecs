@@ -122,9 +122,10 @@ class Machine:
         self.reader = self.monitor.makefile("r")
         self.reader.readline()
         self.ask("qmp_capabilities")
-        # The disk is empty, so the firmware goes on to the disc, which wants a key.
+        # The disk is empty, so the firmware goes on to the disc, which wants a key. Not Return: Windows Setup may be
+        # there already, with a button to cancel it.
         for _ in range(45):
-            self.press("ret")
+            self.press("a")
             time.sleep(0.5)
 
     def ask(self, command, **arguments):
@@ -266,12 +267,12 @@ def make_handler(machine):
 class Mail:
     """For writing the steps: takes them from one branch of the repository, and puts what they say into another one."""
 
-    def __init__(self, system):
-        self.system = system
+    def __init__(self, name, folders):
+        self.folders = folders
         self.address = f"https://x-access-token:{os.environ['GITHUB_TOKEN']}@github.com/{os.environ['GITHUB_REPOSITORY']}.git"
         self.inbox = WORK / "inbox"
         self.outbox = WORK / "outbox"
-        self.branch = f"desktops/out-{system}"
+        self.branch = f"desktops/out-{name}"
         self.head = None
         self.done = set()
         for folder in (self.inbox, self.outbox):
@@ -297,7 +298,7 @@ class Mail:
         steps = []
         for name in sorted(names, key=lambda path: path.rsplit("/", 1)[-1]):
             folder, _, file = name.rpartition("/")
-            if folder in (self.system, "all") and name not in self.done:
+            if folder in self.folders and name not in self.done:
                 self.done.add(name)
                 steps.append((file, self.git(self.inbox, "show", f"FETCH_HEAD:{name}")))
         self.head = listed[0]
@@ -352,7 +353,8 @@ def perform(machine, file, content):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("system", choices=SYSTEMS)
-    parser.add_argument("--mail", action="store_true", help="wait for steps in the branch desktops/in")
+    parser.add_argument("--mail", metavar="NAME:FOLDERS",
+                        help="wait for steps in these folders of the branch desktops/in, and answer in desktops/out-NAME")
     parser.add_argument("--hours", type=float, default=5.4)
     options = parser.parse_args()
     end = time.monotonic() + options.hours * 3600
@@ -362,7 +364,10 @@ def main():
     server = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), make_handler(machine))
     server.daemon_threads = True
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    mail = Mail(options.system) if options.mail else None
+    mail = None
+    if options.mail:
+        name, _, folders = options.mail.partition(":")
+        mail = Mail(name, folders.split(","))
     failures = []
     try:
         machine.start()
