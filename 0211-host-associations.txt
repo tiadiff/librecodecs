@@ -1,0 +1,19 @@
+exit code 1, 0.9 s
+Traceback (most recent call last):
+  File "/home/runner/work/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/tests/desktops/run.py", line 331, in perform
+    exec(compile(content, file, "exec"), scope)
+  File "0211-host-associations.py", line 18, in <module>
+  File "/home/runner/work/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/tests/desktops/checks.py", line 88, in compare_associations
+    old = read_associations(results, before, bits)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/tests/desktops/checks.py", line 82, in read_associations
+    text = (results / stage / f"associations-{bits}.json").read_text("utf-8-sig")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/pathlib.py", line 1029, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/pathlib.py", line 1015, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/mnt/desktop/results/A3-removed/associations-64.json'
+
