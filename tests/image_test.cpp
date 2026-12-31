@@ -600,6 +600,11 @@ TEST(PictureFormats, AreToldByTheFirstBytes)
     int pictures = 0;
     for (const auto& entry : std::filesystem::directory_iterator(MediaPath("")))
     {
+        // The samples for the thumbnail provider have their own subdirectory.
+        if (!entry.is_regular_file())
+        {
+            continue;
+        }
         const std::string name = entry.path().filename().string();
         const auto input = lc::InputStream::Create(OpenStream(name).get());
         const lc::PictureFormat* format = lc::FindPictureFormat(*input);
