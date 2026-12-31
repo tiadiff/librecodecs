@@ -85,6 +85,9 @@ target_compile_options(lc_options INTERFACE
     /W4 /permissive- /utf-8 /Zc:__cplusplus /Zc:preprocessor /Zc:inline /EHsc /MP
     /guard:cf /sdl
     $<$<BOOL:${LIBRECODECS_WARNINGS_AS_ERRORS}>:/WX>
+    # In 32-bit code, the optimizer of the first compilers of Visual Studio 2026 loses a part of some loops. This turns
+    # off the step in which that happens.
+    $<$<AND:$<EQUAL:${CMAKE_SIZEOF_VOID_P},4>,$<VERSION_GREATER_EQUAL:$<CXX_COMPILER_VERSION>,19.52>>:/d2ssa-cfg-jt->
 )
 target_link_options(lc_options INTERFACE
     /guard:cf /DYNAMICBASE /NXCOMPAT

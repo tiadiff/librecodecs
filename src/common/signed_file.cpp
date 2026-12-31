@@ -62,22 +62,27 @@ public:
     }
 
 private:
+    uint8_t Next()
+    {
+        Require(!m_rest.empty());
+        const uint8_t byte = m_rest.front();
+        m_rest = m_rest.subspan(1);
+        return byte;
+    }
+
     Head ReadHead()
     {
-        const auto next = [&] {
-            Require(!m_rest.empty());
-            const uint8_t byte = m_rest[0];
-            m_rest = m_rest.subspan(1);
-            return byte;
-        };
-        Head head{.kind = next()};
-        const uint8_t length = next();
-        head.isOpen = length == 0x80;
-        head.length = length < 0x80 ? length : 0;
-        for (int i = 0; length > 0x80 && i < (length & 0x7f); ++i)
+        Head head;
+        head.kind = Next();
+        const uint8_t first = Next();
+        constexpr uint8_t kLonger = 0x80; // The length is a longer number.
+        const int count = first >= kLonger ? first - kLonger : 0;
+        head.isOpen = first == kLonger;
+        head.length = first < kLonger ? first : 0;
+        for (int i = 0; i < count; ++i)
         {
             Require(head.length < SIZE_MAX >> 8);
-            head.length = head.length << 8 | next();
+            head.length = head.length * 256 + Next();
         }
         return head;
     }
