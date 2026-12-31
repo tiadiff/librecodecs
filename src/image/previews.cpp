@@ -1,6 +1,7 @@
 #include "pch.h"
 
 #include "image/previews.h"
+#include "chemistry/molecule_file.h"
 #include "common/json.h"
 #include "common/tags.h"
 #include "common/text.h"
@@ -1597,6 +1598,10 @@ std::unique_ptr<PictureReader> OpenPreview(InputStream& input, const wchar_t* na
     if (IsAtlas(beginning))
     {
         return OpenAtlas(ReadAll(input.Context()));
+    }
+    if (IsMolecule(beginning))
+    {
+        return OpenMolecule(ReadAll(input.Context()));
     }
     if (IsRichText(beginning))
     {

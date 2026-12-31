@@ -33,6 +33,7 @@ add_executable(lc_tests
     metafile_test.cpp
     midi_test.cpp
     model_test.cpp
+    molecule_test.cpp
     odf_test.cpp
     office_test.cpp
     old_office_test.cpp

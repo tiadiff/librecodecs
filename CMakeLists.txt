@@ -174,6 +174,12 @@ add_library(lc_core STATIC
     src/common/unpack.h
     src/common/xml.cpp
     src/common/xml.h
+    src/chemistry/formula.cpp
+    src/chemistry/formula.h
+    src/chemistry/molecule.cpp
+    src/chemistry/molecule.h
+    src/chemistry/molecule_file.cpp
+    src/chemistry/molecule_file.h
     src/diagrams/canvas.cpp
     src/diagrams/canvas.h
     src/diagrams/graph_model.cpp
