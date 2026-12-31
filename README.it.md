@@ -23,6 +23,9 @@ Il file resta sul dispositivo. Se Windows non lo apre, leggi come
 [aprire le foto HEIC](https://tiadiff.github.io/librecodec/it/aprire-heic-windows-11/) o
 [riprodurre i video HEVC](https://tiadiff.github.io/librecodec/it/hevc-windows-11/).
 
+**Il video si vede ma non si sente?** Prima di installare un codec, controlla la traccia audio selezionata.
+[Verifica AC-3 (Dolby Digital), E-AC-3 (Dolby Digital Plus) e DTS su Windows 11](https://tiadiff.github.io/librecodec/it/video-senza-audio-dts-dolby/).
+
 Il lettore offre anche i sottotitoli che Windows non vede: quelli delle registrazioni TV (televideo, come la pagina 777
 di Rai e Mediaset, e immagini DVB), di Blu-ray e DVD, il testo degli `.mp4` e il WebVTT; nei file che apre LibreCodec
 anche SRT e ASS.

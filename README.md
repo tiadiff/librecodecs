@@ -28,6 +28,9 @@ The file stays on your device. If Windows cannot open it, see how to
 [open HEIC photos](https://tiadiff.github.io/librecodec/heic-windows-11/) or
 [play HEVC videos](https://tiadiff.github.io/librecodec/hevc-windows-11/).
 
+**Picture but no sound?** Before installing anything, check the selected audio track.
+[Troubleshoot AC-3 (Dolby Digital), E-AC-3 (Dolby Digital Plus) and DTS on Windows 11](https://tiadiff.github.io/librecodec/no-sound-dts-dolby/).
+
 <img width="2572" height="1536" alt="LibreCodec 0.14.0 compared with 0.13.0 on 4K video in HEVC, H.264 Intra and ProRes 422 HQ: more frames per second and less processor time" src="https://github.com/user-attachments/assets/9de7e773-e761-4c56-928f-f0ab17db5559" />
 
 
