@@ -4,6 +4,7 @@ include(GoogleTest)
 add_executable(lc_tests
     app_test.cpp
     audio_test.cpp
+    binary_workbook_test.cpp
     dds_test.cpp
     decode_test.cpp
     diagram_test.cpp
@@ -19,6 +20,7 @@ add_executable(lc_tests
     metafile_test.cpp
     midi_test.cpp
     model_test.cpp
+    odf_test.cpp
     office_test.cpp
     old_office_test.cpp
     packet_history_test.cpp

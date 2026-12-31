@@ -122,10 +122,13 @@ unique_metafile OpenOld(std::span<const uint8_t> file)
     }
     const int width = std::abs(frame[2] - frame[0]);
     const int height = std::abs(frame[3] - frame[1]);
-    // In hundredths of a millimetre
-    constexpr int kUsual = 1440;
+    // In hundredths of a millimetre. Windows counts the pixels of the screen, so small ones would not be exact.
+    constexpr double kUsual = 1440;
+    constexpr double kExact = 25'000;
+    const double unit = 2540 / (units > 0 ? units : kUsual);
+    const double larger = std::max(kExact / (unit * std::max({width, height, 1})), 1.0);
     const auto toLength = [&](int length) {
-        return static_cast<LONG>(std::max(int64_t{length} * 2540 / (units > 0 ? units : kUsual), int64_t{1}));
+        return static_cast<LONG>(std::clamp(std::round(length * unit * larger), 1.0, 1e8));
     };
     const METAFILEPICT size{.mm = MM_ANISOTROPIC, .xExt = toLength(width), .yExt = toLength(height)};
     const bool hasSize = width > 0 && height > 0;

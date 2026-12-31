@@ -714,6 +714,8 @@ uses ([`Part`](../src/office/package.cpp)). There is one reader for each program
 [Visio](../src/office/diagram.cpp). Before that, every program had a format of its own, which only consists of numbers
 ([Word](../src/office/old_word_file.cpp), [Excel](../src/office/old_workbook.cpp),
 [PowerPoint](../src/office/old_slides.cpp)), but their [drawings](../src/office/old_drawing.cpp) were already the same.
+Excel can still store the cells of a new document in such a way, because that opens faster (`.xlsb`,
+[`binary_workbook.cpp`](../src/office/binary_workbook.cpp)).
 The [Rich Text Format](../src/office/rich_text.cpp) knows what Word knew at that time, and says it with words between
 the letters. All of these formats have been published by Microsoft.
 
@@ -737,6 +739,12 @@ pictures, until the page is full.
 
 This was compared with PDF files that Office has made of 118 of these documents, and with the pictures that PowerPoint
 stores in older presentations.
+
+**OpenDocument** (`.odt`, `.ods`, `.odp`), the format of LibreOffice, is the same for texts, tables and slides, and each
+of them can be in the others. So [`OdfPainter`](../src/office/odf_painter.h) draws whatever it finds, and
+[`OpenOdfFile()`](../src/office/odf_file.cpp) only knows what a page is in each of them. Shapes bring formulas that say
+where their corners are, so none of them has to be known. In every document, there is a picture of its first page with
+256 pixels. Nothing can be more exact, so it is taken if it is large enough, and from the same second as the text.
 
 **Pictures recorded by Windows** (`.wmf`, `.emf`) are in many documents, and Windows draws them again
 ([`metafile.cpp`](../src/office/metafile.cpp)). They say nothing about opacity. So they are drawn on white and on black

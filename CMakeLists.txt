@@ -298,6 +298,10 @@ add_library(lc_core STATIC
     src/image/xcf_reader.h
     src/image/zip_file.cpp
     src/image/zip_file.h
+    src/office/biff.cpp
+    src/office/biff.h
+    src/office/binary_workbook.cpp
+    src/office/binary_workbook.h
     src/office/bytes.h
     src/office/chart.cpp
     src/office/chart.h
@@ -313,6 +317,15 @@ add_library(lc_core STATIC
     src/office/metafile.h
     src/office/number_format.cpp
     src/office/number_format.h
+    src/office/odf_chart.cpp
+    src/office/odf_chart.h
+    src/office/odf_file.cpp
+    src/office/odf_file.h
+    src/office/odf_painter.h
+    src/office/odf_shapes.cpp
+    src/office/odf_styles.cpp
+    src/office/odf_styles.h
+    src/office/odf_text.cpp
     src/office/old_chart.cpp
     src/office/old_chart.h
     src/office/old_drawing.cpp
@@ -341,6 +354,8 @@ add_library(lc_core STATIC
     src/office/shapes.h
     src/office/sheet.cpp
     src/office/sheet.h
+    src/office/sheet_parts.cpp
+    src/office/sheet_parts.h
     src/office/slides.cpp
     src/office/slides.h
     src/office/word_file.cpp

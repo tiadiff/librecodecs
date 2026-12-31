@@ -36,8 +36,9 @@ colori, le copertine dei libri (`.epub`, `.mobi`, `.azw3`, `.fb2`) e dei fumetti
 **I documenti di Word, Excel e PowerPoint mostrano la prima pagina, anche se non hai Office** (`.docx`, `.xlsx`,
 `.pptx`, e quelli vecchi: `.doc`, `.xls`, `.ppt`, `.rtf`), con caratteri, colori, immagini, tabelle e grafici. Con
 Office, Esplora file mostrava solo i documenti in cui qualcuno aveva chiesto di salvare un'anteprima: ora si vedono
-tutti. Lo stesso vale per i disegni di Visio (`.vsdx`, `.vsd`), le stampe su file (`.xps`, `.oxps`), i documenti di
-WPS Office (`.wps`, `.et`, `.dps`) e di Hancom Office (`.hwp`, `.hwpx`), e le tavole di Autodesk (`.dwf`, `.dwfx`).
+tutti. Quelli di LibreOffice e OpenOffice (`.odt`, `.ods`, `.odp`, `.odg`) sono nitidi a ogni grandezza. Lo stesso vale
+per i disegni di Visio (`.vsdx`, `.vsd`), le stampe su file (`.xps`, `.oxps`), i documenti di WPS Office (`.wps`, `.et`,
+`.dps`) e di Hancom Office (`.hwp`, `.hwpx`), e le tavole di Autodesk (`.dwf`, `.dwfx`).
 
 **Anche ciò che hai scansionato con il telefono si vede com'è**: gli oggetti e i mobili da mettere nella stanza con un
 iPhone (`.usdz`), e le scansioni che sembrano una foto da ogni lato (`.splat`, `.spz`, `.ksplat`, `.sog` e molti `.ply`).
@@ -60,8 +61,8 @@ la scena con cui iniziano, e i fogli di GeoGebra (`.ggb`) la loro figura.
 
 **Lo stesso vale per i file dei programmi che non hai**: disegni di AutoCAD (`.dwg`), modelli di SolidWorks, Inventor,
 Fusion, Rhino, SketchUp, 3ds Max, Blender e FreeCAD, CorelDRAW (`.cdr`), InDesign (`.indd`), `.eps`, Affinity, Sketch e
-Procreate, i documenti del Mac (`.pages`, `.numbers`, `.key`), di Publisher e di LibreOffice. È l'immagine che il
-programma ha messo nel file quando l'ha salvato: per vederlo tutto serve il programma.
+Procreate, i documenti del Mac (`.pages`, `.numbers`, `.key`) e di Publisher. È l'immagine che il programma ha messo nel
+file quando l'ha salvato: per vederlo tutto serve il programma.
 
 **Si aprono anche le foto RAW**: quelle di Canon, Nikon, Sony, Fujifilm, Panasonic, Olympus, Pentax, Samsung, Leica,
 Sigma e GoPro (`.cr2`, `.cr3`, `.nef`, `.arw`, `.raf`, `.rw2`, `.orf`, `.pef`, `.gpr`, …), per cui Windows 11 rimanda a

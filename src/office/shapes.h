@@ -46,6 +46,7 @@ struct Artist // everything that is needed to draw something
 
 // Null if it cannot be opened. The longer side does not have to be longer than this.
 std::shared_ptr<const Picture> LoadPicture(const ZipFile& archive, const std::string& name, int enough = 1600) noexcept;
+std::shared_ptr<const Picture> LoadPicture(const std::vector<uint8_t>& file, int enough) noexcept;
 
 // Nothing if it is no way to fill something. If it says that nothing is there, that is something.
 std::optional<Paint> ReadFill(const Xml& fill, const Artist& artist, uint32_t own = 0);

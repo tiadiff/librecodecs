@@ -14,7 +14,8 @@ namespace lc
 class Part
 {
 public:
-    // It is empty if it is not there. After so many elements, all others are left out.
+    // It is empty if it is not there. After so many elements, all others are left out. Some are no texts (.bin), and
+    // have no elements.
     Part(const ZipFile& archive, std::string name, size_t most = SIZE_MAX);
     Part(const Part&) = delete;
     Part(Part&&) = default;
@@ -26,6 +27,7 @@ public:
 
     const Xml& Root() const noexcept { return m_root; }
     std::string_view Text() const noexcept;
+    std::span<const uint8_t> Data() const noexcept { return m_data; }
     const std::string& Name() const noexcept { return m_name; }
 
     // The name of the file that an attribute of this element means. Empty if there is none.

@@ -2,9 +2,7 @@
 
 #include "office/workbook.h"
 #include "common/text.h"
-#include "office/chart.h"
-#include "office/shapes.h"
-#include "office/sheet.h"
+#include "office/sheet_parts.h"
 
 #include <charconv>
 #include <cmath>
@@ -60,7 +58,7 @@ public:
         : m_archive(archive), m_book(archive, FindBook(archive)),
           m_styles(archive, m_book.FileOfType("/styles"), kMostElements),
           m_texts(archive, m_book.FileOfType("/sharedStrings"), kMostElements), m_page(archive, ""),
-          m_drawings(archive, ""), m_theme(Part(archive, m_book.FileOfType("/theme")))
+          m_theme(Part(archive, m_book.FileOfType("/theme"))), m_drawings(archive, m_theme, m_typesetter)
     {
         for (const Xml& entry : m_styles.Root().Find("numFmts").Items())
         {
@@ -87,7 +85,7 @@ public:
         ReadSizes();
         ReadCells();
         ReadTables();
-        ReadDrawings();
+        m_drawings.Read(m_page.FileOf(FindBehind("drawing")), m_sheet);
         return DrawSheet(m_sheet, m_typesetter);
     }
 
@@ -281,10 +279,7 @@ private:
         }
         else if (!color["theme"].empty())
         {
-            constexpr const char* kThemeColors[] = {"lt1",     "dk1",     "lt2",     "dk2",     "accent1", "accent2",
-                                                    "accent3", "accent4", "accent5", "accent6", "hlink",   "folHlink"};
-            const auto index = static_cast<size_t>(std::clamp(ToInteger(color["theme"]), 0, 11));
-            result = m_theme.ColorOf(kThemeColors[index]);
+            result = ColorOfTheme(ToInteger(color["theme"]), m_theme);
         }
         else if (!color["indexed"].empty())
         {
@@ -447,133 +442,13 @@ private:
             const Part part(m_archive, m_page.FileOf(reference));
             const Xml& table = part.Root();
             const Xml& about = table.Find("tableStyleInfo");
-            std::string_view name = about["name"];
-            constexpr std::string_view kBegin = "TableStyle";
-            if (table.IsNothing() || !name.starts_with(kBegin))
+            if (std::optional<Sheet::StyledArea> styled = StyleOfTable(about["name"], m_theme))
             {
-                continue;
+                styled->area = ToArea(table["ref"]);
+                styled->hasTitles = table["headerRowCount"] != "0"sv;
+                styled->hasStripes = IsTrue(about["showRowStripes"]);
+                m_sheet.styled.push_back(*styled);
             }
-            name.remove_prefix(kBegin.size());
-            const size_t digits = name.find_first_of("0123456789");
-            const int number = ToInteger(name.substr(std::min(digits, name.size())), 1);
-            const int accent = (number - 1) % 7;
-            const uint32_t color = accent <= 0 ? kBlack : m_theme.ColorOf("accent" + std::to_string(accent));
-            const bool isSecond = number > 7 && number < 15;
-            m_sheet.styled.push_back({.area = ToArea(table["ref"]),
-                                      .color = color,
-                                      .hasTitles = table["headerRowCount"] != "0"sv,
-                                      .isStrong = !name.starts_with("Light"sv) || isSecond,
-                                      .hasStripes = IsTrue(about["showRowStripes"]),
-                                      .isColored = name.starts_with("Medium"sv) && isSecond});
-        }
-    }
-
-    // --- Pictures, shapes and charts --------------------------------------------------------------------------------
-
-    void ReadDrawings()
-    {
-        m_drawings = Part(m_archive, m_page.FileOf(FindBehind("drawing")), kMostElements);
-        for (const Xml& anchor : m_drawings.Root().Items())
-        {
-            const auto readCorner = [&](const Xml& corner) {
-                const auto number = [&](const char* name) { return ToInteger(corner.Find(name).Text()); };
-                return SheetDrawing::Corner{.column = number("col"),
-                                            .row = number("row"),
-                                            .x = FromUnits(corner.Find("colOff").Text()),
-                                            .y = FromUnits(corner.Find("rowOff").Text())};
-            };
-            const Xml& place = anchor.Find("pos");
-            const Xml& size = anchor.Find("ext");
-            SheetDrawing drawing{.first = readCorner(anchor.Find("from")), .last = readCorner(anchor.Find("to"))};
-            if (!place.IsNothing())
-            {
-                drawing.first = {.x = FromUnits(place["x"]), .y = FromUnits(place["y"])};
-            }
-            if (!size.IsNothing())
-            {
-                drawing.size = {FromUnits(size["cx"]), FromUnits(size["cy"])};
-            }
-            drawing.draw = [this, &anchor](PrintedPage& page, const Frame& frame) {
-                DrawDrawing(page, anchor, {m_archive, m_drawings, m_theme}, frame);
-            };
-            m_sheet.drawings.push_back(std::move(drawing));
-        }
-    }
-
-    void DrawDrawing(PrintedPage& page, const Xml& anchor, const Artist& artist, const Frame& frame)
-    {
-        for (const Xml& item : anchor.Items())
-        {
-            const std::string_view name = item.Name();
-            if (name == "pic"sv)
-            {
-                DrawPicture(page, item, artist, frame);
-            }
-            else if (name == "graphicFrame"sv)
-            {
-                DrawChart(page, item.Find("graphic").Find("graphicData"), artist, m_typesetter, frame);
-            }
-            else if (name == "sp"sv || name == "cxnSp"sv)
-            {
-                Shape shape = ReadShape(item.Find("spPr"), item.Find("style"), artist, frame);
-                page.Fill(shape.outline, shape.paint, frame);
-                page.Draw(shape.outline, shape.pen);
-                DrawShapeText(page, item.Find("txBody"), artist, shape.text, item.Find("style"));
-            }
-            else if (name == "AlternateContent"sv)
-            {
-                DrawDrawing(page, item.Find("Choice"), artist, frame);
-            }
-        }
-    }
-
-    void DrawShapeText(PrintedPage& page, const Xml& body, const Artist& artist, const Frame& frame, const Xml& style)
-    {
-        std::vector<Paragraph> paragraphs;
-        float height = 0;
-        for (const Xml& paragraph : body.Items())
-        {
-            if (paragraph.Name() != "p"sv)
-            {
-                continue;
-            }
-            Letters letters = {.font = m_theme.Font(false), .size = 11, .color = kBlack};
-            const uint32_t usual = lc::ReadColor(style.Find("fontRef"), artist.theme);
-            letters.color = usual != 0 ? usual : letters.color;
-            Paragraph made{.end = letters};
-            const std::string_view side = paragraph.Find("pPr")["algn"];
-            made.side = side == "ctr"sv ? Side::Middle : side == "r"sv ? Side::Right : Side::Left;
-            for (const Xml& run : paragraph.Items())
-            {
-                if (run.Name() != "r"sv)
-                {
-                    continue;
-                }
-                const Xml& look = run.Find("rPr");
-                Letters own = letters;
-                own.size = ToNumber(look["sz"], letters.size * 100) / 100;
-                own.isBold = IsTrue(look["b"]);
-                own.isItalic = IsTrue(look["i"]);
-                const uint32_t color = lc::ReadColor(look.Find("solidFill"), artist.theme);
-                own.color = color != 0 ? color : letters.color;
-                made.pieces.push_back({.text = FromXml(run.Find("t").WholeText()), .letters = own});
-            }
-            paragraphs.push_back(std::move(made));
-        }
-        const float width = std::max(frame.Width() - 14.4f, 1.0f);
-        std::vector<Line> lines;
-        for (const Paragraph& paragraph : paragraphs)
-        {
-            std::ranges::move(m_typesetter.Set(paragraph, width), std::back_inserter(lines));
-        }
-        std::ranges::for_each(lines, [&](const Line& line) { height += line.height; });
-        const std::string_view anchor = body.Find("bodyPr")["anchor"];
-        const float unused = std::max(frame.Height() - 7.2f - height, 0.0f);
-        float y = frame.top + 3.6f + (anchor == "ctr"sv ? unused / 2 : anchor == "b"sv ? unused : 0);
-        for (const Line& line : lines)
-        {
-            Typesetter::Draw(page, line, frame.left + 7.2f, y);
-            y += line.height;
         }
     }
 
@@ -582,10 +457,10 @@ private:
     Part m_styles;
     Part m_texts;
     Part m_page;
-    Part m_drawings;
     std::deque<Xml> m_late;
     Theme m_theme;
     Typesetter m_typesetter;
+    SheetDrawings m_drawings;
     Sheet m_sheet;
     std::map<int, std::string> m_formats;
     std::map<int, size_t> m_looks;

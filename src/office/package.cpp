@@ -40,7 +40,10 @@ Part::Part(const ZipFile& archive, std::string name, size_t most) : m_name(std::
         return;
     }
     m_data = archive.Extract(*entry);
-    m_root = Xml::Parse(Text(), most);
+    if (!m_name.ends_with(".bin"sv))
+    {
+        m_root = Xml::Parse(Text(), most);
+    }
     ReadRelations(archive);
 }
 

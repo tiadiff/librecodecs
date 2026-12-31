@@ -20,6 +20,7 @@ public:
         int64_t size = 0;
         int64_t place = 0; // of its header
         uint16_t date = 0; // in the way of MS-DOS, which begins with 1980
+        uint16_t time = 0;
     };
 
     // The context has to stay as long as this is used. Throws when it is no archive.

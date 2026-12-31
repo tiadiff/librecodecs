@@ -287,20 +287,25 @@ uint32_t ReadColor(const Xml& element, const Theme& theme, uint32_t own)
 
 // --- Areas and lines ------------------------------------------------------------------------------------------------
 
+std::shared_ptr<const Picture> LoadPicture(const std::vector<uint8_t>& file, int enough) noexcept
+{
+    try
+    {
+        return std::make_shared<const Picture>(IsMetafile(file) ? DrawMetafile(file, enough)
+                                                                : OpenPicture(file)->Decode(enough));
+    }
+    CATCH_LOG(); // The others are still there.
+    return nullptr;
+}
+
 std::shared_ptr<const Picture> LoadPicture(const ZipFile& archive, const std::string& name, int enough) noexcept
 {
     try
     {
         const ZipFile::Entry* const entry = name.empty() ? nullptr : archive.Find(name);
-        if (!entry)
-        {
-            return nullptr;
-        }
-        const std::vector<uint8_t> file = archive.Extract(*entry);
-        return std::make_shared<const Picture>(IsMetafile(file) ? DrawMetafile(file, enough)
-                                                                : OpenPicture(file)->Decode(enough));
+        return entry ? LoadPicture(archive.Extract(*entry), enough) : nullptr;
     }
-    CATCH_LOG(); // The others are still there.
+    CATCH_LOG();
     return nullptr;
 }
 

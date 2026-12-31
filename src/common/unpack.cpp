@@ -49,4 +49,39 @@ std::vector<uint8_t> UnpackBeginning(std::span<const uint8_t> beginning, size_t 
     return UnpackSome(beginning, count);
 }
 
+std::vector<uint8_t> FromBase64(std::string_view text)
+{
+    constexpr uint8_t kNone = 0xff;
+    static constexpr std::array<uint8_t, 256> kValues = [] {
+        constexpr std::string_view kLetters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        std::array<uint8_t, 256> values;
+        values.fill(kNone);
+        for (size_t i = 0; i < kLetters.size(); ++i)
+        {
+            values[static_cast<uint8_t>(kLetters[i])] = static_cast<uint8_t>(i);
+        }
+        return values;
+    }();
+    std::vector<uint8_t> data;
+    data.reserve(text.size() / 4 * 3 + 2);
+    uint32_t bits = 0;
+    int count = 0;
+    for (const char letter : text)
+    {
+        const uint8_t value = kValues[static_cast<uint8_t>(letter)];
+        if (value == kNone)
+        {
+            continue;
+        }
+        bits = bits << 6 | value;
+        count += 6;
+        if (count >= 8)
+        {
+            count -= 8;
+            data.push_back(static_cast<uint8_t>(bits >> count));
+        }
+    }
+    return data;
+}
+
 } // namespace lc

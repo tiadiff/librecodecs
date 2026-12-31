@@ -60,13 +60,20 @@ program is responsible for them.
 **PDF documents look like their first page.** Windows 11 shows the same icon for all of them, unless some program for
 documents changes that, and Edge does not.
 
-**So do documents of Word, Excel and PowerPoint, on computers without Office as well** (`.docx`, `.xlsx`, `.pptx`):
-with their fonts, colours, pictures, tables and diagrams. Those of Office 97 to 2003 (`.doc`, `.xls`, `.ppt`) and texts in
-the Rich Text Format (`.rtf`) are shown, too. If Office is installed, Explorer only shows documents into which somebody
+**So do documents of Word, Excel and PowerPoint, on computers without Office as well** (`.docx`, `.xlsx`, `.xlsb`,
+`.pptx`): with their fonts, colours, pictures, tables and diagrams. Those of Office 97 to 2003 (`.doc`, `.xls`, `.ppt`)
+and texts in the Rich Text Format (`.rtf`) are shown, too. If Office is installed, Explorer only shows documents into which somebody
 has asked to store a picture. Hardly anybody does that, so there is more to see on these computers as well. Of 1372
 documents that others have put on the web, 1296 are shown, and most of the others have a password or are damaged. They
 look nearly the same as in the programs of Microsoft: this was compared with PDF files that those have made of the same
 documents, and with the small pictures of PowerPoint.
+
+**Those of LibreOffice and OpenOffice are sharp in every size** (`.odt`, `.ods`, `.odp`, `.odg`). They have a picture of
+their first page in them, but Explorer only shows it if one of these programs is installed, it is small, and other
+programs that write the same formats leave it out. Now LibreCodec draws the page itself, with its tables, diagrams and
+shapes, and it looks nearly the same. Of 404 documents from the web, 387 are shown, and the others have a password or
+are damaged. Files of OpenOffice.org 1 (`.sxw`, `.sxc`, `.sxi`) and those that are a single text (`.fodt`) are there as
+well.
 
 **What else is in offices is there without its program**: drawings of Visio (`.vsdx`, `.vsd`), everything that somebody
 has printed into a file (`.xps`, `.oxps`), documents of WPS Office (`.wps`, `.et`, `.dps`) and of Hancom Office from
@@ -137,7 +144,7 @@ have the program**, and everybody else sees white sheets. Now it does so for mor
   Procreate, Clip Studio Paint, paint.net and PaintShop Pro.
 - **Books and comics:** the covers of `.epub`, `.fb2`, and of books for the Kindle (`.mobi`, `.azw3`), and the first page
   of comics, whichever program has packed them (`.cbz`, `.cbr`, `.cb7`).
-- **Documents:** what comes from a Mac (`.pages`, `.numbers`, `.key`), LibreOffice, Publisher, and music from MuseScore.
+- **Documents:** what comes from a Mac (`.pages`, `.numbers`, `.key`), Publisher, and music from MuseScore.
 
 Nothing else changes for these files: a double click opens the same program as before. Where the program itself makes
 such pictures, they stay. Some files have none, because it can be switched off, and in FreeCAD it has to be switched on.

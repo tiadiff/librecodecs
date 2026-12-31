@@ -4,6 +4,7 @@
 #include "common/json.h"
 #include "common/tags.h"
 #include "common/text.h"
+#include "common/unpack.h"
 #include "common/xml.h"
 #include "image/app_file.h"
 #include "image/cloud_file.h"
@@ -22,8 +23,10 @@
 #include "image/toolpath_reader.h"
 #include "image/track_reader.h"
 #include "image/zip_file.h"
+#include "office/binary_workbook.h"
 #include "office/diagram.h"
 #include "office/metafile.h"
+#include "office/odf_file.h"
 #include "office/old_slides.h"
 #include "office/old_word_file.h"
 #include "office/old_workbook.h"
@@ -84,32 +87,6 @@ std::string_view ToText(std::span<const uint8_t> data) noexcept
 std::string_view Between(std::string_view text, size_t begin, std::string_view end) noexcept
 {
     return text.substr(begin, text.find(end, begin) - begin);
-}
-
-// Everything that is no letter of it is left out, such as the ends of lines.
-Bytes DecodeBase64(std::string_view text)
-{
-    constexpr std::string_view kLetters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    Bytes data;
-    data.reserve(text.size() / 4 * 3);
-    uint32_t bits = 0;
-    int count = 0;
-    for (const char letter : text)
-    {
-        const size_t value = kLetters.find(letter);
-        if (value == kLetters.npos)
-        {
-            continue;
-        }
-        bits = bits << 6 | static_cast<uint32_t>(value);
-        count += 6;
-        if (count >= 8)
-        {
-            count -= 8;
-            data.push_back(static_cast<uint8_t>(bits >> count));
-        }
-    }
-    return data;
 }
 
 // Empty if it is damaged. Negative bits stand for data without a header, as with zlib itself.
@@ -523,7 +500,7 @@ Bytes FindInDescription(std::string_view text)
     {
         picture.erase(end, kLineEnd.size());
     }
-    return DecodeBase64(picture);
+    return FromBase64(picture);
 }
 
 // Behind its own pages, the file has some large pieces. One of them is the description.
@@ -851,7 +828,7 @@ Bytes FindInInstructions(AVIOContext* file)
             found = found.substr(0, found.rfind('\n'));
         }
     }
-    return DecodeBase64(found);
+    return FromBase64(found);
 }
 
 // --- Printers -------------------------------------------------------------------------------------------------------
@@ -993,7 +970,7 @@ Bytes FindInLightBurn(AVIOContext* file)
     const Bytes data = ReadAll(file);
     const std::string_view text = ToText(data);
     const size_t place = text.find(kBegin);
-    return place == text.npos ? Bytes() : DecodeBase64(Between(text, place + kBegin.size(), "\""));
+    return place == text.npos ? Bytes() : FromBase64(Between(text, place + kBegin.size(), "\""));
 }
 
 // --- Databases ------------------------------------------------------------------------------------------------------
@@ -1147,7 +1124,7 @@ Bytes FindInFictionBook(AVIOContext* file)
         const bool isPicture = name == "binary" && AttributeOf(tag, "content-type").starts_with("image/");
         if (isPicture && (cover.empty() || AttributeOf(tag, "id") == cover))
         {
-            return DecodeBase64(Between(text, 0, "<"));
+            return FromBase64(Between(text, 0, "<"));
         }
     }
     return {};
@@ -1173,7 +1150,7 @@ Bytes FindInPaintNet(AVIOContext* file)
     const Bytes data = Read(file, 0, kEnough);
     const std::string_view text = ToText(data);
     const size_t place = text.find(" png=\"");
-    return place == text.npos ? Bytes() : DecodeBase64(Between(text, place + 6, "\""));
+    return place == text.npos ? Bytes() : FromBase64(Between(text, place + 6, "\""));
 }
 
 struct Kind
@@ -1248,15 +1225,16 @@ std::unique_ptr<PictureReader> OpenIconOfApp(const ZipFile& archive)
     return nullptr;
 }
 
-// Office can put a picture of the first page into a document, and says that everything in it is from the first day of
-// 1980. Other programs leave the picture as it is when they change the document, or put an empty one there. Null if the
+constexpr uint16_t kFirstDay = 1 << 5 | 1; // of 1980, if a program does not say when it was
+
+// Office can put a picture of the first page into a document, and says that everything in it is from the first day.
+// Other programs leave the picture as it is when they change the document, or put an empty one there. Null if the
 // picture says nothing.
 std::unique_ptr<PictureReader> FindPictureOfOffice(const ZipFile& archive)
 {
-    constexpr uint16_t kFirstDay = 1 << 5 | 1;
     const ZipFile::Entry* const entry = archive.Find("docProps/thumbnail.jpeg");
     const bool isUnchanged =
-        std::ranges::all_of(archive.Entries(), [&](const ZipFile::Entry& each) { return each.date == kFirstDay; });
+        std::ranges::all_of(archive.Entries(), [](const ZipFile::Entry& each) { return each.date == kFirstDay; });
     if (!entry || !isUnchanged)
     {
         return nullptr;
@@ -1269,23 +1247,42 @@ std::unique_ptr<PictureReader> FindPictureOfOffice(const ZipFile& archive)
     return isEmpty ? nullptr : std::move(reader);
 }
 
-// What the programs of Microsoft have made. Null if it is something else, or nobody can read it.
-std::unique_ptr<PictureReader> OpenDocument(const ZipFile& archive)
+// LibreOffice always does so, and everything in the document has the same time.
+std::unique_ptr<PictureReader> FindPictureOfOdf(const ZipFile& archive)
 {
+    const ZipFile::Entry* const picture = archive.Find("Thumbnails/thumbnail.png");
+    const ZipFile::Entry* const content = archive.Find("content.xml");
+    const bool isUnchanged = picture && content && picture->date > kFirstDay && picture->date == content->date &&
+                             picture->time == content->time;
+    return isUnchanged ? OpenPicture(archive.Extract(*picture)) : nullptr;
+}
+
+// Texts, tables, presentations and drawings. Null if it is something else, or nobody can read it.
+std::unique_ptr<PictureReader> OpenDocument(const ZipFile& archive, int size)
+{
+    std::unique_ptr<PictureReader> picture;
     try
     {
-        if (auto picture = FindPictureOfOffice(archive))
+        // They are exact, but have 256 pixels at most.
+        picture = IsOdfFile(archive) ? FindPictureOfOdf(archive) : FindPictureOfOffice(archive);
+        if (picture && size <= std::max(picture->Width(), picture->Height()))
         {
             return picture;
         }
-        return IsWordFile(archive)       ? OpenWordFile(archive)
-               : IsWorkbook(archive)     ? OpenWorkbook(archive)
-               : IsPresentation(archive) ? OpenPresentation(archive)
-               : IsDiagram(archive)      ? OpenDiagram(archive)
-                                         : nullptr;
+        auto page = IsWordFile(archive)         ? OpenWordFile(archive)
+                    : IsWorkbook(archive)       ? OpenWorkbook(archive)
+                    : IsBinaryWorkbook(archive) ? OpenBinaryWorkbook(archive)
+                    : IsPresentation(archive)   ? OpenPresentation(archive)
+                    : IsDiagram(archive)        ? OpenDiagram(archive)
+                    : IsOdfFile(archive)        ? OpenOdfFile(archive)
+                                                : nullptr;
+        if (page)
+        {
+            return page;
+        }
     }
     CATCH_LOG(); // Some have a small picture of it.
-    return nullptr;
+    return picture;
 }
 
 // The same for those of the last century
@@ -1350,7 +1347,7 @@ std::unique_ptr<PictureReader> OpenPainting(InputStream& input)
     THROW_HR(WINCODEC_ERR_BADIMAGE);
 }
 
-std::unique_ptr<PictureReader> OpenPreview(InputStream& input, const wchar_t* name)
+std::unique_ptr<PictureReader> OpenPreview(InputStream& input, const wchar_t* name, int size)
 {
     const Bytes beginning = Read(input.Context(), 0, kBeginning);
     if (IsDxf(beginning))
@@ -1402,6 +1399,10 @@ std::unique_ptr<PictureReader> OpenPreview(InputStream& input, const wchar_t* na
     {
         return OpenRichText(ReadAll(input.Context()));
     }
+    if (IsFlatOdfFile(beginning))
+    {
+        return OpenFlatOdfFile(ReadAll(input.Context()));
+    }
     if (IsEmbroidery(beginning, name))
     {
         return OpenEmbroidery(ReadAll(input.Context()), name);
@@ -1444,7 +1445,7 @@ std::unique_ptr<PictureReader> OpenPreview(InputStream& input, const wchar_t* na
             }
             CATCH_LOG(); // Some have a small picture of it.
         }
-        if (auto document = OpenDocument(archive))
+        if (auto document = OpenDocument(archive, size))
         {
             return document;
         }

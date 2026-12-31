@@ -198,7 +198,7 @@ private:
 
     D2D1_POINT_2F PlaceOf(const SheetDrawing::Corner& corner) const noexcept
     {
-        constexpr int kMost = 10'000;
+        static constexpr int kMost = 10'000;
         const auto find = [](const std::vector<float>& places, int index, float points, float share) {
             const auto place = static_cast<size_t>(std::clamp(index, 0, kMost));
             const float begin = PlaceOf(places, place);

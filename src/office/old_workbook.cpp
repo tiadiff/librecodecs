@@ -3,6 +3,7 @@
 #include "office/old_workbook.h"
 #include "common/text.h"
 #include "image/storage_file.h"
+#include "office/biff.h"
 #include "office/bytes.h"
 #include "office/format.h"
 #include "office/old_chart.h"
@@ -143,50 +144,6 @@ private:
     std::vector<Bytes> m_parts;
     size_t m_part = 0;
     size_t m_place = 0;
-};
-
-// Of 32 bits: a whole number or the more important half of another one, and maybe a hundredth of it
-double ToNumber(uint32_t packed) noexcept
-{
-    double number = 0;
-    if ((packed & 2) != 0)
-    {
-        number = static_cast<int32_t>(packed) >> 2;
-    }
-    else
-    {
-        const uint64_t bits = uint64_t{packed & 0xfffffffc} << 32;
-        memcpy(&number, &bits, sizeof(number));
-    }
-    return (packed & 1) != 0 ? number / 100 : number;
-}
-
-const wchar_t* NameOfError(uint8_t error) noexcept
-{
-    switch (error)
-    {
-    case 0x00:
-        return L"#NULL!";
-    case 0x07:
-        return L"#DIV/0!";
-    case 0x0f:
-        return L"#VALUE!";
-    case 0x17:
-        return L"#REF!";
-    case 0x1d:
-        return L"#NAME?";
-    case 0x24:
-        return L"#NUM!";
-    default:
-        return L"#N/A";
-    }
-}
-
-// A text of the list for all sheets, and from which letter on it has another font
-struct LongText
-{
-    std::wstring letters;
-    std::vector<std::pair<uint16_t, uint16_t>> fonts;
 };
 
 class OldWorkbookReader
@@ -406,6 +363,21 @@ private:
         return own != m_palette.end() ? own->second : UsualColor(index, usual);
     }
 
+    uint32_t PaperOf(uint32_t pattern, uint32_t ink, uint32_t paper) const
+    {
+        return MakePaper(pattern, ColorOf(static_cast<int>(ink), kBlack), ColorOf(static_cast<int>(paper), 0xffffffff));
+    }
+
+    Pen EdgeOf(uint32_t style, uint32_t color) const
+    {
+        return MakeEdge(style, ColorOf(static_cast<int>(color), kBlack));
+    }
+
+    SheetCell MakeText(const LongText& text, size_t look) const
+    {
+        return MakeTextCell(text, look, [this](int font) { return LettersOf(font); });
+    }
+
     void ReadTexts(std::vector<Bytes> parts)
     {
         TextReader reader(std::move(parts));
@@ -438,13 +410,8 @@ private:
             const auto own = m_formats.find(format);
             look.format = own != m_formats.end() ? own->second : std::string(UsualNumberFormat(format));
             const int alignment = At<uint8_t>(data, 6);
-            const int across = alignment & 7;
-            const int down = alignment >> 4 & 7;
-            look.across = across == 0                  ? CellLook::Across::Usual
-                          : across == 2 || across == 6 ? CellLook::Across::Middle
-                          : across == 3                ? CellLook::Across::Right
-                                                       : CellLook::Across::Left;
-            look.down = down == 0 ? CellLook::Down::Top : down == 2 ? CellLook::Down::Bottom : CellLook::Down::Middle;
+            look.across = ToAcross(alignment & 7);
+            look.down = ToDown(alignment >> 4 & 7);
             look.isWrapped = (alignment & 8) != 0;
             const int turned = At<uint8_t>(data, 7);
             if (m_isOld)
@@ -454,54 +421,22 @@ private:
                 look.turned = direction == 2 ? -90.0f : direction == 3 ? 90.0f : 0.0f;
                 const auto area = At<uint32_t>(data, 8);
                 const auto lines = At<uint32_t>(data, 12);
-                look.edges = {MakeEdge(lines >> 3 & 7, lines >> 16 & 127), MakeEdge(lines & 7, lines >> 9 & 127),
-                              MakeEdge(lines >> 6 & 7, lines >> 23 & 127), MakeEdge(area >> 22 & 7, area >> 25 & 127)};
-                look.paper = MakePaper(area >> 16 & 63, area & 127, area >> 7 & 127);
+                look.edges = {EdgeOf(lines >> 3 & 7, lines >> 16 & 127), EdgeOf(lines & 7, lines >> 9 & 127),
+                              EdgeOf(lines >> 6 & 7, lines >> 23 & 127), EdgeOf(area >> 22 & 7, area >> 25 & 127)};
+                look.paper = PaperOf(area >> 16 & 63, area & 127, area >> 7 & 127);
                 m_sheet.looks.push_back(std::move(look));
                 continue;
             }
-            look.turned = static_cast<float>(turned <= 90 ? -turned : turned <= 180 ? turned - 90 : 0);
+            look.turned = ToTurn(turned);
             look.indent = At<uint8_t>(data, 8) & 15;
             const auto sides = At<uint32_t>(data, 10);
             const auto others = At<uint32_t>(data, 14);
-            look.edges = {MakeEdge(sides & 15, sides >> 16 & 127), MakeEdge(sides >> 8 & 15, others & 127),
-                          MakeEdge(sides >> 4 & 15, sides >> 23 & 127), MakeEdge(sides >> 12 & 15, others >> 7 & 127)};
+            look.edges = {EdgeOf(sides & 15, sides >> 16 & 127), EdgeOf(sides >> 8 & 15, others & 127),
+                          EdgeOf(sides >> 4 & 15, sides >> 23 & 127), EdgeOf(sides >> 12 & 15, others >> 7 & 127)};
             const uint32_t colors = At<uint16_t>(data, 18);
-            look.paper = MakePaper(others >> 26, colors & 127, colors >> 7 & 127);
+            look.paper = PaperOf(others >> 26, colors & 127, colors >> 7 & 127);
             m_sheet.looks.push_back(std::move(look));
         }
-    }
-
-    // A pattern with two colours looks like one between them.
-    uint32_t MakePaper(uint32_t pattern, uint32_t inkColor, uint32_t paperColor) const
-    {
-        const uint32_t ink = ColorOf(static_cast<int>(inkColor), kBlack);
-        const uint32_t paper = ColorOf(static_cast<int>(paperColor), 0xffffffff);
-        constexpr std::array<float, 19> kShares = {0,    1,    0.5f, 0.75f, 0.25f, 0.4f, 0.4f, 0.4f,   0.4f,   0.5f,
-                                                   0.6f, 0.3f, 0.3f, 0.3f,  0.3f,  0.4f, 0.4f, 0.125f, 0.0625f};
-        return pattern == 0               ? 0
-               : pattern == 1             ? ink
-               : pattern < kShares.size() ? MixInk(ink, paper, kShares[pattern])
-                                          : paper;
-    }
-
-    Pen MakeEdge(uint32_t style, uint32_t color) const
-    {
-        if (style == 0)
-        {
-            return {};
-        }
-        const bool isThick = style == 5 || style == 6;
-        const bool isMedium = style == 2 || style == 8 || style == 10 || style == 12 || style == 13;
-        const bool isBroken = style == 3 || style >= 8;
-        return {.color = ColorOf(static_cast<int>(color), kBlack),
-                .width = isThick      ? 2.0f
-                         : isMedium   ? 1.5f
-                         : style == 7 ? 0.4f
-                                      : 0.75f,
-                .dashes = isBroken     ? Pen::Dashes::Dashes
-                          : style == 4 ? Pen::Dashes::Dots
-                                       : Pen::Dashes::None};
     }
 
     // --- One sheet --------------------------------------------------------------------------------------------------
@@ -525,23 +460,6 @@ private:
         {
             m_sheet.cells[{row, column}] = std::move(cell);
         }
-    }
-
-    SheetCell MakeText(const LongText& text, size_t look) const
-    {
-        SheetCell cell{.kind = text.letters.empty() ? SheetCell::Kind::Nothing : SheetCell::Kind::Text, .look = look};
-        size_t begin = 0;
-        std::optional<Letters> letters;
-        for (const auto& [place, font] : text.fonts)
-        {
-            const size_t end = std::clamp<size_t>(place, begin, text.letters.size());
-            cell.parts.push_back({text.letters.substr(begin, end - begin), letters});
-            begin = end;
-            letters = LettersOf(font);
-        }
-        cell.parts.push_back({text.letters.substr(begin), letters});
-        std::erase_if(cell.parts, [](const SheetCell::Part& part) { return part.text.empty(); });
-        return cell;
     }
 
     void ReadSheet(size_t place)
@@ -624,13 +542,13 @@ private:
                 addNumber(columnOf(), lookOf(), At<double>(data, 6));
                 break;
             case kShortNumber:
-                addNumber(columnOf(), lookOf(), ToNumber(At<uint32_t>(data, 6)));
+                addNumber(columnOf(), lookOf(), FromShortNumber(At<uint32_t>(data, 6)));
                 break;
             case kSeveralNumbers:
                 for (size_t i = 0; 6 * i + 12 <= data.size(); ++i)
                 {
                     addNumber(columnOf() + static_cast<int>(i), At<uint16_t>(data, 4 + 6 * i),
-                              ToNumber(At<uint32_t>(data, 6 + 6 * i)));
+                              FromShortNumber(At<uint32_t>(data, 6 + 6 * i)));
                 }
                 break;
             case kEmpty:
