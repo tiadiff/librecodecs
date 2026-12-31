@@ -1,0 +1,19 @@
+exit code 1, 44.3 s
+Traceback (most recent call last):
+  File "/home/runner/work/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/tests/desktops/run.py", line 331, in perform
+    exec(compile(content, file, "exec"), scope)
+  File "0210-host-programs-alone.py", line 9, in <module>
+  File "/home/runner/work/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/tests/desktops/checks.py", line 62, in compare_registry
+    old = read_registry(results, before)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/tests/desktops/checks.py", line 45, in read_registry
+    with gzip.open(results / stage / "registry.gz", "rt", encoding="utf-8") as lines:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/gzip.py", line 61, in open
+    binary_file = GzipFile(filename, gz_mode, compresslevel)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/gzip.py", line 192, in __init__
+    fileobj = self.myfileobj = builtins.open(filename, mode or 'rb')
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/mnt/desktop/results/A3-removed/registry.gz'
+
