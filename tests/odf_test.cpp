@@ -345,19 +345,19 @@ TEST(OpenDocument, ShapesHaveAnyOutline)
         EXPECT_EQ(page.At(140, 60), kWhite) << shape;
     }
     // And a circle
-    for (
-        const std::string& shape : {
-            "<draw:ellipse " + place + "/>",
-            "<draw:path " + place + box + R"(svg:d="M0 5A5 5 0 0 1 10 5A5 5 0 0 1 0 5Z"/>)",
-            "<draw:path " + place + box + R"(svg:d="M0 5C0 2.24 2.24 0 5 0S10 2.24 10 5 7.76 10 5 10 0 7.76 0 5Z"/>)",
-            "<draw:custom-shape " + place +
-                R"(><draw:enhanced-geometry draw:enhanced-path="U 10800 10800 10800 10800 0 360 Z N"/>)"
-                "</draw:custom-shape>",
-            "<draw:custom-shape " + place +
-                R"(><draw:enhanced-geometry draw:enhanced-path="M 0 10800 Y 10800 0 X 21600 10800 )"
-                R"(Y 10800 21600 X 0 10800 Z N"/>)"
-                "</draw:custom-shape>",
-        })
+    const std::string circles[] = {
+        "<draw:ellipse " + place + "/>",
+        "<draw:path " + place + box + R"(svg:d="M0 5A5 5 0 0 1 10 5A5 5 0 0 1 0 5Z"/>)",
+        "<draw:path " + place + box + R"(svg:d="M0 5C0 2.24 2.24 0 5 0S10 2.24 10 5 7.76 10 5 10 0 7.76 0 5Z"/>)",
+        "<draw:custom-shape " + place +
+            R"(><draw:enhanced-geometry draw:enhanced-path="U 10800 10800 10800 10800 0 360 Z N"/>)"
+            "</draw:custom-shape>",
+        "<draw:custom-shape " + place +
+            R"(><draw:enhanced-geometry draw:enhanced-path="M 0 10800 Y 10800 0 X 21600 10800 )"
+            R"(Y 10800 21600 X 0 10800 Z N"/>)"
+            "</draw:custom-shape>",
+    };
+    for (const std::string& shape : circles)
     {
         const Page page = ShowDrawing(shape);
         EXPECT_EQ(page.At(100, 100), kRed) << shape;
