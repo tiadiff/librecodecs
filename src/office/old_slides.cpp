@@ -935,7 +935,7 @@ private:
             const float height = inside.Width() / 2;
             const auto turned = page.Turned();
             inside = {middle.x - width, middle.y - height, middle.x + width, middle.y + height};
-            page.Turn(D2D1::Matrix3x2F::Rotation(direction == 2 ? -90.0f : 90.0f, middle) *
+            page.Turn(Rotation(direction == 2 ? -90.0f : 90.0f, middle) *
                       *D2D1::Matrix3x2F::ReinterpretBaseType(&turned));
         }
         LaidText(m_typesetter, MakeBlocks(std::move(texts[0]), isWrapped), inside.Width()).Draw(page, inside, side);

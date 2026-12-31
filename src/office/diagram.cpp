@@ -686,7 +686,7 @@ private:
         const float y = Number(figure, "FlipY") != 0 ? -1.0f : 1.0f;
         const auto outside = page.Turned();
         page.Turn(D2D1::Matrix3x2F::Translation(-lengthOf("LocPinX"), lengthOf("LocPinY")) *
-                  D2D1::Matrix3x2F::Scale(x, y) * D2D1::Matrix3x2F::Rotation(-angle) *
+                  D2D1::Matrix3x2F::Scale(x, y) * Rotation(-angle) *
                   D2D1::Matrix3x2F::Translation(lengthOf("PinX"), -lengthOf("PinY")) *
                   *D2D1::Matrix3x2F::ReinterpretBaseType(&outside));
         constexpr int kBehindParts = 1;
@@ -1218,8 +1218,8 @@ private:
         const bool isInMirror = outside._11 * outside._22 < outside._12 * outside._21;
         // Letters are never mirrored.
         page.Turn(D2D1::Matrix3x2F::Translation(-left, bottom) * D2D1::Matrix3x2F::Scale(isInMirror ? -1.0f : 1.0f, 1) *
-                  D2D1::Matrix3x2F::Rotation(-Number(figure, "TxtAngle") * 180 / kPi) *
-                  D2D1::Matrix3x2F::Translation(x, -y) * *D2D1::Matrix3x2F::ReinterpretBaseType(&outside));
+                  Rotation(-Number(figure, "TxtAngle") * 180 / kPi) * D2D1::Matrix3x2F::Translation(x, -y) *
+                  *D2D1::Matrix3x2F::ReinterpretBaseType(&outside));
         const auto marginOf = [&](std::string_view name) { return Number(figure, name, 0, Style::Text) * kInch; };
         const Frame frame = {marginOf("LeftMargin"), -height + marginOf("TopMargin"), width - marginOf("RightMargin"),
                              -marginOf("BottomMargin")};

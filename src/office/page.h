@@ -83,6 +83,10 @@ struct Pen
     bool IsNothing() const noexcept { return color >> 24 == 0 || !(width > 0); }
 };
 
+// Turns something around a point, by degrees to the right. The one of Direct2D crashes in 32-bit programs on some
+// versions of Windows.
+D2D1::Matrix3x2F Rotation(float degrees, D2D1_POINT_2F middle = {}) noexcept;
+
 class PrintedPage final : public PictureReader
 {
 public:

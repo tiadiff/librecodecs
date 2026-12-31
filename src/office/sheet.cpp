@@ -465,8 +465,7 @@ private:
         if (isTurned)
         {
             const D2D1_POINT_2F middle = {(frame.left + frame.right) / 2, (frame.top + frame.bottom) / 2};
-            page.Turn(D2D1::Matrix3x2F::Rotation(look.turned, middle) *
-                      *D2D1::Matrix3x2F::ReinterpretBaseType(&outside));
+            page.Turn(Rotation(look.turned, middle) * *D2D1::Matrix3x2F::ReinterpretBaseType(&outside));
             page.LookThrough(std::nullopt);
             left = middle.x - width / 2;
             y = middle.y - across / 2 + unused / 2;

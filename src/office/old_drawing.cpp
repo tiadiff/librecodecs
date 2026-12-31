@@ -1012,7 +1012,7 @@ Frame TurnLikeOldShape(PrintedPage& page, const OldShape& shape, const Frame& pl
     const float x = (isForLetters ? isInMirror : shape.isMirrored) ? -1.0f : 1.0f;
     const float y = shape.isUpsideDown && !isForLetters ? -1.0f : 1.0f;
     const float more = shape.isUpsideDown && isForLetters ? 180.0f : 0.0f;
-    page.Turn(D2D1::Matrix3x2F::Scale(x, y, middle) * D2D1::Matrix3x2F::Rotation(angle + more, middle) *
+    page.Turn(D2D1::Matrix3x2F::Scale(x, y, middle) * Rotation(angle + more, middle) *
               *D2D1::Matrix3x2F::ReinterpretBaseType(&outside));
     return {middle.x - width / 2, middle.y - height / 2, middle.x + width / 2, middle.y + height / 2};
 }

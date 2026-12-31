@@ -116,7 +116,7 @@ Matrix ReadTransform(std::string_view text)
         };
         if (name.starts_with("rotate"sv))
         {
-            matrix = matrix * Matrix::Rotation(-numberAt(0, 0) * 180 / kPi);
+            matrix = matrix * Rotation(-numberAt(0, 0) * 180 / kPi);
         }
         else if (name.starts_with("translate"sv))
         {
@@ -128,7 +128,7 @@ Matrix ReadTransform(std::string_view text)
         }
         else if (name.starts_with("skewX"sv))
         {
-            matrix = matrix * Matrix::Skew(-numberAt(0, 0) * 180 / kPi, 0);
+            matrix = matrix * Matrix(1, 0, -std::tan(numberAt(0, 0)), 1, 0, 0);
         }
         else if (name.starts_with("matrix"sv))
         {

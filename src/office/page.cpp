@@ -3,6 +3,7 @@
 #include "office/page.h"
 
 #include <cmath>
+#include <numbers>
 
 #include <wincodec.h>
 
@@ -170,6 +171,16 @@ Frame FrameOf(const Outline& outline) noexcept
 }
 
 } // namespace
+
+D2D1::Matrix3x2F Rotation(float degrees, D2D1_POINT_2F middle) noexcept
+{
+    const double angle = degrees * std::numbers::pi / 180;
+    const auto right = static_cast<float>(std::cos(angle));
+    const auto down = static_cast<float>(std::sin(angle));
+    const float x = middle.x - middle.x * right + middle.y * down;
+    const float y = middle.y - middle.x * down - middle.y * right;
+    return {right, down, -down, right, x, y};
+}
 
 void Outline::MoveTo(float x, float y)
 {

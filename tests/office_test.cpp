@@ -5,6 +5,7 @@
 
 #include "common/xml.h"
 #include "office/number_format.h"
+#include "office/page.h"
 #include "support/made_files.h"
 #include "support/printed_page.h"
 
@@ -663,6 +664,17 @@ TEST(Office, OnlyNewPicturesOfOfficeCount)
     EXPECT_EQ(Page(file, 200).At(100, 50), kRed);
     setDate(44 << 9 | 5 << 5 | 6);
     EXPECT_EQ(Page(file, 200).At(100, 50), kBlue);
+}
+
+TEST(Office, ThingsTurnToTheRight)
+{
+    const D2D1::Matrix3x2F turn = lc::Rotation(90, {10, 20});
+    const D2D1_POINT_2F below = turn.TransformPoint({15, 20});
+    EXPECT_NEAR(below.x, 10, 1e-5);
+    EXPECT_NEAR(below.y, 25, 1e-5);
+    const D2D1_POINT_2F other = lc::Rotation(-45).TransformPoint({10, 10});
+    EXPECT_NEAR(other.x, std::sqrt(200.0f), 1e-5);
+    EXPECT_NEAR(other.y, 0, 1e-5);
 }
 
 TEST(Office, TextsInXmlHaveDescribedLetters)

@@ -592,7 +592,7 @@ private:
             }
             const auto outside = m_page.Turned();
             const D2D1_POINT_2F end = {x + 2, m_plot.bottom + 4};
-            m_page.Turn(D2D1::Matrix3x2F::Rotation(-45, end) * *D2D1::Matrix3x2F::ReinterpretBaseType(&outside));
+            m_page.Turn(Rotation(-45, end) * *D2D1::Matrix3x2F::ReinterpretBaseType(&outside));
             Write(text, kSize, {end.x - 150, end.y, end.x, end.y + high}, Side::Right);
             m_page.Turn(outside);
         }

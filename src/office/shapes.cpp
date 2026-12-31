@@ -550,7 +550,7 @@ PrintedPage::Matrix TurnAround(const Xml& place, const Frame& frame, const Print
     const auto isOn = [&](const char* name) { return place[name] == "1"sv || place[name] == "true"sv; };
     const float x = isOn("flipH") ? -1.0f : 1.0f;
     const float y = isOn("flipV") ? -1.0f : 1.0f;
-    return D2D1::Matrix3x2F::Scale(x, y, middle) * D2D1::Matrix3x2F::Rotation(ToNumber(place["rot"]) / 60'000, middle) *
+    return D2D1::Matrix3x2F::Scale(x, y, middle) * Rotation(ToNumber(place["rot"]) / 60'000, middle) *
            *D2D1::Matrix3x2F::ReinterpretBaseType(&outside);
 }
 

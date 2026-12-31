@@ -338,7 +338,7 @@ private:
         {
             const D2D1_POINT_2F middle = {(frame.left + frame.right) / 2, (frame.top + frame.bottom) / 2};
             const float angle = ToNumber(place["rot"]) / 60'000 + (IsTrue(place["flipV"]) ? 180.0f : 0.0f);
-            page.Turn(D2D1::Matrix3x2F::Rotation(angle, middle) * *D2D1::Matrix3x2F::ReinterpretBaseType(&outside));
+            page.Turn(Rotation(angle, middle) * *D2D1::Matrix3x2F::ReinterpretBaseType(&outside));
         }
         DrawText(page, shape.Find("txBody"), artist, origins, look.text, ReadColor(style.Find("fontRef"), m_theme));
     }
@@ -752,8 +752,7 @@ private:
             const float width = inside.Height() / 2;
             const float height = inside.Width() / 2;
             inside = {middle.x - width, middle.y - height, middle.x + width, middle.y + height};
-            page.Turn(D2D1::Matrix3x2F::Rotation(isUp ? -90.0f : 90.0f, middle) *
-                      *D2D1::Matrix3x2F::ReinterpretBaseType(&outside));
+            page.Turn(Rotation(isUp ? -90.0f : 90.0f, middle) * *D2D1::Matrix3x2F::ReinterpretBaseType(&outside));
         }
         const bool isWrapped = valueOf("wrap") != "none"sv && inside.Width() > 1;
         for (Block& block : blocks)
