@@ -1,0 +1,220 @@
+exit code 0, 27.5 s
+
+Count Name            
+----- ----            
+   53 own, 0x8004B200 
+   40 own, 0x00000000 
+    2 own, 0x80004005 
+    1 own, 0x8007065E 
+    2 own, 0x80070490 
+  106 real, 0x8004B200
+    9 real, 0x00000000
+
+
+
+
+Set  Name                                                                     Status     Size Milliseconds
+---  ----                                                                     ------     ---- ------------
+own  board.brd                                                                0x8004B200               111
+own  board.kicad_pcb                                                          0x8004B200                16
+own  book.djvu                                                                0x8004B200                13
+own  building.ifc                                                             0x8004B200                15
+own  building.ifczip                                                          0x8004B200                13
+own  circuit.kicad_sch                                                        0x8004B200                11
+own  circuit.sch                                                              0x8004B200                13
+own  colors.gpl                                                               0x8004B200                17
+own  contact.vcf                                                              0x8004B200                25
+own  copper.gtl                                                               0x8004B200                12
+own  flow.drawio                                                              0x8004B200                18
+own  holes.drl                                                                0x8004B200                13
+own  invoice.xml                                                              0x8004B200                 9
+own  invoice.xml.p7m                                                          0x8004B200                 9
+own  layer.gbr                                                                0x8004B200                23
+own  map.geojson                                                              0x8004B200                13
+own  message.eml                                                              0x8004B200                19
+own  notes.md                                                                 0x8004B200                12
+own  notes.mm                                                                 0x8004B200                11
+own  other.xml                                                                0x8004B200                 3
+own  paper.rtf                                                                0x8004B200                12
+own  picture-alpha.exr                                                        0x8004B200                14
+own  picture-alpha.jxl                                                        0x8004B200                69
+own  picture-alpha.ora                                                        0x80004005                97
+own  picture-alpha.psb                                                        0x8004B200                15
+own  picture-alpha.xcf                                                        0x8004B200                26
+own  picture-half-film.dcm                                                    0x8004B200                16
+own  picture-half-grey-negative.dcm                                           0x8004B200                 4
+own  picture-half-grey-scan.dcm                                               0x8004B200                 4
+own  picture-half-light.xcf                                                   0x8004B200                27
+own  picture-half-runs.dcm                                                    0x8004B200                 5
+own  picture-half-slices.dcm                                                  0x8004B200                 4
+own  picture-half-swapped.dcm                                                 0x8004B200                 3
+own  picture-half.pfm                                                         0x8007065E                69
+own  picture-hdr.jxl                                                          0x8004B200                21
+own  picture-mosaic.dng                                                       0x8004B200                18
+own  picture-phone-large.dng                                                  0x8004B200                17
+own  picture-phone.dng                                                        0x8004B200                17
+own  picture-shapes.ai                                                        0x8004B200                50
+own  picture-wide.jp2                                                         0x8004B200                18
+own  picture-wide.jxl                                                         0x8004B200                16
+own  picture.cr3                                                              0x8004B200                27
+own  picture.crw                                                              0x80070490                18
+own  picture.exr                                                              0x8004B200                 3
+own  picture.gpr                                                              0x8004B200                16
+own  picture.j2k                                                              0x8004B200                16
+own  picture.jxl                                                              0x8004B200                 8
+own  picture.kra                                                              0x80004005                19
+own  picture.mrw                                                              0x8004B200                19
+own  picture.nef                                                              0x80070490                22
+own  picture.orf                                                              0x8004B200                27
+own  picture.raf                                                              0x8004B200                21
+own  samples.xlsx                                                             0x8004B200                38
+own  track.gpx                                                                0x8004B200                12
+own  visit.ics                                                                0x8004B200                11
+own  water.mol                                                                0x8004B200                12
+own  water.xyz                                                                0x8004B200                 9
+own  waves.ipynb                                                              0x8004B200                12
+real 0148.igc                                                                 0x8004B200                16
+real 09_tex_transform_from_vector.blend                                       0x8004B200                13
+real 1empty3.aseprite                                                         0x8004B200                13
+real 2000000-with-spaces.xyz                                                  0x8004B200                 3
+real 2100348-benzene.cif                                                      0x8004B200                16
+real 451--wall--segfault--1--augmented.ifc                                    0x8004B200                 3
+real 51998.xlsx                                                               0x8004B200                19
+real 60158.docm                                                               0x8004B200               110
+real Al2O3.pdb                                                                0x8004B200                51
+real AppIcon.icns                                                             0x8004B200                28
+real Azw3_document.azw3                                                       0x8004B200                15
+real box-with-ao.gltf                                                         0x8004B200                17
+real CameraRollAnimWithChildObject.3ds                                        0x8004B200                17
+real Cinema4D.dae                                                             0x8004B200                11
+real clockblock.drl                                                           0x8004B200                 2
+real ComputerKeyboard.x3d                                                     0x8004B200                14
+real ContentTypes_in_blockmap.appx                                            0x8004B200                13
+real controller.plated-drill.cnc                                              0x8004B200                14
+real coral_drifter.bbmodel                                                    0x8004B200                12
+real culgi_04.mol2                                                            0x8004B200                11
+real daily_recur.ics                                                          0x8004B200                 3
+real data-reporter-contents-global.sb2                                        0x8004B200                15
+real dxfpp.afdesign                                                           0x8004B200                14
+real Embroidermodder.EXP                                                      0x8004B200                13
+real Embroidermodder.HUS                                                      0x8004B200                13
+real Embroidermodder.XXX                                                      0x8004B200                13
+real endstop.stp                                                              0x8004B200                15
+real f175.amf                                                                 0x8004B200                19
+real feature.geojson                                                          0x8004B200                 2
+real fra.epub                                                                 0x8004B200                16
+real func_group_test.mol                                                      0x8004B200                 3
+real G18_G3_one_arc.stream_output.nc                                          0x8004B200                12
+real giro.xml                                                                 0x8004B200                 3
+real glyphicons-halflings-regular.woff2                                       0x8004B200                11
+real godrays_demo.glb                                                         0x8004B200                13
+real harmony-18.mscz                                                          0x8004B200                15
+real horse.vox                                                                0x8004B200                12
+real images.fb2                                                               0x8004B200                10
+real input.hpgl                                                               0x8004B200                11
+real inspired_mesh_quads_Conjugate.off                                        0x8004B200                13
+real issue25065.kicad_sch                                                     0x8004B200                 3
+real IssueSample.eml                                                          0x8004B200                 2
+real IT02182030391_31.Base64.xml.p7m                                          0x8004B200                 3
+real Jack.wrl                                                                 0x8004B200                13
+real jsdc.gcode                                                               0x8004B200               361
+real landuse.shp                                                              0x8004B200                13
+real light_solarized_template.mm                                              0x8004B200                 3
+real Lite.litematic                                                           0x8004B200                14
+real message.rtf                                                              0x8004B200                 3
+real metadata-v6.pes                                                          0x8004B200                12
+real microbit-simple-project.sb3                                              0x8004B200                11
+real Mojstrovka.gpx                                                           0x8004B200                 8
+real monkey.fbx                                                               0x8004B200                17
+real MultiPage.cdr                                                            0x8004B200                10
+real multitrack.kml                                                           0x8004B200                12
+real NoHeadFoot.doc                                                           0x8004B200                23
+real no_hr.tcx                                                                0x8004B200                10
+real Omega-R2010.dxf                                                          0x8004B200                 9
+real OpenLog.brd                                                              0x8004B200                 3
+real OpenLog.sch                                                              0x8004B200                 3
+real outlook-2003.vcf                                                         0x8004B200                 2
+real output.pptx                                                              0x8004B200                25
+real Pacifico.woff                                                            0x8004B200                 9
+real photoshop.ase                                                            0x8004B200                10
+real posteffects.3dm                                                          0x8004B200                12
+real process.bpmn                                                             0x8004B200                 9
+real ProtectAndUnprotect.vsd                                                  0x8004B200                11
+real r075.las                                                                 0x8004B200                10
+real raspberrypi-gpio.kicad_pcb                                               0x8004B200                 2
+real README.md                                                                0x8004B200                 2
+real Rectangular_hollow_section_250x150x16_EN10219_S235JRH.step               0x8004B200                11
+real resume.oxps                                                              0x8004B200                11
+real rgbd_integration.ipynb                                                   0x8004B200                 2
+real RoughnessTest.usdz                                                       0x8004B200                 9
+real sample.docx                                                              0x8004B200                20
+real sample.dot                                                               0x8004B200                17
+real sample.plt                                                               0x8004B200                 9
+real Sample.pub                                                               0x8004B200                 8
+real sample.topojson                                                          0x8004B200                 9
+real sample.xps                                                               0x8004B200                10
+real SignedUntrustedCert-CERT_E_CHAINING.appxbundle                           0x8004B200                11
+real Sotorasib_atrop1.mrv.nosan.expected.sdf                                  0x8004B200                 9
+real stanford_bunny_reduced.ply                                               0x8004B200                11
+real Star.10O                                                                 0x8004B200                10
+real Star.DST                                                                 0x8004B200                 9
+real Star.JEF                                                                 0x8004B200                 9
+real strangeDate.msg                                                          0x8004B200                13
+real strava-android-app-201.10-b1218918.fit                                   0x8004B200                 9
+real surgical_mask_strap.skp                                                  0x8004B200                10
+real suzanne.usdc                                                             0x8004B200                10
+real test030C.djvu                                                            0x8004B200                 3
+real testComicBook.cbt                                                        0x8004B200                14
+real testDWF2010.dwf                                                          0x8004B200                10
+real testKMZ.kmz                                                              0x8004B200                10
+real testMOBI_huffcdic_broken.mobi                                            0x8004B200                10
+real tinytapeout-demo-F_Paste.gbr                                             0x8004B200                21
+real top_copper.GTL                                                           0x8004B200                10
+real truck.obj                                                                0x8004B200                11
+real uml-interaction-overview-habit-tracker.drawio                            0x8004B200                 2
+real unknown_compression.apk                                                  0x8004B200                 9
+real VALVULA._5-2_VIAS_PNEU._SIMPLES_SOLEN._1-2_12VDC__V53D517A-A212J_.sldprt 0x8004B200                 9
+real variable_voronoi.3mf                                                     0x8004B200                49
+real web.gpl                                                                  0x8004B200                 4
+real WithTwoCharts.xls                                                        0x8004B200                24
+real with_layers_and_layouts.dwg                                              0x8004B200                10
+real xmind_file_structure.xmind                                               0x8004B200                11
+
+
+
+
+Name           Id Handles PrivateMiB PeakMiB  Ours Command                                                                           
+----           -- ------- ---------- -------  ---- -------                                                                           
+explorer.exe 6352    2734       49.1    57.9 False C:\WINDOWS\Explorer.EXE                                                           
+dllhost.exe  8008     167        1.8     2.2 False {973D20D7-562D-44B9-B70B-5A0F49CCDF3F}                                            
+explorer.exe 9252     941       41.4     130 False C:\WINDOWS\explorer.exe /factory,{75dff2b7-6936-4c06-a8bb-676a7b00b24b} -Embedding
+explorer.exe 1840     939       36.4   115.6 False C:\WINDOWS\explorer.exe /factory,{75dff2b7-6936-4c06-a8bb-676a7b00b24b} -Embedding
+explorer.exe 4232     936       38.7   127.6 False C:\WINDOWS\explorer.exe /factory,{75dff2b7-6936-4c06-a8bb-676a7b00b24b} -Embedding
+explorer.exe 5488     937       37.3   115.8 False C:\WINDOWS\explorer.exe /factory,{75dff2b7-6936-4c06-a8bb-676a7b00b24b} -Embedding
+explorer.exe 6768     936       40.7   128.6 False C:\WINDOWS\explorer.exe /factory,{75dff2b7-6936-4c06-a8bb-676a7b00b24b} -Embedding
+explorer.exe 3824     935       38.1   116.4 False C:\WINDOWS\explorer.exe /factory,{75dff2b7-6936-4c06-a8bb-676a7b00b24b} -Embedding
+explorer.exe 3356     940         39   129.2 False C:\WINDOWS\explorer.exe /factory,{75dff2b7-6936-4c06-a8bb-676a7b00b24b} -Embedding
+explorer.exe 2296     941         38   116.1 False C:\WINDOWS\explorer.exe /factory,{75dff2b7-6936-4c06-a8bb-676a7b00b24b} -Embedding
+explorer.exe 4808     936         40   130.6 False C:\WINDOWS\explorer.exe /factory,{75dff2b7-6936-4c06-a8bb-676a7b00b24b} -Embedding
+explorer.exe 8876     939       37.2   115.6 False C:\WINDOWS\explorer.exe /factory,{75dff2b7-6936-4c06-a8bb-676a7b00b24b} -Embedding
+explorer.exe 4544     950       41.2   128.4 False C:\WINDOWS\explorer.exe /factory,{75dff2b7-6936-4c06-a8bb-676a7b00b24b} -Embedding
+explorer.exe 4432     935       36.6    73.6 False C:\WINDOWS\explorer.exe /factory,{75dff2b7-6936-4c06-a8bb-676a7b00b24b} -Embedding
+dllhost.exe  5160     281        4.3     4.8 False                                                                                   
+dllhost.exe  4620     570       53.8    63.3 False {AB8902B4-09CA-4BB6-B78D-A8F59079A8D5}                                            
+
+
+
+Crashes:
+GSCheck gsdll32.dll  
+=> ic12 
+=> ic07 
+=> ic13 
+=> ic08 
+=> ic04 
+=> ic14 
+=> ic09 
+=> ic05 
+=> ic10 
+=> ic11 
+=> info 
+
