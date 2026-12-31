@@ -1,0 +1,22 @@
+exit code 0, 12.2 s
+#### prepare: 0
+.lcthree kind=[lcthreefile] command=[] key=[lcthreefile]
+.lcfour kind=[LibreCodecs.Picture] command=[] key=[lcfourfile]
+.dds kind=[SageThumbsImage.dds] command=[] key=[SageThumbsImage.dds]
+.ai kind=[SageThumbsImage.ai] command=[] key=[SageThumbsImage.ai]
+.thm kind=[LibreCodecs.Picture] command=[] key=[LibreCodecs.Picture]
+
+#### open-lcthree: 1
+Start-Process : This command cannot be run due to the error: No application is associated with the specified file for 
+this operation.
+At C:\Check\user\68.ps1:26 char:1
++ Start-Process 'C:\Check\user\sample.lcthree'
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [Start-Process], InvalidOperationException
+    + FullyQualifiedErrorId : InvalidOperationException,Microsoft.PowerShell.Commands.StartProcessCommand
+ 
+
+#### open-lcfour: 0
+dllhost [sample - Windows Photo Viewer]
+OpenWith: 0
+
