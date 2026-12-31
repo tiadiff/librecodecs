@@ -1,0 +1,5 @@
+exit code 0, 4.3 s
+candidate ffb3f19eeb0193018da3eb02c60607f917fca8e4cdea6ebe114c7d93630d8fe4
+115 real files; []
+media 7032431
+real 6499267
