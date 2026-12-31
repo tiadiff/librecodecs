@@ -3,6 +3,7 @@ include(GoogleTest)
 
 add_executable(lc_tests
     app_test.cpp
+    atlas_test.cpp
     audio_test.cpp
     binary_workbook_test.cpp
     card_test.cpp

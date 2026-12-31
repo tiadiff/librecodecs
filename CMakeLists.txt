@@ -206,6 +206,8 @@ add_library(lc_core STATIC
     src/image/blend.h
     src/image/camera_look.cpp
     src/image/camera_look.h
+    src/image/atlas_file.cpp
+    src/image/atlas_file.h
     src/image/block_build.cpp
     src/image/block_build.h
     src/image/block_looks.cpp

@@ -574,6 +574,9 @@ std::span<const wchar_t* const> PreviewExtensions() noexcept
         L".kmz",
         L".tcx",
         L".igc",
+        L".geojson",
+        L".topojson",
+        L".shp",
         // Embroidery machines
         L".pes",
         L".pec",

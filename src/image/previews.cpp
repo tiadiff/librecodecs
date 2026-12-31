@@ -14,6 +14,7 @@
 #include "electronics/gerber_file.h"
 #include "electronics/kicad_file.h"
 #include "image/app_file.h"
+#include "image/atlas_file.h"
 #include "image/brush_file.h"
 #include "image/cloud_file.h"
 #include "image/comic_file.h"
@@ -1592,6 +1593,10 @@ std::unique_ptr<PictureReader> OpenPreview(InputStream& input, const wchar_t* na
     if (IsTrack(beginning, name))
     {
         return OpenTrack(ReadAll(input.Context()));
+    }
+    if (IsAtlas(beginning))
+    {
+        return OpenAtlas(ReadAll(input.Context()));
     }
     if (IsRichText(beginning))
     {

@@ -68,6 +68,7 @@ I nomi seguenti sono ricavati dalle dichiarazioni `TEST`, `TEST_F` e `TEST_P`. U
 | File | Dichiarazioni | Suite e comportamento |
 | --- | --- | --- |
 | [app_test.cpp](app_test.cpp) | 12 | `App.HasOneIconForEveryScreen`, `App.HasAnIconOfSeveralLayers`, `App.MayBeDamaged`, `App.ForBrowsersSaysWhereItsIconIs`, `App.ForAnIphoneHasARoundIcon`, `App.OfTheShopOfMicrosoftHasAnIcon`, `App.IsMadeOfPackages`, `App.OfAMacHasAnIcon`, `App.IsAGameForTheNintendoDs`, `App.IsAGameForOtherConsoles`, `App.ChangesMinecraft`, `App.IsAGameOfAChild` |
+| [atlas_test.cpp](atlas_test.cpp) | 6 | `Atlas.AreasCanHaveHoles`, `Atlas.NorthIsAtTheTop`, `Atlas.CountriesStayTogetherInThePacific`, `Atlas.LinesAndPointsAreSeen`, `Atlas.BordersCanBelongToTwoCountries`, `Atlas.ShapefilesHaveRecords` |
 | [audio_test.cpp](audio_test.cpp) | 11 | `SoundFile.HasTheRightToneOnEveryChannel`, `AudioDecoder.MixesForTwoSpeakers`, `AudioDecoder.UnderstandsDvdsTheWayWindowsReadsThem`, `AudioDecoder.UnderstandsDtsFromDvds`, `AudioDecoder.OnlyTakesPcmThatIsDescribedWrongly`, `AudioDecoder.UnderstandsAacWithItsOwnHeaders`, `AudioDecoder.UnderstandsLosslessSoundMadeByApple`, `AudioDecoder.GoesOnAfterDamagedRecordingsOfCourts`, `Music.HasTheRightNotes`, `Music.PlaysAllTracks`, `AudioDecoder.DeliversPcm` |
 | [binary_workbook_test.cpp](binary_workbook_test.cpp) | 5 | `BinaryWorkbook.CellsHaveTheirPlace`, `BinaryWorkbook.TheRightSheetIsSeen`, `BinaryWorkbook.CellsHaveNumbersAndTexts`, `BinaryWorkbook.DrawingsAreAboveTheCells`, `BinaryWorkbook.TablesMayBeDamaged` |
 | [block_test.cpp](block_test.cpp) | 7 | `Nbt.EverythingHasAName`, `BlockLooks.NamesSayWhatBlocksLookLike`, `BlockBuild.OfLitematicaIsPacked`, `BlockBuild.OfWorldEditHasAPalette`, `BlockBuild.OfTheGameIsAList`, `Blockbench.BoxesHavePictures`, `Blockbench.MeshesHaveCornersInAnyOrder` |
@@ -133,7 +134,7 @@ Per una regressione registrare versione della libreria, architettura, sistema, p
 
 ### Dalle dichiarazioni agli ingressi
 
-La matrice comprende **689 dichiarazioni di regressione**. Non include prove aggiunte solo in locale. La [matrice input–riferimento](media/README.md) separa i casi parametrizzati, le dimensioni attese e la scelta della sorgente. Per le regressioni su MXF e 4:2:2 controllare innanzitutto il sottotipo prodotto da `MediaSource.KeepsWhatOthersCannotDecode`, poi il formato di memoria richiesto al decoder. Un errore in uno stadio non si diagnostica aggiornando i riferimenti dell’altro.
+La matrice comprende **695 dichiarazioni di regressione**. Non include prove aggiunte solo in locale. La [matrice input–riferimento](media/README.md) separa i casi parametrizzati, le dimensioni attese e la scelta della sorgente. Per le regressioni su MXF e 4:2:2 controllare innanzitutto il sottotipo prodotto da `MediaSource.KeepsWhatOthersCannotDecode`, poi il formato di memoria richiesto al decoder. Un errore in uno stadio non si diagnostica aggiornando i riferimenti dell’altro.
 
 ### Uscita NV12 da sorgenti a 10 e 12 bit
 
