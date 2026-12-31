@@ -702,6 +702,51 @@ the picture is easy to find, because it is a PNG file or a bitmap:
 This was tried with 459 files of 35 programs that others have put on GitHub: 366 have such a picture, and it is shown.
 If the program is installed, its own thumbnails stay.
 
+### Documents
+
+Nothing in Windows knows what is in a document of Office, but everybody who has written one knows how it looks. In a
+thumbnail, it does not have to be the same to the last letter. What matters is that one recognises it: by the title, the
+logo, the colours of a table, and by where everything is. [`src/office`](../src/office) does that in two steps.
+
+**Reading.** Since 2007, documents are archives with texts in XML, and each of them has a list of the others that it
+uses ([`Part`](../src/office/package.cpp)). There is one reader for each program:
+[Word](../src/office/word_file.cpp), [Excel](../src/office/workbook.cpp), [PowerPoint](../src/office/slides.cpp) and
+[Visio](../src/office/diagram.cpp). Before that, every program had a format of its own, which only consists of numbers
+([Word](../src/office/old_word_file.cpp), [Excel](../src/office/old_workbook.cpp),
+[PowerPoint](../src/office/old_slides.cpp)), but their [drawings](../src/office/old_drawing.cpp) were already the same.
+The [Rich Text Format](../src/office/rich_text.cpp) knows what Word knew at that time, and says it with words between
+the letters. All of these formats have been published by Microsoft.
+
+- Hardly anything is said where it is needed. A title in PowerPoint can get its colour from the slide, its layout, its
+  master or the theme, and a paragraph in Word from a style that is based on another one, or from the table around it.
+- What a cell of Excel shows depends on its format, such as `#,##0.00;[Red]-#,##0.00`
+  ([`number_format.cpp`](../src/office/number_format.cpp)). The results of all formulas are in the file, so nothing has
+  to be calculated.
+- There are more than 200 shapes with names, from an arrow to a gear, and the same ones in all programs
+  ([`outlines.cpp`](../src/office/outlines.cpp)).
+- Office can store a picture of the first page, which is better than ours. But other programs that change a document keep
+  the old one. So it only counts if everything in the archive has the date that Office writes. The thumbnails that
+  Office itself registers do nothing else than show that picture. So ours take their place, and give it back when
+  LibreCodec is removed.
+
+**Drawing.** [`PrintedPage`](../src/office/page.cpp) is a sheet of paper. It remembers all letters, lines, areas and
+pictures, and Direct2D draws them in any size. [`Typesetter`](../src/office/letters.cpp) puts letters into lines. Office
+brings fonts that Windows does not have. Others take their place, with a size and a space between the words that let
+lines end where they should. [`Flow`](../src/office/flow.cpp) puts paragraphs and tables one below the other, around the
+pictures, until the page is full.
+
+This was compared with PDF files that Office has made of 118 of these documents, and with the pictures that PowerPoint
+stores in older presentations.
+
+**Pictures recorded by Windows** (`.wmf`, `.emf`) are in many documents, and Windows draws them again
+([`metafile.cpp`](../src/office/metafile.cpp)). They say nothing about opacity. So they are drawn on white and on black
+paper, and what looks the same is there. Old ones do not know how large they are, only the header in front of them does,
+so that becomes their first order. Many have a second version for GDI+, which has soft edges and is drawn much faster.
+
+**What was printed into a file** (`.xps`) is a description of paper as well, and Windows has a component that draws it
+([`printed_file.cpp`](../src/office/printed_file.cpp)). Hancom Office stores a picture of every document. If another
+program has left it out, the first words of the text are beside it, and these are shown.
+
 ### Models
 
 Models have no picture, but they can be drawn. [`ReadModel()`](../src/image/model_file.cpp) makes a list of triangles
@@ -1155,6 +1200,9 @@ The library parses files from anywhere inside the processes of others. Therefore
   [previews of other programs](#previews-of-other-programs) with 300 000, and the
   words of karaoke files with 10 000. The drawings of Illustrator are read by a component of Windows, which gets its
   corrections from Microsoft.
+- Documents of Office, old and new, those of Visio and pictures recorded by Windows were tried with 25 000 damaged
+  files. In archives, only the texts were damaged, because nobody would get any farther otherwise. Printed files and the
+  recorded pictures themselves are drawn by components of Windows.
 - The tags and covers of films and music were tried as well, since Explorer shows them. They are read in
   [processes of their own](#file-properties), and there were 64 000 damaged files.
 - Everything is compiled with Control Flow Guard and marked as compatible with shadow stacks. Imported libraries are

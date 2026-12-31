@@ -20,7 +20,8 @@ di Rai e Mediaset, e immagini DVB), di Blu-ray e DVD, il testo degli `.mp4` e il
 anche SRT e ASS.
 
 Oltre a HEIC e AVIF si aprono, con le miniature in Esplora file, le immagini JPEG XL, JPEG 2000, OpenEXR, Radiance HDR,
-Targa, QOI, PCX, Netpbm, DPX, SGI, Sun raster, FITS, Photo CD, PICT, IFF e XPM, e i disegni SVG.
+Targa, QOI, PCX, Netpbm, DPX, SGI, Sun raster, FITS, Photo CD, PICT, IFF e XPM, i disegni SVG e quelli di Windows e di
+Office (`.wmf`, `.emf`), come le vecchie raccolte di clip art.
 
 **Si aprono anche i file dei programmi di grafica che non hai**: i loghi e i disegni di Adobe Illustrator (`.ai`),
 Photoshop (`.psd`, `.psb`), GIMP (`.xcf`), Krita (`.kra`) e OpenRaster (`.ora`), oltre alle texture dei videogiochi
@@ -31,6 +32,12 @@ ecografie, da guardare ma non per una diagnosi.
 macchine disegnati con qualunque CAD (`.step`, `.iges`), i disegni per il taglio laser e le frese (`.dxf`), i modelli 3D
 da stampare o per lo schermo (`.stl`, `.3mf`, `.obj`, `.ply`, `.glb`, `.fbx`, `.3ds`, `.dae`, `.wrl`, `.vox`) con i loro
 colori, le copertine dei libri (`.epub`, `.mobi`, `.azw3`, `.fb2`) e dei fumetti (`.cbz`, `.cbr`, `.cb7`).
+
+**I documenti di Word, Excel e PowerPoint mostrano la prima pagina, anche se non hai Office** (`.docx`, `.xlsx`,
+`.pptx`, e quelli vecchi: `.doc`, `.xls`, `.ppt`, `.rtf`), con caratteri, colori, immagini, tabelle e grafici. Con
+Office, Esplora file mostrava solo i documenti in cui qualcuno aveva chiesto di salvare un'anteprima: ora si vedono
+tutti. Lo stesso vale per i disegni di Visio (`.vsdx`, `.vsd`), le stampe su file (`.xps`, `.oxps`), i documenti di
+WPS Office (`.wps`, `.et`, `.dps`) e di Hancom Office (`.hwp`, `.hwpx`), e le tavole di Autodesk (`.dwf`, `.dwfx`).
 
 **Anche ciò che hai scansionato con il telefono si vede com'è**: gli oggetti e i mobili da mettere nella stanza con un
 iPhone (`.usdz`), e le scansioni che sembrano una foto da ogni lato (`.splat`, `.spz`, `.ksplat`, `.sog` e molti `.ply`).
@@ -53,7 +60,7 @@ la scena con cui iniziano, e i fogli di GeoGebra (`.ggb`) la loro figura.
 
 **Lo stesso vale per i file dei programmi che non hai**: disegni di AutoCAD (`.dwg`), modelli di SolidWorks, Inventor,
 Fusion, Rhino, SketchUp, 3ds Max, Blender e FreeCAD, CorelDRAW (`.cdr`), InDesign (`.indd`), `.eps`, Affinity, Sketch e
-Procreate, i documenti del Mac (`.pages`, `.numbers`, `.key`), di PowerPoint e di LibreOffice. È l'immagine che il
+Procreate, i documenti del Mac (`.pages`, `.numbers`, `.key`), di Publisher e di LibreOffice. È l'immagine che il
 programma ha messo nel file quando l'ha salvato: per vederlo tutto serve il programma.
 
 **Si aprono anche le foto RAW**: quelle di Canon, Nikon, Sony, Fujifilm, Panasonic, Olympus, Pentax, Samsung, Leica,
@@ -238,6 +245,8 @@ Store e le immagini HEIC, dopo un nuovo accesso: Windows lo gestisce separatamen
 - Le immagini alla fine hanno 8 bit per colore: OpenEXR, Radiance HDR e quelle ad alta gamma dinamica vengono adattate a
   uno schermo normale. Non si aprono gli OpenEXR con più valori di profondità per pixel o con i colori a risoluzione
   ridotta, né i file di Photoshop in modalità *Multicanale*.
+- I documenti di Office sono disegnati solo per la miniatura. Una riga può andare a capo una parola prima o dopo che in
+  Word, le scritte ad arco sono diritte, e i documenti con una password o precedenti al 1997 non ne hanno.
 - Le miniature di modelli, scansioni, ricami e istruzioni per le macchine sono disegnate apposta: nessun programma apre
   questi file. Mancano le immagini che un modello tiene in file separati, e ciò che una macchina calcola da sé con le
   variabili. Una stanza scansionata si vede da fuori. I `.laz`, cioè i `.las` compressi, non si aprono.

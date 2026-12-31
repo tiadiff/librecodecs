@@ -48,6 +48,8 @@ program is responsible for them.
   for looking at them, not for a diagnosis: a screen shows fewer shades of grey than the files have.
 - **Textures of games** (`.dds`). Windows opens three kinds of them, and now all others open as well, up to the newest
   ones, those with high dynamic range, and cubes, which are unfolded.
+- **Drawings that Windows itself has recorded** (`.wmf`, `.emf`, `.wmz`, `.emz`), like the clip art of old collections
+  and the diagrams of many programs. Windows 11 shows the same icon for all of them. They are sharp in every size.
 - **Photos under names that Windows does not know**: those for two eyes (`.mpo`, `.jps`) and of Insta360 (`.insp`), the
   small ones that cameras put beside a film (`.thm`), and what browsers make of a name, like `.jif` and `.jpg_large`.
   Pictures that have got the wrong name on their way, like a JPEG that is called `.heic`, have a thumbnail as well.
@@ -57,6 +59,18 @@ program is responsible for them.
 
 **PDF documents look like their first page.** Windows 11 shows the same icon for all of them, unless some program for
 documents changes that, and Edge does not.
+
+**So do documents of Word, Excel and PowerPoint, on computers without Office as well** (`.docx`, `.xlsx`, `.pptx`):
+with their fonts, colours, pictures, tables and diagrams. Those of Office 97 to 2003 (`.doc`, `.xls`, `.ppt`) and texts in
+the Rich Text Format (`.rtf`) are shown, too. If Office is installed, Explorer only shows documents into which somebody
+has asked to store a picture. Hardly anybody does that, so there is more to see on these computers as well. Of 1372
+documents that others have put on the web, 1296 are shown, and most of the others have a password or are damaged. They
+look nearly the same as in the programs of Microsoft: this was compared with PDF files that those have made of the same
+documents, and with the small pictures of PowerPoint.
+
+**What else is in offices is there without its program**: drawings of Visio (`.vsdx`, `.vsd`), everything that somebody
+has printed into a file (`.xps`, `.oxps`), documents of WPS Office (`.wps`, `.et`, `.dps`) and of Hancom Office from
+Korea (`.hwp`, `.hwpx`), and the plans and models that Autodesk makes for others (`.dwf`, `.dwfx`).
 
 **Parts and machines that were constructed with any program are shown without it**, if they are in the format STEP
 (`.step`, `.stp`), which all of these programs exchange: with their colours, and every part in its place. Of 303 files
@@ -123,11 +137,10 @@ have the program**, and everybody else sees white sheets. Now it does so for mor
   Procreate, Clip Studio Paint, paint.net and PaintShop Pro.
 - **Books and comics:** the covers of `.epub`, `.fb2`, and of books for the Kindle (`.mobi`, `.azw3`), and the first page
   of comics, whichever program has packed them (`.cbz`, `.cbr`, `.cb7`).
-- **Documents:** what comes from a Mac (`.pages`, `.numbers`, `.key`), PowerPoint, LibreOffice, and music from MuseScore.
+- **Documents:** what comes from a Mac (`.pages`, `.numbers`, `.key`), LibreOffice, Publisher, and music from MuseScore.
 
 Nothing else changes for these files: a double click opens the same program as before. Where the program itself makes
-such pictures, they stay. Some files have none, because it can be switched off, and in Word, Excel and FreeCAD it has to
-be switched on.
+such pictures, they stay. Some files have none, because it can be switched off, and in FreeCAD it has to be switched on.
 
 ### Films in AV2
 
