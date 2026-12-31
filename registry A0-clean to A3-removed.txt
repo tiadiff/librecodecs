@@ -1,0 +1,1809 @@
++ HKCU\Software\Classes\*  []  
++ HKCU\Software\Classes\*\shellex  []  
++ HKCU\Software\Classes\*\shellex\ContextMenuHandlers  []  
++ HKCU\Software\Classes\*\shellex\ContextMenuHandlers\ FileSyncEx  []  
++ HKCU\Software\Classes\*\shellex\ContextMenuHandlers\ FileSyncEx  [(default)]  {CB3D0F55-BC2C-4C1A-85ED-23ED75B5106B}
++ HKCU\Software\Classes\.fluid  []  
++ HKCU\Software\Classes\.fluid\shell  []  
++ HKCU\Software\Classes\.fluid\shell\open  []  
++ HKCU\Software\Classes\.fluid\shell\open\command  []  
++ HKCU\Software\Classes\.fluid\shell\open\command  [(default)]  "C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\OneDriveFileLauncher.exe" "%1"
++ HKCU\Software\Classes\.loop  []  
++ HKCU\Software\Classes\.loop\shell  []  
++ HKCU\Software\Classes\.loop\shell\open  []  
++ HKCU\Software\Classes\.loop\shell\open\command  []  
++ HKCU\Software\Classes\.loop\shell\open\command  [(default)]  "C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\OneDriveFileLauncher.exe" "%1"
+- HKCU\Software\Classes\.m4r  []  
++ HKCU\Software\Classes\.note  []  
++ HKCU\Software\Classes\.note\shell  []  
++ HKCU\Software\Classes\.note\shell\open  []  
++ HKCU\Software\Classes\.note\shell\open\command  []  
++ HKCU\Software\Classes\.note\shell\open\command  [(default)]  "C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\OneDriveFileLauncher.exe" "%1"
++ HKCU\Software\Classes\.whiteboard  []  
++ HKCU\Software\Classes\.whiteboard\shell  []  
++ HKCU\Software\Classes\.whiteboard\shell\open  []  
++ HKCU\Software\Classes\.whiteboard\shell\open\command  []  
++ HKCU\Software\Classes\.whiteboard\shell\open\command  [(default)]  "C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\OneDriveFileLauncher.exe" "%1"
+- HKCU\Software\Classes\.xvid  []  
++ HKCU\Software\Classes\AppID  []  
++ HKCU\Software\Classes\AppID\OneDrive.EXE  []  
++ HKCU\Software\Classes\AppID\OneDrive.EXE  [AppID]  {EEABD3A3-784D-4334-AAFC-BB13234F17CF}
++ HKCU\Software\Classes\AppID\{EEABD3A3-784D-4334-AAFC-BB13234F17CF}  []  
++ HKCU\Software\Classes\AppID\{EEABD3A3-784D-4334-AAFC-BB13234F17CF}  [(default)]  SyncEngineCOMServer
++ HKCU\Software\Classes\BannerNotificationHandler.BannerNotificationHandler  []  
++ HKCU\Software\Classes\BannerNotificationHandler.BannerNotificationHandler  [(default)]  BannerNotificationHandler Class
++ HKCU\Software\Classes\BannerNotificationHandler.BannerNotificationHandler.1  []  
++ HKCU\Software\Classes\BannerNotificationHandler.BannerNotificationHandler.1  [(default)]  BannerNotificationHandler Class
++ HKCU\Software\Classes\BannerNotificationHandler.BannerNotificationHandler.1\CLSID  []  
++ HKCU\Software\Classes\BannerNotificationHandler.BannerNotificationHandler.1\CLSID  [(default)]  {2e7c0a19-0438-41e9-81e3-3ad3d64f55ba}
++ HKCU\Software\Classes\BannerNotificationHandler.BannerNotificationHandler\CLSID  []  
++ HKCU\Software\Classes\BannerNotificationHandler.BannerNotificationHandler\CLSID  [(default)]  {2e7c0a19-0438-41e9-81e3-3ad3d64f55ba}
++ HKCU\Software\Classes\BannerNotificationHandler.BannerNotificationHandler\CurVer  []  
++ HKCU\Software\Classes\BannerNotificationHandler.BannerNotificationHandler\CurVer  [(default)]  BannerNotificationHandler.AutoBannerNotificationHandlerPlayHandler.1
++ HKCU\Software\Classes\BannerNotificationHandler.BannerNotificationHandler\shell  []  
++ HKCU\Software\Classes\BannerNotificationHandler.BannerNotificationHandler\shell\import  []  
++ HKCU\Software\Classes\BannerNotificationHandler.BannerNotificationHandler\shell\import\DropTarget  []  
++ HKCU\Software\Classes\BannerNotificationHandler.BannerNotificationHandler\shell\import\DropTarget  [CLSID]  {2e7c0a19-0438-41e9-81e3-3ad3d64f55ba}
++ HKCU\Software\Classes\CLSID  []  
++ HKCU\Software\Classes\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}  []  
++ HKCU\Software\Classes\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}  [(default)]  OneDrive
++ HKCU\Software\Classes\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}  [SortOrderIndex]  66
++ HKCU\Software\Classes\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}  [System.IsPinnedToNameSpaceTree]  1
++ HKCU\Software\Classes\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}\DefaultIcon  []  
++ HKCU\Software\Classes\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}\DefaultIcon  [(default)]  C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\OneDrive.exe,0
++ HKCU\Software\Classes\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}\InProcServer32  []  
++ HKCU\Software\Classes\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}\InProcServer32  [(default)]  %systemroot%\\system32\\shell32.dll
++ HKCU\Software\Classes\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}\Instance  []  
++ HKCU\Software\Classes\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}\Instance  [CLSID]  {0E5AAE11-A475-4c5b-AB00-C66DE400274E}
++ HKCU\Software\Classes\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}\Instance\InitPropertyBag  []  
++ HKCU\Software\Classes\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}\Instance\InitPropertyBag  [Attributes]  17
++ HKCU\Software\Classes\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}\Instance\InitPropertyBag  [TargetKnownFolder]  {a52bba46-e9e1-435f-b3d9-28daa648c0f6}
++ HKCU\Software\Classes\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}\ShellFolder  []  
++ HKCU\Software\Classes\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}\ShellFolder  [Attributes]  -260046771
++ HKCU\Software\Classes\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}\ShellFolder  [FolderValueFlags]  40
++ HKCU\Software\Classes\CLSID\{021E4F06-9DCC-49AD-88CF-ECC2DA314C8A}  []  
++ HKCU\Software\Classes\CLSID\{021E4F06-9DCC-49AD-88CF-ECC2DA314C8A}  [(default)]  FileSync ThumbnailProvider
++ HKCU\Software\Classes\CLSID\{021E4F06-9DCC-49AD-88CF-ECC2DA314C8A}\LocalServer32  []  
++ HKCU\Software\Classes\CLSID\{021E4F06-9DCC-49AD-88CF-ECC2DA314C8A}\LocalServer32  [(default)]  "C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\FileCoAuth.exe"
++ HKCU\Software\Classes\CLSID\{1BF42E4C-4AF4-4CFD-A1A0-CF2960B8F63E}  []  
++ HKCU\Software\Classes\CLSID\{1BF42E4C-4AF4-4CFD-A1A0-CF2960B8F63E}  [(default)]  UpToDateOverlayHandler2 Class
++ HKCU\Software\Classes\CLSID\{1BF42E4C-4AF4-4CFD-A1A0-CF2960B8F63E}\InprocServer32  []  
++ HKCU\Software\Classes\CLSID\{1BF42E4C-4AF4-4CFD-A1A0-CF2960B8F63E}\InprocServer32  [(default)]  C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\amd64\\FileSyncShell64.dll
++ HKCU\Software\Classes\CLSID\{1BF42E4C-4AF4-4CFD-A1A0-CF2960B8F63E}\InprocServer32  [ThreadingModel]  Apartment
++ HKCU\Software\Classes\CLSID\{20894375-46AE-46E2-BAFD-CB38975CDCE6}  []  
++ HKCU\Software\Classes\CLSID\{20894375-46AE-46E2-BAFD-CB38975CDCE6}  [(default)]  ShareHandler Class
++ HKCU\Software\Classes\CLSID\{20894375-46AE-46E2-BAFD-CB38975CDCE6}\InprocServer32  []  
++ HKCU\Software\Classes\CLSID\{20894375-46AE-46E2-BAFD-CB38975CDCE6}\InprocServer32  [(default)]  C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\amd64\\FileSyncShell64.dll
++ HKCU\Software\Classes\CLSID\{20894375-46AE-46E2-BAFD-CB38975CDCE6}\InprocServer32  [ThreadingModel]  Apartment
++ HKCU\Software\Classes\CLSID\{389510b7-9e58-40d7-98bf-60b911cb0ea9}  []  
++ HKCU\Software\Classes\CLSID\{389510b7-9e58-40d7-98bf-60b911cb0ea9}  [(default)]  FileSyncCustomStatesProvider Class
++ HKCU\Software\Classes\CLSID\{389510b7-9e58-40d7-98bf-60b911cb0ea9}\LocalServer32  []  
++ HKCU\Software\Classes\CLSID\{389510b7-9e58-40d7-98bf-60b911cb0ea9}\LocalServer32  [(default)]  "C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\FileCoAuth.exe"
++ HKCU\Software\Classes\CLSID\{389510b7-9e58-40d7-98bf-60b911cb0ea9}\ProgID  []  
++ HKCU\Software\Classes\CLSID\{389510b7-9e58-40d7-98bf-60b911cb0ea9}\ProgID  [(default)]  FileSyncCustomStatesProvider.FileSyncCustomStatesProvider.1
++ HKCU\Software\Classes\CLSID\{389510b7-9e58-40d7-98bf-60b911cb0ea9}\TypeLib  []  
++ HKCU\Software\Classes\CLSID\{389510b7-9e58-40d7-98bf-60b911cb0ea9}\TypeLib  [(default)]  {638805C3-4BA3-4AC8-8AAC-71A0BA2BC284}
++ HKCU\Software\Classes\CLSID\{389510b7-9e58-40d7-98bf-60b911cb0ea9}\VersionIndependentProgID  []  
++ HKCU\Software\Classes\CLSID\{389510b7-9e58-40d7-98bf-60b911cb0ea9}\VersionIndependentProgID  [(default)]  FileSyncCustomStatesProvider.FileSyncCustomStatesProvider
++ HKCU\Software\Classes\CLSID\{4410DC33-BC7C-496B-AA84-4AEA3EEE75F7}  []  
++ HKCU\Software\Classes\CLSID\{4410DC33-BC7C-496B-AA84-4AEA3EEE75F7}  [(default)]  PSFactoryBuffer
++ HKCU\Software\Classes\CLSID\{4410DC33-BC7C-496B-AA84-4AEA3EEE75F7}\InProcServer32  []  
++ HKCU\Software\Classes\CLSID\{4410DC33-BC7C-496B-AA84-4AEA3EEE75F7}\InProcServer32  [(default)]  C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\amd64\\FileCoAuthLib64.dll
++ HKCU\Software\Classes\CLSID\{4410DC33-BC7C-496B-AA84-4AEA3EEE75F7}\InProcServer32  [ThreadingModel]  Both
++ HKCU\Software\Classes\CLSID\{47E6DCAF-41F8-441C-BD0E-A50D5FE6C4D1}  []  
++ HKCU\Software\Classes\CLSID\{47E6DCAF-41F8-441C-BD0E-A50D5FE6C4D1}  [(default)]  NucleusToastActivator Class
++ HKCU\Software\Classes\CLSID\{47E6DCAF-41F8-441C-BD0E-A50D5FE6C4D1}\LocalServer32  []  
++ HKCU\Software\Classes\CLSID\{47E6DCAF-41F8-441C-BD0E-A50D5FE6C4D1}\LocalServer32  [(default)]  "C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\Microsoft.SharePoint.exe"
++ HKCU\Software\Classes\CLSID\{47E6DCAF-41F8-441C-BD0E-A50D5FE6C4D1}\ProgID  []  
++ HKCU\Software\Classes\CLSID\{47E6DCAF-41F8-441C-BD0E-A50D5FE6C4D1}\ProgID  [(default)]  NucleusToastActivator.NucleusToastActivator.1
++ HKCU\Software\Classes\CLSID\{47E6DCAF-41F8-441C-BD0E-A50D5FE6C4D1}\TypeLib  []  
++ HKCU\Software\Classes\CLSID\{47E6DCAF-41F8-441C-BD0E-A50D5FE6C4D1}\TypeLib  [(default)]  {F904F88C-E60D-4327-9FA2-865AD075B400}
++ HKCU\Software\Classes\CLSID\{47E6DCAF-41F8-441C-BD0E-A50D5FE6C4D1}\VersionIndependentProgID  []  
++ HKCU\Software\Classes\CLSID\{47E6DCAF-41F8-441C-BD0E-A50D5FE6C4D1}\VersionIndependentProgID  [(default)]  NucleusToastActivator.NucleusToastActivator
++ HKCU\Software\Classes\CLSID\{5AB7172C-9C11-405C-8DD5-AF20F3606282}  []  
++ HKCU\Software\Classes\CLSID\{5AB7172C-9C11-405C-8DD5-AF20F3606282}  [(default)]  SharedOverlayHandler Class
++ HKCU\Software\Classes\CLSID\{5AB7172C-9C11-405C-8DD5-AF20F3606282}\InprocServer32  []  
++ HKCU\Software\Classes\CLSID\{5AB7172C-9C11-405C-8DD5-AF20F3606282}\InprocServer32  [(default)]  C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\amd64\\FileSyncShell64.dll
++ HKCU\Software\Classes\CLSID\{5AB7172C-9C11-405C-8DD5-AF20F3606282}\InprocServer32  [ThreadingModel]  Apartment
++ HKCU\Software\Classes\CLSID\{71DCE5D6-4B57-496B-AC21-CD5B54EB93FD}  []  
++ HKCU\Software\Classes\CLSID\{71DCE5D6-4B57-496B-AC21-CD5B54EB93FD}  [(default)]  SyncEngineFileInfoProvider Class
++ HKCU\Software\Classes\CLSID\{71DCE5D6-4B57-496B-AC21-CD5B54EB93FD}\LocalServer32  []  
++ HKCU\Software\Classes\CLSID\{71DCE5D6-4B57-496B-AC21-CD5B54EB93FD}\LocalServer32  [(default)]  "C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\FileCoAuth.exe"
++ HKCU\Software\Classes\CLSID\{71DCE5D6-4B57-496B-AC21-CD5B54EB93FD}\ProgID  []  
++ HKCU\Software\Classes\CLSID\{71DCE5D6-4B57-496B-AC21-CD5B54EB93FD}\ProgID  [(default)]  SyncEngineFileInfoProvider.SyncEngineFileInfoProvider.1
++ HKCU\Software\Classes\CLSID\{71DCE5D6-4B57-496B-AC21-CD5B54EB93FD}\TypeLib  []  
++ HKCU\Software\Classes\CLSID\{71DCE5D6-4B57-496B-AC21-CD5B54EB93FD}\TypeLib  [(default)]  {638805C3-4BA3-4AC8-8AAC-71A0BA2BC284}
++ HKCU\Software\Classes\CLSID\{71DCE5D6-4B57-496B-AC21-CD5B54EB93FD}\VersionIndependentProgID  []  
++ HKCU\Software\Classes\CLSID\{71DCE5D6-4B57-496B-AC21-CD5B54EB93FD}\VersionIndependentProgID  [(default)]  SyncEngineFileInfoProvider.SyncEngineFileInfoProvider
++ HKCU\Software\Classes\CLSID\{7AFDFDDB-F914-11E4-8377-6C3BE50D980C}  []  
++ HKCU\Software\Classes\CLSID\{7AFDFDDB-F914-11E4-8377-6C3BE50D980C}  [(default)]  ErrorOverlayHandler2 Class
++ HKCU\Software\Classes\CLSID\{7AFDFDDB-F914-11E4-8377-6C3BE50D980C}\InprocServer32  []  
++ HKCU\Software\Classes\CLSID\{7AFDFDDB-F914-11E4-8377-6C3BE50D980C}\InprocServer32  [(default)]  C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\amd64\\FileSyncShell64.dll
++ HKCU\Software\Classes\CLSID\{7AFDFDDB-F914-11E4-8377-6C3BE50D980C}\InprocServer32  [ThreadingModel]  Apartment
++ HKCU\Software\Classes\CLSID\{82CA8DE3-01AD-4CEA-9D75-BE4C51810A9E}  []  
++ HKCU\Software\Classes\CLSID\{82CA8DE3-01AD-4CEA-9D75-BE4C51810A9E}  [(default)]  SyncingOverlayHandler2 Class
++ HKCU\Software\Classes\CLSID\{82CA8DE3-01AD-4CEA-9D75-BE4C51810A9E}\InprocServer32  []  
++ HKCU\Software\Classes\CLSID\{82CA8DE3-01AD-4CEA-9D75-BE4C51810A9E}\InprocServer32  [(default)]  C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\amd64\\FileSyncShell64.dll
++ HKCU\Software\Classes\CLSID\{82CA8DE3-01AD-4CEA-9D75-BE4C51810A9E}\InprocServer32  [ThreadingModel]  Apartment
++ HKCU\Software\Classes\CLSID\{917E8742-AA3B-7318-FA12-10485FB322A2}  []  
++ HKCU\Software\Classes\CLSID\{917E8742-AA3B-7318-FA12-10485FB322A2}  [(default)]  NucleusNativeMessaging Class
++ HKCU\Software\Classes\CLSID\{917E8742-AA3B-7318-FA12-10485FB322A2}\LocalServer32  []  
++ HKCU\Software\Classes\CLSID\{917E8742-AA3B-7318-FA12-10485FB322A2}\LocalServer32  [(default)]  "C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\Microsoft.SharePoint.exe"
++ HKCU\Software\Classes\CLSID\{917E8742-AA3B-7318-FA12-10485FB322A2}\ProgID  []  
++ HKCU\Software\Classes\CLSID\{917E8742-AA3B-7318-FA12-10485FB322A2}\ProgID  [(default)]  NucleusNativeMessaging.NucleusNativeMessaging.1
++ HKCU\Software\Classes\CLSID\{917E8742-AA3B-7318-FA12-10485FB322A2}\TypeLib  []  
++ HKCU\Software\Classes\CLSID\{917E8742-AA3B-7318-FA12-10485FB322A2}\TypeLib  [(default)]  {F904F88C-E60D-4327-9FA2-865AD075B400}
++ HKCU\Software\Classes\CLSID\{917E8742-AA3B-7318-FA12-10485FB322A2}\VersionIndependentProgID  []  
++ HKCU\Software\Classes\CLSID\{917E8742-AA3B-7318-FA12-10485FB322A2}\VersionIndependentProgID  [(default)]  NucleusNativeMessaging.NucleusNativeMessaging
++ HKCU\Software\Classes\CLSID\{94269C4E-071A-4116-90E6-52E557067E4E}  []  
++ HKCU\Software\Classes\CLSID\{94269C4E-071A-4116-90E6-52E557067E4E}  [(default)]  OOBERequestHandler Class
++ HKCU\Software\Classes\CLSID\{94269C4E-071A-4116-90E6-52E557067E4E}\LocalServer32  []  
++ HKCU\Software\Classes\CLSID\{94269C4E-071A-4116-90E6-52E557067E4E}\LocalServer32  [(default)]  "C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\FileCoAuth.exe"
++ HKCU\Software\Classes\CLSID\{94269C4E-071A-4116-90E6-52E557067E4E}\ProgID  []  
++ HKCU\Software\Classes\CLSID\{94269C4E-071A-4116-90E6-52E557067E4E}\ProgID  [(default)]  OOBERequestHandler.OOBERequestHandler.1
++ HKCU\Software\Classes\CLSID\{94269C4E-071A-4116-90E6-52E557067E4E}\TypeLib  []  
++ HKCU\Software\Classes\CLSID\{94269C4E-071A-4116-90E6-52E557067E4E}\TypeLib  [(default)]  {638805C3-4BA3-4AC8-8AAC-71A0BA2BC284}
++ HKCU\Software\Classes\CLSID\{94269C4E-071A-4116-90E6-52E557067E4E}\VersionIndependentProgID  []  
++ HKCU\Software\Classes\CLSID\{94269C4E-071A-4116-90E6-52E557067E4E}\VersionIndependentProgID  [(default)]  OOBERequestHandler.OOBERequestHandler
++ HKCU\Software\Classes\CLSID\{9489FEB2-1925-4D01-B788-6D912C70F7F2}  []  
++ HKCU\Software\Classes\CLSID\{9489FEB2-1925-4D01-B788-6D912C70F7F2}  [(default)]  StorageProviderUriSource Class
++ HKCU\Software\Classes\CLSID\{9489FEB2-1925-4D01-B788-6D912C70F7F2}\LocalServer32  []  
++ HKCU\Software\Classes\CLSID\{9489FEB2-1925-4D01-B788-6D912C70F7F2}\LocalServer32  [(default)]  "C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\FileCoAuth.exe"
++ HKCU\Software\Classes\CLSID\{9489FEB2-1925-4D01-B788-6D912C70F7F2}\ProgID  []  
++ HKCU\Software\Classes\CLSID\{9489FEB2-1925-4D01-B788-6D912C70F7F2}\ProgID  [(default)]  StorageProviderUriSource.StorageProviderUriSource.1
++ HKCU\Software\Classes\CLSID\{9489FEB2-1925-4D01-B788-6D912C70F7F2}\TypeLib  []  
++ HKCU\Software\Classes\CLSID\{9489FEB2-1925-4D01-B788-6D912C70F7F2}\TypeLib  [(default)]  {638805C3-4BA3-4AC8-8AAC-71A0BA2BC284}
++ HKCU\Software\Classes\CLSID\{9489FEB2-1925-4D01-B788-6D912C70F7F2}\VersionIndependentProgID  []  
++ HKCU\Software\Classes\CLSID\{9489FEB2-1925-4D01-B788-6D912C70F7F2}\VersionIndependentProgID  [(default)]  StorageProviderUriSource.StorageProviderUriSource
++ HKCU\Software\Classes\CLSID\{9AA2F32D-362A-42D9-9328-24A483E2CCC3}  []  
++ HKCU\Software\Classes\CLSID\{9AA2F32D-362A-42D9-9328-24A483E2CCC3}  [(default)]  ReadOnlyOverlayHandler Class
++ HKCU\Software\Classes\CLSID\{9AA2F32D-362A-42D9-9328-24A483E2CCC3}\InprocServer32  []  
++ HKCU\Software\Classes\CLSID\{9AA2F32D-362A-42D9-9328-24A483E2CCC3}\InprocServer32  [(default)]  C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\amd64\\FileSyncShell64.dll
++ HKCU\Software\Classes\CLSID\{9AA2F32D-362A-42D9-9328-24A483E2CCC3}\InprocServer32  [ThreadingModel]  Apartment
++ HKCU\Software\Classes\CLSID\{A0396A93-DC06-4AEF-BEE9-95FFCCAEF20E}  []  
++ HKCU\Software\Classes\CLSID\{A0396A93-DC06-4AEF-BEE9-95FFCCAEF20E}  [(default)]  SyncingOverlayHandler Class
++ HKCU\Software\Classes\CLSID\{A0396A93-DC06-4AEF-BEE9-95FFCCAEF20E}\InprocServer32  []  
++ HKCU\Software\Classes\CLSID\{A0396A93-DC06-4AEF-BEE9-95FFCCAEF20E}\InprocServer32  [(default)]  C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\amd64\\FileSyncShell64.dll
++ HKCU\Software\Classes\CLSID\{A0396A93-DC06-4AEF-BEE9-95FFCCAEF20E}\InprocServer32  [ThreadingModel]  Apartment
++ HKCU\Software\Classes\CLSID\{A78ED123-AB77-406B-9962-2A5D9D2F7F30}  []  
++ HKCU\Software\Classes\CLSID\{A78ED123-AB77-406B-9962-2A5D9D2F7F30}  [(default)]  UpToDateCloudOverlayHandler Class
++ HKCU\Software\Classes\CLSID\{A78ED123-AB77-406B-9962-2A5D9D2F7F30}\InprocServer32  []  
++ HKCU\Software\Classes\CLSID\{A78ED123-AB77-406B-9962-2A5D9D2F7F30}\InprocServer32  [(default)]  C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\amd64\\FileSyncShell64.dll
++ HKCU\Software\Classes\CLSID\{A78ED123-AB77-406B-9962-2A5D9D2F7F30}\InprocServer32  [ThreadingModel]  Apartment
++ HKCU\Software\Classes\CLSID\{A926714B-7BFC-4D08-A035-80021395FFA8}  []  
++ HKCU\Software\Classes\CLSID\{A926714B-7BFC-4D08-A035-80021395FFA8}  [(default)]  FileSyncOutOfProcServices Class
++ HKCU\Software\Classes\CLSID\{A926714B-7BFC-4D08-A035-80021395FFA8}\LocalServer32  []  
++ HKCU\Software\Classes\CLSID\{A926714B-7BFC-4D08-A035-80021395FFA8}\LocalServer32  [(default)]  "C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\FileCoAuth.exe"
++ HKCU\Software\Classes\CLSID\{A926714B-7BFC-4D08-A035-80021395FFA8}\ProgID  []  
++ HKCU\Software\Classes\CLSID\{A926714B-7BFC-4D08-A035-80021395FFA8}\ProgID  [(default)]  FileSyncOutOfProcServices.FileSyncOutOfProcServices.1
++ HKCU\Software\Classes\CLSID\{A926714B-7BFC-4D08-A035-80021395FFA8}\VersionIndependentProgID  []  
++ HKCU\Software\Classes\CLSID\{A926714B-7BFC-4D08-A035-80021395FFA8}\VersionIndependentProgID  [(default)]  FileSyncOutOfProcServices.FileSyncOutOfProcServices
++ HKCU\Software\Classes\CLSID\{BBACC218-34EA-4666-9D7A-C78F2274A524}  []  
++ HKCU\Software\Classes\CLSID\{BBACC218-34EA-4666-9D7A-C78F2274A524}  [(default)]  ErrorOverlayHandler Class
++ HKCU\Software\Classes\CLSID\{BBACC218-34EA-4666-9D7A-C78F2274A524}\InprocServer32  []  
++ HKCU\Software\Classes\CLSID\{BBACC218-34EA-4666-9D7A-C78F2274A524}\InprocServer32  [(default)]  C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\amd64\\FileSyncShell64.dll
++ HKCU\Software\Classes\CLSID\{BBACC218-34EA-4666-9D7A-C78F2274A524}\InprocServer32  [ThreadingModel]  Apartment
++ HKCU\Software\Classes\CLSID\{C5FF006E-2AE9-408C-B85B-2DFDD5449D9C}  []  
++ HKCU\Software\Classes\CLSID\{C5FF006E-2AE9-408C-B85B-2DFDD5449D9C}  [(default)]  UpToDateUnpinnedOverlayHandler Class
++ HKCU\Software\Classes\CLSID\{C5FF006E-2AE9-408C-B85B-2DFDD5449D9C}\InprocServer32  []  
++ HKCU\Software\Classes\CLSID\{C5FF006E-2AE9-408C-B85B-2DFDD5449D9C}\InprocServer32  [(default)]  C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\amd64\\FileSyncShell64.dll
++ HKCU\Software\Classes\CLSID\{C5FF006E-2AE9-408C-B85B-2DFDD5449D9C}\InprocServer32  [ThreadingModel]  Apartment
++ HKCU\Software\Classes\CLSID\{CB3D0F55-BC2C-4C1A-85ED-23ED75B5106B}  []  
++ HKCU\Software\Classes\CLSID\{CB3D0F55-BC2C-4C1A-85ED-23ED75B5106B}  [(default)]  FileSyncEx
++ HKCU\Software\Classes\CLSID\{CB3D0F55-BC2C-4C1A-85ED-23ED75B5106B}  [ContextMenuOptIn]  
++ HKCU\Software\Classes\CLSID\{CB3D0F55-BC2C-4C1A-85ED-23ED75B5106B}\InprocServer32  []  
++ HKCU\Software\Classes\CLSID\{CB3D0F55-BC2C-4C1A-85ED-23ED75B5106B}\InprocServer32  [(default)]  C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\amd64\\FileSyncShell64.dll
++ HKCU\Software\Classes\CLSID\{CB3D0F55-BC2C-4C1A-85ED-23ED75B5106B}\InprocServer32  [ThreadingModel]  Apartment
++ HKCU\Software\Classes\CLSID\{F241C880-6982-4CE5-8CF7-7085BA96DA5A}  []  
++ HKCU\Software\Classes\CLSID\{F241C880-6982-4CE5-8CF7-7085BA96DA5A}  [(default)]  UpToDatePinnedOverlayHandler Class
++ HKCU\Software\Classes\CLSID\{F241C880-6982-4CE5-8CF7-7085BA96DA5A}\InprocServer32  []  
++ HKCU\Software\Classes\CLSID\{F241C880-6982-4CE5-8CF7-7085BA96DA5A}\InprocServer32  [(default)]  C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\amd64\\FileSyncShell64.dll
++ HKCU\Software\Classes\CLSID\{F241C880-6982-4CE5-8CF7-7085BA96DA5A}\InprocServer32  [ThreadingModel]  Apartment
++ HKCU\Software\Classes\Directory  []  
++ HKCU\Software\Classes\Directory\Background  []  
++ HKCU\Software\Classes\Directory\Background\shellex  []  
++ HKCU\Software\Classes\Directory\Background\shellex\ContextMenuHandlers  []  
++ HKCU\Software\Classes\Directory\Background\shellex\ContextMenuHandlers\ FileSyncEx  []  
++ HKCU\Software\Classes\Directory\Background\shellex\ContextMenuHandlers\ FileSyncEx  [(default)]  {CB3D0F55-BC2C-4C1A-85ED-23ED75B5106B}
++ HKCU\Software\Classes\Directory\shellex  []  
++ HKCU\Software\Classes\Directory\shellex\ContextMenuHandlers  []  
++ HKCU\Software\Classes\Directory\shellex\ContextMenuHandlers\ FileSyncEx  []  
++ HKCU\Software\Classes\Directory\shellex\ContextMenuHandlers\ FileSyncEx  [(default)]  {CB3D0F55-BC2C-4C1A-85ED-23ED75B5106B}
++ HKCU\Software\Classes\FileSyncClient.AutoPlayHandler  []  
++ HKCU\Software\Classes\FileSyncClient.AutoPlayHandler  [(default)]  FileSyncClient AutoPlayHandler Class
++ HKCU\Software\Classes\FileSyncClient.AutoPlayHandler.1  []  
++ HKCU\Software\Classes\FileSyncClient.AutoPlayHandler.1  [(default)]  FileSyncClient AutoPlayHandler Class
++ HKCU\Software\Classes\FileSyncClient.AutoPlayHandler.1\CLSID  []  
++ HKCU\Software\Classes\FileSyncClient.AutoPlayHandler.1\CLSID  [(default)]  {5999E1EE-711E-48D2-9884-851A709F543D}
++ HKCU\Software\Classes\FileSyncClient.AutoPlayHandler\CLSID  []  
++ HKCU\Software\Classes\FileSyncClient.AutoPlayHandler\CLSID  [(default)]  {5999E1EE-711E-48D2-9884-851A709F543D}
++ HKCU\Software\Classes\FileSyncClient.AutoPlayHandler\CurVer  []  
++ HKCU\Software\Classes\FileSyncClient.AutoPlayHandler\CurVer  [(default)]  FileSyncClient.AutoPlayHandler.1
++ HKCU\Software\Classes\FileSyncClient.AutoPlayHandler\shell  []  
++ HKCU\Software\Classes\FileSyncClient.AutoPlayHandler\shell\import  []  
++ HKCU\Software\Classes\FileSyncClient.AutoPlayHandler\shell\import\DropTarget  []  
++ HKCU\Software\Classes\FileSyncClient.AutoPlayHandler\shell\import\DropTarget  [CLSID]  {5999E1EE-711E-48D2-9884-851A709F543D}
++ HKCU\Software\Classes\FileSyncClient.FileSyncClient  []  
++ HKCU\Software\Classes\FileSyncClient.FileSyncClient  [(default)]  FileSyncClient Class
++ HKCU\Software\Classes\FileSyncClient.FileSyncClient.1  []  
++ HKCU\Software\Classes\FileSyncClient.FileSyncClient.1  [(default)]  FileSyncClient Class
++ HKCU\Software\Classes\FileSyncClient.FileSyncClient.1\CLSID  []  
++ HKCU\Software\Classes\FileSyncClient.FileSyncClient.1\CLSID  [(default)]  {7B37E4E2-C62F-4914-9620-8FB5062718CC}
++ HKCU\Software\Classes\FileSyncClient.FileSyncClient\CLSID  []  
++ HKCU\Software\Classes\FileSyncClient.FileSyncClient\CLSID  [(default)]  {7B37E4E2-C62F-4914-9620-8FB5062718CC}
++ HKCU\Software\Classes\FileSyncClient.FileSyncClient\CurVer  []  
++ HKCU\Software\Classes\FileSyncClient.FileSyncClient\CurVer  [(default)]  FileSyncClient.FileSyncClient.1
++ HKCU\Software\Classes\grvopen  []  
++ HKCU\Software\Classes\grvopen  [(default)]  URL: OneDrive Client Protocol
++ HKCU\Software\Classes\grvopen  [URL Protocol]  
++ HKCU\Software\Classes\grvopen  [UseOriginalUrlEncoding]  1
++ HKCU\Software\Classes\grvopen\DefaultIcon  []  
++ HKCU\Software\Classes\grvopen\DefaultIcon  [(default)]  C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\OneDrive.exe
++ HKCU\Software\Classes\grvopen\shell  []  
++ HKCU\Software\Classes\grvopen\shell\open  []  
++ HKCU\Software\Classes\grvopen\shell\open\command  []  
++ HKCU\Software\Classes\grvopen\shell\open\command  [(default)]  "C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\OneDrive.exe" /url:"%1"
++ HKCU\Software\Classes\IE.AssocFile.URL  []  
++ HKCU\Software\Classes\IE.AssocFile.URL\shellex  []  
++ HKCU\Software\Classes\IE.AssocFile.URL\shellex\ContextMenuHandlers  []  
++ HKCU\Software\Classes\IE.AssocFile.URL\shellex\ContextMenuHandlers\ FileSyncEx  []  
++ HKCU\Software\Classes\IE.AssocFile.URL\shellex\ContextMenuHandlers\ FileSyncEx  [(default)]  {CB3D0F55-BC2C-4C1A-85ED-23ED75B5106B}
++ HKCU\Software\Classes\Interface  []  
++ HKCU\Software\Classes\Interface\{0299ECA9-80B6-43C8-A79A-FB1C5F19E7D8}  []  
++ HKCU\Software\Classes\Interface\{0299ECA9-80B6-43C8-A79A-FB1C5F19E7D8}  [(default)]  IFileSyncClient3
++ HKCU\Software\Classes\Interface\{0299ECA9-80B6-43C8-A79A-FB1C5F19E7D8}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{0299ECA9-80B6-43C8-A79A-FB1C5F19E7D8}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{0299ECA9-80B6-43C8-A79A-FB1C5F19E7D8}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{0299ECA9-80B6-43C8-A79A-FB1C5F19E7D8}\TypeLib  [(default)]  {909A6CCD-6810-46C4-89DF-05BE7EB61E6C}
++ HKCU\Software\Classes\Interface\{0299ECA9-80B6-43C8-A79A-FB1C5F19E7D8}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\Interface\{02C98E2C-6C9F-49F8-9B57-3A6E1AA09A67}  []  
++ HKCU\Software\Classes\Interface\{02C98E2C-6C9F-49F8-9B57-3A6E1AA09A67}  [(default)]  ISyncInformationLookupCallback
++ HKCU\Software\Classes\Interface\{02C98E2C-6C9F-49F8-9B57-3A6E1AA09A67}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{02C98E2C-6C9F-49F8-9B57-3A6E1AA09A67}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{02C98E2C-6C9F-49F8-9B57-3A6E1AA09A67}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{02C98E2C-6C9F-49F8-9B57-3A6E1AA09A67}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\Interface\{02C98E2C-6C9F-49F8-9B57-3A6E1AA09A67}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\Interface\{049FED7E-C3EA-4B66-9D92-10E8085D60FB}  []  
++ HKCU\Software\Classes\Interface\{049FED7E-C3EA-4B66-9D92-10E8085D60FB}  [(default)]  IGetItemPropertiesCallback
++ HKCU\Software\Classes\Interface\{049FED7E-C3EA-4B66-9D92-10E8085D60FB}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{049FED7E-C3EA-4B66-9D92-10E8085D60FB}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{049FED7E-C3EA-4B66-9D92-10E8085D60FB}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{049FED7E-C3EA-4B66-9D92-10E8085D60FB}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\Interface\{049FED7E-C3EA-4B66-9D92-10E8085D60FB}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\Interface\{0776ae27-5ab9-4e18-9063-1836da63117a}  []  
++ HKCU\Software\Classes\Interface\{0776ae27-5ab9-4e18-9063-1836da63117a}  [(default)]  IDeleteLibraryCallback
++ HKCU\Software\Classes\Interface\{0776ae27-5ab9-4e18-9063-1836da63117a}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{0776ae27-5ab9-4e18-9063-1836da63117a}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{0776ae27-5ab9-4e18-9063-1836da63117a}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{0776ae27-5ab9-4e18-9063-1836da63117a}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\Interface\{0776ae27-5ab9-4e18-9063-1836da63117a}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\Interface\{0d4e4444-cb20-4c2b-b8b2-94e5656ecae8}  []  
++ HKCU\Software\Classes\Interface\{0d4e4444-cb20-4c2b-b8b2-94e5656ecae8}  [(default)]  IGetSyncStatusCallback
++ HKCU\Software\Classes\Interface\{0d4e4444-cb20-4c2b-b8b2-94e5656ecae8}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{0d4e4444-cb20-4c2b-b8b2-94e5656ecae8}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{0d4e4444-cb20-4c2b-b8b2-94e5656ecae8}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{0d4e4444-cb20-4c2b-b8b2-94e5656ecae8}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\Interface\{0d4e4444-cb20-4c2b-b8b2-94e5656ecae8}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\Interface\{0f872661-c863-47a4-863f-c065c182858a}  []  
++ HKCU\Software\Classes\Interface\{0f872661-c863-47a4-863f-c065c182858a}  [(default)]  IFileSyncClient4
++ HKCU\Software\Classes\Interface\{0f872661-c863-47a4-863f-c065c182858a}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{0f872661-c863-47a4-863f-c065c182858a}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{0f872661-c863-47a4-863f-c065c182858a}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{0f872661-c863-47a4-863f-c065c182858a}\TypeLib  [(default)]  {909A6CCD-6810-46C4-89DF-05BE7EB61E6C}
++ HKCU\Software\Classes\Interface\{0f872661-c863-47a4-863f-c065c182858a}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\Interface\{10C9242E-D604-49B5-99E4-BF87945EF86C}  []  
++ HKCU\Software\Classes\Interface\{10C9242E-D604-49B5-99E4-BF87945EF86C}  [(default)]  ISyncChangesCallback
++ HKCU\Software\Classes\Interface\{10C9242E-D604-49B5-99E4-BF87945EF86C}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{10C9242E-D604-49B5-99E4-BF87945EF86C}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{10C9242E-D604-49B5-99E4-BF87945EF86C}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{10C9242E-D604-49B5-99E4-BF87945EF86C}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\Interface\{10C9242E-D604-49B5-99E4-BF87945EF86C}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\Interface\{1196AE48-D92B-4BC7-85DE-664EC3F761F1}  []  
++ HKCU\Software\Classes\Interface\{1196AE48-D92B-4BC7-85DE-664EC3F761F1}  [(default)]  ISyncItemPathCallback
++ HKCU\Software\Classes\Interface\{1196AE48-D92B-4BC7-85DE-664EC3F761F1}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{1196AE48-D92B-4BC7-85DE-664EC3F761F1}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{1196AE48-D92B-4BC7-85DE-664EC3F761F1}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{1196AE48-D92B-4BC7-85DE-664EC3F761F1}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\Interface\{1196AE48-D92B-4BC7-85DE-664EC3F761F1}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\Interface\{1B71F23B-E61F-45C9-83BA-235D55F50CF9}  []  
++ HKCU\Software\Classes\Interface\{1B71F23B-E61F-45C9-83BA-235D55F50CF9}  [(default)]  IGetAllSharedFoldersCallback
++ HKCU\Software\Classes\Interface\{1B71F23B-E61F-45C9-83BA-235D55F50CF9}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{1B71F23B-E61F-45C9-83BA-235D55F50CF9}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{1B71F23B-E61F-45C9-83BA-235D55F50CF9}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{1B71F23B-E61F-45C9-83BA-235D55F50CF9}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\Interface\{1B71F23B-E61F-45C9-83BA-235D55F50CF9}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\Interface\{1b7aed4f-fcaf-4da4-8795-c03e635d8edc}  []  
++ HKCU\Software\Classes\Interface\{1b7aed4f-fcaf-4da4-8795-c03e635d8edc}  [(default)]  IIsMappingValidCallback
++ HKCU\Software\Classes\Interface\{1b7aed4f-fcaf-4da4-8795-c03e635d8edc}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{1b7aed4f-fcaf-4da4-8795-c03e635d8edc}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{1b7aed4f-fcaf-4da4-8795-c03e635d8edc}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{1b7aed4f-fcaf-4da4-8795-c03e635d8edc}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\Interface\{1b7aed4f-fcaf-4da4-8795-c03e635d8edc}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\Interface\{1EDD003E-C446-43C5-8BA0-3778CC4792CC}  []  
++ HKCU\Software\Classes\Interface\{1EDD003E-C446-43C5-8BA0-3778CC4792CC}  [(default)]  ISyncClientState
++ HKCU\Software\Classes\Interface\{1EDD003E-C446-43C5-8BA0-3778CC4792CC}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{1EDD003E-C446-43C5-8BA0-3778CC4792CC}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{1EDD003E-C446-43C5-8BA0-3778CC4792CC}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{1EDD003E-C446-43C5-8BA0-3778CC4792CC}\TypeLib  [(default)]  {4B1C80DA-FA45-468F-B42B-46496BDBE0C5}
++ HKCU\Software\Classes\Interface\{1EDD003E-C446-43C5-8BA0-3778CC4792CC}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\Interface\{22A68885-0FD9-42F6-9DED-4FB174DC7344}  []  
++ HKCU\Software\Classes\Interface\{22A68885-0FD9-42F6-9DED-4FB174DC7344}  [(default)]  ISetSelectiveSyncInformationCallback
++ HKCU\Software\Classes\Interface\{22A68885-0FD9-42F6-9DED-4FB174DC7344}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{22A68885-0FD9-42F6-9DED-4FB174DC7344}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{22A68885-0FD9-42F6-9DED-4FB174DC7344}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{22A68885-0FD9-42F6-9DED-4FB174DC7344}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\Interface\{22A68885-0FD9-42F6-9DED-4FB174DC7344}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\Interface\{2387C6BD-9A36-41A2-88ED-FF731E529384}  []  
++ HKCU\Software\Classes\Interface\{2387C6BD-9A36-41A2-88ED-FF731E529384}  [(default)]  ISetItemPropertiesCallback
++ HKCU\Software\Classes\Interface\{2387C6BD-9A36-41A2-88ED-FF731E529384}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{2387C6BD-9A36-41A2-88ED-FF731E529384}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{2387C6BD-9A36-41A2-88ED-FF731E529384}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{2387C6BD-9A36-41A2-88ED-FF731E529384}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\Interface\{2387C6BD-9A36-41A2-88ED-FF731E529384}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\Interface\{2692D1F2-2C7C-4AE0-8E73-8F37736C912D}  []  
++ HKCU\Software\Classes\Interface\{2692D1F2-2C7C-4AE0-8E73-8F37736C912D}  [(default)]  IFileSyncClient7
++ HKCU\Software\Classes\Interface\{2692D1F2-2C7C-4AE0-8E73-8F37736C912D}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{2692D1F2-2C7C-4AE0-8E73-8F37736C912D}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{2692D1F2-2C7C-4AE0-8E73-8F37736C912D}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{2692D1F2-2C7C-4AE0-8E73-8F37736C912D}\TypeLib  [(default)]  {909A6CCD-6810-46C4-89DF-05BE7EB61E6C}
++ HKCU\Software\Classes\Interface\{2692D1F2-2C7C-4AE0-8E73-8F37736C912D}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\Interface\{2B865677-AC3A-43BD-B9E7-BF6FCD3F0596}  []  
++ HKCU\Software\Classes\Interface\{2B865677-AC3A-43BD-B9E7-BF6FCD3F0596}  [(default)]  IFileSyncClient11
++ HKCU\Software\Classes\Interface\{2B865677-AC3A-43BD-B9E7-BF6FCD3F0596}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{2B865677-AC3A-43BD-B9E7-BF6FCD3F0596}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{2B865677-AC3A-43BD-B9E7-BF6FCD3F0596}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{2B865677-AC3A-43BD-B9E7-BF6FCD3F0596}\TypeLib  [(default)]  {909A6CCD-6810-46C4-89DF-05BE7EB61E6C}
++ HKCU\Software\Classes\Interface\{2B865677-AC3A-43BD-B9E7-BF6FCD3F0596}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\Interface\{2EB31403-EBE0-41EA-AE91-A1953104EA55}  []  
++ HKCU\Software\Classes\Interface\{2EB31403-EBE0-41EA-AE91-A1953104EA55}  [(default)]  ISyncEngineEvents
++ HKCU\Software\Classes\Interface\{2EB31403-EBE0-41EA-AE91-A1953104EA55}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{2EB31403-EBE0-41EA-AE91-A1953104EA55}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{2EB31403-EBE0-41EA-AE91-A1953104EA55}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{2EB31403-EBE0-41EA-AE91-A1953104EA55}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\Interface\{2EB31403-EBE0-41EA-AE91-A1953104EA55}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\Interface\{2F12C599-7AA5-407A-B898-09E6E4ED2D1E}  []  
++ HKCU\Software\Classes\Interface\{2F12C599-7AA5-407A-B898-09E6E4ED2D1E}  [(default)]  ISyncEngineOcsi
++ HKCU\Software\Classes\Interface\{2F12C599-7AA5-407A-B898-09E6E4ED2D1E}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{2F12C599-7AA5-407A-B898-09E6E4ED2D1E}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{2F12C599-7AA5-407A-B898-09E6E4ED2D1E}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{2F12C599-7AA5-407A-B898-09E6E4ED2D1E}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\Interface\{2F12C599-7AA5-407A-B898-09E6E4ED2D1E}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\Interface\{31508CC7-9BC7-494B-9D0F-7B1C7F144182}  []  
++ HKCU\Software\Classes\Interface\{31508CC7-9BC7-494B-9D0F-7B1C7F144182}  [(default)]  IContextMenuHandler
++ HKCU\Software\Classes\Interface\{31508CC7-9BC7-494B-9D0F-7B1C7F144182}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{31508CC7-9BC7-494B-9D0F-7B1C7F144182}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{31508CC7-9BC7-494B-9D0F-7B1C7F144182}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{31508CC7-9BC7-494B-9D0F-7B1C7F144182}\TypeLib  [(default)]  {C9F3F6BB-3172-4CD8-9EB7-37C9BE601C87}
++ HKCU\Software\Classes\Interface\{31508CC7-9BC7-494B-9D0F-7B1C7F144182}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\Interface\{385ED83D-B50C-4580-B2C3-9E64DBE7F511}  []  
++ HKCU\Software\Classes\Interface\{385ED83D-B50C-4580-B2C3-9E64DBE7F511}  [(default)]  IItemActivityCallback
++ HKCU\Software\Classes\Interface\{385ED83D-B50C-4580-B2C3-9E64DBE7F511}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{385ED83D-B50C-4580-B2C3-9E64DBE7F511}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{385ED83D-B50C-4580-B2C3-9E64DBE7F511}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{385ED83D-B50C-4580-B2C3-9E64DBE7F511}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\Interface\{385ED83D-B50C-4580-B2C3-9E64DBE7F511}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\Interface\{390AF5A7-1390-4255-9BC9-935BFCFA5D57}  []  
++ HKCU\Software\Classes\Interface\{390AF5A7-1390-4255-9BC9-935BFCFA5D57}  [(default)]  IAlbumMetadataCallback
++ HKCU\Software\Classes\Interface\{390AF5A7-1390-4255-9BC9-935BFCFA5D57}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{390AF5A7-1390-4255-9BC9-935BFCFA5D57}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{390AF5A7-1390-4255-9BC9-935BFCFA5D57}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{390AF5A7-1390-4255-9BC9-935BFCFA5D57}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\Interface\{390AF5A7-1390-4255-9BC9-935BFCFA5D57}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\Interface\{3A4E62AE-45D9-41D5-85F5-A45B77AB44E5}  []  
++ HKCU\Software\Classes\Interface\{3A4E62AE-45D9-41D5-85F5-A45B77AB44E5}  [(default)]  IDeviceHeroShotCallback
++ HKCU\Software\Classes\Interface\{3A4E62AE-45D9-41D5-85F5-A45B77AB44E5}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{3A4E62AE-45D9-41D5-85F5-A45B77AB44E5}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{3A4E62AE-45D9-41D5-85F5-A45B77AB44E5}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{3A4E62AE-45D9-41D5-85F5-A45B77AB44E5}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\Interface\{3A4E62AE-45D9-41D5-85F5-A45B77AB44E5}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\Interface\{4410DC33-BC7C-496B-AA84-4AEA3EEE75F7}  []  
++ HKCU\Software\Classes\Interface\{4410DC33-BC7C-496B-AA84-4AEA3EEE75F7}  [(default)]  IFileSyncOutOfProcServices
++ HKCU\Software\Classes\Interface\{4410DC33-BC7C-496B-AA84-4AEA3EEE75F7}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{4410DC33-BC7C-496B-AA84-4AEA3EEE75F7}\ProxyStubClsid32  [(default)]  {4410DC33-BC7C-496B-AA84-4AEA3EEE75F7}
++ HKCU\Software\Classes\Interface\{466F31F7-9892-477E-B189-FA5C59DE3603}  []  
++ HKCU\Software\Classes\Interface\{466F31F7-9892-477E-B189-FA5C59DE3603}  [(default)]  ISyncEngineHoldFile
++ HKCU\Software\Classes\Interface\{466F31F7-9892-477E-B189-FA5C59DE3603}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{466F31F7-9892-477E-B189-FA5C59DE3603}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{466F31F7-9892-477E-B189-FA5C59DE3603}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{466F31F7-9892-477E-B189-FA5C59DE3603}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\Interface\{466F31F7-9892-477E-B189-FA5C59DE3603}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\Interface\{50487D09-FFA9-45E1-8DF5-D457F646CD83}  []  
++ HKCU\Software\Classes\Interface\{50487D09-FFA9-45E1-8DF5-D457F646CD83}  [(default)]  IFileSyncClient12
++ HKCU\Software\Classes\Interface\{50487D09-FFA9-45E1-8DF5-D457F646CD83}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{50487D09-FFA9-45E1-8DF5-D457F646CD83}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{50487D09-FFA9-45E1-8DF5-D457F646CD83}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{50487D09-FFA9-45E1-8DF5-D457F646CD83}\TypeLib  [(default)]  {909A6CCD-6810-46C4-89DF-05BE7EB61E6C}
++ HKCU\Software\Classes\Interface\{50487D09-FFA9-45E1-8DF5-D457F646CD83}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\Interface\{53de12aa-df96-413d-a25e-c75b6528abf2}  []  
++ HKCU\Software\Classes\Interface\{53de12aa-df96-413d-a25e-c75b6528abf2}  [(default)]  IGetPauseStateCallback
++ HKCU\Software\Classes\Interface\{53de12aa-df96-413d-a25e-c75b6528abf2}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{53de12aa-df96-413d-a25e-c75b6528abf2}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{53de12aa-df96-413d-a25e-c75b6528abf2}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{53de12aa-df96-413d-a25e-c75b6528abf2}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\Interface\{53de12aa-df96-413d-a25e-c75b6528abf2}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\Interface\{5D5DD08F-A10E-4FEF-BCA7-E73E666FC66C}  []  
++ HKCU\Software\Classes\Interface\{5D5DD08F-A10E-4FEF-BCA7-E73E666FC66C}  [(default)]  IFileSyncClient8
++ HKCU\Software\Classes\Interface\{5D5DD08F-A10E-4FEF-BCA7-E73E666FC66C}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{5D5DD08F-A10E-4FEF-BCA7-E73E666FC66C}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{5D5DD08F-A10E-4FEF-BCA7-E73E666FC66C}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{5D5DD08F-A10E-4FEF-BCA7-E73E666FC66C}\TypeLib  [(default)]  {909A6CCD-6810-46C4-89DF-05BE7EB61E6C}
++ HKCU\Software\Classes\Interface\{5D5DD08F-A10E-4FEF-BCA7-E73E666FC66C}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\Interface\{5d65dd0d-81bf-4ff4-aeea-6effb445cb3f}  []  
++ HKCU\Software\Classes\Interface\{5d65dd0d-81bf-4ff4-aeea-6effb445cb3f}  [(default)]  ICreateLibraryCallback
++ HKCU\Software\Classes\Interface\{5d65dd0d-81bf-4ff4-aeea-6effb445cb3f}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{5d65dd0d-81bf-4ff4-aeea-6effb445cb3f}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{5d65dd0d-81bf-4ff4-aeea-6effb445cb3f}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{5d65dd0d-81bf-4ff4-aeea-6effb445cb3f}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\Interface\{5d65dd0d-81bf-4ff4-aeea-6effb445cb3f}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\Interface\{679EC955-75AA-4FB2-A7ED-8C0152ECF409}  []  
++ HKCU\Software\Classes\Interface\{679EC955-75AA-4FB2-A7ED-8C0152ECF409}  [(default)]  ISyncEngineDeviceNotifications
++ HKCU\Software\Classes\Interface\{679EC955-75AA-4FB2-A7ED-8C0152ECF409}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{679EC955-75AA-4FB2-A7ED-8C0152ECF409}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{679EC955-75AA-4FB2-A7ED-8C0152ECF409}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{679EC955-75AA-4FB2-A7ED-8C0152ECF409}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\Interface\{679EC955-75AA-4FB2-A7ED-8C0152ECF409}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\Interface\{6A821279-AB49-48F8-9A27-F6C59B4FF024}  []  
++ HKCU\Software\Classes\Interface\{6A821279-AB49-48F8-9A27-F6C59B4FF024}  [(default)]  IOneDriveInfoProvider
++ HKCU\Software\Classes\Interface\{6A821279-AB49-48F8-9A27-F6C59B4FF024}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{6A821279-AB49-48F8-9A27-F6C59B4FF024}\ProxyStubClsid32  [(default)]  {4410DC33-BC7C-496B-AA84-4AEA3EEE75F7}
++ HKCU\Software\Classes\Interface\{79A2A54C-3916-41FD-9FAB-F26ED0BBA755}  []  
++ HKCU\Software\Classes\Interface\{79A2A54C-3916-41FD-9FAB-F26ED0BBA755}  [(default)]  IFileSyncClient2
++ HKCU\Software\Classes\Interface\{79A2A54C-3916-41FD-9FAB-F26ED0BBA755}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{79A2A54C-3916-41FD-9FAB-F26ED0BBA755}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{79A2A54C-3916-41FD-9FAB-F26ED0BBA755}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{79A2A54C-3916-41FD-9FAB-F26ED0BBA755}\TypeLib  [(default)]  {909A6CCD-6810-46C4-89DF-05BE7EB61E6C}
++ HKCU\Software\Classes\Interface\{79A2A54C-3916-41FD-9FAB-F26ED0BBA755}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\Interface\{869BDA08-7ACF-42B8-91AE-4D8D597C0B33}  []  
++ HKCU\Software\Classes\Interface\{869BDA08-7ACF-42B8-91AE-4D8D597C0B33}  [(default)]  ISyncEngineBandwidthLimiter
++ HKCU\Software\Classes\Interface\{869BDA08-7ACF-42B8-91AE-4D8D597C0B33}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{869BDA08-7ACF-42B8-91AE-4D8D597C0B33}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{869BDA08-7ACF-42B8-91AE-4D8D597C0B33}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{869BDA08-7ACF-42B8-91AE-4D8D597C0B33}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\Interface\{869BDA08-7ACF-42B8-91AE-4D8D597C0B33}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\Interface\{8B9F14F4-9559-4A3F-B7D0-312E992B6D98}  []  
++ HKCU\Software\Classes\Interface\{8B9F14F4-9559-4A3F-B7D0-312E992B6D98}  [(default)]  IGetSelectiveSyncInformationCallback
++ HKCU\Software\Classes\Interface\{8B9F14F4-9559-4A3F-B7D0-312E992B6D98}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{8B9F14F4-9559-4A3F-B7D0-312E992B6D98}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{8B9F14F4-9559-4A3F-B7D0-312E992B6D98}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{8B9F14F4-9559-4A3F-B7D0-312E992B6D98}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\Interface\{8B9F14F4-9559-4A3F-B7D0-312E992B6D98}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\Interface\{8D3F8F15-1DE1-4662-BF93-762EABE988B2}  []  
++ HKCU\Software\Classes\Interface\{8D3F8F15-1DE1-4662-BF93-762EABE988B2}  [(default)]  IFileSyncClient10
++ HKCU\Software\Classes\Interface\{8D3F8F15-1DE1-4662-BF93-762EABE988B2}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{8D3F8F15-1DE1-4662-BF93-762EABE988B2}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{8D3F8F15-1DE1-4662-BF93-762EABE988B2}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{8D3F8F15-1DE1-4662-BF93-762EABE988B2}\TypeLib  [(default)]  {909A6CCD-6810-46C4-89DF-05BE7EB61E6C}
++ HKCU\Software\Classes\Interface\{8D3F8F15-1DE1-4662-BF93-762EABE988B2}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\Interface\{944903E8-B03F-43A0-8341-872200D2DA9C}  []  
++ HKCU\Software\Classes\Interface\{944903E8-B03F-43A0-8341-872200D2DA9C}  [(default)]  ICheckFileHashCallback
++ HKCU\Software\Classes\Interface\{944903E8-B03F-43A0-8341-872200D2DA9C}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{944903E8-B03F-43A0-8341-872200D2DA9C}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{944903E8-B03F-43A0-8341-872200D2DA9C}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{944903E8-B03F-43A0-8341-872200D2DA9C}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\Interface\{944903E8-B03F-43A0-8341-872200D2DA9C}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\Interface\{9D613F8A-B30E-4938-8490-CB5677701EBF}  []  
++ HKCU\Software\Classes\Interface\{9D613F8A-B30E-4938-8490-CB5677701EBF}  [(default)]  IFileSyncClient
++ HKCU\Software\Classes\Interface\{9D613F8A-B30E-4938-8490-CB5677701EBF}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{9D613F8A-B30E-4938-8490-CB5677701EBF}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{9D613F8A-B30E-4938-8490-CB5677701EBF}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{9D613F8A-B30E-4938-8490-CB5677701EBF}\TypeLib  [(default)]  {909A6CCD-6810-46C4-89DF-05BE7EB61E6C}
++ HKCU\Software\Classes\Interface\{9D613F8A-B30E-4938-8490-CB5677701EBF}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\Interface\{9E1CD0DF-72E7-4284-9598-342C0A46F96B}  []  
++ HKCU\Software\Classes\Interface\{9E1CD0DF-72E7-4284-9598-342C0A46F96B}  [(default)]  IFileInformationProvider
++ HKCU\Software\Classes\Interface\{9E1CD0DF-72E7-4284-9598-342C0A46F96B}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{9E1CD0DF-72E7-4284-9598-342C0A46F96B}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{9E1CD0DF-72E7-4284-9598-342C0A46F96B}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{9E1CD0DF-72E7-4284-9598-342C0A46F96B}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\Interface\{9E1CD0DF-72E7-4284-9598-342C0A46F96B}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\Interface\{a7126d4c-f492-4eb9-8a2a-f673dbdd3334}  []  
++ HKCU\Software\Classes\Interface\{a7126d4c-f492-4eb9-8a2a-f673dbdd3334}  [(default)]  IContentProvider
++ HKCU\Software\Classes\Interface\{a7126d4c-f492-4eb9-8a2a-f673dbdd3334}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{a7126d4c-f492-4eb9-8a2a-f673dbdd3334}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{a7126d4c-f492-4eb9-8a2a-f673dbdd3334}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{a7126d4c-f492-4eb9-8a2a-f673dbdd3334}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\Interface\{a7126d4c-f492-4eb9-8a2a-f673dbdd3334}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\Interface\{A87958FF-B414-7748-9183-DBF183A25905}  []  
++ HKCU\Software\Classes\Interface\{A87958FF-B414-7748-9183-DBF183A25905}  [(default)]  INucleusNativeMessaging
++ HKCU\Software\Classes\Interface\{A87958FF-B414-7748-9183-DBF183A25905}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{A87958FF-B414-7748-9183-DBF183A25905}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{A87958FF-B414-7748-9183-DBF183A25905}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{A87958FF-B414-7748-9183-DBF183A25905}\TypeLib  [(default)]  {F904F88C-E60D-4327-9FA2-865AD075B400}
++ HKCU\Software\Classes\Interface\{ACDB5DB0-C9D5-461C-BAAA-5DCE0B980E40}  []  
++ HKCU\Software\Classes\Interface\{ACDB5DB0-C9D5-461C-BAAA-5DCE0B980E40}  [(default)]  ILaunchUXInterface
++ HKCU\Software\Classes\Interface\{ACDB5DB0-C9D5-461C-BAAA-5DCE0B980E40}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{ACDB5DB0-C9D5-461C-BAAA-5DCE0B980E40}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{ACDB5DB0-C9D5-461C-BAAA-5DCE0B980E40}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{ACDB5DB0-C9D5-461C-BAAA-5DCE0B980E40}\TypeLib  [(default)]  {909A6CCD-6810-46C4-89DF-05BE7EB61E6C}
++ HKCU\Software\Classes\Interface\{ACDB5DB0-C9D5-461C-BAAA-5DCE0B980E40}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\Interface\{AEEBAD4E-3E0A-415B-9B94-19C499CD7B6A}  []  
++ HKCU\Software\Classes\Interface\{AEEBAD4E-3E0A-415B-9B94-19C499CD7B6A}  [(default)]  IClientPolicySettingsEvents
++ HKCU\Software\Classes\Interface\{AEEBAD4E-3E0A-415B-9B94-19C499CD7B6A}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{AEEBAD4E-3E0A-415B-9B94-19C499CD7B6A}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{AEEBAD4E-3E0A-415B-9B94-19C499CD7B6A}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{AEEBAD4E-3E0A-415B-9B94-19C499CD7B6A}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\Interface\{AEEBAD4E-3E0A-415B-9B94-19C499CD7B6A}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\Interface\{AF60000F-661D-472A-9588-F062F6DB7A0E}  []  
++ HKCU\Software\Classes\Interface\{AF60000F-661D-472A-9588-F062F6DB7A0E}  [(default)]  ILoginCallback
++ HKCU\Software\Classes\Interface\{AF60000F-661D-472A-9588-F062F6DB7A0E}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{AF60000F-661D-472A-9588-F062F6DB7A0E}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{AF60000F-661D-472A-9588-F062F6DB7A0E}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{AF60000F-661D-472A-9588-F062F6DB7A0E}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\Interface\{AF60000F-661D-472A-9588-F062F6DB7A0E}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\Interface\{B05D37A9-03A2-45CF-8850-F660DF0CBF07}  []  
++ HKCU\Software\Classes\Interface\{B05D37A9-03A2-45CF-8850-F660DF0CBF07}  [(default)]  IOneDriveInfoProvider
++ HKCU\Software\Classes\Interface\{B05D37A9-03A2-45CF-8850-F660DF0CBF07}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{B05D37A9-03A2-45CF-8850-F660DF0CBF07}\ProxyStubClsid32  [(default)]  {4410DC33-BC7C-496B-AA84-4AEA3EEE75F7}
++ HKCU\Software\Classes\Interface\{B54E7079-90C9-4C62-A6B8-B2834C33A04A}  []  
++ HKCU\Software\Classes\Interface\{B54E7079-90C9-4C62-A6B8-B2834C33A04A}  [(default)]  IGetSpecialFolderInfoCallback
++ HKCU\Software\Classes\Interface\{B54E7079-90C9-4C62-A6B8-B2834C33A04A}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{B54E7079-90C9-4C62-A6B8-B2834C33A04A}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{B54E7079-90C9-4C62-A6B8-B2834C33A04A}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{B54E7079-90C9-4C62-A6B8-B2834C33A04A}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\Interface\{B54E7079-90C9-4C62-A6B8-B2834C33A04A}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\Interface\{b5c25645-7426-433f-8a5f-42b7ff27a7b2}  []  
++ HKCU\Software\Classes\Interface\{b5c25645-7426-433f-8a5f-42b7ff27a7b2}  [(default)]  IMapLibraryCallback
++ HKCU\Software\Classes\Interface\{b5c25645-7426-433f-8a5f-42b7ff27a7b2}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{b5c25645-7426-433f-8a5f-42b7ff27a7b2}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{b5c25645-7426-433f-8a5f-42b7ff27a7b2}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{b5c25645-7426-433f-8a5f-42b7ff27a7b2}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\Interface\{b5c25645-7426-433f-8a5f-42b7ff27a7b2}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\Interface\{c1439245-96b4-47fc-b391-679386c5d40f}  []  
++ HKCU\Software\Classes\Interface\{c1439245-96b4-47fc-b391-679386c5d40f}  [(default)]  IFileUploader
++ HKCU\Software\Classes\Interface\{c1439245-96b4-47fc-b391-679386c5d40f}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{c1439245-96b4-47fc-b391-679386c5d40f}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{c1439245-96b4-47fc-b391-679386c5d40f}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{c1439245-96b4-47fc-b391-679386c5d40f}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\Interface\{c1439245-96b4-47fc-b391-679386c5d40f}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\Interface\{C2FE84F5-E036-4A07-950C-9BFD3EAB983A}  []  
++ HKCU\Software\Classes\Interface\{C2FE84F5-E036-4A07-950C-9BFD3EAB983A}  [(default)]  IGetSpaceUsedCallback
++ HKCU\Software\Classes\Interface\{C2FE84F5-E036-4A07-950C-9BFD3EAB983A}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{C2FE84F5-E036-4A07-950C-9BFD3EAB983A}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{C2FE84F5-E036-4A07-950C-9BFD3EAB983A}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{C2FE84F5-E036-4A07-950C-9BFD3EAB983A}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\Interface\{C2FE84F5-E036-4A07-950C-9BFD3EAB983A}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\Interface\{D0ED5C72-6197-4AAD-9B16-53FE461DD85C}  []  
++ HKCU\Software\Classes\Interface\{D0ED5C72-6197-4AAD-9B16-53FE461DD85C}  [(default)]  IFileUploadCallback
++ HKCU\Software\Classes\Interface\{D0ED5C72-6197-4AAD-9B16-53FE461DD85C}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{D0ED5C72-6197-4AAD-9B16-53FE461DD85C}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{D0ED5C72-6197-4AAD-9B16-53FE461DD85C}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{D0ED5C72-6197-4AAD-9B16-53FE461DD85C}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\Interface\{D0ED5C72-6197-4AAD-9B16-53FE461DD85C}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\Interface\{d8c80ebb-099c-4208-afa3-fbc4d11f8a3c}  []  
++ HKCU\Software\Classes\Interface\{d8c80ebb-099c-4208-afa3-fbc4d11f8a3c}  [(default)]  IGetLibrariesCallback
++ HKCU\Software\Classes\Interface\{d8c80ebb-099c-4208-afa3-fbc4d11f8a3c}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{d8c80ebb-099c-4208-afa3-fbc4d11f8a3c}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{d8c80ebb-099c-4208-afa3-fbc4d11f8a3c}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{d8c80ebb-099c-4208-afa3-fbc4d11f8a3c}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\Interface\{d8c80ebb-099c-4208-afa3-fbc4d11f8a3c}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\Interface\{da82e55e-fa2f-45b3-aec3-e7294106ef52}  []  
++ HKCU\Software\Classes\Interface\{da82e55e-fa2f-45b3-aec3-e7294106ef52}  [(default)]  IFileSyncClient5
++ HKCU\Software\Classes\Interface\{da82e55e-fa2f-45b3-aec3-e7294106ef52}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{da82e55e-fa2f-45b3-aec3-e7294106ef52}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{da82e55e-fa2f-45b3-aec3-e7294106ef52}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{da82e55e-fa2f-45b3-aec3-e7294106ef52}\TypeLib  [(default)]  {909A6CCD-6810-46C4-89DF-05BE7EB61E6C}
++ HKCU\Software\Classes\Interface\{da82e55e-fa2f-45b3-aec3-e7294106ef52}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\Interface\{e9de26a1-51b2-47b4-b1bf-c87059cc02a7}  []  
++ HKCU\Software\Classes\Interface\{e9de26a1-51b2-47b4-b1bf-c87059cc02a7}  [(default)]  IFileSyncClient6
++ HKCU\Software\Classes\Interface\{e9de26a1-51b2-47b4-b1bf-c87059cc02a7}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{e9de26a1-51b2-47b4-b1bf-c87059cc02a7}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{e9de26a1-51b2-47b4-b1bf-c87059cc02a7}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{e9de26a1-51b2-47b4-b1bf-c87059cc02a7}\TypeLib  [(default)]  {909A6CCD-6810-46C4-89DF-05BE7EB61E6C}
++ HKCU\Software\Classes\Interface\{e9de26a1-51b2-47b4-b1bf-c87059cc02a7}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\Interface\{EA23A664-A558-4548-A8FE-A6B94D37C3CF}  []  
++ HKCU\Software\Classes\Interface\{EA23A664-A558-4548-A8FE-A6B94D37C3CF}  [(default)]  ISyncEngine
++ HKCU\Software\Classes\Interface\{EA23A664-A558-4548-A8FE-A6B94D37C3CF}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{EA23A664-A558-4548-A8FE-A6B94D37C3CF}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{EA23A664-A558-4548-A8FE-A6B94D37C3CF}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{EA23A664-A558-4548-A8FE-A6B94D37C3CF}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\Interface\{EA23A664-A558-4548-A8FE-A6B94D37C3CF}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\Interface\{EE15BBBB-9E60-4C52-ABCB-7540FF3DF6B3}  []  
++ HKCU\Software\Classes\Interface\{EE15BBBB-9E60-4C52-ABCB-7540FF3DF6B3}  [(default)]  IFileSyncClient9
++ HKCU\Software\Classes\Interface\{EE15BBBB-9E60-4C52-ABCB-7540FF3DF6B3}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{EE15BBBB-9E60-4C52-ABCB-7540FF3DF6B3}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{EE15BBBB-9E60-4C52-ABCB-7540FF3DF6B3}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{EE15BBBB-9E60-4C52-ABCB-7540FF3DF6B3}\TypeLib  [(default)]  {909A6CCD-6810-46C4-89DF-05BE7EB61E6C}
++ HKCU\Software\Classes\Interface\{EE15BBBB-9E60-4C52-ABCB-7540FF3DF6B3}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\Interface\{f0440f4e-4884-4a8F-8a45-ba89c00f96f2}  []  
++ HKCU\Software\Classes\Interface\{f0440f4e-4884-4a8F-8a45-ba89c00f96f2}  [(default)]  IUnmapLibraryCallback
++ HKCU\Software\Classes\Interface\{f0440f4e-4884-4a8F-8a45-ba89c00f96f2}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{f0440f4e-4884-4a8F-8a45-ba89c00f96f2}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{f0440f4e-4884-4a8F-8a45-ba89c00f96f2}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{f0440f4e-4884-4a8F-8a45-ba89c00f96f2}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\Interface\{f0440f4e-4884-4a8F-8a45-ba89c00f96f2}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\Interface\{F062BA81-ADFE-4A92-886A-23FD851D6406}  []  
++ HKCU\Software\Classes\Interface\{F062BA81-ADFE-4A92-886A-23FD851D6406}  [(default)]  IGetLinkCallback
++ HKCU\Software\Classes\Interface\{F062BA81-ADFE-4A92-886A-23FD851D6406}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{F062BA81-ADFE-4A92-886A-23FD851D6406}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{F062BA81-ADFE-4A92-886A-23FD851D6406}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{F062BA81-ADFE-4A92-886A-23FD851D6406}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\Interface\{F062BA81-ADFE-4A92-886A-23FD851D6406}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\Interface\{F0AF7C30-EAE4-4644-961D-54E6E28708D6}  []  
++ HKCU\Software\Classes\Interface\{F0AF7C30-EAE4-4644-961D-54E6E28708D6}  [(default)]  ISyncEngineCOMServer
++ HKCU\Software\Classes\Interface\{F0AF7C30-EAE4-4644-961D-54E6E28708D6}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{F0AF7C30-EAE4-4644-961D-54E6E28708D6}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{F0AF7C30-EAE4-4644-961D-54E6E28708D6}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{F0AF7C30-EAE4-4644-961D-54E6E28708D6}\TypeLib  [(default)]  {909A6CCD-6810-46C4-89DF-05BE7EB61E6C}
++ HKCU\Software\Classes\Interface\{F0AF7C30-EAE4-4644-961D-54E6E28708D6}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\Interface\{fac14b75-7862-4ceb-be41-f53945a61c17}  []  
++ HKCU\Software\Classes\Interface\{fac14b75-7862-4ceb-be41-f53945a61c17}  [(default)]  IToastNotificationEvent
++ HKCU\Software\Classes\Interface\{fac14b75-7862-4ceb-be41-f53945a61c17}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\Interface\{fac14b75-7862-4ceb-be41-f53945a61c17}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\Interface\{fac14b75-7862-4ceb-be41-f53945a61c17}\TypeLib  []  
++ HKCU\Software\Classes\Interface\{fac14b75-7862-4ceb-be41-f53945a61c17}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\Interface\{fac14b75-7862-4ceb-be41-f53945a61c17}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\lnkfile  []  
++ HKCU\Software\Classes\lnkfile\shellex  []  
++ HKCU\Software\Classes\lnkfile\shellex\ContextMenuHandlers  []  
++ HKCU\Software\Classes\lnkfile\shellex\ContextMenuHandlers\ FileSyncEx  []  
++ HKCU\Software\Classes\lnkfile\shellex\ContextMenuHandlers\ FileSyncEx  [(default)]  {CB3D0F55-BC2C-4C1A-85ED-23ED75B5106B}
++ HKCU\Software\Classes\mssharepointclient  []  
++ HKCU\Software\Classes\mssharepointclient  [(default)]  URL: mssharepointclient
++ HKCU\Software\Classes\mssharepointclient  [URL Protocol]  
++ HKCU\Software\Classes\mssharepointclient\DefaultIcon  []  
++ HKCU\Software\Classes\mssharepointclient\DefaultIcon  [(default)]  "C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\Microsoft.SharePoint.exe"
++ HKCU\Software\Classes\mssharepointclient\shell  []  
++ HKCU\Software\Classes\mssharepointclient\shell\open  []  
++ HKCU\Software\Classes\mssharepointclient\shell\open\command  []  
++ HKCU\Software\Classes\mssharepointclient\shell\open\command  [(default)]  "C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\Microsoft.SharePoint.exe" /protocol:"%1"
++ HKCU\Software\Classes\NucleusNativeMessaging.NucleusNativeMessaging  []  
++ HKCU\Software\Classes\NucleusNativeMessaging.NucleusNativeMessaging  [(default)]  NucleusNativeMessaging Class
++ HKCU\Software\Classes\NucleusNativeMessaging.NucleusNativeMessaging.1  []  
++ HKCU\Software\Classes\NucleusNativeMessaging.NucleusNativeMessaging.1  [(default)]  NucleusNativeMessaging Class
++ HKCU\Software\Classes\NucleusNativeMessaging.NucleusNativeMessaging.1\CLSID  []  
++ HKCU\Software\Classes\NucleusNativeMessaging.NucleusNativeMessaging.1\CLSID  [(default)]  {917E8742-AA3B-7318-FA12-10485FB322A2}
++ HKCU\Software\Classes\NucleusNativeMessaging.NucleusNativeMessaging\CLSID  []  
++ HKCU\Software\Classes\NucleusNativeMessaging.NucleusNativeMessaging\CLSID  [(default)]  {917E8742-AA3B-7318-FA12-10485FB322A2}
++ HKCU\Software\Classes\NucleusNativeMessaging.NucleusNativeMessaging\CurVer  []  
++ HKCU\Software\Classes\NucleusNativeMessaging.NucleusNativeMessaging\CurVer  [(default)]  NucleusNativeMessaging.NucleusNativeMessaging.1
++ HKCU\Software\Classes\NucleusToastActivator.NucleusToastActivator  []  
++ HKCU\Software\Classes\NucleusToastActivator.NucleusToastActivator  [(default)]  NucleusToastActivator Class
++ HKCU\Software\Classes\NucleusToastActivator.NucleusToastActivator.1  []  
++ HKCU\Software\Classes\NucleusToastActivator.NucleusToastActivator.1  [(default)]  NucleusToastActivator Class
++ HKCU\Software\Classes\NucleusToastActivator.NucleusToastActivator.1\CLSID  []  
++ HKCU\Software\Classes\NucleusToastActivator.NucleusToastActivator.1\CLSID  [(default)]  {47E6DCAF-41F8-441C-BD0E-A50D5FE6C4D1}
++ HKCU\Software\Classes\NucleusToastActivator.NucleusToastActivator\CLSID  []  
++ HKCU\Software\Classes\NucleusToastActivator.NucleusToastActivator\CLSID  [(default)]  {47E6DCAF-41F8-441C-BD0E-A50D5FE6C4D1}
++ HKCU\Software\Classes\NucleusToastActivator.NucleusToastActivator\CurVer  []  
++ HKCU\Software\Classes\NucleusToastActivator.NucleusToastActivator\CurVer  [(default)]  NucleusToastActivator.NucleusToastActivator.1
++ HKCU\Software\Classes\odopen  []  
++ HKCU\Software\Classes\odopen  [(default)]  URL: OneDrive Client Protocol
++ HKCU\Software\Classes\odopen  [URL Protocol]  
++ HKCU\Software\Classes\odopen  [UseOriginalUrlEncoding]  1
++ HKCU\Software\Classes\odopen\DefaultIcon  []  
++ HKCU\Software\Classes\odopen\DefaultIcon  [(default)]  C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\OneDrive.exe
++ HKCU\Software\Classes\odopen\shell  []  
++ HKCU\Software\Classes\odopen\shell\open  []  
++ HKCU\Software\Classes\odopen\shell\open\command  []  
++ HKCU\Software\Classes\odopen\shell\open\command  [(default)]  "C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\OneDrive.exe" /url:"%1"
++ HKCU\Software\Classes\OOBERequestHandler.OOBERequestHandler  []  
++ HKCU\Software\Classes\OOBERequestHandler.OOBERequestHandler  [(default)]  OOBERequestHandler Class
++ HKCU\Software\Classes\OOBERequestHandler.OOBERequestHandler.1  []  
++ HKCU\Software\Classes\OOBERequestHandler.OOBERequestHandler.1  [(default)]  OOBERequestHandler Class
++ HKCU\Software\Classes\OOBERequestHandler.OOBERequestHandler.1\CLSID  []  
++ HKCU\Software\Classes\OOBERequestHandler.OOBERequestHandler.1\CLSID  [(default)]  {94269C4E-071A-4116-90E6-52E557067E4E}
++ HKCU\Software\Classes\OOBERequestHandler.OOBERequestHandler\CLSID  []  
++ HKCU\Software\Classes\OOBERequestHandler.OOBERequestHandler\CLSID  [(default)]  {94269C4E-071A-4116-90E6-52E557067E4E}
++ HKCU\Software\Classes\OOBERequestHandler.OOBERequestHandler\CurVer  []  
++ HKCU\Software\Classes\OOBERequestHandler.OOBERequestHandler\CurVer  [(default)]  OOBERequestHandler.OOBERequestHandler.1
++ HKCU\Software\Classes\SyncEngineFileInfoProvider.SyncEngineFileInfoProvider  []  
++ HKCU\Software\Classes\SyncEngineFileInfoProvider.SyncEngineFileInfoProvider  [(default)]  SyncEngineFileInfoProvider Class
++ HKCU\Software\Classes\SyncEngineFileInfoProvider.SyncEngineFileInfoProvider.1  []  
++ HKCU\Software\Classes\SyncEngineFileInfoProvider.SyncEngineFileInfoProvider.1  [(default)]  SyncEngineFileInfoProvider Class
++ HKCU\Software\Classes\SyncEngineFileInfoProvider.SyncEngineFileInfoProvider.1\CLSID  []  
++ HKCU\Software\Classes\SyncEngineFileInfoProvider.SyncEngineFileInfoProvider.1\CLSID  [(default)]  {71DCE5D6-4B57-496B-AC21-CD5B54EB93FD}
++ HKCU\Software\Classes\SyncEngineFileInfoProvider.SyncEngineFileInfoProvider\CLSID  []  
++ HKCU\Software\Classes\SyncEngineFileInfoProvider.SyncEngineFileInfoProvider\CLSID  [(default)]  {71DCE5D6-4B57-496B-AC21-CD5B54EB93FD}
++ HKCU\Software\Classes\SyncEngineFileInfoProvider.SyncEngineFileInfoProvider\CurVer  []  
++ HKCU\Software\Classes\SyncEngineFileInfoProvider.SyncEngineFileInfoProvider\CurVer  [(default)]  SyncEngineFileInfoProvider.SyncEngineFileInfoProvider.1
++ HKCU\Software\Classes\SyncEngineStorageProviderHandlerProxy.SyncEngineStorageProviderHandlerProxy  []  
++ HKCU\Software\Classes\SyncEngineStorageProviderHandlerProxy.SyncEngineStorageProviderHandlerProxy  [(default)]  SyncEngineStorageProviderHandlerProxy Class
++ HKCU\Software\Classes\SyncEngineStorageProviderHandlerProxy.SyncEngineStorageProviderHandlerProxy.1  []  
++ HKCU\Software\Classes\SyncEngineStorageProviderHandlerProxy.SyncEngineStorageProviderHandlerProxy.1  [(default)]  SyncEngineStorageProviderHandlerProxy Class
++ HKCU\Software\Classes\SyncEngineStorageProviderHandlerProxy.SyncEngineStorageProviderHandlerProxy.1\CLSID  []  
++ HKCU\Software\Classes\SyncEngineStorageProviderHandlerProxy.SyncEngineStorageProviderHandlerProxy.1\CLSID  [(default)]  {A3CA1CF4-5F3E-4AC0-91B9-0D3716E1EAC3}
++ HKCU\Software\Classes\SyncEngineStorageProviderHandlerProxy.SyncEngineStorageProviderHandlerProxy\CLSID  []  
++ HKCU\Software\Classes\SyncEngineStorageProviderHandlerProxy.SyncEngineStorageProviderHandlerProxy\CLSID  [(default)]  {A3CA1CF4-5F3E-4AC0-91B9-0D3716E1EAC3}
++ HKCU\Software\Classes\SyncEngineStorageProviderHandlerProxy.SyncEngineStorageProviderHandlerProxy\CurVer  []  
++ HKCU\Software\Classes\SyncEngineStorageProviderHandlerProxy.SyncEngineStorageProviderHandlerProxy\CurVer  [(default)]  SyncEngineStorageProviderHandlerProxy.SyncEngineStorageProviderHandlerProxy.1
++ HKCU\Software\Classes\TypeLib  []  
++ HKCU\Software\Classes\TypeLib\{082D3FEC-D0D0-4DF6-A988-053FECE7B884}  []  
++ HKCU\Software\Classes\TypeLib\{082D3FEC-D0D0-4DF6-A988-053FECE7B884}\1.0  []  
++ HKCU\Software\Classes\TypeLib\{082D3FEC-D0D0-4DF6-A988-053FECE7B884}\1.0  [(default)]  SyncEngineStorageProviderHandlerLibrary 1.0 Type Library
++ HKCU\Software\Classes\TypeLib\{082D3FEC-D0D0-4DF6-A988-053FECE7B884}\1.0\0  []  
++ HKCU\Software\Classes\TypeLib\{082D3FEC-D0D0-4DF6-A988-053FECE7B884}\1.0\0\win32  []  
++ HKCU\Software\Classes\TypeLib\{082D3FEC-D0D0-4DF6-A988-053FECE7B884}\1.0\0\win32  [(default)]  C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\OneDrive.exe\\1
++ HKCU\Software\Classes\TypeLib\{082D3FEC-D0D0-4DF6-A988-053FECE7B884}\1.0\FLAGS  []  
++ HKCU\Software\Classes\TypeLib\{082D3FEC-D0D0-4DF6-A988-053FECE7B884}\1.0\FLAGS  [(default)]  0
++ HKCU\Software\Classes\TypeLib\{082D3FEC-D0D0-4DF6-A988-053FECE7B884}\1.0\HELPDIR  []  
++ HKCU\Software\Classes\TypeLib\{082D3FEC-D0D0-4DF6-A988-053FECE7B884}\1.0\HELPDIR  [(default)]  C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005
++ HKCU\Software\Classes\TypeLib\{4B1C80DA-FA45-468F-B42B-46496BDBE0C5}  []  
++ HKCU\Software\Classes\TypeLib\{4B1C80DA-FA45-468F-B42B-46496BDBE0C5}\1.0  []  
++ HKCU\Software\Classes\TypeLib\{4B1C80DA-FA45-468F-B42B-46496BDBE0C5}\1.0  [(default)]  SyncClientState 1.0 Type Library
++ HKCU\Software\Classes\TypeLib\{4B1C80DA-FA45-468F-B42B-46496BDBE0C5}\1.0\0  []  
++ HKCU\Software\Classes\TypeLib\{4B1C80DA-FA45-468F-B42B-46496BDBE0C5}\1.0\0\win32  []  
++ HKCU\Software\Classes\TypeLib\{4B1C80DA-FA45-468F-B42B-46496BDBE0C5}\1.0\0\win32  [(default)]  C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\OneDrive.exe\\3
++ HKCU\Software\Classes\TypeLib\{4B1C80DA-FA45-468F-B42B-46496BDBE0C5}\1.0\FLAGS  []  
++ HKCU\Software\Classes\TypeLib\{4B1C80DA-FA45-468F-B42B-46496BDBE0C5}\1.0\FLAGS  [(default)]  0
++ HKCU\Software\Classes\TypeLib\{4B1C80DA-FA45-468F-B42B-46496BDBE0C5}\1.0\HELPDIR  []  
++ HKCU\Software\Classes\TypeLib\{4B1C80DA-FA45-468F-B42B-46496BDBE0C5}\1.0\HELPDIR  [(default)]  C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005
++ HKCU\Software\Classes\TypeLib\{638805C3-4BA3-4AC8-8AAC-71A0BA2BC284}  []  
++ HKCU\Software\Classes\TypeLib\{638805C3-4BA3-4AC8-8AAC-71A0BA2BC284}\1.0  []  
++ HKCU\Software\Classes\TypeLib\{638805C3-4BA3-4AC8-8AAC-71A0BA2BC284}\1.0  [(default)]  FileCoAuthLibrary 1.0 Type Library
++ HKCU\Software\Classes\TypeLib\{638805C3-4BA3-4AC8-8AAC-71A0BA2BC284}\1.0\0  []  
++ HKCU\Software\Classes\TypeLib\{638805C3-4BA3-4AC8-8AAC-71A0BA2BC284}\1.0\0\win32  []  
++ HKCU\Software\Classes\TypeLib\{638805C3-4BA3-4AC8-8AAC-71A0BA2BC284}\1.0\0\win32  [(default)]  C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\FileCoAuth.exe\\1
++ HKCU\Software\Classes\TypeLib\{638805C3-4BA3-4AC8-8AAC-71A0BA2BC284}\1.0\FLAGS  []  
++ HKCU\Software\Classes\TypeLib\{638805C3-4BA3-4AC8-8AAC-71A0BA2BC284}\1.0\FLAGS  [(default)]  0
++ HKCU\Software\Classes\TypeLib\{638805C3-4BA3-4AC8-8AAC-71A0BA2BC284}\1.0\HELPDIR  []  
++ HKCU\Software\Classes\TypeLib\{638805C3-4BA3-4AC8-8AAC-71A0BA2BC284}\1.0\HELPDIR  [(default)]  C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005
++ HKCU\Software\Classes\TypeLib\{909A6CCD-6810-46C4-89DF-05BE7EB61E6C}  []  
++ HKCU\Software\Classes\TypeLib\{909A6CCD-6810-46C4-89DF-05BE7EB61E6C}\1.0  []  
++ HKCU\Software\Classes\TypeLib\{909A6CCD-6810-46C4-89DF-05BE7EB61E6C}\1.0  [(default)]  FileSyncLibrary 1.0 Type Library
++ HKCU\Software\Classes\TypeLib\{909A6CCD-6810-46C4-89DF-05BE7EB61E6C}\1.0\0  []  
++ HKCU\Software\Classes\TypeLib\{909A6CCD-6810-46C4-89DF-05BE7EB61E6C}\1.0\0\win32  []  
++ HKCU\Software\Classes\TypeLib\{909A6CCD-6810-46C4-89DF-05BE7EB61E6C}\1.0\0\win32  [(default)]  C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\OneDrive.exe\\1
++ HKCU\Software\Classes\TypeLib\{909A6CCD-6810-46C4-89DF-05BE7EB61E6C}\1.0\FLAGS  []  
++ HKCU\Software\Classes\TypeLib\{909A6CCD-6810-46C4-89DF-05BE7EB61E6C}\1.0\FLAGS  [(default)]  0
++ HKCU\Software\Classes\TypeLib\{909A6CCD-6810-46C4-89DF-05BE7EB61E6C}\1.0\HELPDIR  []  
++ HKCU\Software\Classes\TypeLib\{909A6CCD-6810-46C4-89DF-05BE7EB61E6C}\1.0\HELPDIR  [(default)]  C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005
++ HKCU\Software\Classes\TypeLib\{BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}  []  
++ HKCU\Software\Classes\TypeLib\{BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}\1.0  []  
++ HKCU\Software\Classes\TypeLib\{BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}\1.0  [(default)]  SyncEngine Type Library
++ HKCU\Software\Classes\TypeLib\{BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}\1.0\0  []  
++ HKCU\Software\Classes\TypeLib\{BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}\1.0\0\win32  []  
++ HKCU\Software\Classes\TypeLib\{BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}\1.0\0\win32  [(default)]  C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\SyncEngine.dll\\2
++ HKCU\Software\Classes\TypeLib\{BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}\1.0\FLAGS  []  
++ HKCU\Software\Classes\TypeLib\{BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}\1.0\FLAGS  [(default)]  0
++ HKCU\Software\Classes\TypeLib\{BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}\1.0\HELPDIR  []  
++ HKCU\Software\Classes\TypeLib\{BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}\1.0\HELPDIR  [(default)]  C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005
++ HKCU\Software\Classes\TypeLib\{C9F3F6BB-3172-4CD8-9EB7-37C9BE601C87}  []  
++ HKCU\Software\Classes\TypeLib\{C9F3F6BB-3172-4CD8-9EB7-37C9BE601C87}\1.0  []  
++ HKCU\Software\Classes\TypeLib\{C9F3F6BB-3172-4CD8-9EB7-37C9BE601C87}\1.0  [(default)]  FileSyncShell 1.0 Type Library
++ HKCU\Software\Classes\TypeLib\{C9F3F6BB-3172-4CD8-9EB7-37C9BE601C87}\1.0\0  []  
++ HKCU\Software\Classes\TypeLib\{C9F3F6BB-3172-4CD8-9EB7-37C9BE601C87}\1.0\0\win32  []  
++ HKCU\Software\Classes\TypeLib\{C9F3F6BB-3172-4CD8-9EB7-37C9BE601C87}\1.0\0\win32  [(default)]  C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\FileSyncShell.dll
++ HKCU\Software\Classes\TypeLib\{C9F3F6BB-3172-4CD8-9EB7-37C9BE601C87}\1.0\0\win64  []  
++ HKCU\Software\Classes\TypeLib\{C9F3F6BB-3172-4CD8-9EB7-37C9BE601C87}\1.0\0\win64  [(default)]  C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\amd64\\FileSyncShell64.dll
++ HKCU\Software\Classes\TypeLib\{C9F3F6BB-3172-4CD8-9EB7-37C9BE601C87}\1.0\FLAGS  []  
++ HKCU\Software\Classes\TypeLib\{C9F3F6BB-3172-4CD8-9EB7-37C9BE601C87}\1.0\FLAGS  [(default)]  0
++ HKCU\Software\Classes\TypeLib\{C9F3F6BB-3172-4CD8-9EB7-37C9BE601C87}\1.0\HELPDIR  []  
++ HKCU\Software\Classes\TypeLib\{C9F3F6BB-3172-4CD8-9EB7-37C9BE601C87}\1.0\HELPDIR  [(default)]  C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005
++ HKCU\Software\Classes\TypeLib\{F904F88C-E60D-4327-9FA2-865AD075B400}  []  
++ HKCU\Software\Classes\TypeLib\{F904F88C-E60D-4327-9FA2-865AD075B400}\1.0  []  
++ HKCU\Software\Classes\TypeLib\{F904F88C-E60D-4327-9FA2-865AD075B400}\1.0  [(default)]  Microsoft SharePoint Type Library
++ HKCU\Software\Classes\TypeLib\{F904F88C-E60D-4327-9FA2-865AD075B400}\1.0\0  []  
++ HKCU\Software\Classes\TypeLib\{F904F88C-E60D-4327-9FA2-865AD075B400}\1.0\0\win32  []  
++ HKCU\Software\Classes\TypeLib\{F904F88C-E60D-4327-9FA2-865AD075B400}\1.0\0\win32  [(default)]  C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\Microsoft.SharePoint.dll\\2
++ HKCU\Software\Classes\TypeLib\{F904F88C-E60D-4327-9FA2-865AD075B400}\1.0\FLAGS  []  
++ HKCU\Software\Classes\TypeLib\{F904F88C-E60D-4327-9FA2-865AD075B400}\1.0\FLAGS  [(default)]  0
++ HKCU\Software\Classes\TypeLib\{F904F88C-E60D-4327-9FA2-865AD075B400}\1.0\HELPDIR  []  
++ HKCU\Software\Classes\TypeLib\{F904F88C-E60D-4327-9FA2-865AD075B400}\1.0\HELPDIR  [(default)]  C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005
++ HKCU\Software\Classes\WOW6432Node  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}  [(default)]  OneDrive
++ HKCU\Software\Classes\WOW6432Node\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}  [SortOrderIndex]  66
++ HKCU\Software\Classes\WOW6432Node\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}  [System.IsPinnedToNameSpaceTree]  1
++ HKCU\Software\Classes\WOW6432Node\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}\DefaultIcon  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}\DefaultIcon  [(default)]  C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\OneDrive.exe,0
++ HKCU\Software\Classes\WOW6432Node\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}\InProcServer32  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}\InProcServer32  [(default)]  %systemroot%\\SysWow64\\shell32.dll
++ HKCU\Software\Classes\WOW6432Node\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}\Instance  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}\Instance  [CLSID]  {0E5AAE11-A475-4c5b-AB00-C66DE400274E}
++ HKCU\Software\Classes\WOW6432Node\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}\Instance\InitPropertyBag  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}\Instance\InitPropertyBag  [Attributes]  17
++ HKCU\Software\Classes\WOW6432Node\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}\Instance\InitPropertyBag  [TargetKnownFolder]  {a52bba46-e9e1-435f-b3d9-28daa648c0f6}
++ HKCU\Software\Classes\WOW6432Node\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}\ShellFolder  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}\ShellFolder  [Attributes]  -260046771
++ HKCU\Software\Classes\WOW6432Node\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}\ShellFolder  [FolderValueFlags]  40
++ HKCU\Software\Classes\WOW6432Node\CLSID\{021E4F06-9DCC-49AD-88CF-ECC2DA314C8A}  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{021E4F06-9DCC-49AD-88CF-ECC2DA314C8A}  [(default)]  FileSync ThumbnailProvider
++ HKCU\Software\Classes\WOW6432Node\CLSID\{021E4F06-9DCC-49AD-88CF-ECC2DA314C8A}\LocalServer32  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{021E4F06-9DCC-49AD-88CF-ECC2DA314C8A}\LocalServer32  [(default)]  "C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\FileCoAuth.exe"
++ HKCU\Software\Classes\WOW6432Node\CLSID\{1BF42E4C-4AF4-4CFD-A1A0-CF2960B8F63E}  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{1BF42E4C-4AF4-4CFD-A1A0-CF2960B8F63E}  [(default)]  UpToDateOverlayHandler2 Class
++ HKCU\Software\Classes\WOW6432Node\CLSID\{1BF42E4C-4AF4-4CFD-A1A0-CF2960B8F63E}\InprocServer32  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{1BF42E4C-4AF4-4CFD-A1A0-CF2960B8F63E}\InprocServer32  [(default)]  C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\FileSyncShell.dll
++ HKCU\Software\Classes\WOW6432Node\CLSID\{1BF42E4C-4AF4-4CFD-A1A0-CF2960B8F63E}\InprocServer32  [ThreadingModel]  Apartment
++ HKCU\Software\Classes\WOW6432Node\CLSID\{20894375-46AE-46E2-BAFD-CB38975CDCE6}  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{20894375-46AE-46E2-BAFD-CB38975CDCE6}  [(default)]  ShareHandler Class
++ HKCU\Software\Classes\WOW6432Node\CLSID\{20894375-46AE-46E2-BAFD-CB38975CDCE6}  [DisableProcessIsolation]  1
++ HKCU\Software\Classes\WOW6432Node\CLSID\{20894375-46AE-46E2-BAFD-CB38975CDCE6}\InprocServer32  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{20894375-46AE-46E2-BAFD-CB38975CDCE6}\InprocServer32  [(default)]  C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\FileSyncShell.dll
++ HKCU\Software\Classes\WOW6432Node\CLSID\{20894375-46AE-46E2-BAFD-CB38975CDCE6}\InprocServer32  [ThreadingModel]  Apartment
++ HKCU\Software\Classes\WOW6432Node\CLSID\{2e7c0a19-0438-41e9-81e3-3ad3d64f55ba}  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{2e7c0a19-0438-41e9-81e3-3ad3d64f55ba}  [(default)]  BannerNotificationHandler Class
++ HKCU\Software\Classes\WOW6432Node\CLSID\{2e7c0a19-0438-41e9-81e3-3ad3d64f55ba}\LocalServer32  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{2e7c0a19-0438-41e9-81e3-3ad3d64f55ba}\LocalServer32  [(default)]  "C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\OneDrive.exe" /cci /client=Personal
++ HKCU\Software\Classes\WOW6432Node\CLSID\{2e7c0a19-0438-41e9-81e3-3ad3d64f55ba}\ProgID  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{2e7c0a19-0438-41e9-81e3-3ad3d64f55ba}\ProgID  [(default)]  BannerNotificationHandler.BannerNotificationHandler.1
++ HKCU\Software\Classes\WOW6432Node\CLSID\{2e7c0a19-0438-41e9-81e3-3ad3d64f55ba}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{2e7c0a19-0438-41e9-81e3-3ad3d64f55ba}\TypeLib  [(default)]  {909A6CCD-6810-46C4-89DF-05BE7EB61E6C}
++ HKCU\Software\Classes\WOW6432Node\CLSID\{2e7c0a19-0438-41e9-81e3-3ad3d64f55ba}\VersionIndependentProgID  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{2e7c0a19-0438-41e9-81e3-3ad3d64f55ba}\VersionIndependentProgID  [(default)]  BannerNotificationHandler.BannerNotificationHandler
++ HKCU\Software\Classes\WOW6432Node\CLSID\{389510b7-9e58-40d7-98bf-60b911cb0ea9}  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{389510b7-9e58-40d7-98bf-60b911cb0ea9}  [(default)]  FileSyncCustomStatesProvider Class
++ HKCU\Software\Classes\WOW6432Node\CLSID\{389510b7-9e58-40d7-98bf-60b911cb0ea9}\LocalServer32  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{389510b7-9e58-40d7-98bf-60b911cb0ea9}\LocalServer32  [(default)]  "C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\FileCoAuth.exe"
++ HKCU\Software\Classes\WOW6432Node\CLSID\{389510b7-9e58-40d7-98bf-60b911cb0ea9}\ProgID  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{389510b7-9e58-40d7-98bf-60b911cb0ea9}\ProgID  [(default)]  FileSyncCustomStatesProvider.FileSyncCustomStatesProvider.1
++ HKCU\Software\Classes\WOW6432Node\CLSID\{389510b7-9e58-40d7-98bf-60b911cb0ea9}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{389510b7-9e58-40d7-98bf-60b911cb0ea9}\TypeLib  [(default)]  {638805C3-4BA3-4AC8-8AAC-71A0BA2BC284}
++ HKCU\Software\Classes\WOW6432Node\CLSID\{389510b7-9e58-40d7-98bf-60b911cb0ea9}\VersionIndependentProgID  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{389510b7-9e58-40d7-98bf-60b911cb0ea9}\VersionIndependentProgID  [(default)]  FileSyncCustomStatesProvider.FileSyncCustomStatesProvider
++ HKCU\Software\Classes\WOW6432Node\CLSID\{4410DC33-BC7C-496B-AA84-4AEA3EEE75F7}  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{4410DC33-BC7C-496B-AA84-4AEA3EEE75F7}  [(default)]  PSFactoryBuffer
++ HKCU\Software\Classes\WOW6432Node\CLSID\{4410DC33-BC7C-496B-AA84-4AEA3EEE75F7}\InProcServer32  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{4410DC33-BC7C-496B-AA84-4AEA3EEE75F7}\InProcServer32  [(default)]  C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\FileCoAuthLib.dll
++ HKCU\Software\Classes\WOW6432Node\CLSID\{4410DC33-BC7C-496B-AA84-4AEA3EEE75F7}\InProcServer32  [ThreadingModel]  Both
++ HKCU\Software\Classes\WOW6432Node\CLSID\{47E6DCAF-41F8-441C-BD0E-A50D5FE6C4D1}  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{47E6DCAF-41F8-441C-BD0E-A50D5FE6C4D1}  [(default)]  NucleusToastActivator Class
++ HKCU\Software\Classes\WOW6432Node\CLSID\{47E6DCAF-41F8-441C-BD0E-A50D5FE6C4D1}\LocalServer32  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{47E6DCAF-41F8-441C-BD0E-A50D5FE6C4D1}\LocalServer32  [(default)]  "C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\Microsoft.SharePoint.exe"
++ HKCU\Software\Classes\WOW6432Node\CLSID\{47E6DCAF-41F8-441C-BD0E-A50D5FE6C4D1}\ProgID  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{47E6DCAF-41F8-441C-BD0E-A50D5FE6C4D1}\ProgID  [(default)]  NucleusToastActivator.NucleusToastActivator.1
++ HKCU\Software\Classes\WOW6432Node\CLSID\{47E6DCAF-41F8-441C-BD0E-A50D5FE6C4D1}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{47E6DCAF-41F8-441C-BD0E-A50D5FE6C4D1}\TypeLib  [(default)]  {F904F88C-E60D-4327-9FA2-865AD075B400}
++ HKCU\Software\Classes\WOW6432Node\CLSID\{47E6DCAF-41F8-441C-BD0E-A50D5FE6C4D1}\VersionIndependentProgID  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{47E6DCAF-41F8-441C-BD0E-A50D5FE6C4D1}\VersionIndependentProgID  [(default)]  NucleusToastActivator.NucleusToastActivator
++ HKCU\Software\Classes\WOW6432Node\CLSID\{5999E1EE-711E-48D2-9884-851A709F543D}  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{5999E1EE-711E-48D2-9884-851A709F543D}  [(default)]  FileSyncClient AutoPlayHandler Class
++ HKCU\Software\Classes\WOW6432Node\CLSID\{5999E1EE-711E-48D2-9884-851A709F543D}\LocalServer32  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{5999E1EE-711E-48D2-9884-851A709F543D}\LocalServer32  [(default)]  "C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\OneDrive.exe" /autoplay
++ HKCU\Software\Classes\WOW6432Node\CLSID\{5999E1EE-711E-48D2-9884-851A709F543D}\ProgID  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{5999E1EE-711E-48D2-9884-851A709F543D}\ProgID  [(default)]  FileSyncClient.AutoPlayHandler.1
++ HKCU\Software\Classes\WOW6432Node\CLSID\{5999E1EE-711E-48D2-9884-851A709F543D}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{5999E1EE-711E-48D2-9884-851A709F543D}\TypeLib  [(default)]  {909A6CCD-6810-46C4-89DF-05BE7EB61E6C}
++ HKCU\Software\Classes\WOW6432Node\CLSID\{5999E1EE-711E-48D2-9884-851A709F543D}\VersionIndependentProgID  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{5999E1EE-711E-48D2-9884-851A709F543D}\VersionIndependentProgID  [(default)]  FileSyncClient.AutoPlayHandler
++ HKCU\Software\Classes\WOW6432Node\CLSID\{5AB7172C-9C11-405C-8DD5-AF20F3606282}  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{5AB7172C-9C11-405C-8DD5-AF20F3606282}  [(default)]  SharedOverlayHandler Class
++ HKCU\Software\Classes\WOW6432Node\CLSID\{5AB7172C-9C11-405C-8DD5-AF20F3606282}\InprocServer32  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{5AB7172C-9C11-405C-8DD5-AF20F3606282}\InprocServer32  [(default)]  C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\FileSyncShell.dll
++ HKCU\Software\Classes\WOW6432Node\CLSID\{5AB7172C-9C11-405C-8DD5-AF20F3606282}\InprocServer32  [ThreadingModel]  Apartment
++ HKCU\Software\Classes\WOW6432Node\CLSID\{6bb93b4e-44d8-40e2-bd97-42dbcf18a40f}  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{6bb93b4e-44d8-40e2-bd97-42dbcf18a40f}  [(default)]  ToastActivator Class
++ HKCU\Software\Classes\WOW6432Node\CLSID\{6bb93b4e-44d8-40e2-bd97-42dbcf18a40f}\LocalServer32  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{6bb93b4e-44d8-40e2-bd97-42dbcf18a40f}\LocalServer32  [(default)]  "C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\OneDrive.exe" /cci
++ HKCU\Software\Classes\WOW6432Node\CLSID\{71DCE5D6-4B57-496B-AC21-CD5B54EB93FD}  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{71DCE5D6-4B57-496B-AC21-CD5B54EB93FD}  [(default)]  SyncEngineFileInfoProvider Class
++ HKCU\Software\Classes\WOW6432Node\CLSID\{71DCE5D6-4B57-496B-AC21-CD5B54EB93FD}\LocalServer32  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{71DCE5D6-4B57-496B-AC21-CD5B54EB93FD}\LocalServer32  [(default)]  "C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\FileCoAuth.exe"
++ HKCU\Software\Classes\WOW6432Node\CLSID\{71DCE5D6-4B57-496B-AC21-CD5B54EB93FD}\ProgID  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{71DCE5D6-4B57-496B-AC21-CD5B54EB93FD}\ProgID  [(default)]  SyncEngineFileInfoProvider.SyncEngineFileInfoProvider.1
++ HKCU\Software\Classes\WOW6432Node\CLSID\{71DCE5D6-4B57-496B-AC21-CD5B54EB93FD}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{71DCE5D6-4B57-496B-AC21-CD5B54EB93FD}\TypeLib  [(default)]  {638805C3-4BA3-4AC8-8AAC-71A0BA2BC284}
++ HKCU\Software\Classes\WOW6432Node\CLSID\{71DCE5D6-4B57-496B-AC21-CD5B54EB93FD}\VersionIndependentProgID  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{71DCE5D6-4B57-496B-AC21-CD5B54EB93FD}\VersionIndependentProgID  [(default)]  SyncEngineFileInfoProvider.SyncEngineFileInfoProvider
++ HKCU\Software\Classes\WOW6432Node\CLSID\{7AFDFDDB-F914-11E4-8377-6C3BE50D980C}  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{7AFDFDDB-F914-11E4-8377-6C3BE50D980C}  [(default)]  ErrorOverlayHandler2 Class
++ HKCU\Software\Classes\WOW6432Node\CLSID\{7AFDFDDB-F914-11E4-8377-6C3BE50D980C}\InprocServer32  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{7AFDFDDB-F914-11E4-8377-6C3BE50D980C}\InprocServer32  [(default)]  C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\FileSyncShell.dll
++ HKCU\Software\Classes\WOW6432Node\CLSID\{7AFDFDDB-F914-11E4-8377-6C3BE50D980C}\InprocServer32  [ThreadingModel]  Apartment
++ HKCU\Software\Classes\WOW6432Node\CLSID\{7B37E4E2-C62F-4914-9620-8FB5062718CC}  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{7B37E4E2-C62F-4914-9620-8FB5062718CC}  [(default)]  FileSyncClient Class
++ HKCU\Software\Classes\WOW6432Node\CLSID\{7B37E4E2-C62F-4914-9620-8FB5062718CC}\LocalServer32  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{7B37E4E2-C62F-4914-9620-8FB5062718CC}\LocalServer32  [(default)]  "C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\OneDrive.exe" /cci /client=Personal
++ HKCU\Software\Classes\WOW6432Node\CLSID\{7B37E4E2-C62F-4914-9620-8FB5062718CC}\ProgID  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{7B37E4E2-C62F-4914-9620-8FB5062718CC}\ProgID  [(default)]  FileSyncClient.FileSyncClient.1
++ HKCU\Software\Classes\WOW6432Node\CLSID\{7B37E4E2-C62F-4914-9620-8FB5062718CC}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{7B37E4E2-C62F-4914-9620-8FB5062718CC}\TypeLib  [(default)]  {909A6CCD-6810-46C4-89DF-05BE7EB61E6C}
++ HKCU\Software\Classes\WOW6432Node\CLSID\{7B37E4E2-C62F-4914-9620-8FB5062718CC}\VersionIndependentProgID  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{7B37E4E2-C62F-4914-9620-8FB5062718CC}\VersionIndependentProgID  [(default)]  FileSyncClient.FileSyncClient
++ HKCU\Software\Classes\WOW6432Node\CLSID\{82CA8DE3-01AD-4CEA-9D75-BE4C51810A9E}  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{82CA8DE3-01AD-4CEA-9D75-BE4C51810A9E}  [(default)]  SyncingOverlayHandler2 Class
++ HKCU\Software\Classes\WOW6432Node\CLSID\{82CA8DE3-01AD-4CEA-9D75-BE4C51810A9E}\InprocServer32  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{82CA8DE3-01AD-4CEA-9D75-BE4C51810A9E}\InprocServer32  [(default)]  C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\FileSyncShell.dll
++ HKCU\Software\Classes\WOW6432Node\CLSID\{82CA8DE3-01AD-4CEA-9D75-BE4C51810A9E}\InprocServer32  [ThreadingModel]  Apartment
++ HKCU\Software\Classes\WOW6432Node\CLSID\{917E8742-AA3B-7318-FA12-10485FB322A2}  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{917E8742-AA3B-7318-FA12-10485FB322A2}  [(default)]  NucleusNativeMessaging Class
++ HKCU\Software\Classes\WOW6432Node\CLSID\{917E8742-AA3B-7318-FA12-10485FB322A2}\LocalServer32  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{917E8742-AA3B-7318-FA12-10485FB322A2}\LocalServer32  [(default)]  "C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\Microsoft.SharePoint.exe"
++ HKCU\Software\Classes\WOW6432Node\CLSID\{917E8742-AA3B-7318-FA12-10485FB322A2}\ProgID  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{917E8742-AA3B-7318-FA12-10485FB322A2}\ProgID  [(default)]  NucleusNativeMessaging.NucleusNativeMessaging.1
++ HKCU\Software\Classes\WOW6432Node\CLSID\{917E8742-AA3B-7318-FA12-10485FB322A2}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{917E8742-AA3B-7318-FA12-10485FB322A2}\TypeLib  [(default)]  {F904F88C-E60D-4327-9FA2-865AD075B400}
++ HKCU\Software\Classes\WOW6432Node\CLSID\{917E8742-AA3B-7318-FA12-10485FB322A2}\VersionIndependentProgID  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{917E8742-AA3B-7318-FA12-10485FB322A2}\VersionIndependentProgID  [(default)]  NucleusNativeMessaging.NucleusNativeMessaging
++ HKCU\Software\Classes\WOW6432Node\CLSID\{94269C4E-071A-4116-90E6-52E557067E4E}  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{94269C4E-071A-4116-90E6-52E557067E4E}  [(default)]  OOBERequestHandler Class
++ HKCU\Software\Classes\WOW6432Node\CLSID\{94269C4E-071A-4116-90E6-52E557067E4E}\LocalServer32  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{94269C4E-071A-4116-90E6-52E557067E4E}\LocalServer32  [(default)]  "C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\FileCoAuth.exe"
++ HKCU\Software\Classes\WOW6432Node\CLSID\{94269C4E-071A-4116-90E6-52E557067E4E}\ProgID  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{94269C4E-071A-4116-90E6-52E557067E4E}\ProgID  [(default)]  OOBERequestHandler.OOBERequestHandler.1
++ HKCU\Software\Classes\WOW6432Node\CLSID\{94269C4E-071A-4116-90E6-52E557067E4E}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{94269C4E-071A-4116-90E6-52E557067E4E}\TypeLib  [(default)]  {638805C3-4BA3-4AC8-8AAC-71A0BA2BC284}
++ HKCU\Software\Classes\WOW6432Node\CLSID\{94269C4E-071A-4116-90E6-52E557067E4E}\VersionIndependentProgID  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{94269C4E-071A-4116-90E6-52E557067E4E}\VersionIndependentProgID  [(default)]  OOBERequestHandler.OOBERequestHandler
++ HKCU\Software\Classes\WOW6432Node\CLSID\{9489FEB2-1925-4D01-B788-6D912C70F7F2}  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{9489FEB2-1925-4D01-B788-6D912C70F7F2}  [(default)]  StorageProviderUriSource Class
++ HKCU\Software\Classes\WOW6432Node\CLSID\{9489FEB2-1925-4D01-B788-6D912C70F7F2}\LocalServer32  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{9489FEB2-1925-4D01-B788-6D912C70F7F2}\LocalServer32  [(default)]  "C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\FileCoAuth.exe"
++ HKCU\Software\Classes\WOW6432Node\CLSID\{9489FEB2-1925-4D01-B788-6D912C70F7F2}\ProgID  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{9489FEB2-1925-4D01-B788-6D912C70F7F2}\ProgID  [(default)]  StorageProviderUriSource.StorageProviderUriSource.1
++ HKCU\Software\Classes\WOW6432Node\CLSID\{9489FEB2-1925-4D01-B788-6D912C70F7F2}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{9489FEB2-1925-4D01-B788-6D912C70F7F2}\TypeLib  [(default)]  {638805C3-4BA3-4AC8-8AAC-71A0BA2BC284}
++ HKCU\Software\Classes\WOW6432Node\CLSID\{9489FEB2-1925-4D01-B788-6D912C70F7F2}\VersionIndependentProgID  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{9489FEB2-1925-4D01-B788-6D912C70F7F2}\VersionIndependentProgID  [(default)]  StorageProviderUriSource.StorageProviderUriSource
++ HKCU\Software\Classes\WOW6432Node\CLSID\{9AA2F32D-362A-42D9-9328-24A483E2CCC3}  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{9AA2F32D-362A-42D9-9328-24A483E2CCC3}  [(default)]  ReadOnlyOverlayHandler Class
++ HKCU\Software\Classes\WOW6432Node\CLSID\{9AA2F32D-362A-42D9-9328-24A483E2CCC3}\InprocServer32  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{9AA2F32D-362A-42D9-9328-24A483E2CCC3}\InprocServer32  [(default)]  C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\FileSyncShell.dll
++ HKCU\Software\Classes\WOW6432Node\CLSID\{9AA2F32D-362A-42D9-9328-24A483E2CCC3}\InprocServer32  [ThreadingModel]  Apartment
++ HKCU\Software\Classes\WOW6432Node\CLSID\{A0396A93-DC06-4AEF-BEE9-95FFCCAEF20E}  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{A0396A93-DC06-4AEF-BEE9-95FFCCAEF20E}  [(default)]  SyncingOverlayHandler Class
++ HKCU\Software\Classes\WOW6432Node\CLSID\{A0396A93-DC06-4AEF-BEE9-95FFCCAEF20E}\InprocServer32  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{A0396A93-DC06-4AEF-BEE9-95FFCCAEF20E}\InprocServer32  [(default)]  C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\FileSyncShell.dll
++ HKCU\Software\Classes\WOW6432Node\CLSID\{A0396A93-DC06-4AEF-BEE9-95FFCCAEF20E}\InprocServer32  [ThreadingModel]  Apartment
++ HKCU\Software\Classes\WOW6432Node\CLSID\{A3CA1CF4-5F3E-4AC0-91B9-0D3716E1EAC3}  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{A3CA1CF4-5F3E-4AC0-91B9-0D3716E1EAC3}  [(default)]  SyncEngineStorageProviderHandlerProxy Class
++ HKCU\Software\Classes\WOW6432Node\CLSID\{A3CA1CF4-5F3E-4AC0-91B9-0D3716E1EAC3}\LocalServer32  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{A3CA1CF4-5F3E-4AC0-91B9-0D3716E1EAC3}\LocalServer32  [(default)]  "C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\OneDrive.exe" /cci /client=Personal
++ HKCU\Software\Classes\WOW6432Node\CLSID\{A3CA1CF4-5F3E-4AC0-91B9-0D3716E1EAC3}\ProgID  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{A3CA1CF4-5F3E-4AC0-91B9-0D3716E1EAC3}\ProgID  [(default)]  SyncEngineStorageProviderHandlerProxy.SyncEngineStorageProviderHandlerProxy.1
++ HKCU\Software\Classes\WOW6432Node\CLSID\{A3CA1CF4-5F3E-4AC0-91B9-0D3716E1EAC3}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{A3CA1CF4-5F3E-4AC0-91B9-0D3716E1EAC3}\TypeLib  [(default)]  {082D3FEC-D0D0-4DF6-A988-053FECE7B884}
++ HKCU\Software\Classes\WOW6432Node\CLSID\{A3CA1CF4-5F3E-4AC0-91B9-0D3716E1EAC3}\VersionIndependentProgID  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{A3CA1CF4-5F3E-4AC0-91B9-0D3716E1EAC3}\VersionIndependentProgID  [(default)]  SyncEngineStorageProviderHandlerProxy.SyncEngineStorageProviderHandlerProxy
++ HKCU\Software\Classes\WOW6432Node\CLSID\{A78ED123-AB77-406B-9962-2A5D9D2F7F30}  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{A78ED123-AB77-406B-9962-2A5D9D2F7F30}  [(default)]  UpToDateCloudOverlayHandler Class
++ HKCU\Software\Classes\WOW6432Node\CLSID\{A78ED123-AB77-406B-9962-2A5D9D2F7F30}\InprocServer32  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{A78ED123-AB77-406B-9962-2A5D9D2F7F30}\InprocServer32  [(default)]  C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\FileSyncShell.dll
++ HKCU\Software\Classes\WOW6432Node\CLSID\{A78ED123-AB77-406B-9962-2A5D9D2F7F30}\InprocServer32  [ThreadingModel]  Apartment
++ HKCU\Software\Classes\WOW6432Node\CLSID\{A926714B-7BFC-4D08-A035-80021395FFA8}  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{A926714B-7BFC-4D08-A035-80021395FFA8}  [(default)]  FileSyncOutOfProcServices Class
++ HKCU\Software\Classes\WOW6432Node\CLSID\{A926714B-7BFC-4D08-A035-80021395FFA8}\LocalServer32  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{A926714B-7BFC-4D08-A035-80021395FFA8}\LocalServer32  [(default)]  "C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\FileCoAuth.exe"
++ HKCU\Software\Classes\WOW6432Node\CLSID\{A926714B-7BFC-4D08-A035-80021395FFA8}\ProgID  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{A926714B-7BFC-4D08-A035-80021395FFA8}\ProgID  [(default)]  FileSyncOutOfProcServices.FileSyncOutOfProcServices.1
++ HKCU\Software\Classes\WOW6432Node\CLSID\{A926714B-7BFC-4D08-A035-80021395FFA8}\VersionIndependentProgID  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{A926714B-7BFC-4D08-A035-80021395FFA8}\VersionIndependentProgID  [(default)]  FileSyncOutOfProcServices.FileSyncOutOfProcServices
++ HKCU\Software\Classes\WOW6432Node\CLSID\{AB807329-7324-431B-8B36-DBD581F56E0B}  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{AB807329-7324-431B-8B36-DBD581F56E0B}  [(default)]  SyncEngineCOMServer Class
++ HKCU\Software\Classes\WOW6432Node\CLSID\{AB807329-7324-431B-8B36-DBD581F56E0B}\LocalServer32  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{AB807329-7324-431B-8B36-DBD581F56E0B}\LocalServer32  [(default)]  "C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\OneDrive.exe" /cci /client=Personal
++ HKCU\Software\Classes\WOW6432Node\CLSID\{AB807329-7324-431B-8B36-DBD581F56E0B}\ProgID  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{AB807329-7324-431B-8B36-DBD581F56E0B}\ProgID  [(default)]  SyncEngineCOMServer.SyncEngineCOMServer.1
++ HKCU\Software\Classes\WOW6432Node\CLSID\{AB807329-7324-431B-8B36-DBD581F56E0B}\Programmable  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{AB807329-7324-431B-8B36-DBD581F56E0B}\Programmable  [(default)]  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{AB807329-7324-431B-8B36-DBD581F56E0B}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{AB807329-7324-431B-8B36-DBD581F56E0B}\TypeLib  [(default)]  {909A6CCD-6810-46C4-89DF-05BE7EB61E6C}
++ HKCU\Software\Classes\WOW6432Node\CLSID\{AB807329-7324-431B-8B36-DBD581F56E0B}\VersionIndependentProgID  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{AB807329-7324-431B-8B36-DBD581F56E0B}\VersionIndependentProgID  [(default)]  SyncEngineCOMServer.SyncEngineCOMServer
++ HKCU\Software\Classes\WOW6432Node\CLSID\{BBACC218-34EA-4666-9D7A-C78F2274A524}  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{BBACC218-34EA-4666-9D7A-C78F2274A524}  [(default)]  ErrorOverlayHandler Class
++ HKCU\Software\Classes\WOW6432Node\CLSID\{BBACC218-34EA-4666-9D7A-C78F2274A524}\InprocServer32  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{BBACC218-34EA-4666-9D7A-C78F2274A524}\InprocServer32  [(default)]  C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\FileSyncShell.dll
++ HKCU\Software\Classes\WOW6432Node\CLSID\{BBACC218-34EA-4666-9D7A-C78F2274A524}\InprocServer32  [ThreadingModel]  Apartment
++ HKCU\Software\Classes\WOW6432Node\CLSID\{C5FF006E-2AE9-408C-B85B-2DFDD5449D9C}  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{C5FF006E-2AE9-408C-B85B-2DFDD5449D9C}  [(default)]  UpToDateUnpinnedOverlayHandler Class
++ HKCU\Software\Classes\WOW6432Node\CLSID\{C5FF006E-2AE9-408C-B85B-2DFDD5449D9C}\InprocServer32  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{C5FF006E-2AE9-408C-B85B-2DFDD5449D9C}\InprocServer32  [(default)]  C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\FileSyncShell.dll
++ HKCU\Software\Classes\WOW6432Node\CLSID\{C5FF006E-2AE9-408C-B85B-2DFDD5449D9C}\InprocServer32  [ThreadingModel]  Apartment
++ HKCU\Software\Classes\WOW6432Node\CLSID\{CB3D0F55-BC2C-4C1A-85ED-23ED75B5106B}  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{CB3D0F55-BC2C-4C1A-85ED-23ED75B5106B}  [(default)]  FileSyncEx
++ HKCU\Software\Classes\WOW6432Node\CLSID\{CB3D0F55-BC2C-4C1A-85ED-23ED75B5106B}  [ContextMenuOptIn]  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{CB3D0F55-BC2C-4C1A-85ED-23ED75B5106B}\InprocServer32  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{CB3D0F55-BC2C-4C1A-85ED-23ED75B5106B}\InprocServer32  [(default)]  C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\FileSyncShell.dll
++ HKCU\Software\Classes\WOW6432Node\CLSID\{CB3D0F55-BC2C-4C1A-85ED-23ED75B5106B}\InprocServer32  [ThreadingModel]  Apartment
++ HKCU\Software\Classes\WOW6432Node\CLSID\{F241C880-6982-4CE5-8CF7-7085BA96DA5A}  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{F241C880-6982-4CE5-8CF7-7085BA96DA5A}  [(default)]  UpToDatePinnedOverlayHandler Class
++ HKCU\Software\Classes\WOW6432Node\CLSID\{F241C880-6982-4CE5-8CF7-7085BA96DA5A}\InprocServer32  []  
++ HKCU\Software\Classes\WOW6432Node\CLSID\{F241C880-6982-4CE5-8CF7-7085BA96DA5A}\InprocServer32  [(default)]  C:\\Users\\Tester\\AppData\\Local\\Microsoft\\OneDrive\\21.220.1024.0005\\FileSyncShell.dll
++ HKCU\Software\Classes\WOW6432Node\CLSID\{F241C880-6982-4CE5-8CF7-7085BA96DA5A}\InprocServer32  [ThreadingModel]  Apartment
++ HKCU\Software\Classes\WOW6432Node\Interface  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{0299ECA9-80B6-43C8-A79A-FB1C5F19E7D8}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{0299ECA9-80B6-43C8-A79A-FB1C5F19E7D8}  [(default)]  IFileSyncClient3
++ HKCU\Software\Classes\WOW6432Node\Interface\{0299ECA9-80B6-43C8-A79A-FB1C5F19E7D8}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{0299ECA9-80B6-43C8-A79A-FB1C5F19E7D8}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{0299ECA9-80B6-43C8-A79A-FB1C5F19E7D8}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{0299ECA9-80B6-43C8-A79A-FB1C5F19E7D8}\TypeLib  [(default)]  {909A6CCD-6810-46C4-89DF-05BE7EB61E6C}
++ HKCU\Software\Classes\WOW6432Node\Interface\{0299ECA9-80B6-43C8-A79A-FB1C5F19E7D8}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\WOW6432Node\Interface\{02C98E2C-6C9F-49F8-9B57-3A6E1AA09A67}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{02C98E2C-6C9F-49F8-9B57-3A6E1AA09A67}  [(default)]  ISyncInformationLookupCallback
++ HKCU\Software\Classes\WOW6432Node\Interface\{02C98E2C-6C9F-49F8-9B57-3A6E1AA09A67}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{02C98E2C-6C9F-49F8-9B57-3A6E1AA09A67}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{02C98E2C-6C9F-49F8-9B57-3A6E1AA09A67}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{02C98E2C-6C9F-49F8-9B57-3A6E1AA09A67}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\WOW6432Node\Interface\{02C98E2C-6C9F-49F8-9B57-3A6E1AA09A67}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\WOW6432Node\Interface\{049FED7E-C3EA-4B66-9D92-10E8085D60FB}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{049FED7E-C3EA-4B66-9D92-10E8085D60FB}  [(default)]  IGetItemPropertiesCallback
++ HKCU\Software\Classes\WOW6432Node\Interface\{049FED7E-C3EA-4B66-9D92-10E8085D60FB}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{049FED7E-C3EA-4B66-9D92-10E8085D60FB}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{049FED7E-C3EA-4B66-9D92-10E8085D60FB}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{049FED7E-C3EA-4B66-9D92-10E8085D60FB}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\WOW6432Node\Interface\{049FED7E-C3EA-4B66-9D92-10E8085D60FB}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\WOW6432Node\Interface\{0776ae27-5ab9-4e18-9063-1836da63117a}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{0776ae27-5ab9-4e18-9063-1836da63117a}  [(default)]  IDeleteLibraryCallback
++ HKCU\Software\Classes\WOW6432Node\Interface\{0776ae27-5ab9-4e18-9063-1836da63117a}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{0776ae27-5ab9-4e18-9063-1836da63117a}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{0776ae27-5ab9-4e18-9063-1836da63117a}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{0776ae27-5ab9-4e18-9063-1836da63117a}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\WOW6432Node\Interface\{0776ae27-5ab9-4e18-9063-1836da63117a}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\WOW6432Node\Interface\{0d4e4444-cb20-4c2b-b8b2-94e5656ecae8}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{0d4e4444-cb20-4c2b-b8b2-94e5656ecae8}  [(default)]  IGetSyncStatusCallback
++ HKCU\Software\Classes\WOW6432Node\Interface\{0d4e4444-cb20-4c2b-b8b2-94e5656ecae8}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{0d4e4444-cb20-4c2b-b8b2-94e5656ecae8}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{0d4e4444-cb20-4c2b-b8b2-94e5656ecae8}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{0d4e4444-cb20-4c2b-b8b2-94e5656ecae8}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\WOW6432Node\Interface\{0d4e4444-cb20-4c2b-b8b2-94e5656ecae8}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\WOW6432Node\Interface\{0f872661-c863-47a4-863f-c065c182858a}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{0f872661-c863-47a4-863f-c065c182858a}  [(default)]  IFileSyncClient4
++ HKCU\Software\Classes\WOW6432Node\Interface\{0f872661-c863-47a4-863f-c065c182858a}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{0f872661-c863-47a4-863f-c065c182858a}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{0f872661-c863-47a4-863f-c065c182858a}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{0f872661-c863-47a4-863f-c065c182858a}\TypeLib  [(default)]  {909A6CCD-6810-46C4-89DF-05BE7EB61E6C}
++ HKCU\Software\Classes\WOW6432Node\Interface\{0f872661-c863-47a4-863f-c065c182858a}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\WOW6432Node\Interface\{10C9242E-D604-49B5-99E4-BF87945EF86C}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{10C9242E-D604-49B5-99E4-BF87945EF86C}  [(default)]  ISyncChangesCallback
++ HKCU\Software\Classes\WOW6432Node\Interface\{10C9242E-D604-49B5-99E4-BF87945EF86C}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{10C9242E-D604-49B5-99E4-BF87945EF86C}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{10C9242E-D604-49B5-99E4-BF87945EF86C}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{10C9242E-D604-49B5-99E4-BF87945EF86C}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\WOW6432Node\Interface\{10C9242E-D604-49B5-99E4-BF87945EF86C}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\WOW6432Node\Interface\{1196AE48-D92B-4BC7-85DE-664EC3F761F1}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{1196AE48-D92B-4BC7-85DE-664EC3F761F1}  [(default)]  ISyncItemPathCallback
++ HKCU\Software\Classes\WOW6432Node\Interface\{1196AE48-D92B-4BC7-85DE-664EC3F761F1}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{1196AE48-D92B-4BC7-85DE-664EC3F761F1}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{1196AE48-D92B-4BC7-85DE-664EC3F761F1}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{1196AE48-D92B-4BC7-85DE-664EC3F761F1}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\WOW6432Node\Interface\{1196AE48-D92B-4BC7-85DE-664EC3F761F1}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\WOW6432Node\Interface\{1B71F23B-E61F-45C9-83BA-235D55F50CF9}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{1B71F23B-E61F-45C9-83BA-235D55F50CF9}  [(default)]  IGetAllSharedFoldersCallback
++ HKCU\Software\Classes\WOW6432Node\Interface\{1B71F23B-E61F-45C9-83BA-235D55F50CF9}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{1B71F23B-E61F-45C9-83BA-235D55F50CF9}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{1B71F23B-E61F-45C9-83BA-235D55F50CF9}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{1B71F23B-E61F-45C9-83BA-235D55F50CF9}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\WOW6432Node\Interface\{1B71F23B-E61F-45C9-83BA-235D55F50CF9}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\WOW6432Node\Interface\{1b7aed4f-fcaf-4da4-8795-c03e635d8edc}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{1b7aed4f-fcaf-4da4-8795-c03e635d8edc}  [(default)]  IIsMappingValidCallback
++ HKCU\Software\Classes\WOW6432Node\Interface\{1b7aed4f-fcaf-4da4-8795-c03e635d8edc}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{1b7aed4f-fcaf-4da4-8795-c03e635d8edc}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{1b7aed4f-fcaf-4da4-8795-c03e635d8edc}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{1b7aed4f-fcaf-4da4-8795-c03e635d8edc}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\WOW6432Node\Interface\{1b7aed4f-fcaf-4da4-8795-c03e635d8edc}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\WOW6432Node\Interface\{1EDD003E-C446-43C5-8BA0-3778CC4792CC}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{1EDD003E-C446-43C5-8BA0-3778CC4792CC}  [(default)]  ISyncClientState
++ HKCU\Software\Classes\WOW6432Node\Interface\{1EDD003E-C446-43C5-8BA0-3778CC4792CC}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{1EDD003E-C446-43C5-8BA0-3778CC4792CC}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{1EDD003E-C446-43C5-8BA0-3778CC4792CC}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{1EDD003E-C446-43C5-8BA0-3778CC4792CC}\TypeLib  [(default)]  {4B1C80DA-FA45-468F-B42B-46496BDBE0C5}
++ HKCU\Software\Classes\WOW6432Node\Interface\{1EDD003E-C446-43C5-8BA0-3778CC4792CC}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\WOW6432Node\Interface\{22A68885-0FD9-42F6-9DED-4FB174DC7344}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{22A68885-0FD9-42F6-9DED-4FB174DC7344}  [(default)]  ISetSelectiveSyncInformationCallback
++ HKCU\Software\Classes\WOW6432Node\Interface\{22A68885-0FD9-42F6-9DED-4FB174DC7344}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{22A68885-0FD9-42F6-9DED-4FB174DC7344}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{22A68885-0FD9-42F6-9DED-4FB174DC7344}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{22A68885-0FD9-42F6-9DED-4FB174DC7344}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\WOW6432Node\Interface\{22A68885-0FD9-42F6-9DED-4FB174DC7344}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\WOW6432Node\Interface\{2387C6BD-9A36-41A2-88ED-FF731E529384}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{2387C6BD-9A36-41A2-88ED-FF731E529384}  [(default)]  ISetItemPropertiesCallback
++ HKCU\Software\Classes\WOW6432Node\Interface\{2387C6BD-9A36-41A2-88ED-FF731E529384}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{2387C6BD-9A36-41A2-88ED-FF731E529384}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{2387C6BD-9A36-41A2-88ED-FF731E529384}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{2387C6BD-9A36-41A2-88ED-FF731E529384}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\WOW6432Node\Interface\{2387C6BD-9A36-41A2-88ED-FF731E529384}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\WOW6432Node\Interface\{2692D1F2-2C7C-4AE0-8E73-8F37736C912D}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{2692D1F2-2C7C-4AE0-8E73-8F37736C912D}  [(default)]  IFileSyncClient7
++ HKCU\Software\Classes\WOW6432Node\Interface\{2692D1F2-2C7C-4AE0-8E73-8F37736C912D}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{2692D1F2-2C7C-4AE0-8E73-8F37736C912D}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{2692D1F2-2C7C-4AE0-8E73-8F37736C912D}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{2692D1F2-2C7C-4AE0-8E73-8F37736C912D}\TypeLib  [(default)]  {909A6CCD-6810-46C4-89DF-05BE7EB61E6C}
++ HKCU\Software\Classes\WOW6432Node\Interface\{2692D1F2-2C7C-4AE0-8E73-8F37736C912D}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\WOW6432Node\Interface\{2B865677-AC3A-43BD-B9E7-BF6FCD3F0596}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{2B865677-AC3A-43BD-B9E7-BF6FCD3F0596}  [(default)]  IFileSyncClient11
++ HKCU\Software\Classes\WOW6432Node\Interface\{2B865677-AC3A-43BD-B9E7-BF6FCD3F0596}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{2B865677-AC3A-43BD-B9E7-BF6FCD3F0596}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{2B865677-AC3A-43BD-B9E7-BF6FCD3F0596}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{2B865677-AC3A-43BD-B9E7-BF6FCD3F0596}\TypeLib  [(default)]  {909A6CCD-6810-46C4-89DF-05BE7EB61E6C}
++ HKCU\Software\Classes\WOW6432Node\Interface\{2B865677-AC3A-43BD-B9E7-BF6FCD3F0596}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\WOW6432Node\Interface\{2EB31403-EBE0-41EA-AE91-A1953104EA55}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{2EB31403-EBE0-41EA-AE91-A1953104EA55}  [(default)]  ISyncEngineEvents
++ HKCU\Software\Classes\WOW6432Node\Interface\{2EB31403-EBE0-41EA-AE91-A1953104EA55}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{2EB31403-EBE0-41EA-AE91-A1953104EA55}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{2EB31403-EBE0-41EA-AE91-A1953104EA55}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{2EB31403-EBE0-41EA-AE91-A1953104EA55}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\WOW6432Node\Interface\{2EB31403-EBE0-41EA-AE91-A1953104EA55}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\WOW6432Node\Interface\{2F12C599-7AA5-407A-B898-09E6E4ED2D1E}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{2F12C599-7AA5-407A-B898-09E6E4ED2D1E}  [(default)]  ISyncEngineOcsi
++ HKCU\Software\Classes\WOW6432Node\Interface\{2F12C599-7AA5-407A-B898-09E6E4ED2D1E}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{2F12C599-7AA5-407A-B898-09E6E4ED2D1E}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{2F12C599-7AA5-407A-B898-09E6E4ED2D1E}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{2F12C599-7AA5-407A-B898-09E6E4ED2D1E}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\WOW6432Node\Interface\{2F12C599-7AA5-407A-B898-09E6E4ED2D1E}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\WOW6432Node\Interface\{31508CC7-9BC7-494B-9D0F-7B1C7F144182}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{31508CC7-9BC7-494B-9D0F-7B1C7F144182}  [(default)]  IContextMenuHandler
++ HKCU\Software\Classes\WOW6432Node\Interface\{31508CC7-9BC7-494B-9D0F-7B1C7F144182}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{31508CC7-9BC7-494B-9D0F-7B1C7F144182}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{31508CC7-9BC7-494B-9D0F-7B1C7F144182}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{31508CC7-9BC7-494B-9D0F-7B1C7F144182}\TypeLib  [(default)]  {C9F3F6BB-3172-4CD8-9EB7-37C9BE601C87}
++ HKCU\Software\Classes\WOW6432Node\Interface\{31508CC7-9BC7-494B-9D0F-7B1C7F144182}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\WOW6432Node\Interface\{385ED83D-B50C-4580-B2C3-9E64DBE7F511}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{385ED83D-B50C-4580-B2C3-9E64DBE7F511}  [(default)]  IItemActivityCallback
++ HKCU\Software\Classes\WOW6432Node\Interface\{385ED83D-B50C-4580-B2C3-9E64DBE7F511}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{385ED83D-B50C-4580-B2C3-9E64DBE7F511}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{385ED83D-B50C-4580-B2C3-9E64DBE7F511}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{385ED83D-B50C-4580-B2C3-9E64DBE7F511}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\WOW6432Node\Interface\{385ED83D-B50C-4580-B2C3-9E64DBE7F511}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\WOW6432Node\Interface\{390AF5A7-1390-4255-9BC9-935BFCFA5D57}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{390AF5A7-1390-4255-9BC9-935BFCFA5D57}  [(default)]  IAlbumMetadataCallback
++ HKCU\Software\Classes\WOW6432Node\Interface\{390AF5A7-1390-4255-9BC9-935BFCFA5D57}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{390AF5A7-1390-4255-9BC9-935BFCFA5D57}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{390AF5A7-1390-4255-9BC9-935BFCFA5D57}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{390AF5A7-1390-4255-9BC9-935BFCFA5D57}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\WOW6432Node\Interface\{390AF5A7-1390-4255-9BC9-935BFCFA5D57}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\WOW6432Node\Interface\{3A4E62AE-45D9-41D5-85F5-A45B77AB44E5}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{3A4E62AE-45D9-41D5-85F5-A45B77AB44E5}  [(default)]  IDeviceHeroShotCallback
++ HKCU\Software\Classes\WOW6432Node\Interface\{3A4E62AE-45D9-41D5-85F5-A45B77AB44E5}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{3A4E62AE-45D9-41D5-85F5-A45B77AB44E5}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{3A4E62AE-45D9-41D5-85F5-A45B77AB44E5}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{3A4E62AE-45D9-41D5-85F5-A45B77AB44E5}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\WOW6432Node\Interface\{3A4E62AE-45D9-41D5-85F5-A45B77AB44E5}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\WOW6432Node\Interface\{4410DC33-BC7C-496B-AA84-4AEA3EEE75F7}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{4410DC33-BC7C-496B-AA84-4AEA3EEE75F7}  [(default)]  IFileSyncOutOfProcServices
++ HKCU\Software\Classes\WOW6432Node\Interface\{4410DC33-BC7C-496B-AA84-4AEA3EEE75F7}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{4410DC33-BC7C-496B-AA84-4AEA3EEE75F7}\ProxyStubClsid32  [(default)]  {4410DC33-BC7C-496B-AA84-4AEA3EEE75F7}
++ HKCU\Software\Classes\WOW6432Node\Interface\{466F31F7-9892-477E-B189-FA5C59DE3603}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{466F31F7-9892-477E-B189-FA5C59DE3603}  [(default)]  ISyncEngineHoldFile
++ HKCU\Software\Classes\WOW6432Node\Interface\{466F31F7-9892-477E-B189-FA5C59DE3603}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{466F31F7-9892-477E-B189-FA5C59DE3603}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{466F31F7-9892-477E-B189-FA5C59DE3603}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{466F31F7-9892-477E-B189-FA5C59DE3603}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\WOW6432Node\Interface\{466F31F7-9892-477E-B189-FA5C59DE3603}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\WOW6432Node\Interface\{50487D09-FFA9-45E1-8DF5-D457F646CD83}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{50487D09-FFA9-45E1-8DF5-D457F646CD83}  [(default)]  IFileSyncClient12
++ HKCU\Software\Classes\WOW6432Node\Interface\{50487D09-FFA9-45E1-8DF5-D457F646CD83}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{50487D09-FFA9-45E1-8DF5-D457F646CD83}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{50487D09-FFA9-45E1-8DF5-D457F646CD83}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{50487D09-FFA9-45E1-8DF5-D457F646CD83}\TypeLib  [(default)]  {909A6CCD-6810-46C4-89DF-05BE7EB61E6C}
++ HKCU\Software\Classes\WOW6432Node\Interface\{50487D09-FFA9-45E1-8DF5-D457F646CD83}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\WOW6432Node\Interface\{53de12aa-df96-413d-a25e-c75b6528abf2}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{53de12aa-df96-413d-a25e-c75b6528abf2}  [(default)]  IGetPauseStateCallback
++ HKCU\Software\Classes\WOW6432Node\Interface\{53de12aa-df96-413d-a25e-c75b6528abf2}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{53de12aa-df96-413d-a25e-c75b6528abf2}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{53de12aa-df96-413d-a25e-c75b6528abf2}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{53de12aa-df96-413d-a25e-c75b6528abf2}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\WOW6432Node\Interface\{53de12aa-df96-413d-a25e-c75b6528abf2}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\WOW6432Node\Interface\{5D5DD08F-A10E-4FEF-BCA7-E73E666FC66C}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{5D5DD08F-A10E-4FEF-BCA7-E73E666FC66C}  [(default)]  IFileSyncClient8
++ HKCU\Software\Classes\WOW6432Node\Interface\{5D5DD08F-A10E-4FEF-BCA7-E73E666FC66C}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{5D5DD08F-A10E-4FEF-BCA7-E73E666FC66C}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{5D5DD08F-A10E-4FEF-BCA7-E73E666FC66C}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{5D5DD08F-A10E-4FEF-BCA7-E73E666FC66C}\TypeLib  [(default)]  {909A6CCD-6810-46C4-89DF-05BE7EB61E6C}
++ HKCU\Software\Classes\WOW6432Node\Interface\{5D5DD08F-A10E-4FEF-BCA7-E73E666FC66C}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\WOW6432Node\Interface\{5d65dd0d-81bf-4ff4-aeea-6effb445cb3f}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{5d65dd0d-81bf-4ff4-aeea-6effb445cb3f}  [(default)]  ICreateLibraryCallback
++ HKCU\Software\Classes\WOW6432Node\Interface\{5d65dd0d-81bf-4ff4-aeea-6effb445cb3f}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{5d65dd0d-81bf-4ff4-aeea-6effb445cb3f}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{5d65dd0d-81bf-4ff4-aeea-6effb445cb3f}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{5d65dd0d-81bf-4ff4-aeea-6effb445cb3f}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\WOW6432Node\Interface\{5d65dd0d-81bf-4ff4-aeea-6effb445cb3f}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\WOW6432Node\Interface\{679EC955-75AA-4FB2-A7ED-8C0152ECF409}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{679EC955-75AA-4FB2-A7ED-8C0152ECF409}  [(default)]  ISyncEngineDeviceNotifications
++ HKCU\Software\Classes\WOW6432Node\Interface\{679EC955-75AA-4FB2-A7ED-8C0152ECF409}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{679EC955-75AA-4FB2-A7ED-8C0152ECF409}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{679EC955-75AA-4FB2-A7ED-8C0152ECF409}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{679EC955-75AA-4FB2-A7ED-8C0152ECF409}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\WOW6432Node\Interface\{679EC955-75AA-4FB2-A7ED-8C0152ECF409}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\WOW6432Node\Interface\{6A821279-AB49-48F8-9A27-F6C59B4FF024}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{6A821279-AB49-48F8-9A27-F6C59B4FF024}  [(default)]  IOneDriveInfoProvider
++ HKCU\Software\Classes\WOW6432Node\Interface\{6A821279-AB49-48F8-9A27-F6C59B4FF024}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{6A821279-AB49-48F8-9A27-F6C59B4FF024}\ProxyStubClsid32  [(default)]  {4410DC33-BC7C-496B-AA84-4AEA3EEE75F7}
++ HKCU\Software\Classes\WOW6432Node\Interface\{79A2A54C-3916-41FD-9FAB-F26ED0BBA755}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{79A2A54C-3916-41FD-9FAB-F26ED0BBA755}  [(default)]  IFileSyncClient2
++ HKCU\Software\Classes\WOW6432Node\Interface\{79A2A54C-3916-41FD-9FAB-F26ED0BBA755}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{79A2A54C-3916-41FD-9FAB-F26ED0BBA755}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{79A2A54C-3916-41FD-9FAB-F26ED0BBA755}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{79A2A54C-3916-41FD-9FAB-F26ED0BBA755}\TypeLib  [(default)]  {909A6CCD-6810-46C4-89DF-05BE7EB61E6C}
++ HKCU\Software\Classes\WOW6432Node\Interface\{79A2A54C-3916-41FD-9FAB-F26ED0BBA755}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\WOW6432Node\Interface\{869BDA08-7ACF-42B8-91AE-4D8D597C0B33}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{869BDA08-7ACF-42B8-91AE-4D8D597C0B33}  [(default)]  ISyncEngineBandwidthLimiter
++ HKCU\Software\Classes\WOW6432Node\Interface\{869BDA08-7ACF-42B8-91AE-4D8D597C0B33}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{869BDA08-7ACF-42B8-91AE-4D8D597C0B33}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{869BDA08-7ACF-42B8-91AE-4D8D597C0B33}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{869BDA08-7ACF-42B8-91AE-4D8D597C0B33}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\WOW6432Node\Interface\{869BDA08-7ACF-42B8-91AE-4D8D597C0B33}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\WOW6432Node\Interface\{8B9F14F4-9559-4A3F-B7D0-312E992B6D98}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{8B9F14F4-9559-4A3F-B7D0-312E992B6D98}  [(default)]  IGetSelectiveSyncInformationCallback
++ HKCU\Software\Classes\WOW6432Node\Interface\{8B9F14F4-9559-4A3F-B7D0-312E992B6D98}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{8B9F14F4-9559-4A3F-B7D0-312E992B6D98}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{8B9F14F4-9559-4A3F-B7D0-312E992B6D98}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{8B9F14F4-9559-4A3F-B7D0-312E992B6D98}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\WOW6432Node\Interface\{8B9F14F4-9559-4A3F-B7D0-312E992B6D98}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\WOW6432Node\Interface\{8D3F8F15-1DE1-4662-BF93-762EABE988B2}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{8D3F8F15-1DE1-4662-BF93-762EABE988B2}  [(default)]  IFileSyncClient10
++ HKCU\Software\Classes\WOW6432Node\Interface\{8D3F8F15-1DE1-4662-BF93-762EABE988B2}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{8D3F8F15-1DE1-4662-BF93-762EABE988B2}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{8D3F8F15-1DE1-4662-BF93-762EABE988B2}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{8D3F8F15-1DE1-4662-BF93-762EABE988B2}\TypeLib  [(default)]  {909A6CCD-6810-46C4-89DF-05BE7EB61E6C}
++ HKCU\Software\Classes\WOW6432Node\Interface\{8D3F8F15-1DE1-4662-BF93-762EABE988B2}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\WOW6432Node\Interface\{944903E8-B03F-43A0-8341-872200D2DA9C}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{944903E8-B03F-43A0-8341-872200D2DA9C}  [(default)]  ICheckFileHashCallback
++ HKCU\Software\Classes\WOW6432Node\Interface\{944903E8-B03F-43A0-8341-872200D2DA9C}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{944903E8-B03F-43A0-8341-872200D2DA9C}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{944903E8-B03F-43A0-8341-872200D2DA9C}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{944903E8-B03F-43A0-8341-872200D2DA9C}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\WOW6432Node\Interface\{944903E8-B03F-43A0-8341-872200D2DA9C}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\WOW6432Node\Interface\{9D613F8A-B30E-4938-8490-CB5677701EBF}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{9D613F8A-B30E-4938-8490-CB5677701EBF}  [(default)]  IFileSyncClient
++ HKCU\Software\Classes\WOW6432Node\Interface\{9D613F8A-B30E-4938-8490-CB5677701EBF}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{9D613F8A-B30E-4938-8490-CB5677701EBF}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{9D613F8A-B30E-4938-8490-CB5677701EBF}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{9D613F8A-B30E-4938-8490-CB5677701EBF}\TypeLib  [(default)]  {909A6CCD-6810-46C4-89DF-05BE7EB61E6C}
++ HKCU\Software\Classes\WOW6432Node\Interface\{9D613F8A-B30E-4938-8490-CB5677701EBF}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\WOW6432Node\Interface\{9E1CD0DF-72E7-4284-9598-342C0A46F96B}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{9E1CD0DF-72E7-4284-9598-342C0A46F96B}  [(default)]  IFileInformationProvider
++ HKCU\Software\Classes\WOW6432Node\Interface\{9E1CD0DF-72E7-4284-9598-342C0A46F96B}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{9E1CD0DF-72E7-4284-9598-342C0A46F96B}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{9E1CD0DF-72E7-4284-9598-342C0A46F96B}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{9E1CD0DF-72E7-4284-9598-342C0A46F96B}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\WOW6432Node\Interface\{9E1CD0DF-72E7-4284-9598-342C0A46F96B}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\WOW6432Node\Interface\{a7126d4c-f492-4eb9-8a2a-f673dbdd3334}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{a7126d4c-f492-4eb9-8a2a-f673dbdd3334}  [(default)]  IContentProvider
++ HKCU\Software\Classes\WOW6432Node\Interface\{a7126d4c-f492-4eb9-8a2a-f673dbdd3334}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{a7126d4c-f492-4eb9-8a2a-f673dbdd3334}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{a7126d4c-f492-4eb9-8a2a-f673dbdd3334}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{a7126d4c-f492-4eb9-8a2a-f673dbdd3334}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\WOW6432Node\Interface\{a7126d4c-f492-4eb9-8a2a-f673dbdd3334}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\WOW6432Node\Interface\{A87958FF-B414-7748-9183-DBF183A25905}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{A87958FF-B414-7748-9183-DBF183A25905}  [(default)]  INucleusNativeMessaging
++ HKCU\Software\Classes\WOW6432Node\Interface\{A87958FF-B414-7748-9183-DBF183A25905}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{A87958FF-B414-7748-9183-DBF183A25905}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{A87958FF-B414-7748-9183-DBF183A25905}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{A87958FF-B414-7748-9183-DBF183A25905}\TypeLib  [(default)]  {F904F88C-E60D-4327-9FA2-865AD075B400}
++ HKCU\Software\Classes\WOW6432Node\Interface\{ACDB5DB0-C9D5-461C-BAAA-5DCE0B980E40}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{ACDB5DB0-C9D5-461C-BAAA-5DCE0B980E40}  [(default)]  ILaunchUXInterface
++ HKCU\Software\Classes\WOW6432Node\Interface\{ACDB5DB0-C9D5-461C-BAAA-5DCE0B980E40}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{ACDB5DB0-C9D5-461C-BAAA-5DCE0B980E40}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{ACDB5DB0-C9D5-461C-BAAA-5DCE0B980E40}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{ACDB5DB0-C9D5-461C-BAAA-5DCE0B980E40}\TypeLib  [(default)]  {909A6CCD-6810-46C4-89DF-05BE7EB61E6C}
++ HKCU\Software\Classes\WOW6432Node\Interface\{ACDB5DB0-C9D5-461C-BAAA-5DCE0B980E40}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\WOW6432Node\Interface\{AEEBAD4E-3E0A-415B-9B94-19C499CD7B6A}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{AEEBAD4E-3E0A-415B-9B94-19C499CD7B6A}  [(default)]  IClientPolicySettingsEvents
++ HKCU\Software\Classes\WOW6432Node\Interface\{AEEBAD4E-3E0A-415B-9B94-19C499CD7B6A}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{AEEBAD4E-3E0A-415B-9B94-19C499CD7B6A}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{AEEBAD4E-3E0A-415B-9B94-19C499CD7B6A}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{AEEBAD4E-3E0A-415B-9B94-19C499CD7B6A}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\WOW6432Node\Interface\{AEEBAD4E-3E0A-415B-9B94-19C499CD7B6A}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\WOW6432Node\Interface\{AF60000F-661D-472A-9588-F062F6DB7A0E}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{AF60000F-661D-472A-9588-F062F6DB7A0E}  [(default)]  ILoginCallback
++ HKCU\Software\Classes\WOW6432Node\Interface\{AF60000F-661D-472A-9588-F062F6DB7A0E}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{AF60000F-661D-472A-9588-F062F6DB7A0E}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{AF60000F-661D-472A-9588-F062F6DB7A0E}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{AF60000F-661D-472A-9588-F062F6DB7A0E}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\WOW6432Node\Interface\{AF60000F-661D-472A-9588-F062F6DB7A0E}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\WOW6432Node\Interface\{B05D37A9-03A2-45CF-8850-F660DF0CBF07}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{B05D37A9-03A2-45CF-8850-F660DF0CBF07}  [(default)]  IOneDriveInfoProvider
++ HKCU\Software\Classes\WOW6432Node\Interface\{B05D37A9-03A2-45CF-8850-F660DF0CBF07}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{B05D37A9-03A2-45CF-8850-F660DF0CBF07}\ProxyStubClsid32  [(default)]  {4410DC33-BC7C-496B-AA84-4AEA3EEE75F7}
++ HKCU\Software\Classes\WOW6432Node\Interface\{B54E7079-90C9-4C62-A6B8-B2834C33A04A}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{B54E7079-90C9-4C62-A6B8-B2834C33A04A}  [(default)]  IGetSpecialFolderInfoCallback
++ HKCU\Software\Classes\WOW6432Node\Interface\{B54E7079-90C9-4C62-A6B8-B2834C33A04A}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{B54E7079-90C9-4C62-A6B8-B2834C33A04A}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{B54E7079-90C9-4C62-A6B8-B2834C33A04A}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{B54E7079-90C9-4C62-A6B8-B2834C33A04A}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\WOW6432Node\Interface\{B54E7079-90C9-4C62-A6B8-B2834C33A04A}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\WOW6432Node\Interface\{b5c25645-7426-433f-8a5f-42b7ff27a7b2}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{b5c25645-7426-433f-8a5f-42b7ff27a7b2}  [(default)]  IMapLibraryCallback
++ HKCU\Software\Classes\WOW6432Node\Interface\{b5c25645-7426-433f-8a5f-42b7ff27a7b2}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{b5c25645-7426-433f-8a5f-42b7ff27a7b2}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{b5c25645-7426-433f-8a5f-42b7ff27a7b2}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{b5c25645-7426-433f-8a5f-42b7ff27a7b2}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\WOW6432Node\Interface\{b5c25645-7426-433f-8a5f-42b7ff27a7b2}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\WOW6432Node\Interface\{c1439245-96b4-47fc-b391-679386c5d40f}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{c1439245-96b4-47fc-b391-679386c5d40f}  [(default)]  IFileUploader
++ HKCU\Software\Classes\WOW6432Node\Interface\{c1439245-96b4-47fc-b391-679386c5d40f}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{c1439245-96b4-47fc-b391-679386c5d40f}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{c1439245-96b4-47fc-b391-679386c5d40f}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{c1439245-96b4-47fc-b391-679386c5d40f}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\WOW6432Node\Interface\{c1439245-96b4-47fc-b391-679386c5d40f}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\WOW6432Node\Interface\{C2FE84F5-E036-4A07-950C-9BFD3EAB983A}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{C2FE84F5-E036-4A07-950C-9BFD3EAB983A}  [(default)]  IGetSpaceUsedCallback
++ HKCU\Software\Classes\WOW6432Node\Interface\{C2FE84F5-E036-4A07-950C-9BFD3EAB983A}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{C2FE84F5-E036-4A07-950C-9BFD3EAB983A}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{C2FE84F5-E036-4A07-950C-9BFD3EAB983A}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{C2FE84F5-E036-4A07-950C-9BFD3EAB983A}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\WOW6432Node\Interface\{C2FE84F5-E036-4A07-950C-9BFD3EAB983A}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\WOW6432Node\Interface\{D0ED5C72-6197-4AAD-9B16-53FE461DD85C}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{D0ED5C72-6197-4AAD-9B16-53FE461DD85C}  [(default)]  IFileUploadCallback
++ HKCU\Software\Classes\WOW6432Node\Interface\{D0ED5C72-6197-4AAD-9B16-53FE461DD85C}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{D0ED5C72-6197-4AAD-9B16-53FE461DD85C}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{D0ED5C72-6197-4AAD-9B16-53FE461DD85C}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{D0ED5C72-6197-4AAD-9B16-53FE461DD85C}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\WOW6432Node\Interface\{D0ED5C72-6197-4AAD-9B16-53FE461DD85C}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\WOW6432Node\Interface\{d8c80ebb-099c-4208-afa3-fbc4d11f8a3c}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{d8c80ebb-099c-4208-afa3-fbc4d11f8a3c}  [(default)]  IGetLibrariesCallback
++ HKCU\Software\Classes\WOW6432Node\Interface\{d8c80ebb-099c-4208-afa3-fbc4d11f8a3c}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{d8c80ebb-099c-4208-afa3-fbc4d11f8a3c}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{d8c80ebb-099c-4208-afa3-fbc4d11f8a3c}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{d8c80ebb-099c-4208-afa3-fbc4d11f8a3c}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\WOW6432Node\Interface\{d8c80ebb-099c-4208-afa3-fbc4d11f8a3c}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\WOW6432Node\Interface\{da82e55e-fa2f-45b3-aec3-e7294106ef52}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{da82e55e-fa2f-45b3-aec3-e7294106ef52}  [(default)]  IFileSyncClient5
++ HKCU\Software\Classes\WOW6432Node\Interface\{da82e55e-fa2f-45b3-aec3-e7294106ef52}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{da82e55e-fa2f-45b3-aec3-e7294106ef52}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{da82e55e-fa2f-45b3-aec3-e7294106ef52}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{da82e55e-fa2f-45b3-aec3-e7294106ef52}\TypeLib  [(default)]  {909A6CCD-6810-46C4-89DF-05BE7EB61E6C}
++ HKCU\Software\Classes\WOW6432Node\Interface\{da82e55e-fa2f-45b3-aec3-e7294106ef52}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\WOW6432Node\Interface\{e9de26a1-51b2-47b4-b1bf-c87059cc02a7}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{e9de26a1-51b2-47b4-b1bf-c87059cc02a7}  [(default)]  IFileSyncClient6
++ HKCU\Software\Classes\WOW6432Node\Interface\{e9de26a1-51b2-47b4-b1bf-c87059cc02a7}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{e9de26a1-51b2-47b4-b1bf-c87059cc02a7}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{e9de26a1-51b2-47b4-b1bf-c87059cc02a7}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{e9de26a1-51b2-47b4-b1bf-c87059cc02a7}\TypeLib  [(default)]  {909A6CCD-6810-46C4-89DF-05BE7EB61E6C}
++ HKCU\Software\Classes\WOW6432Node\Interface\{e9de26a1-51b2-47b4-b1bf-c87059cc02a7}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\WOW6432Node\Interface\{EA23A664-A558-4548-A8FE-A6B94D37C3CF}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{EA23A664-A558-4548-A8FE-A6B94D37C3CF}  [(default)]  ISyncEngine
++ HKCU\Software\Classes\WOW6432Node\Interface\{EA23A664-A558-4548-A8FE-A6B94D37C3CF}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{EA23A664-A558-4548-A8FE-A6B94D37C3CF}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{EA23A664-A558-4548-A8FE-A6B94D37C3CF}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{EA23A664-A558-4548-A8FE-A6B94D37C3CF}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\WOW6432Node\Interface\{EA23A664-A558-4548-A8FE-A6B94D37C3CF}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\WOW6432Node\Interface\{EE15BBBB-9E60-4C52-ABCB-7540FF3DF6B3}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{EE15BBBB-9E60-4C52-ABCB-7540FF3DF6B3}  [(default)]  IFileSyncClient9
++ HKCU\Software\Classes\WOW6432Node\Interface\{EE15BBBB-9E60-4C52-ABCB-7540FF3DF6B3}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{EE15BBBB-9E60-4C52-ABCB-7540FF3DF6B3}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{EE15BBBB-9E60-4C52-ABCB-7540FF3DF6B3}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{EE15BBBB-9E60-4C52-ABCB-7540FF3DF6B3}\TypeLib  [(default)]  {909A6CCD-6810-46C4-89DF-05BE7EB61E6C}
++ HKCU\Software\Classes\WOW6432Node\Interface\{EE15BBBB-9E60-4C52-ABCB-7540FF3DF6B3}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\WOW6432Node\Interface\{f0440f4e-4884-4a8F-8a45-ba89c00f96f2}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{f0440f4e-4884-4a8F-8a45-ba89c00f96f2}  [(default)]  IUnmapLibraryCallback
++ HKCU\Software\Classes\WOW6432Node\Interface\{f0440f4e-4884-4a8F-8a45-ba89c00f96f2}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{f0440f4e-4884-4a8F-8a45-ba89c00f96f2}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{f0440f4e-4884-4a8F-8a45-ba89c00f96f2}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{f0440f4e-4884-4a8F-8a45-ba89c00f96f2}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\WOW6432Node\Interface\{f0440f4e-4884-4a8F-8a45-ba89c00f96f2}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\WOW6432Node\Interface\{F062BA81-ADFE-4A92-886A-23FD851D6406}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{F062BA81-ADFE-4A92-886A-23FD851D6406}  [(default)]  IGetLinkCallback
++ HKCU\Software\Classes\WOW6432Node\Interface\{F062BA81-ADFE-4A92-886A-23FD851D6406}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{F062BA81-ADFE-4A92-886A-23FD851D6406}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{F062BA81-ADFE-4A92-886A-23FD851D6406}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{F062BA81-ADFE-4A92-886A-23FD851D6406}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\WOW6432Node\Interface\{F062BA81-ADFE-4A92-886A-23FD851D6406}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\WOW6432Node\Interface\{F0AF7C30-EAE4-4644-961D-54E6E28708D6}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{F0AF7C30-EAE4-4644-961D-54E6E28708D6}  [(default)]  ISyncEngineCOMServer
++ HKCU\Software\Classes\WOW6432Node\Interface\{F0AF7C30-EAE4-4644-961D-54E6E28708D6}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{F0AF7C30-EAE4-4644-961D-54E6E28708D6}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{F0AF7C30-EAE4-4644-961D-54E6E28708D6}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{F0AF7C30-EAE4-4644-961D-54E6E28708D6}\TypeLib  [(default)]  {909A6CCD-6810-46C4-89DF-05BE7EB61E6C}
++ HKCU\Software\Classes\WOW6432Node\Interface\{F0AF7C30-EAE4-4644-961D-54E6E28708D6}\TypeLib  [Version]  1.0
++ HKCU\Software\Classes\WOW6432Node\Interface\{fac14b75-7862-4ceb-be41-f53945a61c17}  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{fac14b75-7862-4ceb-be41-f53945a61c17}  [(default)]  IToastNotificationEvent
++ HKCU\Software\Classes\WOW6432Node\Interface\{fac14b75-7862-4ceb-be41-f53945a61c17}\ProxyStubClsid32  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{fac14b75-7862-4ceb-be41-f53945a61c17}\ProxyStubClsid32  [(default)]  {00020424-0000-0000-C000-000000000046}
++ HKCU\Software\Classes\WOW6432Node\Interface\{fac14b75-7862-4ceb-be41-f53945a61c17}\TypeLib  []  
++ HKCU\Software\Classes\WOW6432Node\Interface\{fac14b75-7862-4ceb-be41-f53945a61c17}\TypeLib  [(default)]  {BAE13F6C-0E2A-4DEB-AA46-B8F55319347C}
++ HKCU\Software\Classes\WOW6432Node\Interface\{fac14b75-7862-4ceb-be41-f53945a61c17}\TypeLib  [Version]  1.0
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.3fr  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.3fr\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.3fr\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.ai  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.ai\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.ai\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.aif  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.aif\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.aif\OpenWithProgids  [WMP11.AssocFile.AIFF]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.aifc  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.aifc\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.aifc\OpenWithProgids  [WMP11.AssocFile.AIFF]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.aiff  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.aiff\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.aiff\OpenWithProgids  [WMP11.AssocFile.AIFF]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.als  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.als\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.als\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.apng  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.apng\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.apng\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.arw\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.arw\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.asf  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.asf\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.asf\OpenWithProgids  [WMP11.AssocFile.ASF]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.asx  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.asx\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.asx\OpenWithProgids  [WMP11.AssocFile.ASX]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.au  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.au\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.au\OpenWithProgids  [WMP11.AssocFile.AU]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.avci  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.avci\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.avci\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.avcs  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.avcs\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.avcs\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.avif  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.avif\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.avif\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.avifs  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.avifs\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.avifs\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.bw  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.bw\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.bw\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.cdxml  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.cdxml\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.cdxml\OpenWithProgids  [Microsoft.PowerShellCmdletDefinitionXML.1]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.cr2\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.cr2\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.cr3  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.cr3\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.cr3\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.crw\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.crw\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.dcm  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.dcm\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.dcm\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.dcr  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.dcr\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.dcr\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.dds  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.dds\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.dds\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.dicom  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.dicom\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.dicom\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.dng\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.dng\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.dpx  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.dpx\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.dpx\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.emf  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.emf\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.emf\OpenWithProgids  [emffile]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.eml  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.emz  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.emz\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.emz\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.erf\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.erf\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.exr  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.exr\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.exr\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.fff  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.fff\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.fff\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.fit  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.fit\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.fit\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.fits  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.fits\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.fits\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.fon  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.fon\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.fon\OpenWithProgids  [fonfile]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.fts  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.fts\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.fts\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.gpr  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.gpr\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.gpr\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.hdp  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.hdp\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.hdp\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.hdr  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.hdr\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.hdr\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.heic  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.heic\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.heic\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.heics  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.heics\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.heics\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.heif  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.heif\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.heif\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.heifs  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.heifs\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.heifs\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.hif  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.hif\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.hif\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.icb  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.icb\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.icb\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.iff  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.iff\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.iff\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.iiq  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.iiq\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.iiq\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.ilbm  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.ilbm\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.ilbm\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.insp  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.insp\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.insp\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.j2c  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.j2c\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.j2c\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.j2k  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.j2k\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.j2k\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jfi  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jfi\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jfi\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jhc  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jhc\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jhc\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jif  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jif\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jif\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jls  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jls\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jls\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jp2  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jp2\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jp2\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jpc  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jpc\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jpc\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jpeg_large  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jpeg_large\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jpeg_large\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jpf  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jpf\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jpf\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jpg-large  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jpg-large\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jpg-large\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jpg-orig  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jpg-orig\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jpg-orig\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jpg_large  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jpg_large\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jpg_large\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jpg_medium  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jpg_medium\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jpg_medium\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jpg_orig  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jpg_orig\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jpg_orig\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jpg_small  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jpg_small\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jpg_small\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jph  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jph\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jph\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jps\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jps\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jpx  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jpx\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jpx\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jxl  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jxl\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.jxl\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.kdc\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.kdc\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.kpp  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.kpp\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.kpp\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.kra  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.kra\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.kra\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.lbm  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.lbm\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.lbm\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.m1v  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.m1v\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.m1v\OpenWithProgids  [WMP11.AssocFile.MPEG]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.M2V  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.M2V\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.M2V\OpenWithProgids  [WMP11.AssocFile.MPEG]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.mef  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.mef\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.mef\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.mid  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.mid\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.mid\OpenWithProgids  [WMP11.AssocFile.MIDI]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.midi  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.midi\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.midi\OpenWithProgids  [WMP11.AssocFile.MIDI]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.mk3d  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.mk3d\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.mk3d\OpenWithProgids  [WMP11.AssocFile.MK3D]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.mos  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.mos\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.mos\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.mp2v  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.mp2v\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.mp2v\OpenWithProgids  [WMP11.AssocFile.MPEG]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.mpo  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.mpo\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.mpo\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.mrw\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.mrw\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.nef\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.nef\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.nrw\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.nrw\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.ocx  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.ocx\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.ocx\OpenWithProgids  [ocxfile]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.odt  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.odt\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.odt\OpenWithProgids  [odtfile]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.ora  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.ora\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.ora\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.orf\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.orf\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.ori  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.ori\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.ori\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.otf  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.otf\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.otf\OpenWithProgids  [otffile]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pam  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pam\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pam\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pbm  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pbm\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pbm\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pcc  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pcc\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pcc\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pcd  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pcd\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pcd\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pct  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pct\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pct\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pcx  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pcx\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pcx\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pef\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pef\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pgm  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pgm\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pgm\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pic  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pic\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pic\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pict  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pict\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pict\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pix  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pix\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pix\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pjp  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pjp\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pjp\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pjpeg  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pjpeg\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pjpeg\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.png-large  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.png-large\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.png-large\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.png_large  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.png_large\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.png_large\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.png_orig  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.png_orig\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.png_orig\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pnm  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pnm\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pnm\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.ppm  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.ppm\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.ppm\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.ps1xml  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.ps1xml\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.ps1xml\OpenWithProgids  [Microsoft.PowerShellXMLData.1]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.psb  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.psb\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.psb\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.psd\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.psd\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pssc  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pssc\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pssc\OpenWithProgids  [Microsoft.PowerShellSessionConfiguration.1]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.qoi  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.qoi\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.qoi\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.raf\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.raf\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.ras  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.ras\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.ras\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.rgb  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.rgb\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.rgb\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.rgba  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.rgba\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.rgba\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.rgbe  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.rgbe\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.rgbe\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.rle  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.rle\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.rle\OpenWithProgids  [rlefile]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.rmi  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.rmi\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.rmi\OpenWithProgids  [WMP11.AssocFile.MIDI]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.rw2\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.rw2\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.rwl\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.rwl\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.scf  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.scf\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.scf\OpenWithProgids  [SHCmdFile]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.search-ms  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.search-ms\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.search-ms\OpenWithProgids  [SearchFolder]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.sgi  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.sgi\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.sgi\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.snd  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.snd\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.snd\OpenWithProgids  [WMP11.AssocFile.AU]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.sr2\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.sr2\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.srf  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.srf\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.srf\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.srw\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.srw\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.sun  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.sun\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.sun\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.svgz  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.svgz\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.svgz\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.sys  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.sys\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.sys\OpenWithProgids  [sysfile]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.tga  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.tga\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.tga\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.thm  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.thm\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.thm\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.ttc  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.ttc\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.ttc\OpenWithProgids  [ttcfile]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.vda  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.vda\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.vda\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.vst  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.vst\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.vst\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.wax  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.wax\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.wax\OpenWithProgids  [WMP11.AssocFile.WAX]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.wmf  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.wmf\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.wmf\OpenWithProgids  [wmffile]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.wmx  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.wmx\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.wmx\OpenWithProgids  [WMP11.AssocFile.ASX]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.wvx  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.wvx\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.wvx\OpenWithProgids  [WMP11.AssocFile.WVX]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.x3f  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.x3f\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.x3f\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.xbm  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.xbm\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.xbm\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.xcf  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.xcf\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.xcf\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.xpm  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.xpm\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.xpm\OpenWithProgids  [LibreCodecs.Picture]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.xsl  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.xsl\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.xsl\OpenWithProgids  [xslfile]  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.xwd  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.xwd\OpenWithProgids  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.xwd\OpenWithProgids  [LibreCodecs.Picture]  
+- HKLM\SOFTWARE\Classes\.svg  [Content Type]  image/svg+xml
++ HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\TaskCache\Tree\OneDrive Reporting Task-S-1-5-21-4250166780-813487482-3526431442-1000  []  
++ HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\TaskCache\Tree\OneDrive Reporting Task-S-1-5-21-4250166780-813487482-3526431442-1000  [Id]  {54E9472E-7E98-445C-8E0E-745FC695DC76}\0
++ HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\TaskCache\Tree\OneDrive Reporting Task-S-1-5-21-4250166780-813487482-3526431442-1000  [Index]  3
++ HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\TaskCache\Tree\OneDrive Reporting Task-S-1-5-21-4250166780-813487482-3526431442-1000  [SD]  0100048094000000B000000000000000140000000200800004000000001018009F011F0001020000000000052000000020020000001014009F011F0001010000000000051200000000102400FF011F00010500000000000515000000FC6554FD7AD57C30D21231D2E80300000000240089001200010500000000000515000000FC6554FD7AD57C30D21231D2E803000063000000010500000000000515000000FC6554FD7AD57C30D21231D2E8030000010500000000000515000000FC6554FD7AD57C30D21231D201020000
++ HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\TaskCache\Tree\OneDrive Standalone Update Task-S-1-5-21-4250166780-813487482-3526431442-1000  []  
++ HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\TaskCache\Tree\OneDrive Standalone Update Task-S-1-5-21-4250166780-813487482-3526431442-1000  [Id]  {4817838C-7D0C-4D03-8DF2-163565744ED9}\0
++ HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\TaskCache\Tree\OneDrive Standalone Update Task-S-1-5-21-4250166780-813487482-3526431442-1000  [Index]  3
++ HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\TaskCache\Tree\OneDrive Standalone Update Task-S-1-5-21-4250166780-813487482-3526431442-1000  [SD]  0100048094000000B000000000000000140000000200800004000000001018009F011F0001020000000000052000000020020000001014009F011F0001010000000000051200000000102400FF011F00010500000000000515000000FC6554FD7AD57C30D21231D2E80300000000240089001200010500000000000515000000FC6554FD7AD57C30D21231D2E803000033000000010500000000000515000000FC6554FD7AD57C30D21231D2E8030000010500000000000515000000FC6554FD7AD57C30D21231D201020000
