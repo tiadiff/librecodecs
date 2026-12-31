@@ -321,6 +321,8 @@ add_library(lc_core STATIC
     src/office/invoice.h
     src/office/letters.cpp
     src/office/letters.h
+    src/office/mail.cpp
+    src/office/mail.h
     src/office/metafile.cpp
     src/office/metafile.h
     src/office/number_format.cpp
@@ -366,6 +368,8 @@ add_library(lc_core STATIC
     src/office/sheet_parts.h
     src/office/slides.cpp
     src/office/slides.h
+    src/office/web_page.cpp
+    src/office/web_page.h
     src/office/word_file.cpp
     src/office/word_file.h
     src/office/workbook.cpp

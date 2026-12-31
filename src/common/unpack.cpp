@@ -51,7 +51,7 @@ std::vector<uint8_t> UnpackBeginning(std::span<const uint8_t> beginning, size_t 
 
 std::vector<uint8_t> FromBase64(std::string_view text)
 {
-    constexpr uint8_t kNone = 0xff;
+    static constexpr uint8_t kNone = 0xff;
     static constexpr std::array<uint8_t, 256> kValues = [] {
         constexpr std::string_view kLetters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
         std::array<uint8_t, 256> values;

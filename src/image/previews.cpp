@@ -28,6 +28,7 @@
 #include "office/binary_workbook.h"
 #include "office/diagram.h"
 #include "office/invoice.h"
+#include "office/mail.h"
 #include "office/metafile.h"
 #include "office/odf_file.h"
 #include "office/old_slides.h"
@@ -1508,6 +1509,10 @@ std::unique_ptr<PictureReader> OpenPreview(InputStream& input, const wchar_t* na
     {
         return OpenInvoice(ReadAll(input.Context()));
     }
+    if (IsMail(beginning, name))
+    {
+        return OpenMail(ReadAll(input.Context()));
+    }
     if (IsEmbroidery(beginning, name))
     {
         return OpenEmbroidery(ReadAll(input.Context()), name);
@@ -1579,6 +1584,10 @@ std::unique_ptr<PictureReader> OpenPreview(InputStream& input, const wchar_t* na
         if (auto document = OpenHancom(storage))
         {
             return document;
+        }
+        if (IsOutlookItem(storage))
+        {
+            return OpenOutlookItem(storage);
         }
     }
     const Bytes picture = kind->find(input.Context());

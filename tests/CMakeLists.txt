@@ -19,6 +19,7 @@ add_executable(lc_tests
     invoice_test.cpp
     lateness_test.cpp
     machine_test.cpp
+    mail_test.cpp
     metafile_test.cpp
     midi_test.cpp
     model_test.cpp

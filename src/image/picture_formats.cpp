@@ -578,6 +578,8 @@ std::span<const wchar_t* const> PreviewExtensions() noexcept
         L".pdf",
         L".p7m", // whatever somebody has signed
         L".xml", // only electronic invoices
+        L".eml",
+        L".msg",
         L".pages",
         L".numbers",
         L".key",
