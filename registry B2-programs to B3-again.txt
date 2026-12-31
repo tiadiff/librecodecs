@@ -1,0 +1,941 @@
++ HKCU\Software\Classes\.261  []  
++ HKCU\Software\Classes\.261\OpenWithProgids  []  
++ HKCU\Software\Classes\.261\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.263  []  
++ HKCU\Software\Classes\.263\OpenWithProgids  []  
++ HKCU\Software\Classes\.263\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.264  []  
++ HKCU\Software\Classes\.264\OpenWithProgids  []  
++ HKCU\Software\Classes\.264\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.265  []  
++ HKCU\Software\Classes\.265\OpenWithProgids  []  
++ HKCU\Software\Classes\.265\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.266  []  
++ HKCU\Software\Classes\.266\OpenWithProgids  []  
++ HKCU\Software\Classes\.266\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.360  []  
++ HKCU\Software\Classes\.360\OpenWithProgids  []  
++ HKCU\Software\Classes\.360\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.3ga  []  
++ HKCU\Software\Classes\.3ga\OpenWithProgids  []  
++ HKCU\Software\Classes\.3ga\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.4xm  []  
++ HKCU\Software\Classes\.4xm\OpenWithProgids  []  
++ HKCU\Software\Classes\.4xm\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.669  []  
++ HKCU\Software\Classes\.669\OpenWithProgids  []  
++ HKCU\Software\Classes\.669\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.8svx  []  
++ HKCU\Software\Classes\.8svx\OpenWithProgids  []  
++ HKCU\Software\Classes\.8svx\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.a52  []  
++ HKCU\Software\Classes\.a52\OpenWithProgids  []  
++ HKCU\Software\Classes\.a52\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.aa  []  
++ HKCU\Software\Classes\.aa3  []  
++ HKCU\Software\Classes\.aa3\OpenWithProgids  []  
++ HKCU\Software\Classes\.aa3\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.aa\OpenWithProgids  []  
++ HKCU\Software\Classes\.aa\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.adx  []  
++ HKCU\Software\Classes\.adx\OpenWithProgids  []  
++ HKCU\Software\Classes\.adx\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.aea  []  
++ HKCU\Software\Classes\.aea\OpenWithProgids  []  
++ HKCU\Software\Classes\.aea\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.alaw  []  
++ HKCU\Software\Classes\.alaw\OpenWithProgids  []  
++ HKCU\Software\Classes\.alaw\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.amv  []  
++ HKCU\Software\Classes\.amv\OpenWithProgids  []  
++ HKCU\Software\Classes\.amv\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.aob  []  
++ HKCU\Software\Classes\.aob\OpenWithProgids  []  
++ HKCU\Software\Classes\.aob\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.ape  []  
++ HKCU\Software\Classes\.ape\OpenWithProgids  []  
++ HKCU\Software\Classes\.ape\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.aptx  []  
++ HKCU\Software\Classes\.aptx\OpenWithProgids  []  
++ HKCU\Software\Classes\.aptx\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.aptxhd  []  
++ HKCU\Software\Classes\.aptxhd\OpenWithProgids  []  
++ HKCU\Software\Classes\.aptxhd\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.apv  []  
++ HKCU\Software\Classes\.apv\OpenWithProgids  []  
++ HKCU\Software\Classes\.apv\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.at3  []  
++ HKCU\Software\Classes\.at3\OpenWithProgids  []  
++ HKCU\Software\Classes\.at3\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.at9  []  
++ HKCU\Software\Classes\.at9\OpenWithProgids  []  
++ HKCU\Software\Classes\.at9\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.av1  []  
++ HKCU\Software\Classes\.av1\OpenWithProgids  []  
++ HKCU\Software\Classes\.av1\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.av2  []  
++ HKCU\Software\Classes\.av2\OpenWithProgids  []  
++ HKCU\Software\Classes\.av2\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.avc  []  
++ HKCU\Software\Classes\.avc\OpenWithProgids  []  
++ HKCU\Software\Classes\.avc\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.avs  []  
++ HKCU\Software\Classes\.avs\OpenWithProgids  []  
++ HKCU\Software\Classes\.avs\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.awb  []  
++ HKCU\Software\Classes\.awb\OpenWithProgids  []  
++ HKCU\Software\Classes\.awb\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.ay  []  
++ HKCU\Software\Classes\.ay\OpenWithProgids  []  
++ HKCU\Software\Classes\.ay\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.bcstm  []  
++ HKCU\Software\Classes\.bcstm\OpenWithProgids  []  
++ HKCU\Software\Classes\.bcstm\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.bfstm  []  
++ HKCU\Software\Classes\.bfstm\OpenWithProgids  []  
++ HKCU\Software\Classes\.bfstm\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.bik  []  
++ HKCU\Software\Classes\.bik\OpenWithProgids  []  
++ HKCU\Software\Classes\.bik\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.binka  []  
++ HKCU\Software\Classes\.binka\OpenWithProgids  []  
++ HKCU\Software\Classes\.binka\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.bmv  []  
++ HKCU\Software\Classes\.bmv\OpenWithProgids  []  
++ HKCU\Software\Classes\.bmv\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.bonk  []  
++ HKCU\Software\Classes\.bonk\OpenWithProgids  []  
++ HKCU\Software\Classes\.bonk\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.brstm  []  
++ HKCU\Software\Classes\.brstm\OpenWithProgids  []  
++ HKCU\Software\Classes\.brstm\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.bwf  []  
++ HKCU\Software\Classes\.bwf\OpenWithProgids  []  
++ HKCU\Software\Classes\.bwf\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.caf  []  
++ HKCU\Software\Classes\.caf\OpenWithProgids  []  
++ HKCU\Software\Classes\.caf\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.cdg  []  
++ HKCU\Software\Classes\.cdg\OpenWithProgids  []  
++ HKCU\Software\Classes\.cdg\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.cdxl  []  
++ HKCU\Software\Classes\.cdxl\OpenWithProgids  []  
++ HKCU\Software\Classes\.cdxl\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.cine  []  
++ HKCU\Software\Classes\.cine\OpenWithProgids  []  
++ HKCU\Software\Classes\.cine\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.cmfa  []  
++ HKCU\Software\Classes\.cmfa\OpenWithProgids  []  
++ HKCU\Software\Classes\.cmfa\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.cmfv  []  
++ HKCU\Software\Classes\.cmfv\OpenWithProgids  []  
++ HKCU\Software\Classes\.cmfv\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.dav  []  
++ HKCU\Software\Classes\.dav\OpenWithProgids  []  
++ HKCU\Software\Classes\.dav\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.dff  []  
++ HKCU\Software\Classes\.dff\OpenWithProgids  []  
++ HKCU\Software\Classes\.dff\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.dnxhd  []  
++ HKCU\Software\Classes\.dnxhd\OpenWithProgids  []  
++ HKCU\Software\Classes\.dnxhd\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.dnxhr  []  
++ HKCU\Software\Classes\.dnxhr\OpenWithProgids  []  
++ HKCU\Software\Classes\.dnxhr\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.ds2  []  
++ HKCU\Software\Classes\.ds2\OpenWithProgids  []  
++ HKCU\Software\Classes\.ds2\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.dsf  []  
++ HKCU\Software\Classes\.dsf\OpenWithProgids  []  
++ HKCU\Software\Classes\.dsf\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.dss  []  
++ HKCU\Software\Classes\.dss\OpenWithProgids  []  
++ HKCU\Software\Classes\.dss\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.dts  []  
++ HKCU\Software\Classes\.dts\OpenWithProgids  []  
++ HKCU\Software\Classes\.dts\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.dtshd  []  
++ HKCU\Software\Classes\.dtshd\OpenWithProgids  []  
++ HKCU\Software\Classes\.dtshd\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.dtsma  []  
++ HKCU\Software\Classes\.dtsma\OpenWithProgids  []  
++ HKCU\Software\Classes\.dtsma\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.dv  []  
++ HKCU\Software\Classes\.dv\OpenWithProgids  []  
++ HKCU\Software\Classes\.dv\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.dxa  []  
++ HKCU\Software\Classes\.dxa\OpenWithProgids  []  
++ HKCU\Software\Classes\.dxa\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.eac3  []  
++ HKCU\Software\Classes\.eac3\OpenWithProgids  []  
++ HKCU\Software\Classes\.eac3\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.evo  []  
++ HKCU\Software\Classes\.evo\OpenWithProgids  []  
++ HKCU\Software\Classes\.evo\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.f4a  []  
++ HKCU\Software\Classes\.f4a\OpenWithProgids  []  
++ HKCU\Software\Classes\.f4a\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.f4b  []  
++ HKCU\Software\Classes\.f4b\OpenWithProgids  []  
++ HKCU\Software\Classes\.f4b\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.f4v  []  
++ HKCU\Software\Classes\.f4v\OpenWithProgids  []  
++ HKCU\Software\Classes\.f4v\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.flc  []  
++ HKCU\Software\Classes\.flc\OpenWithProgids  []  
++ HKCU\Software\Classes\.flc\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.fli  []  
++ HKCU\Software\Classes\.fli\OpenWithProgids  []  
++ HKCU\Software\Classes\.fli\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.flv  []  
++ HKCU\Software\Classes\.flv\OpenWithProgids  []  
++ HKCU\Software\Classes\.flv\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.fsb  []  
++ HKCU\Software\Classes\.fsb\OpenWithProgids  []  
++ HKCU\Software\Classes\.fsb\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.g722  []  
++ HKCU\Software\Classes\.g722\OpenWithProgids  []  
++ HKCU\Software\Classes\.g722\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.g723_1  []  
++ HKCU\Software\Classes\.g723_1\OpenWithProgids  []  
++ HKCU\Software\Classes\.g723_1\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.g728  []  
++ HKCU\Software\Classes\.g728\OpenWithProgids  []  
++ HKCU\Software\Classes\.g728\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.g729  []  
++ HKCU\Software\Classes\.g729\OpenWithProgids  []  
++ HKCU\Software\Classes\.g729\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.gbs  []  
++ HKCU\Software\Classes\.gbs\OpenWithProgids  []  
++ HKCU\Software\Classes\.gbs\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.gdv  []  
++ HKCU\Software\Classes\.gdv\OpenWithProgids  []  
++ HKCU\Software\Classes\.gdv\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.gsm  []  
++ HKCU\Software\Classes\.gsm\OpenWithProgids  []  
++ HKCU\Software\Classes\.gsm\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.gvi  []  
++ HKCU\Software\Classes\.gvi\OpenWithProgids  []  
++ HKCU\Software\Classes\.gvi\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.gxf  []  
++ HKCU\Software\Classes\.gxf\OpenWithProgids  []  
++ HKCU\Software\Classes\.gxf\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.gym  []  
++ HKCU\Software\Classes\.gym\OpenWithProgids  []  
++ HKCU\Software\Classes\.gym\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.h261  []  
++ HKCU\Software\Classes\.h261\OpenWithProgids  []  
++ HKCU\Software\Classes\.h261\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.h263  []  
++ HKCU\Software\Classes\.h263\OpenWithProgids  []  
++ HKCU\Software\Classes\.h263\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.h264  []  
++ HKCU\Software\Classes\.h264\OpenWithProgids  []  
++ HKCU\Software\Classes\.h264\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.h265  []  
++ HKCU\Software\Classes\.h265\OpenWithProgids  []  
++ HKCU\Software\Classes\.h265\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.h266  []  
++ HKCU\Software\Classes\.h266\OpenWithProgids  []  
++ HKCU\Software\Classes\.h266\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.hca  []  
++ HKCU\Software\Classes\.hca\OpenWithProgids  []  
++ HKCU\Software\Classes\.hca\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.hes  []  
++ HKCU\Software\Classes\.hes\OpenWithProgids  []  
++ HKCU\Software\Classes\.hes\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.hevc  []  
++ HKCU\Software\Classes\.hevc\OpenWithProgids  []  
++ HKCU\Software\Classes\.hevc\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.hnm  []  
++ HKCU\Software\Classes\.hnm\OpenWithProgids  []  
++ HKCU\Software\Classes\.hnm\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.ifv  []  
++ HKCU\Software\Classes\.ifv\OpenWithProgids  []  
++ HKCU\Software\Classes\.ifv\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.ilbc  []  
++ HKCU\Software\Classes\.ilbc\OpenWithProgids  []  
++ HKCU\Software\Classes\.ilbc\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.insv  []  
++ HKCU\Software\Classes\.insv\OpenWithProgids  []  
++ HKCU\Software\Classes\.insv\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.ipu  []  
++ HKCU\Software\Classes\.ipu\OpenWithProgids  []  
++ HKCU\Software\Classes\.ipu\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.ircam  []  
++ HKCU\Software\Classes\.ircam\OpenWithProgids  []  
++ HKCU\Software\Classes\.ircam\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.isma  []  
++ HKCU\Software\Classes\.isma\OpenWithProgids  []  
++ HKCU\Software\Classes\.isma\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.ismv  []  
++ HKCU\Software\Classes\.ismv\OpenWithProgids  []  
++ HKCU\Software\Classes\.ismv\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.it  []  
++ HKCU\Software\Classes\.it\OpenWithProgids  []  
++ HKCU\Software\Classes\.it\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.ivf  []  
++ HKCU\Software\Classes\.ivf\OpenWithProgids  []  
++ HKCU\Software\Classes\.ivf\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.ivr  []  
++ HKCU\Software\Classes\.ivr\OpenWithProgids  []  
++ HKCU\Software\Classes\.ivr\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.j2b  []  
++ HKCU\Software\Classes\.j2b\OpenWithProgids  []  
++ HKCU\Software\Classes\.j2b\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.jv  []  
++ HKCU\Software\Classes\.jv\OpenWithProgids  []  
++ HKCU\Software\Classes\.jv\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.k3g  []  
++ HKCU\Software\Classes\.k3g\OpenWithProgids  []  
++ HKCU\Software\Classes\.k3g\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.kar  []  
++ HKCU\Software\Classes\.kar\OpenWithProgids  []  
++ HKCU\Software\Classes\.kar\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.kss  []  
++ HKCU\Software\Classes\.kss\OpenWithProgids  []  
++ HKCU\Software\Classes\.kss\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.kux  []  
++ HKCU\Software\Classes\.kux\OpenWithProgids  []  
++ HKCU\Software\Classes\.kux\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.latm  []  
++ HKCU\Software\Classes\.latm\OpenWithProgids  []  
++ HKCU\Software\Classes\.latm\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.lbc  []  
++ HKCU\Software\Classes\.lbc\OpenWithProgids  []  
++ HKCU\Software\Classes\.lbc\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.loas  []  
++ HKCU\Software\Classes\.loas\OpenWithProgids  []  
++ HKCU\Software\Classes\.loas\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.lrf  []  
++ HKCU\Software\Classes\.lrf\OpenWithProgids  []  
++ HKCU\Software\Classes\.lrf\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.lrv  []  
++ HKCU\Software\Classes\.lrv\OpenWithProgids  []  
++ HKCU\Software\Classes\.lrv\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.lxf  []  
++ HKCU\Software\Classes\.lxf\OpenWithProgids  []  
++ HKCU\Software\Classes\.lxf\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.m1a  []  
++ HKCU\Software\Classes\.m1a\OpenWithProgids  []  
++ HKCU\Software\Classes\.m1a\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.m2a  []  
++ HKCU\Software\Classes\.m2a\OpenWithProgids  []  
++ HKCU\Software\Classes\.m2a\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.m2p  []  
++ HKCU\Software\Classes\.m2p\OpenWithProgids  []  
++ HKCU\Software\Classes\.m2p\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.m4b  []  
++ HKCU\Software\Classes\.m4b\OpenWithProgids  []  
++ HKCU\Software\Classes\.m4b\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.m4e  []  
++ HKCU\Software\Classes\.m4e\OpenWithProgids  []  
++ HKCU\Software\Classes\.m4e\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.mj2  []  
++ HKCU\Software\Classes\.mj2\OpenWithProgids  []  
++ HKCU\Software\Classes\.mj2\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.mjp2  []  
++ HKCU\Software\Classes\.mjp2\OpenWithProgids  []  
++ HKCU\Software\Classes\.mjp2\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.mjpeg  []  
++ HKCU\Software\Classes\.mjpeg\OpenWithProgids  []  
++ HKCU\Software\Classes\.mjpeg\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.mjpg  []  
++ HKCU\Software\Classes\.mjpg\OpenWithProgids  []  
++ HKCU\Software\Classes\.mjpg\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.mlp  []  
++ HKCU\Software\Classes\.mlp\OpenWithProgids  []  
++ HKCU\Software\Classes\.mlp\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.mlv  []  
++ HKCU\Software\Classes\.mlv\OpenWithProgids  []  
++ HKCU\Software\Classes\.mlv\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.mmv  []  
++ HKCU\Software\Classes\.mmv\OpenWithProgids  []  
++ HKCU\Software\Classes\.mmv\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.mo3  []  
++ HKCU\Software\Classes\.mo3\OpenWithProgids  []  
++ HKCU\Software\Classes\.mo3\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.mods  []  
++ HKCU\Software\Classes\.mods\OpenWithProgids  []  
++ HKCU\Software\Classes\.mods\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.moflex  []  
++ HKCU\Software\Classes\.moflex\OpenWithProgids  []  
++ HKCU\Software\Classes\.moflex\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.movie  []  
++ HKCU\Software\Classes\.movie\OpenWithProgids  []  
++ HKCU\Software\Classes\.movie\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.mp+  []  
++ HKCU\Software\Classes\.mp+\OpenWithProgids  []  
++ HKCU\Software\Classes\.mp+\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.mp1  []  
++ HKCU\Software\Classes\.mp1\OpenWithProgids  []  
++ HKCU\Software\Classes\.mp1\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.mpc  []  
++ HKCU\Software\Classes\.mpc\OpenWithProgids  []  
++ HKCU\Software\Classes\.mpc\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.mpeg1  []  
++ HKCU\Software\Classes\.mpeg1\OpenWithProgids  []  
++ HKCU\Software\Classes\.mpeg1\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.mpeg2  []  
++ HKCU\Software\Classes\.mpeg2\OpenWithProgids  []  
++ HKCU\Software\Classes\.mpeg2\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.mpeg4  []  
++ HKCU\Software\Classes\.mpeg4\OpenWithProgids  []  
++ HKCU\Software\Classes\.mpeg4\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.mpegts  []  
++ HKCU\Software\Classes\.mpegts\OpenWithProgids  []  
++ HKCU\Software\Classes\.mpegts\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.mpga  []  
++ HKCU\Software\Classes\.mpga\OpenWithProgids  []  
++ HKCU\Software\Classes\.mpga\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.mptm  []  
++ HKCU\Software\Classes\.mptm\OpenWithProgids  []  
++ HKCU\Software\Classes\.mptm\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.mpv  []  
++ HKCU\Software\Classes\.mpv\OpenWithProgids  []  
++ HKCU\Software\Classes\.mpv\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.mqv  []  
++ HKCU\Software\Classes\.mqv\OpenWithProgids  []  
++ HKCU\Software\Classes\.mqv\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.msbc  []  
++ HKCU\Software\Classes\.msbc\OpenWithProgids  []  
++ HKCU\Software\Classes\.msbc\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.mt2  []  
++ HKCU\Software\Classes\.mt2\OpenWithProgids  []  
++ HKCU\Software\Classes\.mt2\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.mtm  []  
++ HKCU\Software\Classes\.mtm\OpenWithProgids  []  
++ HKCU\Software\Classes\.mtm\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.mtv  []  
++ HKCU\Software\Classes\.mtv\OpenWithProgids  []  
++ HKCU\Software\Classes\.mtv\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.mulaw  []  
++ HKCU\Software\Classes\.mulaw\OpenWithProgids  []  
++ HKCU\Software\Classes\.mulaw\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.mve  []  
++ HKCU\Software\Classes\.mve\OpenWithProgids  []  
++ HKCU\Software\Classes\.mve\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.mvr  []  
++ HKCU\Software\Classes\.mvr\OpenWithProgids  []  
++ HKCU\Software\Classes\.mvr\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.mxf  []  
++ HKCU\Software\Classes\.mxf\OpenWithProgids  []  
++ HKCU\Software\Classes\.mxf\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.mxg  []  
++ HKCU\Software\Classes\.mxg\OpenWithProgids  []  
++ HKCU\Software\Classes\.mxg\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.nist  []  
++ HKCU\Software\Classes\.nist\OpenWithProgids  []  
++ HKCU\Software\Classes\.nist\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.nsfe  []  
++ HKCU\Software\Classes\.nsfe\OpenWithProgids  []  
++ HKCU\Software\Classes\.nsfe\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.nst  []  
++ HKCU\Software\Classes\.nst\OpenWithProgids  []  
++ HKCU\Software\Classes\.nst\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.nsv  []  
++ HKCU\Software\Classes\.nsv\OpenWithProgids  []  
++ HKCU\Software\Classes\.nsv\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.nut  []  
++ HKCU\Software\Classes\.nut\OpenWithProgids  []  
++ HKCU\Software\Classes\.nut\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.nuv  []  
++ HKCU\Software\Classes\.nuv\OpenWithProgids  []  
++ HKCU\Software\Classes\.nuv\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.obu  []  
++ HKCU\Software\Classes\.obu\OpenWithProgids  []  
++ HKCU\Software\Classes\.obu\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.okt  []  
++ HKCU\Software\Classes\.okt\OpenWithProgids  []  
++ HKCU\Software\Classes\.okt\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.oma  []  
++ HKCU\Software\Classes\.oma\OpenWithProgids  []  
++ HKCU\Software\Classes\.oma\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.omg  []  
++ HKCU\Software\Classes\.omg\OpenWithProgids  []  
++ HKCU\Software\Classes\.omg\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.osq  []  
++ HKCU\Software\Classes\.osq\OpenWithProgids  []  
++ HKCU\Software\Classes\.osq\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.osv  []  
++ HKCU\Software\Classes\.osv\OpenWithProgids  []  
++ HKCU\Software\Classes\.osv\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.oxm  []  
++ HKCU\Software\Classes\.oxm\OpenWithProgids  []  
++ HKCU\Software\Classes\.oxm\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.pdv  []  
++ HKCU\Software\Classes\.pdv\OpenWithProgids  []  
++ HKCU\Software\Classes\.pdv\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.pmf  []  
++ HKCU\Software\Classes\.pmf\OpenWithProgids  []  
++ HKCU\Software\Classes\.pmf\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.pmp  []  
++ HKCU\Software\Classes\.pmp\OpenWithProgids  []  
++ HKCU\Software\Classes\.pmp\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.pss  []  
++ HKCU\Software\Classes\.pss\OpenWithProgids  []  
++ HKCU\Software\Classes\.pss\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.pva  []  
++ HKCU\Software\Classes\.pva\OpenWithProgids  []  
++ HKCU\Software\Classes\.pva\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.pvf  []  
++ HKCU\Software\Classes\.pvf\OpenWithProgids  []  
++ HKCU\Software\Classes\.pvf\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.qcp  []  
++ HKCU\Software\Classes\.qcp\OpenWithProgids  []  
++ HKCU\Software\Classes\.qcp\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.qoa  []  
++ HKCU\Software\Classes\.qoa\OpenWithProgids  []  
++ HKCU\Software\Classes\.qoa\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.qt  []  
++ HKCU\Software\Classes\.qt\OpenWithProgids  []  
++ HKCU\Software\Classes\.qt\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.ra  []  
++ HKCU\Software\Classes\.ra\OpenWithProgids  []  
++ HKCU\Software\Classes\.ra\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.rf64  []  
++ HKCU\Software\Classes\.rf64\OpenWithProgids  []  
++ HKCU\Software\Classes\.rf64\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.rka  []  
++ HKCU\Software\Classes\.rka\OpenWithProgids  []  
++ HKCU\Software\Classes\.rka\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.rl2  []  
++ HKCU\Software\Classes\.rl2\OpenWithProgids  []  
++ HKCU\Software\Classes\.rl2\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.rm  []  
++ HKCU\Software\Classes\.rm\OpenWithProgids  []  
++ HKCU\Software\Classes\.rm\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.rma  []  
++ HKCU\Software\Classes\.rma\OpenWithProgids  []  
++ HKCU\Software\Classes\.rma\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.rmhd  []  
++ HKCU\Software\Classes\.rmhd\OpenWithProgids  []  
++ HKCU\Software\Classes\.rmhd\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.rmvb  []  
++ HKCU\Software\Classes\.rmvb\OpenWithProgids  []  
++ HKCU\Software\Classes\.rmvb\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.roq  []  
++ HKCU\Software\Classes\.roq\OpenWithProgids  []  
++ HKCU\Software\Classes\.roq\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.rv  []  
++ HKCU\Software\Classes\.rv\OpenWithProgids  []  
++ HKCU\Software\Classes\.rv\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.s3m  []  
++ HKCU\Software\Classes\.s3m\OpenWithProgids  []  
++ HKCU\Software\Classes\.s3m\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.san  []  
++ HKCU\Software\Classes\.san\OpenWithProgids  []  
++ HKCU\Software\Classes\.san\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.sbc  []  
++ HKCU\Software\Classes\.sbc\OpenWithProgids  []  
++ HKCU\Software\Classes\.sbc\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.shn  []  
++ HKCU\Software\Classes\.shn\OpenWithProgids  []  
++ HKCU\Software\Classes\.shn\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.smk  []  
++ HKCU\Software\Classes\.smk\OpenWithProgids  []  
++ HKCU\Software\Classes\.smk\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.smv  []  
++ HKCU\Software\Classes\.smv\OpenWithProgids  []  
++ HKCU\Software\Classes\.smv\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.snm  []  
++ HKCU\Software\Classes\.snm\OpenWithProgids  []  
++ HKCU\Software\Classes\.snm\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.sox  []  
++ HKCU\Software\Classes\.sox\OpenWithProgids  []  
++ HKCU\Software\Classes\.sox\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.sph  []  
++ HKCU\Software\Classes\.sph\OpenWithProgids  []  
++ HKCU\Software\Classes\.sph\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.spx  []  
++ HKCU\Software\Classes\.spx\OpenWithProgids  []  
++ HKCU\Software\Classes\.spx\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.ssif  []  
++ HKCU\Software\Classes\.ssif\OpenWithProgids  []  
++ HKCU\Software\Classes\.ssif\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.tak  []  
++ HKCU\Software\Classes\.tak\OpenWithProgids  []  
++ HKCU\Software\Classes\.tak\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.tgq  []  
++ HKCU\Software\Classes\.tgq\OpenWithProgids  []  
++ HKCU\Software\Classes\.tgq\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.tgv  []  
++ HKCU\Software\Classes\.tgv\OpenWithProgids  []  
++ HKCU\Software\Classes\.tgv\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.thd  []  
++ HKCU\Software\Classes\.thd\OpenWithProgids  []  
++ HKCU\Software\Classes\.thd\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.thp  []  
++ HKCU\Software\Classes\.thp\OpenWithProgids  []  
++ HKCU\Software\Classes\.thp\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.tp  []  
++ HKCU\Software\Classes\.tp\OpenWithProgids  []  
++ HKCU\Software\Classes\.tp\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.trec  []  
++ HKCU\Software\Classes\.trec\OpenWithProgids  []  
++ HKCU\Software\Classes\.trec\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.trp  []  
++ HKCU\Software\Classes\.trp\OpenWithProgids  []  
++ HKCU\Software\Classes\.trp\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.truehd  []  
++ HKCU\Software\Classes\.truehd\OpenWithProgids  []  
++ HKCU\Software\Classes\.truehd\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.tta  []  
++ HKCU\Software\Classes\.tta\OpenWithProgids  []  
++ HKCU\Software\Classes\.tta\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.ty  []  
++ HKCU\Software\Classes\.ty+  []  
++ HKCU\Software\Classes\.ty+\OpenWithProgids  []  
++ HKCU\Software\Classes\.ty+\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.ty\OpenWithProgids  []  
++ HKCU\Software\Classes\.ty\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.ulaw  []  
++ HKCU\Software\Classes\.ulaw\OpenWithProgids  []  
++ HKCU\Software\Classes\.ulaw\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.ult  []  
++ HKCU\Software\Classes\.ult\OpenWithProgids  []  
++ HKCU\Software\Classes\.ult\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.usm  []  
++ HKCU\Software\Classes\.usm\OpenWithProgids  []  
++ HKCU\Software\Classes\.usm\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.vag  []  
++ HKCU\Software\Classes\.vag\OpenWithProgids  []  
++ HKCU\Software\Classes\.vag\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.vc1  []  
++ HKCU\Software\Classes\.vc1\OpenWithProgids  []  
++ HKCU\Software\Classes\.vc1\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.vc2  []  
++ HKCU\Software\Classes\.vc2\OpenWithProgids  []  
++ HKCU\Software\Classes\.vc2\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.vgm  []  
++ HKCU\Software\Classes\.vgm\OpenWithProgids  []  
++ HKCU\Software\Classes\.vgm\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.vgz  []  
++ HKCU\Software\Classes\.vgz\OpenWithProgids  []  
++ HKCU\Software\Classes\.vgz\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.viv  []  
++ HKCU\Software\Classes\.viv\OpenWithProgids  []  
++ HKCU\Software\Classes\.viv\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.vivo  []  
++ HKCU\Software\Classes\.vivo\OpenWithProgids  []  
++ HKCU\Software\Classes\.vivo\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.vob  []  
++ HKCU\Software\Classes\.vob\OpenWithProgids  []  
++ HKCU\Software\Classes\.vob\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.voc  []  
++ HKCU\Software\Classes\.voc\OpenWithProgids  []  
++ HKCU\Software\Classes\.voc\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.vp6  []  
++ HKCU\Software\Classes\.vp6\OpenWithProgids  []  
++ HKCU\Software\Classes\.vp6\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.vqa  []  
++ HKCU\Software\Classes\.vqa\OpenWithProgids  []  
++ HKCU\Software\Classes\.vqa\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.vqf  []  
++ HKCU\Software\Classes\.vqf\OpenWithProgids  []  
++ HKCU\Software\Classes\.vqf\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.vro  []  
++ HKCU\Software\Classes\.vro\OpenWithProgids  []  
++ HKCU\Software\Classes\.vro\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.vvc  []  
++ HKCU\Software\Classes\.vvc\OpenWithProgids  []  
++ HKCU\Software\Classes\.vvc\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.w64  []  
++ HKCU\Software\Classes\.w64\OpenWithProgids  []  
++ HKCU\Software\Classes\.w64\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.wave  []  
++ HKCU\Software\Classes\.wave\OpenWithProgids  []  
++ HKCU\Software\Classes\.wave\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.weba  []  
++ HKCU\Software\Classes\.weba\OpenWithProgids  []  
++ HKCU\Software\Classes\.weba\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.wsd  []  
++ HKCU\Software\Classes\.wsd\OpenWithProgids  []  
++ HKCU\Software\Classes\.wsd\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.wv  []  
++ HKCU\Software\Classes\.wv\OpenWithProgids  []  
++ HKCU\Software\Classes\.wv\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.xesc  []  
++ HKCU\Software\Classes\.xesc\OpenWithProgids  []  
++ HKCU\Software\Classes\.xesc\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.xm  []  
++ HKCU\Software\Classes\.xm\OpenWithProgids  []  
++ HKCU\Software\Classes\.xm\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.xma  []  
++ HKCU\Software\Classes\.xma\OpenWithProgids  []  
++ HKCU\Software\Classes\.xma\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.xmv  []  
++ HKCU\Software\Classes\.xmv\OpenWithProgids  []  
++ HKCU\Software\Classes\.xmv\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.xvag  []  
++ HKCU\Software\Classes\.xvag\OpenWithProgids  []  
++ HKCU\Software\Classes\.xvag\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.xwma  []  
++ HKCU\Software\Classes\.xwma\OpenWithProgids  []  
++ HKCU\Software\Classes\.xwma\OpenWithProgids  [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  LibreCodecs
++ HKCU\Software\Classes\.y4m  []  
++ HKCU\Software\Classes\.y4m\OpenWithProgids  []  
++ HKCU\Software\Classes\.y4m\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
++ HKCU\Software\Classes\.yop  []  
++ HKCU\Software\Classes\.yop\OpenWithProgids  []  
++ HKCU\Software\Classes\.yop\OpenWithProgids  [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  LibreCodecs
+- HKCU\Software\Classes\AppID  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.docm  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.dot  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.dotm  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.dotx  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.hxw  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.iqy  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.msg  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.odg  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.odp  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.ods  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.oft  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pot  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.potm  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.potx  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pps  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.ppsx  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pptm  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pub  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.slk  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.sxd  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.vcf  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.vdx  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.vsd  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.vsdm  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.vsdx  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.vstx  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.xlsb  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.xlsm  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.xlt  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.xltm  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.xltx  []  
++ HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.xlw  []  
+- HKLM\SOFTWARE\Classes\.ai\OpenWithProgids  [LibreCodecs.Picture]  
+- HKLM\SOFTWARE\Classes\.als\OpenWithProgids  [LibreCodecs.Picture]  
+- HKLM\SOFTWARE\Classes\.apng\OpenWithProgids  [LibreCodecs.Picture]  
+- HKLM\SOFTWARE\Classes\.avif  [(default)]  LibreCodecs.Picture
+- HKLM\SOFTWARE\Classes\.avif\OpenWithProgids  [LibreCodecs.Picture]  
+- HKLM\SOFTWARE\Classes\.bgcode  []  
+- HKLM\SOFTWARE\Classes\.bgcode\ShellEx  []  
+- HKLM\SOFTWARE\Classes\.bgcode\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  []  
+- HKLM\SOFTWARE\Classes\.bgcode\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  [(default)]  {BC2ADA92-E683-4E61-A4C1-84D25B4B6587}
+- HKLM\SOFTWARE\Classes\.bw\OpenWithProgids  [LibreCodecs.Picture]  
+- HKLM\SOFTWARE\Classes\.dds\OpenWithProgids  [LibreCodecs.Picture]  
+~ HKLM\SOFTWARE\Classes\.docm\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  [(default)]  {355822FC-86F1-4BE8-B5F0-A33736789641}  =>  {BC2ADA92-E683-4E61-A4C1-84D25B4B6587}
+~ HKLM\SOFTWARE\Classes\.docx\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  [(default)]  {355822FC-86F1-4BE8-B5F0-A33736789641}  =>  {BC2ADA92-E683-4E61-A4C1-84D25B4B6587}
+~ HKLM\SOFTWARE\Classes\.dotm\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  [(default)]  {355822FC-86F1-4BE8-B5F0-A33736789641}  =>  {BC2ADA92-E683-4E61-A4C1-84D25B4B6587}
+~ HKLM\SOFTWARE\Classes\.dotx\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  [(default)]  {355822FC-86F1-4BE8-B5F0-A33736789641}  =>  {BC2ADA92-E683-4E61-A4C1-84D25B4B6587}
+- HKLM\SOFTWARE\Classes\.dpx\OpenWithProgids  [LibreCodecs.Picture]  
+- HKLM\SOFTWARE\Classes\.emz\OpenWithProgids  [LibreCodecs.Picture]  
+- HKLM\SOFTWARE\Classes\.eps\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  []  
+- HKLM\SOFTWARE\Classes\.eps\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  [(default)]  {BC2ADA92-E683-4E61-A4C1-84D25B4B6587}
+- HKLM\SOFTWARE\Classes\.exr  [(default)]  LibreCodecs.Picture
+- HKLM\SOFTWARE\Classes\.exr\OpenWithProgids  [LibreCodecs.Picture]  
+- HKLM\SOFTWARE\Classes\.gbr\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  []  
+- HKLM\SOFTWARE\Classes\.gbr\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  [(default)]  {BC2ADA92-E683-4E61-A4C1-84D25B4B6587}
+- HKLM\SOFTWARE\Classes\.gcode  []  
+- HKLM\SOFTWARE\Classes\.gcode\ShellEx  []  
+- HKLM\SOFTWARE\Classes\.gcode\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  []  
+- HKLM\SOFTWARE\Classes\.gcode\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  [(default)]  {BC2ADA92-E683-4E61-A4C1-84D25B4B6587}
+- HKLM\SOFTWARE\Classes\.hdr\OpenWithProgids  [LibreCodecs.Picture]  
+- HKLM\SOFTWARE\Classes\.heif  [(default)]  LibreCodecs.Picture
+- HKLM\SOFTWARE\Classes\.heif\OpenWithProgids  [LibreCodecs.Picture]  
+- HKLM\SOFTWARE\Classes\.hif  [(default)]  LibreCodecs.Picture
+- HKLM\SOFTWARE\Classes\.hif\OpenWithProgids  [LibreCodecs.Picture]  
+- HKLM\SOFTWARE\Classes\.icns\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  []  
+- HKLM\SOFTWARE\Classes\.icns\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  [(default)]  {BC2ADA92-E683-4E61-A4C1-84D25B4B6587}
+- HKLM\SOFTWARE\Classes\.iff\OpenWithProgids  [LibreCodecs.Picture]  
+- HKLM\SOFTWARE\Classes\.ilbm\OpenWithProgids  [LibreCodecs.Picture]  
+- HKLM\SOFTWARE\Classes\.jif\OpenWithProgids  [LibreCodecs.Picture]  
+- HKLM\SOFTWARE\Classes\.jxl  [(default)]  LibreCodecs.Picture
+- HKLM\SOFTWARE\Classes\.jxl\OpenWithProgids  [LibreCodecs.Picture]  
+- HKLM\SOFTWARE\Classes\.kpp  [(default)]  LibreCodecs.Picture
+- HKLM\SOFTWARE\Classes\.kpp\OpenWithProgids  [LibreCodecs.Picture]  
+~ HKLM\SOFTWARE\Classes\.kra  [PerceivedType]  Image  =>  image
+- HKLM\SOFTWARE\Classes\.kra\OpenWithProgids  [LibreCodecs.Picture]  
+- HKLM\SOFTWARE\Classes\.lbm\OpenWithProgids  [LibreCodecs.Picture]  
+- HKLM\SOFTWARE\Classes\.odg\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  []  
+- HKLM\SOFTWARE\Classes\.odg\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  [(default)]  {BC2ADA92-E683-4E61-A4C1-84D25B4B6587}
+- HKLM\SOFTWARE\Classes\.odp\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  []  
+- HKLM\SOFTWARE\Classes\.odp\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  [(default)]  {BC2ADA92-E683-4E61-A4C1-84D25B4B6587}
+- HKLM\SOFTWARE\Classes\.ods\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  []  
+- HKLM\SOFTWARE\Classes\.ods\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  [(default)]  {BC2ADA92-E683-4E61-A4C1-84D25B4B6587}
+- HKLM\SOFTWARE\Classes\.odt\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  []  
+- HKLM\SOFTWARE\Classes\.odt\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  [(default)]  {BC2ADA92-E683-4E61-A4C1-84D25B4B6587}
+~ HKLM\SOFTWARE\Classes\.ora  [PerceivedType]  Image  =>  image
+- HKLM\SOFTWARE\Classes\.ora\OpenWithProgids  [LibreCodecs.Picture]  
+- HKLM\SOFTWARE\Classes\.otg\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  []  
+- HKLM\SOFTWARE\Classes\.otg\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  [(default)]  {BC2ADA92-E683-4E61-A4C1-84D25B4B6587}
+- HKLM\SOFTWARE\Classes\.otp\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  []  
+- HKLM\SOFTWARE\Classes\.otp\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  [(default)]  {BC2ADA92-E683-4E61-A4C1-84D25B4B6587}
+- HKLM\SOFTWARE\Classes\.ots\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  []  
+- HKLM\SOFTWARE\Classes\.ots\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  [(default)]  {BC2ADA92-E683-4E61-A4C1-84D25B4B6587}
+- HKLM\SOFTWARE\Classes\.ott\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  []  
+- HKLM\SOFTWARE\Classes\.ott\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  [(default)]  {BC2ADA92-E683-4E61-A4C1-84D25B4B6587}
+- HKLM\SOFTWARE\Classes\.pat\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  []  
+- HKLM\SOFTWARE\Classes\.pat\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  [(default)]  {BC2ADA92-E683-4E61-A4C1-84D25B4B6587}
+- HKLM\SOFTWARE\Classes\.pbm\OpenWithProgids  [LibreCodecs.Picture]  
+- HKLM\SOFTWARE\Classes\.pcc\OpenWithProgids  [LibreCodecs.Picture]  
+- HKLM\SOFTWARE\Classes\.pcd\OpenWithProgids  [LibreCodecs.Picture]  
+- HKLM\SOFTWARE\Classes\.pct\OpenWithProgids  [LibreCodecs.Picture]  
+- HKLM\SOFTWARE\Classes\.pcx\OpenWithProgids  [LibreCodecs.Picture]  
+- HKLM\SOFTWARE\Classes\.pdb\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  []  
+- HKLM\SOFTWARE\Classes\.pdb\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  [(default)]  {BC2ADA92-E683-4E61-A4C1-84D25B4B6587}
+- HKLM\SOFTWARE\Classes\.pgm\OpenWithProgids  [LibreCodecs.Picture]  
+- HKLM\SOFTWARE\Classes\.pic\OpenWithProgids  [LibreCodecs.Picture]  
+- HKLM\SOFTWARE\Classes\.pict\OpenWithProgids  [LibreCodecs.Picture]  
+- HKLM\SOFTWARE\Classes\.pix\OpenWithProgids  [LibreCodecs.Picture]  
+- HKLM\SOFTWARE\Classes\.pnm\OpenWithProgids  [LibreCodecs.Picture]  
+~ HKLM\SOFTWARE\Classes\.potm\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  [(default)]  {35C5242B-7455-4F9C-962B-369EA43ED6F3}  =>  {BC2ADA92-E683-4E61-A4C1-84D25B4B6587}
+~ HKLM\SOFTWARE\Classes\.potx\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  [(default)]  {35C5242B-7455-4F9C-962B-369EA43ED6F3}  =>  {BC2ADA92-E683-4E61-A4C1-84D25B4B6587}
+- HKLM\SOFTWARE\Classes\.ppm\OpenWithProgids  [LibreCodecs.Picture]  
+~ HKLM\SOFTWARE\Classes\.ppsm\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  [(default)]  {35C5242B-7455-4F9C-962B-369EA43ED6F3}  =>  {BC2ADA92-E683-4E61-A4C1-84D25B4B6587}
+~ HKLM\SOFTWARE\Classes\.ppsx\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  [(default)]  {35C5242B-7455-4F9C-962B-369EA43ED6F3}  =>  {BC2ADA92-E683-4E61-A4C1-84D25B4B6587}
+~ HKLM\SOFTWARE\Classes\.pptm\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  [(default)]  {35C5242B-7455-4F9C-962B-369EA43ED6F3}  =>  {BC2ADA92-E683-4E61-A4C1-84D25B4B6587}
+~ HKLM\SOFTWARE\Classes\.pptx\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  [(default)]  {35C5242B-7455-4F9C-962B-369EA43ED6F3}  =>  {BC2ADA92-E683-4E61-A4C1-84D25B4B6587}
+- HKLM\SOFTWARE\Classes\.psd\OpenWithProgids  [LibreCodecs.Picture]  
+- HKLM\SOFTWARE\Classes\.psp\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  []  
+- HKLM\SOFTWARE\Classes\.psp\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  [(default)]  {BC2ADA92-E683-4E61-A4C1-84D25B4B6587}
+- HKLM\SOFTWARE\Classes\.pspimage\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  []  
+- HKLM\SOFTWARE\Classes\.pspimage\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  [(default)]  {BC2ADA92-E683-4E61-A4C1-84D25B4B6587}
+- HKLM\SOFTWARE\Classes\.qoi  [Content Type]  image/qoi
+- HKLM\SOFTWARE\Classes\.qoi  [PerceivedType]  image
+- HKLM\SOFTWARE\Classes\.qoi\ShellEx  []  
+- HKLM\SOFTWARE\Classes\.qoi\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  []  
+- HKLM\SOFTWARE\Classes\.qoi\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  [(default)]  {BC2ADA92-E683-4E61-A4C1-84D25B4B6587}
+- HKLM\SOFTWARE\Classes\.ras\OpenWithProgids  [LibreCodecs.Picture]  
+- HKLM\SOFTWARE\Classes\.rgb\OpenWithProgids  [LibreCodecs.Picture]  
+- HKLM\SOFTWARE\Classes\.rgba\OpenWithProgids  [LibreCodecs.Picture]  
+- HKLM\SOFTWARE\Classes\.sgi\OpenWithProgids  [LibreCodecs.Picture]  
+- HKLM\SOFTWARE\Classes\.stl  []  
+- HKLM\SOFTWARE\Classes\.stl\ShellEx  []  
+- HKLM\SOFTWARE\Classes\.stl\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  []  
+- HKLM\SOFTWARE\Classes\.stl\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  [(default)]  {BC2ADA92-E683-4E61-A4C1-84D25B4B6587}
+- HKLM\SOFTWARE\Classes\.sun\OpenWithProgids  [LibreCodecs.Picture]  
+- HKLM\SOFTWARE\Classes\.svg  [PerceivedType]  image
+- HKLM\SOFTWARE\Classes\.svg\ShellEx  []  
+- HKLM\SOFTWARE\Classes\.svg\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  []  
+- HKLM\SOFTWARE\Classes\.svg\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  [(default)]  {BC2ADA92-E683-4E61-A4C1-84D25B4B6587}
+- HKLM\SOFTWARE\Classes\.sxc\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  []  
+- HKLM\SOFTWARE\Classes\.sxc\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  [(default)]  {BC2ADA92-E683-4E61-A4C1-84D25B4B6587}
+- HKLM\SOFTWARE\Classes\.sxd\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  []  
+- HKLM\SOFTWARE\Classes\.sxd\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  [(default)]  {BC2ADA92-E683-4E61-A4C1-84D25B4B6587}
+- HKLM\SOFTWARE\Classes\.sxi\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  []  
+- HKLM\SOFTWARE\Classes\.sxi\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  [(default)]  {BC2ADA92-E683-4E61-A4C1-84D25B4B6587}
+- HKLM\SOFTWARE\Classes\.sxw\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  []  
+- HKLM\SOFTWARE\Classes\.sxw\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  [(default)]  {BC2ADA92-E683-4E61-A4C1-84D25B4B6587}
+- HKLM\SOFTWARE\Classes\.tga\OpenWithProgids  [LibreCodecs.Picture]  
+~ HKLM\SOFTWARE\Classes\.thm  [(default)]  soffice.StarConfigFile.6  =>  LibreCodecs.Picture
+~ HKLM\SOFTWARE\Classes\.vsdm\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  [(default)]  {AFE9E2F0-5BBA-4169-A33B-EE3727AC3482}  =>  {BC2ADA92-E683-4E61-A4C1-84D25B4B6587}
+~ HKLM\SOFTWARE\Classes\.vsdx\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  [(default)]  {AFE9E2F0-5BBA-4169-A33B-EE3727AC3482}  =>  {BC2ADA92-E683-4E61-A4C1-84D25B4B6587}
+- HKLM\SOFTWARE\Classes\.vst\OpenWithProgids  [LibreCodecs.Picture]  
+- HKLM\SOFTWARE\Classes\.xbm\OpenWithProgids  [LibreCodecs.Picture]  
+- HKLM\SOFTWARE\Classes\.xcf\OpenWithProgids  [LibreCodecs.Picture]  
+~ HKLM\SOFTWARE\Classes\.xlsb\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  [(default)]  {72B66649-3DBF-429F-BD6F-7774A9784B78}  =>  {BC2ADA92-E683-4E61-A4C1-84D25B4B6587}
+~ HKLM\SOFTWARE\Classes\.xlsm\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  [(default)]  {72B66649-3DBF-429F-BD6F-7774A9784B78}  =>  {BC2ADA92-E683-4E61-A4C1-84D25B4B6587}
+~ HKLM\SOFTWARE\Classes\.xlsx\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  [(default)]  {72B66649-3DBF-429F-BD6F-7774A9784B78}  =>  {BC2ADA92-E683-4E61-A4C1-84D25B4B6587}
+~ HKLM\SOFTWARE\Classes\.xltm\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  [(default)]  {72B66649-3DBF-429F-BD6F-7774A9784B78}  =>  {BC2ADA92-E683-4E61-A4C1-84D25B4B6587}
+~ HKLM\SOFTWARE\Classes\.xltx\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}  [(default)]  {72B66649-3DBF-429F-BD6F-7774A9784B78}  =>  {BC2ADA92-E683-4E61-A4C1-84D25B4B6587}
+- HKLM\SOFTWARE\Classes\.xpm\OpenWithProgids  [LibreCodecs.Picture]  
+- HKLM\SOFTWARE\Classes\.xwd\OpenWithProgids  [LibreCodecs.Picture]  
+- HKLM\SOFTWARE\Classes\LibreCodecs.Picture\ShellEx  []  
+- HKLM\SOFTWARE\Classes\LibreCodecs.Picture\ShellEx\IconHandler  []  
+- HKLM\SOFTWARE\Classes\LibreCodecs.Picture\ShellEx\IconHandler  [(default)]  {4A34B3E3-F50E-4FF6-8979-7E4176466FF2}
+- HKLM\SOFTWARE\LibreCodecs\FileTypes  [.qoi]  image/qoi
+- HKLM\SOFTWARE\LibreCodecs\FileTypes  [.svg]  image
+- HKLM\SOFTWARE\LibreCodecs\FileTypes  [.vst]  image/x-tga
+- HKLM\SOFTWARE\LibreCodecs\Programs  [.ai]  
+- HKLM\SOFTWARE\LibreCodecs\Programs  [.als]  
+- HKLM\SOFTWARE\LibreCodecs\Programs  [.apng]  
+- HKLM\SOFTWARE\LibreCodecs\Programs  [.avif]  
+- HKLM\SOFTWARE\LibreCodecs\Programs  [.bw]  
+- HKLM\SOFTWARE\LibreCodecs\Programs  [.dds]  ddsfile
+- HKLM\SOFTWARE\LibreCodecs\Programs  [.dpx]  
+- HKLM\SOFTWARE\LibreCodecs\Programs  [.emz]  
+- HKLM\SOFTWARE\LibreCodecs\Programs  [.exr]  
+- HKLM\SOFTWARE\LibreCodecs\Programs  [.hdr]  
+- HKLM\SOFTWARE\LibreCodecs\Programs  [.heif]  
+- HKLM\SOFTWARE\LibreCodecs\Programs  [.hif]  
+- HKLM\SOFTWARE\LibreCodecs\Programs  [.iff]  
+- HKLM\SOFTWARE\LibreCodecs\Programs  [.ilbm]  
+- HKLM\SOFTWARE\LibreCodecs\Programs  [.jif]  
+- HKLM\SOFTWARE\LibreCodecs\Programs  [.jxl]  
+- HKLM\SOFTWARE\LibreCodecs\Programs  [.kpp]  
+- HKLM\SOFTWARE\LibreCodecs\Programs  [.kra]  
+- HKLM\SOFTWARE\LibreCodecs\Programs  [.lbm]  
+- HKLM\SOFTWARE\LibreCodecs\Programs  [.ora]  
+- HKLM\SOFTWARE\LibreCodecs\Programs  [.pbm]  
+- HKLM\SOFTWARE\LibreCodecs\Programs  [.pcc]  
+- HKLM\SOFTWARE\LibreCodecs\Programs  [.pcd]  
+- HKLM\SOFTWARE\LibreCodecs\Programs  [.pct]  
+- HKLM\SOFTWARE\LibreCodecs\Programs  [.pcx]  
+- HKLM\SOFTWARE\LibreCodecs\Programs  [.pgm]  
+- HKLM\SOFTWARE\LibreCodecs\Programs  [.pic]  
+- HKLM\SOFTWARE\LibreCodecs\Programs  [.pict]  
+- HKLM\SOFTWARE\LibreCodecs\Programs  [.pix]  
+- HKLM\SOFTWARE\LibreCodecs\Programs  [.pnm]  
+- HKLM\SOFTWARE\LibreCodecs\Programs  [.ppm]  
+- HKLM\SOFTWARE\LibreCodecs\Programs  [.psd]  
+- HKLM\SOFTWARE\LibreCodecs\Programs  [.ras]  
+- HKLM\SOFTWARE\LibreCodecs\Programs  [.rgb]  
+- HKLM\SOFTWARE\LibreCodecs\Programs  [.rgba]  
+- HKLM\SOFTWARE\LibreCodecs\Programs  [.sgi]  
+- HKLM\SOFTWARE\LibreCodecs\Programs  [.sun]  
+- HKLM\SOFTWARE\LibreCodecs\Programs  [.tga]  
+~ HKLM\SOFTWARE\LibreCodecs\Programs  [.thm]    =>  soffice.StarConfigFile.6
+- HKLM\SOFTWARE\LibreCodecs\Programs  [.vst]  
+- HKLM\SOFTWARE\LibreCodecs\Programs  [.xbm]  
+- HKLM\SOFTWARE\LibreCodecs\Programs  [.xcf]  
+- HKLM\SOFTWARE\LibreCodecs\Programs  [.xpm]  
+- HKLM\SOFTWARE\LibreCodecs\Programs  [.xwd]  
+- HKLM\SOFTWARE\LibreCodecs\Properties  [.kra]  
+- HKLM\SOFTWARE\LibreCodecs\Properties  [.ora]  
+- HKLM\SOFTWARE\LibreCodecs\Properties  [.vst]  
+- HKLM\SOFTWARE\LibreCodecs\Thumbnails  [.bgcode]  
+~ HKLM\SOFTWARE\LibreCodecs\Thumbnails  [.docm]    =>  {355822FC-86F1-4BE8-B5F0-A33736789641}
+~ HKLM\SOFTWARE\LibreCodecs\Thumbnails  [.docx]    =>  {355822FC-86F1-4BE8-B5F0-A33736789641}
+~ HKLM\SOFTWARE\LibreCodecs\Thumbnails  [.dotm]    =>  {355822FC-86F1-4BE8-B5F0-A33736789641}
+~ HKLM\SOFTWARE\LibreCodecs\Thumbnails  [.dotx]    =>  {355822FC-86F1-4BE8-B5F0-A33736789641}
+- HKLM\SOFTWARE\LibreCodecs\Thumbnails  [.eps]  
+- HKLM\SOFTWARE\LibreCodecs\Thumbnails  [.gbr]  
+- HKLM\SOFTWARE\LibreCodecs\Thumbnails  [.gcode]  
+- HKLM\SOFTWARE\LibreCodecs\Thumbnails  [.icns]  
+- HKLM\SOFTWARE\LibreCodecs\Thumbnails  [.kra]  
+- HKLM\SOFTWARE\LibreCodecs\Thumbnails  [.odg]  
+- HKLM\SOFTWARE\LibreCodecs\Thumbnails  [.odp]  
+- HKLM\SOFTWARE\LibreCodecs\Thumbnails  [.ods]  
+- HKLM\SOFTWARE\LibreCodecs\Thumbnails  [.odt]  
+- HKLM\SOFTWARE\LibreCodecs\Thumbnails  [.ora]  
+- HKLM\SOFTWARE\LibreCodecs\Thumbnails  [.otg]  
+- HKLM\SOFTWARE\LibreCodecs\Thumbnails  [.otp]  
+- HKLM\SOFTWARE\LibreCodecs\Thumbnails  [.ots]  
+- HKLM\SOFTWARE\LibreCodecs\Thumbnails  [.ott]  
+- HKLM\SOFTWARE\LibreCodecs\Thumbnails  [.pat]  
+- HKLM\SOFTWARE\LibreCodecs\Thumbnails  [.pdb]  
+- HKLM\SOFTWARE\LibreCodecs\Thumbnails  [.pdn]  
+~ HKLM\SOFTWARE\LibreCodecs\Thumbnails  [.potm]    =>  {35C5242B-7455-4F9C-962B-369EA43ED6F3}
+~ HKLM\SOFTWARE\LibreCodecs\Thumbnails  [.potx]    =>  {35C5242B-7455-4F9C-962B-369EA43ED6F3}
+~ HKLM\SOFTWARE\LibreCodecs\Thumbnails  [.ppsm]    =>  {35C5242B-7455-4F9C-962B-369EA43ED6F3}
+~ HKLM\SOFTWARE\LibreCodecs\Thumbnails  [.ppsx]    =>  {35C5242B-7455-4F9C-962B-369EA43ED6F3}
+~ HKLM\SOFTWARE\LibreCodecs\Thumbnails  [.pptm]    =>  {35C5242B-7455-4F9C-962B-369EA43ED6F3}
+~ HKLM\SOFTWARE\LibreCodecs\Thumbnails  [.pptx]    =>  {35C5242B-7455-4F9C-962B-369EA43ED6F3}
+- HKLM\SOFTWARE\LibreCodecs\Thumbnails  [.psp]  
+- HKLM\SOFTWARE\LibreCodecs\Thumbnails  [.pspimage]  
+- HKLM\SOFTWARE\LibreCodecs\Thumbnails  [.qoi]  
+- HKLM\SOFTWARE\LibreCodecs\Thumbnails  [.stl]  
+- HKLM\SOFTWARE\LibreCodecs\Thumbnails  [.svg]  
+- HKLM\SOFTWARE\LibreCodecs\Thumbnails  [.sxc]  
+- HKLM\SOFTWARE\LibreCodecs\Thumbnails  [.sxd]  
+- HKLM\SOFTWARE\LibreCodecs\Thumbnails  [.sxi]  
+- HKLM\SOFTWARE\LibreCodecs\Thumbnails  [.sxw]  
+~ HKLM\SOFTWARE\LibreCodecs\Thumbnails  [.vsdm]    =>  {AFE9E2F0-5BBA-4169-A33B-EE3727AC3482}
+~ HKLM\SOFTWARE\LibreCodecs\Thumbnails  [.vsdx]    =>  {AFE9E2F0-5BBA-4169-A33B-EE3727AC3482}
+~ HKLM\SOFTWARE\LibreCodecs\Thumbnails  [.xlsb]    =>  {72B66649-3DBF-429F-BD6F-7774A9784B78}
+~ HKLM\SOFTWARE\LibreCodecs\Thumbnails  [.xlsm]    =>  {72B66649-3DBF-429F-BD6F-7774A9784B78}
+~ HKLM\SOFTWARE\LibreCodecs\Thumbnails  [.xlsx]    =>  {72B66649-3DBF-429F-BD6F-7774A9784B78}
+~ HKLM\SOFTWARE\LibreCodecs\Thumbnails  [.xltm]    =>  {72B66649-3DBF-429F-BD6F-7774A9784B78}
+~ HKLM\SOFTWARE\LibreCodecs\Thumbnails  [.xltx]    =>  {72B66649-3DBF-429F-BD6F-7774A9784B78}
+- HKLM\SOFTWARE\WOW6432Node\LibreCodecs\Properties  [.kra]  
+- HKLM\SOFTWARE\WOW6432Node\LibreCodecs\Properties  [.ora]  

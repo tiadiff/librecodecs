@@ -1,0 +1,38 @@
+exit code 0, 22.1 s
+B2-programs -> B3-again: 941 differences, 417 of them name LibreCodec; 114 left out
+
+64 bits: 710 other associations
+  Kind: [] => [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  113: .261 .263 .264 .265 .266 .360 .4xm .amv .apv .av1 .av2 .avc .avs .bik .bmv .cdg .cdxl .cine .cmfv .dav .dnxhd .dnxhr .dv .dxa .evo .f4v .flv .gdv .gvi .gxf .h261 .h263 .h264 .h265 .h266 .hevc .hnm .ifv .insv .ipu .ismv .ivf .ivr .jv .k3g .kux .lrf .lrv .lxf .m2p .m4e .mj2 .mjp2 .mjpeg .mjpg .mlv .mmv .mods .moflex .movie
+  Name: [] => [Movies & TV]  113: .261 .263 .264 .265 .266 .360 .4xm .amv .apv .av1 .av2 .avc .avs .bik .bmv .cdg .cdxl .cine .cmfv .dav .dnxhd .dnxhr .dv .dxa .evo .f4v .flv .gdv .gvi .gxf .h261 .h263 .h264 .h265 .h266 .hevc .hnm .ifv .insv .ipu .ismv .ivf .ivr .jv .k3g .kux .lrf .lrv .lxf .m2p .m4e .mj2 .mjp2 .mjpeg .mjpg .mlv .mmv .mods .moflex .movie
+  App: [] => [Microsoft.ZuneVideo_8wekyb3d8bbwe!Microsoft.ZuneVideo]  113: .261 .263 .264 .265 .266 .360 .4xm .amv .apv .av1 .av2 .avc .avs .bik .bmv .cdg .cdxl .cine .cmfv .dav .dnxhd .dnxhr .dv .dxa .evo .f4v .flv .gdv .gvi .gxf .h261 .h263 .h264 .h265 .h266 .hevc .hnm .ifv .insv .ipu .ismv .ivf .ivr .jv .k3g .kux .lrf .lrv .lxf .m2p .m4e .mj2 .mjp2 .mjpeg .mjpg .mlv .mmv .mods .moflex .movie
+  Kind: [] => [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  109: .3ga .669 .8svx .a52 .aa .aa3 .adx .aea .alaw .aob .ape .aptx .aptxhd .at3 .at9 .awb .ay .bcstm .bfstm .binka .bonk .brstm .bwf .caf .cmfa .dff .ds2 .dsf .dss .dts .dtshd .dtsma .eac3 .f4a .f4b .fsb .g722 .g723_1 .g728 .g729 .gbs .gsm .gym .hca .hes .ilbc .ircam .isma .it .j2b .kar .kss .latm .lbc .loas .m1a .m2a .m4b .mlp .mo3
+  Name: [] => [Groove Music]  109: .3ga .669 .8svx .a52 .aa .aa3 .adx .aea .alaw .aob .ape .aptx .aptxhd .at3 .at9 .awb .ay .bcstm .bfstm .binka .bonk .brstm .bwf .caf .cmfa .dff .ds2 .dsf .dss .dts .dtshd .dtsma .eac3 .f4a .f4b .fsb .g722 .g723_1 .g728 .g729 .gbs .gsm .gym .hca .hes .ilbc .ircam .isma .it .j2b .kar .kss .latm .lbc .loas .m1a .m2a .m4b .mlp .mo3
+  App: [] => [Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic]  109: .3ga .669 .8svx .a52 .aa .aa3 .adx .aea .alaw .aob .ape .aptx .aptxhd .at3 .at9 .awb .ay .bcstm .bfstm .binka .bonk .brstm .bwf .caf .cmfa .dff .ds2 .dsf .dss .dts .dtshd .dtsma .eac3 .f4a .f4b .fsb .g722 .g723_1 .g728 .g729 .gbs .gsm .gym .hca .hes .ilbc .ircam .isma .it .j2b .kar .kss .latm .lbc .loas .m1a .m2a .m4b .mlp .mo3
+  Thumbnails: [{BC2ADA92-E683-4E61-A4C1-84D25B4B6587}] => []  19: .eps .gbr .icns .odg .odp .ods .odt .otg .otp .ots .ott .pat .pdb .psp .pspimage .sxc .sxd .sxi .sxw
+  Thumbnails: [{35C5242B-7455-4F9C-962B-369EA43ED6F3}] => [{BC2ADA92-E683-4E61-A4C1-84D25B4B6587}]  6: .potm .potx .ppsm .ppsx .pptm .pptx
+  Thumbnails: [{72B66649-3DBF-429F-BD6F-7774A9784B78}] => [{BC2ADA92-E683-4E61-A4C1-84D25B4B6587}]  5: .xlsb .xlsm .xlsx .xltm .xltx
+  Kind: [LibreCodecs.Picture] => [Krita.GenericImage]  4: .avif .exr .heif .jxl
+  Thumbnails: [{355822FC-86F1-4BE8-B5F0-A33736789641}] => [{BC2ADA92-E683-4E61-A4C1-84D25B4B6587}]  4: .docm .docx .dotm .dotx
+  Thumbnails: [{AFE9E2F0-5BBA-4169-A33B-EE3727AC3482}] => [{BC2ADA92-E683-4E61-A4C1-84D25B4B6587}]  2: .vsdm .vsdx
+  Kind: [LibreCodecs.Picture] => [Paint.NET.1]  1: .hif
+  Thumbnails: [{BC2ADA92-E683-4E61-A4C1-84D25B4B6587}] => [{FBF113F1-D7C8-477C-A23A-E600E7937E11}]  1: .hif
+  Kind: [LibreCodecs.Picture] => [Krita.PaintopPreset]  1: .kpp
+  Kind: [soffice.StarConfigFile.6] => [LibreCodecs.Picture]  1: .thm
+
+32 bits: 710 other associations
+  Kind: [] => [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  113: .261 .263 .264 .265 .266 .360 .4xm .amv .apv .av1 .av2 .avc .avs .bik .bmv .cdg .cdxl .cine .cmfv .dav .dnxhd .dnxhr .dv .dxa .evo .f4v .flv .gdv .gvi .gxf .h261 .h263 .h264 .h265 .h266 .hevc .hnm .ifv .insv .ipu .ismv .ivf .ivr .jv .k3g .kux .lrf .lrv .lxf .m2p .m4e .mj2 .mjp2 .mjpeg .mjpg .mlv .mmv .mods .moflex .movie
+  Name: [] => [Movies & TV]  113: .261 .263 .264 .265 .266 .360 .4xm .amv .apv .av1 .av2 .avc .avs .bik .bmv .cdg .cdxl .cine .cmfv .dav .dnxhd .dnxhr .dv .dxa .evo .f4v .flv .gdv .gvi .gxf .h261 .h263 .h264 .h265 .h266 .hevc .hnm .ifv .insv .ipu .ismv .ivf .ivr .jv .k3g .kux .lrf .lrv .lxf .m2p .m4e .mj2 .mjp2 .mjpeg .mjpg .mlv .mmv .mods .moflex .movie
+  App: [] => [Microsoft.ZuneVideo_8wekyb3d8bbwe!Microsoft.ZuneVideo]  113: .261 .263 .264 .265 .266 .360 .4xm .amv .apv .av1 .av2 .avc .avs .bik .bmv .cdg .cdxl .cine .cmfv .dav .dnxhd .dnxhr .dv .dxa .evo .f4v .flv .gdv .gvi .gxf .h261 .h263 .h264 .h265 .h266 .hevc .hnm .ifv .insv .ipu .ismv .ivf .ivr .jv .k3g .kux .lrf .lrv .lxf .m2p .m4e .mj2 .mjp2 .mjpeg .mjpg .mlv .mmv .mods .moflex .movie
+  Kind: [] => [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  109: .3ga .669 .8svx .a52 .aa .aa3 .adx .aea .alaw .aob .ape .aptx .aptxhd .at3 .at9 .awb .ay .bcstm .bfstm .binka .bonk .brstm .bwf .caf .cmfa .dff .ds2 .dsf .dss .dts .dtshd .dtsma .eac3 .f4a .f4b .fsb .g722 .g723_1 .g728 .g729 .gbs .gsm .gym .hca .hes .ilbc .ircam .isma .it .j2b .kar .kss .latm .lbc .loas .m1a .m2a .m4b .mlp .mo3
+  Name: [] => [Groove Music]  109: .3ga .669 .8svx .a52 .aa .aa3 .adx .aea .alaw .aob .ape .aptx .aptxhd .at3 .at9 .awb .ay .bcstm .bfstm .binka .bonk .brstm .bwf .caf .cmfa .dff .ds2 .dsf .dss .dts .dtshd .dtsma .eac3 .f4a .f4b .fsb .g722 .g723_1 .g728 .g729 .gbs .gsm .gym .hca .hes .ilbc .ircam .isma .it .j2b .kar .kss .latm .lbc .loas .m1a .m2a .m4b .mlp .mo3
+  App: [] => [Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic]  109: .3ga .669 .8svx .a52 .aa .aa3 .adx .aea .alaw .aob .ape .aptx .aptxhd .at3 .at9 .awb .ay .bcstm .bfstm .binka .bonk .brstm .bwf .caf .cmfa .dff .ds2 .dsf .dss .dts .dtshd .dtsma .eac3 .f4a .f4b .fsb .g722 .g723_1 .g728 .g729 .gbs .gsm .gym .hca .hes .ilbc .ircam .isma .it .j2b .kar .kss .latm .lbc .loas .m1a .m2a .m4b .mlp .mo3
+  Thumbnails: [{BC2ADA92-E683-4E61-A4C1-84D25B4B6587}] => []  19: .eps .gbr .icns .odg .odp .ods .odt .otg .otp .ots .ott .pat .pdb .psp .pspimage .sxc .sxd .sxi .sxw
+  Thumbnails: [{35C5242B-7455-4F9C-962B-369EA43ED6F3}] => [{BC2ADA92-E683-4E61-A4C1-84D25B4B6587}]  6: .potm .potx .ppsm .ppsx .pptm .pptx
+  Thumbnails: [{72B66649-3DBF-429F-BD6F-7774A9784B78}] => [{BC2ADA92-E683-4E61-A4C1-84D25B4B6587}]  5: .xlsb .xlsm .xlsx .xltm .xltx
+  Kind: [LibreCodecs.Picture] => [Krita.GenericImage]  4: .avif .exr .heif .jxl
+  Thumbnails: [{355822FC-86F1-4BE8-B5F0-A33736789641}] => [{BC2ADA92-E683-4E61-A4C1-84D25B4B6587}]  4: .docm .docx .dotm .dotx
+  Thumbnails: [{AFE9E2F0-5BBA-4169-A33B-EE3727AC3482}] => [{BC2ADA92-E683-4E61-A4C1-84D25B4B6587}]  2: .vsdm .vsdx
+  Kind: [LibreCodecs.Picture] => [Paint.NET.1]  1: .hif
+  Thumbnails: [{BC2ADA92-E683-4E61-A4C1-84D25B4B6587}] => [{FBF113F1-D7C8-477C-A23A-E600E7937E11}]  1: .hif
+  Kind: [LibreCodecs.Picture] => [Krita.PaintopPreset]  1: .kpp
+  Kind: [soffice.StarConfigFile.6] => [LibreCodecs.Picture]  1: .thm
