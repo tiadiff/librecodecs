@@ -1,8 +1,10 @@
 #include "pch.h"
 
 #include "common/xml.h"
+#include "common/text.h"
 
 #include <algorithm>
+#include <charconv>
 
 namespace lc
 {
@@ -19,7 +21,7 @@ static std::string_view WithoutPrefix(std::string_view name) noexcept
 class Xml::Parser
 {
 public:
-    explicit Parser(std::string_view text) noexcept : m_rest(text) {}
+    Parser(std::string_view text, size_t most) noexcept : m_rest(text), m_most(most) {}
 
     Xml Read()
     {
@@ -82,6 +84,7 @@ private:
     {
         constexpr int kDeepest = 200;
         THROW_HR_IF(E_INVALIDARG, depth > kDeepest);
+        --m_most;
         Skip(1);
         Xml element;
         const std::string_view name = m_rest.substr(0, m_rest.find_first_of(" \t\r\n/>"));
@@ -112,22 +115,25 @@ private:
         {
             return element;
         }
+        element.m_wholeText = m_rest.substr(0, m_rest.find('<'));
         element.m_text = TakeText();
         while (!m_rest.empty() && !m_rest.starts_with("</"sv))
         {
             element.m_items.push_back(TakeElement(depth + 1));
             TakeText();
+            m_rest = m_most > 0 ? m_rest : std::string_view();
         }
         TakeUntil(">"sv);
         return element;
     }
 
     std::string_view m_rest;
+    size_t m_most;
 };
 
-Xml Xml::Parse(std::string_view text)
+Xml Xml::Parse(std::string_view text, size_t most)
 {
-    return Parser(text).Read();
+    return Parser(text, std::max<size_t>(most, 1)).Read();
 }
 
 std::string_view Xml::operator[](std::string_view attribute) const noexcept
@@ -141,6 +147,47 @@ const Xml& Xml::Find(std::string_view name) const noexcept
     static const Xml nothing;
     const auto found = std::ranges::find(m_items, name, &Xml::Name);
     return found != m_items.end() ? *found : nothing;
+}
+
+std::wstring FromXml(std::string_view text)
+{
+    std::string plain;
+    plain.reserve(text.size());
+    while (!text.empty())
+    {
+        const size_t mark = std::min(text.find('&'), text.size());
+        plain += text.substr(0, mark);
+        text.remove_prefix(mark);
+        const size_t end = text.find_first_not_of("#0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ", 1);
+        if (text.empty() || end == text.npos || text[end] != ';')
+        {
+            plain += text.substr(0, 1); // Nobody has described it.
+            text.remove_prefix(std::min<size_t>(text.size(), 1));
+            continue;
+        }
+        const std::string_view name = text.substr(1, end - 1);
+        text.remove_prefix(end + 1);
+        if (name.starts_with('#'))
+        {
+            const bool isHexadecimal = name.starts_with("#x"sv) || name.starts_with("#X"sv);
+            const std::string_view digits = name.substr(isHexadecimal ? 2 : 1);
+            uint32_t letter = 0;
+            std::from_chars(digits.data(), digits.data() + digits.size(), letter, isHexadecimal ? 16 : 10);
+            const bool isLong = letter >= 0x10000 && letter < 0x110000;
+            const wchar_t halves[] = {static_cast<wchar_t>(0xd800 + ((letter - 0x10000) >> 10)),
+                                      static_cast<wchar_t>(0xdc00 + (letter & 0x3ff))};
+            const auto single = static_cast<wchar_t>(letter);
+            plain += isLong ? ToUtf8({halves, 2}) : letter > 0 && letter < 0x10000 ? ToUtf8({&single, 1}) : "";
+            continue;
+        }
+        plain += name == "amp"sv    ? "&"
+                 : name == "lt"sv   ? "<"
+                 : name == "gt"sv   ? ">"
+                 : name == "quot"sv ? "\""
+                 : name == "apos"sv ? "'"
+                                    : " ";
+    }
+    return ToWide(plain.c_str());
 }
 
 } // namespace lc

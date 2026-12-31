@@ -2,6 +2,8 @@
 
 // Reads texts in the language XML.
 
+#include <cstdint>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -13,8 +15,9 @@ namespace lc
 class Xml
 {
 public:
-    // The outermost element. Throws when there is none, or it is damaged.
-    static Xml Parse(std::string_view text);
+    // The outermost element. Throws when there is none, or it is damaged. After so many elements, all others are left
+    // out.
+    static Xml Parse(std::string_view text, size_t most = SIZE_MAX);
 
     bool IsNothing() const noexcept { return m_name.empty(); }
     // Without what stands before a colon
@@ -22,6 +25,8 @@ public:
     std::string_view operator[](std::string_view attribute) const noexcept;
     // What is written in it, until the first element
     std::string_view Text() const noexcept { return m_text; }
+    // The same with the spaces around it
+    std::string_view WholeText() const noexcept { return m_wholeText; }
     const std::vector<Xml>& Items() const noexcept { return m_items; }
     // The first one in it that is called like this
     const Xml& Find(std::string_view name) const noexcept;
@@ -38,8 +43,12 @@ private:
 
     std::string_view m_name;
     std::string_view m_text;
+    std::string_view m_wholeText;
     std::vector<Attribute> m_attributes;
     std::vector<Xml> m_items;
 };
+
+// Such a text with the letters that have to be described in it, like the & in &amp;
+std::wstring FromXml(std::string_view text);
 
 } // namespace lc

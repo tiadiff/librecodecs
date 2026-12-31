@@ -80,6 +80,7 @@ ZipFile::ZipFile(AVIOContext* file) : m_file(file)
             .packedSize = AV_RL32(header + 20),
             .size = AV_RL32(header + 24),
             .place = AV_RL32(header + 42),
+            .date = AV_RL16(header + 14),
         };
         ReadLargeNumbers(left.subspan(kHeader + nameLength, moreLength),
                          {&entry.size, &entry.packedSize, &entry.place});

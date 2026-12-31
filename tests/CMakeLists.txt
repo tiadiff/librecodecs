@@ -17,6 +17,7 @@ add_executable(lc_tests
     machine_test.cpp
     midi_test.cpp
     model_test.cpp
+    office_test.cpp
     packet_history_test.cpp
     picture_times_test.cpp
     player_test.cpp
@@ -60,7 +61,7 @@ target_compile_definitions(lc_tests PRIVATE
 target_link_libraries(lc_tests PRIVATE
     lc_core GTest::gtest GTest::gtest_main
     "${LIBRECODECS_DRACO_LIBRARY}" meshoptimizer::meshoptimizer
-    bcrypt d3d11 dxgi mf mfplat mfreadwrite mfuuid propsys runtimeobject shlwapi windowscodecs
+    bcrypt d3d11 dxgi gdi32 mf mfplat mfreadwrite mfuuid propsys runtimeobject shlwapi windowscodecs
 )
 add_dependencies(lc_tests librecodecs lcctl)
 

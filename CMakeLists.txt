@@ -294,6 +294,28 @@ add_library(lc_core STATIC
     src/image/xcf_reader.h
     src/image/zip_file.cpp
     src/image/zip_file.h
+    src/office/chart.cpp
+    src/office/chart.h
+    src/office/flow.cpp
+    src/office/flow.h
+    src/office/letters.cpp
+    src/office/letters.h
+    src/office/metafile.cpp
+    src/office/metafile.h
+    src/office/number_format.cpp
+    src/office/number_format.h
+    src/office/package.cpp
+    src/office/package.h
+    src/office/page.cpp
+    src/office/page.h
+    src/office/shapes.cpp
+    src/office/shapes.h
+    src/office/slides.cpp
+    src/office/slides.h
+    src/office/word_file.cpp
+    src/office/word_file.h
+    src/office/workbook.cpp
+    src/office/workbook.h
     src/midi/midi_file.cpp
     src/midi/midi_file.h
     src/midi/performance.cpp
@@ -404,7 +426,8 @@ target_link_libraries(lc_core
     PRIVATE lc_jxl lcms2::lcms2 LibArchive::LibArchive lunasvg::lunasvg zstd::libzstd_static
     PRIVATE "${LIBRECODECS_DRACO_LIBRARY}" meshoptimizer::meshoptimizer
     PRIVATE "${LIBRECODECS_LIBRAW_LIBRARY}" "${LIBRECODECS_UFBX_LIBRARY}"
-    PRIVATE d3d11 dwrite dxgi mf mfplat mfuuid strmiids propsys shcore shell32 shlwapi windowscodecs gdi32 advapi32 ole32 oleaut32
+    PRIVATE d2d1 d3d11 dwrite dxgi mf mfplat mfuuid strmiids propsys shcore shell32 shlwapi windowscodecs gdi32
+    PRIVATE advapi32 ole32 oleaut32
     PRIVATE runtimeobject # the class factories of WRL, and the runtime classes of Windows
 )
 

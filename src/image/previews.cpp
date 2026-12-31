@@ -20,6 +20,9 @@
 #include "image/toolpath_reader.h"
 #include "image/track_reader.h"
 #include "image/zip_file.h"
+#include "office/slides.h"
+#include "office/word_file.h"
+#include "office/workbook.h"
 
 #include <charconv>
 
@@ -1208,6 +1211,45 @@ std::unique_ptr<PictureReader> OpenIconOfApp(const ZipFile& archive)
     return nullptr;
 }
 
+// Office can put a picture of the first page into a document, and says that everything in it is from the first day of
+// 1980. Other programs leave the picture as it is when they change the document, or put an empty one there. Null if the
+// picture says nothing.
+std::unique_ptr<PictureReader> FindPictureOfOffice(const ZipFile& archive)
+{
+    constexpr uint16_t kFirstDay = 1 << 5 | 1;
+    const ZipFile::Entry* const entry = archive.Find("docProps/thumbnail.jpeg");
+    const bool isUnchanged =
+        std::ranges::all_of(archive.Entries(), [&](const ZipFile::Entry& each) { return each.date == kFirstDay; });
+    if (!entry || !isUnchanged)
+    {
+        return nullptr;
+    }
+    auto reader = OpenPicture(archive.Extract(*entry));
+    constexpr int kEnough = 64;
+    constexpr uint8_t kNearlyWhite = 245;
+    const bool isEmpty =
+        std::ranges::all_of(reader->Decode(kEnough).pixels, [](uint8_t value) { return value > kNearlyWhite; });
+    return isEmpty ? nullptr : std::move(reader);
+}
+
+// What the programs of Microsoft have made. Null if it is something else, or nobody can read it.
+std::unique_ptr<PictureReader> OpenDocument(const ZipFile& archive)
+{
+    try
+    {
+        if (auto picture = FindPictureOfOffice(archive))
+        {
+            return picture;
+        }
+        return IsWordFile(archive)       ? OpenWordFile(archive)
+               : IsWorkbook(archive)     ? OpenWorkbook(archive)
+               : IsPresentation(archive) ? OpenPresentation(archive)
+                                         : nullptr;
+    }
+    CATCH_LOG(); // Some have a small picture of it.
+    return nullptr;
+}
+
 std::unique_ptr<PictureReader> OpenModel(Model model)
 {
     return std::make_unique<ModelReader>(std::move(model));
@@ -1305,6 +1347,10 @@ std::unique_ptr<PictureReader> OpenPreview(InputStream& input, const wchar_t* na
         if (auto icon = OpenIconOfApp(archive))
         {
             return icon;
+        }
+        if (auto document = OpenDocument(archive))
+        {
+            return document;
         }
         const auto map = std::ranges::find_if(archive.Entries(),
                                               [](const ZipFile::Entry& entry) { return entry.name.ends_with(".kml"); });

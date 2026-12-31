@@ -27,6 +27,15 @@ const GUID* DecoderFor(std::span<const uint8_t> data) noexcept
     return found != std::end(kDecoders) ? found->second : nullptr;
 }
 
+// Pictures with few colours say for each of these whether it can be seen.
+bool HasSheerPalette(IWICImagingFactory* factory, IWICBitmapFrameDecode* frame)
+{
+    wil::com_ptr<IWICPalette> palette;
+    THROW_IF_FAILED(factory->CreatePalette(&palette));
+    BOOL isSheer = FALSE;
+    return SUCCEEDED(frame->CopyPalette(palette.get())) && SUCCEEDED(palette->HasAlpha(&isSheer)) && isSheer;
+}
+
 } // namespace
 
 bool EmbeddedPictureReader::Knows(std::span<const uint8_t> data) noexcept
@@ -60,7 +69,7 @@ EmbeddedPictureReader::EmbeddedPictureReader(std::span<const uint8_t> data)
     THROW_IF_FAILED(factory->CreateComponentInfo(format, &component));
     BOOL isTransparent = FALSE;
     THROW_IF_FAILED(component.query<IWICPixelFormatInfo2>()->SupportsTransparency(&isTransparent));
-    m_hasAlpha = isTransparent != FALSE;
+    m_hasAlpha = isTransparent != FALSE || HasSheerPalette(factory.get(), frame.get());
     m_frame = std::move(frame);
     try
     {
