@@ -1,0 +1,20 @@
+exit code 0, 53.2 s
+0 Started C:\Program Files\PowerToys\PowerToys.exe
+Started C:\Program Files\Microsoft Office\root\Office16\WINWORD.EXE
+
+Name                       Id MainWindowTitle                 
+----                       -- ---------------                 
+PowerToys                6576                                 
+PowerToys.AlwaysOnTop   10800                                 
+PowerToys.Awake          4016                                 
+PowerToys.ColorPickerUI  2436                                 
+PowerToys.FancyZones    10068                                 
+PowerToys.Peek.UI        9920                                 
+PowerToys.QuickAccess    1960 PowerToys Quick Access (Preview)
+PowerToys.Settings       6800 PowerToys Settings              
+WINWORD                 10912 Microsoft Word                  
+
+
+
+
+
