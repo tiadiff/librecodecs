@@ -1,7 +1,8 @@
 <p align="center"><img src="docs/logo.svg" width="112" alt=""></p>
 <h1 align="center">HEVC, HEIC, &amp; More LibreCodec</h1>
 <p align="center">Apri più formati video, audio e immagini nelle app di Windows che usi già.</p>
-<p align="center"><b><a href="SHOWCASE.md">🖼️&nbsp;Showcase</a></b> &ensp;·&ensp;
+<p align="center"><b><a href="#installazione">Installazione</a></b> &ensp;·&ensp;
+  <b><a href="SHOWCASE.md">🖼️&nbsp;Showcase</a></b> &ensp;·&ensp;
   <a href="README.md">English</a></p>
 
 > [!NOTE]
@@ -14,6 +15,13 @@ LibreCodec insegna a Windows 10 e 11 ad aprire HEVC e HEIC, AV1, MPEG-2, ProRes,
 è un lettore: aggiunge i decoder nei punti in cui i programmi per Windows li cercano. Così il lettore
 multimediale di Windows 11, Foto, Esplora file, Firefox e gli altri programmi che si affidano a Windows funzionano e
 basta.
+
+**Ti serve davvero HEVC?** Durante il trasferimento l'iPhone può convertire una foto in JPEG. Un video MP4 può
+usare H.264 anziché HEVC.
+[Controlla il formato della foto o del video nel browser](https://tiadiff.github.io/librecodec/it/riconosci-formato/).
+Il file resta sul dispositivo. Se Windows non lo apre, leggi come
+[aprire le foto HEIC](https://tiadiff.github.io/librecodec/it/aprire-heic-windows-11/) o
+[riprodurre i video HEVC](https://tiadiff.github.io/librecodec/it/hevc-windows-11/).
 
 Il lettore offre anche i sottotitoli che Windows non vede: quelli delle registrazioni TV (televideo, come la pagina 777
 di Rai e Mediaset, e immagini DVB), di Blu-ray e DVD, il testo degli `.mp4` e il WebVTT; nei file che apre LibreCodec
