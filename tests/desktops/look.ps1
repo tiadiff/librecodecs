@@ -69,7 +69,7 @@ public static class Look
             BitmapInfo info;
             GetObjectW(bitmap, Marshal.SizeOf(typeof(BitmapInfo)), out info);
             LastSize = info.Width + "x" + Math.Abs(info.Height);
-            if (picture != null) Save(bitmap, info.Width, Math.Abs(info.Height), picture);
+            if (!string.IsNullOrEmpty(picture)) Save(bitmap, info.Width, Math.Abs(info.Height), picture);
             return status;
         }
         finally
@@ -211,7 +211,10 @@ $registryPlaces = @(
 
 # What happens with files of every type that Windows knows: the program for a double click, and who makes thumbnails.
 function Get-Associations {
-    $extensions = [Microsoft.Win32.Registry]::ClassesRoot.GetSubKeyNames() | Where-Object { $_ -like '.*' } | Sort-Object
+    # Also those that nobody has entered at the moment, so that all lists have the same types.
+    $extensions = @([Microsoft.Win32.Registry]::ClassesRoot.GetSubKeyNames() | Where-Object { $_ -like '.*' })
+    if (Test-Path 'C:\Check\extensions.txt') { $extensions += Get-Content 'C:\Check\extensions.txt' }
+    $extensions = $extensions | ForEach-Object { $_.ToLowerInvariant() } | Sort-Object -Unique
     foreach ($extension in $extensions) {
         [pscustomobject]@{
             Extension = $extension

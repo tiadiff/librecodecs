@@ -72,7 +72,8 @@ function Get-ShellProcesses {
 }
 
 # Looks into the memory of Explorer for the thumbnail of every expected file, without asking for one to be made. As
-# soon as those that can be seen are there, it goes on to the next ones, like somebody who looks through the folder.
+# soon as those that can be seen are there, it goes on to the next rows, like somebody who looks through the folder.
+# Besides the time since the folder was opened, it notes how long a file has been in sight without a picture.
 function Measure-Folder([string]$path, [string[]]$expected, [int]$size = 256, [int]$quiet = 20000) {
     $watch = [Diagnostics.Stopwatch]::StartNew()
     $window = Open-Folder $path $size
@@ -80,10 +81,13 @@ function Measure-Folder([string]$path, [string[]]$expected, [int]$size = 256, [i
     $opened = $watch.ElapsedMilliseconds
     $pending = New-Object Collections.Generic.List[string] (, [string[]]$expected)
     $times = [ordered]@{}
+    $delays = [ordered]@{}
     $answers = New-Object Collections.Generic.List[double]
     $hung = 0
+    $steps = 0
+    $first = $null
     $last = $watch.ElapsedMilliseconds
-    $moved = $last
+    $moved = $opened
     while ($pending.Count -gt 0 -and $watch.ElapsedMilliseconds - $last -lt $quiet) {
         $answer = [Look]::Ping($handle, 5000)
         if ($answer -lt 0) { ++$hung } else { $answers.Add($answer) }
@@ -91,23 +95,29 @@ function Measure-Folder([string]$path, [string[]]$expected, [int]$size = 256, [i
             if ([Look]::Thumbnail("$path\$name", $size, 0x18, $null) -eq 0) {
                 $last = $watch.ElapsedMilliseconds
                 $times[$name] = $last
+                $delays[$name] = $last - $moved
                 $pending.Remove($name) | Out-Null
             }
         }
         $now = $watch.ElapsedMilliseconds
-        if ($pending.Count -gt 0 -and $now - $last -gt 400 -and $now - $moved -gt 1200) {
-            $item = $window.Document.Folder.ParseName($pending[0])
+        if ($pending.Count -gt 0 -and $now - $last -gt 250 -and $now - $moved -gt 300) {
+            if ($null -eq $first) { $first = $last }
+            $item = $window.Document.Folder.ParseName($pending[[math]::Min(7, $pending.Count - 1)])
             if ($item) { $window.Document.SelectItem($item, 0x8 + 0x10) }
-            $moved = $now
+            $moved = $watch.ElapsedMilliseconds
+            ++$steps
         }
     }
     $ordered = @($answers | Sort-Object)
     [pscustomobject]@{
         Opened = $opened
+        First = if ($null -eq $first) { $last } else { $first }
         Total = $last
+        Steps = $steps
         Shown = $times.Count
         Missing = @($pending)
         Times = $times
+        Delays = $delays
         Hung = $hung
         AnswerMedian = if ($ordered.Count) { [math]::Round($ordered[[int][math]::Floor($ordered.Count / 2)], 1) } else { $null }
         AnswerMax = if ($ordered.Count) { [math]::Round($ordered[-1], 1) } else { $null }
