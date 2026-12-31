@@ -5,6 +5,7 @@
 #include "image/collada_file.h"
 #include "image/fbx_file.h"
 #include "image/gltf_file.h"
+#include "image/ifc_file.h"
 #include "image/iges_file.h"
 #include "image/model_builder.h"
 #include "image/simple_models.h"
@@ -209,7 +210,7 @@ std::string_view TakeLongLine(std::string_view& text) noexcept
     return line;
 }
 
-// --- STL -----------------------------------------------------------------------------------------------------------
+// --- STL ------------------------------------------------------------------------------------------------------------
 
 constexpr size_t kStlRemark = 80;
 constexpr size_t kStlHeader = 84;
@@ -282,7 +283,7 @@ Model ReadTextStl(std::string_view text)
     return model;
 }
 
-// --- OBJ -----------------------------------------------------------------------------------------------------------
+// --- OBJ ------------------------------------------------------------------------------------------------------------
 
 // There is no signature either. But every line begins with one of a few words, and one of the first has to be a point.
 bool IsObj(std::string_view beginning, bool isWhole) noexcept
@@ -362,7 +363,7 @@ Model ReadObj(std::string_view text)
     return model;
 }
 
-// --- PLY -----------------------------------------------------------------------------------------------------------
+// --- PLY ------------------------------------------------------------------------------------------------------------
 
 // This format says itself what is in it: how many things of which kind, and which numbers each of them has.
 class PlyFile
@@ -682,7 +683,7 @@ private:
     Model m_model{.up = Model::Up::MaybeThird};
 };
 
-// --- 3MF -----------------------------------------------------------------------------------------------------------
+// --- 3MF ------------------------------------------------------------------------------------------------------------
 
 // The parts of a large one are in other files, and are not found first.
 const ZipFile::Entry* FindModel(const ZipFile& archive) noexcept
@@ -899,12 +900,12 @@ private:
 const ZipFile::Entry* FindPackedModel(const ZipFile& archive) noexcept
 {
     const auto found = std::ranges::find_if(archive.Entries(), [](const ZipFile::Entry& entry) {
-        return entry.name.ends_with(".amf") || entry.name.ends_with(".dae");
+        return entry.name.ends_with(".amf") || entry.name.ends_with(".dae") || entry.name.ends_with(".ifc");
     });
     return found != archive.Entries().end() ? &*found : nullptr;
 }
 
-// --- All of them ---------------------------------------------------------------------------------------------------
+// --- All of them ----------------------------------------------------------------------------------------------------
 
 std::vector<uint8_t> ReadBeginning(AVIOContext* file, int64_t length)
 {
@@ -949,7 +950,8 @@ std::optional<Model> ReadModel(InputStream& input)
     const bool isPly = text.starts_with("ply\n"sv) || text.starts_with("ply\r"sv);
     const bool isGltf = IsGltf(beginning);
     const bool isFbx = IsFbx(beginning);
-    const bool isStep = IsStep(beginning);
+    const bool isIfc = IsIfc(beginning);
+    const bool isStep = isIfc || IsStep(beginning);
     const bool isIges = IsIges(beginning);
     const bool isCollada = IsCollada(beginning);
     const bool isVrml = IsVrml(beginning);
@@ -967,6 +969,7 @@ std::optional<Model> ReadModel(InputStream& input)
            : isTextStl ? ReadTextStl(ToText(all))
            : isGltf    ? ReadGltf(all)
            : isFbx     ? ReadFbx(all)
+           : isIfc     ? ReadIfc(all)
            : isStep    ? ReadStep(all)
            : isIges    ? ReadIges(all)
            : isCollada ? ReadCollada(all)
@@ -987,7 +990,7 @@ Model ReadModel(const ZipFile& archive)
     if (const ZipFile::Entry* entry = FindPackedModel(archive))
     {
         const std::vector<uint8_t> file = archive.Extract(*entry);
-        return IsCollada(file) ? ReadCollada(file) : ReadSimpleModel(file);
+        return IsIfc(file) ? ReadIfc(file) : IsCollada(file) ? ReadCollada(file) : ReadSimpleModel(file);
     }
     return HasUsd(archive) ? ReadUsd(archive) : ModelArchive(archive).Read();
 }

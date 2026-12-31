@@ -251,6 +251,14 @@ add_library(lc_core STATIC
     src/image/heif_reader.h
     src/image/icon_file.cpp
     src/image/icon_file.h
+    src/image/ifc_curves.cpp
+    src/image/ifc_curves.h
+    src/image/ifc_file.cpp
+    src/image/ifc_file.h
+    src/image/ifc_shapes.cpp
+    src/image/ifc_shapes.h
+    src/image/ifc_things.cpp
+    src/image/ifc_things.h
     src/image/iges_file.cpp
     src/image/iges_file.h
     src/image/image_decoder.cpp
@@ -300,6 +308,8 @@ add_library(lc_core STATIC
     src/image/sensor_photo.h
     src/image/simple_models.cpp
     src/image/simple_models.h
+    src/image/solid.cpp
+    src/image/solid.h
     src/image/splat_file.cpp
     src/image/splat_file.h
     src/image/splat_reader.cpp
@@ -309,6 +319,8 @@ add_library(lc_core STATIC
     src/image/step_file.cpp
     src/image/step_file.h
     src/image/step_geometry.h
+    src/image/step_text.cpp
+    src/image/step_text.h
     src/image/storage_file.cpp
     src/image/storage_file.h
     src/image/svg_reader.cpp

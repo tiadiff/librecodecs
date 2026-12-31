@@ -191,7 +191,7 @@ void Plan::AddLabel(const PlanLabel& label, uint32_t color)
         return isTurned ? 1 - share : share;
     };
     const D2D1_POINT_2F place = ToPoint(label.place);
-    m_page->Turn(D2D1::Matrix3x2F::Rotation(static_cast<float>(isTurned ? 180 - angle : -angle)) *
+    m_page->Turn(Rotation(static_cast<float>(isTurned ? 180 - angle : -angle)) *
                  D2D1::Matrix3x2F::Translation(place.x, place.y));
     text.Draw(*m_page, -text.Width() * shareBefore(label.across), -text.Height() * shareBefore(label.down));
     m_page->Turn(D2D1::Matrix3x2F::Identity());

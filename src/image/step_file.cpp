@@ -2,9 +2,9 @@
 
 #include "image/step_file.h"
 #include "image/step_geometry.h"
+#include "image/step_text.h"
 
 #include <algorithm>
-#include <charconv>
 #include <cmath>
 #include <map>
 #include <set>
@@ -27,150 +27,12 @@ void Require(bool isRight)
     THROW_HR_IF(WINCODEC_ERR_BADIMAGE, !isRight);
 }
 
-// --- The text ------------------------------------------------------------------------------------------------------
-
-std::string_view Trim(std::string_view text) noexcept
-{
-    constexpr std::string_view kSpace = " \t\r\n";
-    const size_t begin = std::min(text.find_first_not_of(kSpace), text.size());
-    text.remove_prefix(begin);
-    return text.substr(0, text.find_last_not_of(kSpace) + 1);
-}
-
-// Where the text ends that begins with a quote or a bracket at this place, or the text itself.
-size_t EndOf(std::string_view text, size_t place) noexcept
-{
-    int depth = 0;
-    for (; place < text.size(); ++place)
-    {
-        const char character = text[place];
-        if (character == '\'')
-        {
-            place = std::min(text.find('\'', place + 1), text.size());
-        }
-        depth += character == '(' ? 1 : character == ')' ? -1 : 0;
-        if (depth <= 0)
-        {
-            return std::min(place + 1, text.size());
-        }
-    }
-    return text.size();
-}
-
-// What is between commas
-std::vector<std::string_view> Split(std::string_view text)
-{
-    std::vector<std::string_view> values;
-    size_t begin = 0;
-    for (size_t place = 0; place <= text.size();)
-    {
-        if (place == text.size() || text[place] == ',')
-        {
-            constexpr size_t kMostValues = 5'000'000;
-            Require(values.size() < kMostValues);
-            values.push_back(Trim(text.substr(begin, place - begin)));
-            begin = ++place;
-            continue;
-        }
-        place = text[place] == '(' || text[place] == '\'' ? EndOf(text, place) : place + 1;
-    }
-    return values;
-}
-
-// The text in the first pair of brackets
-std::string_view Inside(std::string_view text) noexcept
-{
-    const size_t begin = text.find('(');
-    return begin == text.npos ? std::string_view() : text.substr(begin + 1, EndOf(text, begin) - begin - 2);
-}
-
-double ToNumber(std::string_view text) noexcept
-{
-    double number = 0;
-    text.remove_prefix(text.starts_with('+') ? 1 : 0);
-    std::from_chars(text.data(), text.data() + text.size(), number);
-    return std::isfinite(number) ? number : 0;
-}
-
-// The number of another thing. 0 if it is something else.
-uint32_t ToId(std::string_view text) noexcept
-{
-    uint32_t id = 0;
-    if (text.starts_with('#'))
-    {
-        std::from_chars(text.data() + 1, text.data() + text.size(), id);
-    }
-    return id;
-}
-
-bool IsTrue(std::string_view text) noexcept
-{
-    return text == ".T."sv || text == ".TRUE."sv;
-}
-
-std::string_view NameOf(std::string_view text) noexcept
-{
-    return Trim(text.substr(0, text.find('(')));
-}
-
-// The values of something with this name. Some things have several names at the same time, each with values of its own.
-std::vector<std::string_view> ValuesOf(std::string_view text, std::string_view name)
-{
-    if (!text.starts_with('('))
-    {
-        return NameOf(text) == name ? Split(Inside(text)) : std::vector<std::string_view>();
-    }
-    std::string_view rest = Inside(text);
-    while (!rest.empty())
-    {
-        const size_t bracket = rest.find('(');
-        if (bracket == rest.npos)
-        {
-            break;
-        }
-        const size_t end = EndOf(rest, bracket);
-        if (NameOf(rest) == name)
-        {
-            return Split(Inside(rest));
-        }
-        rest.remove_prefix(end);
-    }
-    return {};
-}
-
-// --- The file ------------------------------------------------------------------------------------------------------
+// --- The file -------------------------------------------------------------------------------------------------------
 
 class StepFile
 {
 public:
-    explicit StepFile(std::string_view text)
-    {
-        // Every statement ends with a semicolon, unless that is in a text.
-        for (size_t begin = 0; begin < text.size();)
-        {
-            size_t end = begin;
-            while (end < text.size() && text[end] != ';')
-            {
-                if (text[end] == '\'')
-                {
-                    end = std::min(text.find('\'', end + 1), text.size() - 1);
-                }
-                else if (text[end] == '/' && end + 1 < text.size() && text[end + 1] == '*')
-                {
-                    end = std::min(text.find("*/", end + 2), text.size() - 1);
-                }
-                ++end;
-            }
-            const std::string_view statement = Trim(text.substr(begin, end - begin));
-            const size_t sign = statement.find('=');
-            if (statement.starts_with('#') && sign != statement.npos)
-            {
-                m_things.push_back({ToId(statement), Trim(statement.substr(sign + 1))});
-            }
-            begin = end + 1;
-        }
-        std::ranges::stable_sort(m_things, {}, &Thing::id);
-    }
+    explicit StepFile(std::string_view text) : m_things(ReadThings(text)) {}
 
     Model Read()
     {
@@ -210,11 +72,6 @@ public:
     }
 
 private:
-    struct Thing
-    {
-        uint32_t id = 0;
-        std::string_view text;
-    };
     // The triangles of a body, before it is put to its place
     struct Piece
     {
@@ -256,15 +113,11 @@ private:
         return {static_cast<float>(vector.x), static_cast<float>(vector.y), static_cast<float>(vector.z)};
     }
 
-    std::string_view Find(uint32_t id) const noexcept
-    {
-        const auto found = std::ranges::lower_bound(m_things, id, {}, &Thing::id);
-        return found != m_things.end() && found->id == id ? found->text : std::string_view();
-    }
+    std::string_view Find(uint32_t id) const noexcept { return FindThing(m_things, id); }
 
     std::vector<std::string_view> ValuesOf(uint32_t id, std::string_view name) const
     {
-        return lc::ValuesOf(Find(id), name);
+        return step::ValuesOf(Find(id), name);
     }
 
     // --- Places -----------------------------------------------------------------------------------------------------
@@ -396,10 +249,10 @@ private:
                                                                      size_t count)
     {
         const std::string whole = "B_SPLINE_" + std::string(kind);
-        auto knots = lc::ValuesOf(text, whole + "_WITH_KNOTS");
+        auto knots = step::ValuesOf(text, whole + "_WITH_KNOTS");
         if (text.starts_with('('))
         {
-            return {lc::ValuesOf(text, whole), std::move(knots), lc::ValuesOf(text, "RATIONAL_" + whole)};
+            return {step::ValuesOf(text, whole), std::move(knots), step::ValuesOf(text, "RATIONAL_" + whole)};
         }
         if (knots.size() <= count + 1)
         {

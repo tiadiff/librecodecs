@@ -456,6 +456,8 @@ std::span<const wchar_t* const> PreviewExtensions() noexcept
         L".stp",
         L".iges",
         L".igs",
+        L".ifc",
+        L".ifczip",
         // 3D printers and scanners
         L".stl",
         L".obj",
