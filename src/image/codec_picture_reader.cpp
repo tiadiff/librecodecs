@@ -6,16 +6,12 @@
 #include "image/light.h"
 #include "image/portable_map.h"
 
-#include <thread>
-
 #include <wincodec.h>
 
 namespace lc
 {
 namespace
 {
-
-constexpr unsigned kMaxThreads = 8;
 
 const AVPixFmtDescriptor& Describe(int format)
 {
@@ -243,7 +239,7 @@ CodecContextPtr CodecPictureReader::Open(int reduction, AVDiscard skipped) const
     THROW_HR_IF_NULL(WINCODEC_ERR_UNSUPPORTEDOPERATION, codec);
     CodecContextPtr context(avcodec_alloc_context3(codec));
     THROW_IF_NULL_ALLOC(context.get());
-    context->thread_count = static_cast<int>(std::clamp(std::thread::hardware_concurrency(), 1u, kMaxThreads));
+    context->thread_count = ThreadsFor(int64_t{m_width} * m_height);
     context->thread_type = FF_THREAD_SLICE;
     context->skip_frame = skipped;
     context->lowres = reduction;

@@ -166,6 +166,7 @@ public:
     void ChoosePage(UINT32 index)
     {
         m_page.reset();
+        m_kept = {};
         THROW_IF_FAILED(m_document->GetPage(index, &m_page));
         THROW_IF_FAILED(m_page->get_Size(&m_size));
         THROW_HR_IF(WINCODEC_ERR_BADIMAGE, !(m_size.Width > 0 && m_size.Height > 0));
@@ -180,8 +181,20 @@ public:
 
     float LongerSide() const noexcept { return std::max(m_size.Width, m_size.Height); }
 
+    // Whether something is there has to be seen before the thumbnail is made, and Windows needs as long for a small
+    // drawing as for a large one: more than a second if its colours were chosen for printing. So it is kept.
+    const Drawing& DrawAndKeep(const SIZE& size)
+    {
+        m_kept = Draw(size);
+        return m_kept;
+    }
+
     Drawing Draw(const SIZE& size) const
     {
+        if (m_kept.width == size.cx && m_kept.height == size.cy)
+        {
+            return m_kept;
+        }
         const auto drawing = std::make_shared<Drawing>();
         RunElsewhere([self = shared_from_this(), drawing, size] { *drawing = self->DrawNow(size); }, m_longestWait);
         return std::move(*drawing);
@@ -261,10 +274,24 @@ private:
     wil::com_ptr<IPdfDocument> m_document;
     wil::com_ptr<IPdfPage> m_page;
     ABI::Windows::Foundation::Size m_size{};
+    Drawing m_kept;
 };
 
-IllustratorReader::IllustratorReader(std::unique_ptr<InputStream> input, bool isForThumbnail)
+// Windows makes very small letters by leaving out parts of them. They look better when they were larger before.
+static int EnlargementOf(int maxSize) noexcept
 {
+    constexpr int kReadable = 1024;
+    return std::max(1, kReadable / maxSize);
+}
+
+static SIZE Enlarge(const SIZE& size, int scale) noexcept
+{
+    return {size.cx * scale, size.cy * scale};
+}
+
+IllustratorReader::IllustratorReader(std::unique_ptr<InputStream> input, int thumbnailSize)
+{
+    const bool isForThumbnail = thumbnailSize > 0;
     constexpr std::string_view kProgram = "Illustrator";
     std::string beginning(16384, '\0');
     avio_seek(input->Context(), 0, SEEK_SET);
@@ -280,13 +307,18 @@ IllustratorReader::IllustratorReader(std::unique_ptr<InputStream> input, bool is
     m_drawing = PdfDrawing::Open(ReadWhole(*input), isForThumbnail ? kForThumbnail : kForPicture);
 
     // A drawing can have many pages, and the first ones may be empty.
-    constexpr float kEnoughToSee = 256;
+    constexpr int kEnoughToSee = 256;
     constexpr UINT32 kMostPages = 16;
+    const int size = isForThumbnail ? thumbnailSize : kEnoughToSee;
+    const int scale = isForThumbnail ? EnlargementOf(thumbnailSize) : 1;
     Coverage coverage;
     for (UINT32 i = 0; isDrawing && coverage.all <= 0 && i < std::min(kMostPages, m_drawing->PageCount()); ++i)
     {
         m_drawing->ChoosePage(i);
-        coverage = Measure(m_drawing->Draw(m_drawing->SizeFor(kEnoughToSee)));
+        const Drawing& drawing = m_drawing->DrawAndKeep(Enlarge(m_drawing->SizeFor(static_cast<float>(size)), scale));
+        const int tooLarge =
+            std::min({std::max(drawing.width, drawing.height) / kEnoughToSee, drawing.width, drawing.height});
+        coverage = tooLarge > 1 ? Measure(Shrink(drawing, tooLarge)) : Measure(drawing);
     }
     if (coverage.all <= 0)
     {
@@ -301,9 +333,9 @@ IllustratorReader::IllustratorReader(std::unique_ptr<InputStream> input, bool is
     // It consists of shapes instead of pixels, so there is no size that has to be kept.
     constexpr float kSmallest = 2048;
     constexpr float kLargest = 4096;
-    const SIZE size = m_drawing->SizeFor(std::clamp(2 * m_drawing->LongerSide(), kSmallest, kLargest));
-    m_width = size.cx;
-    m_height = size.cy;
+    const SIZE whole = m_drawing->SizeFor(std::clamp(2 * m_drawing->LongerSide(), kSmallest, kLargest));
+    m_width = whole.cx;
+    m_height = whole.cy;
 }
 
 IllustratorReader::~IllustratorReader() = default;
@@ -313,10 +345,8 @@ Picture IllustratorReader::Decode(int maxSize)
     const int longer = std::max(m_width, m_height);
     const bool isSmaller = maxSize > 0 && maxSize < longer;
     const SIZE size = isSmaller ? m_drawing->SizeFor(static_cast<float>(maxSize)) : SIZE{m_width, m_height};
-    // Windows makes very small letters by leaving out parts of them. They look better when they were larger before.
-    constexpr int kReadable = 1024;
-    const int scale = isSmaller ? std::max(1, kReadable / maxSize) : 1;
-    Drawing drawing = m_drawing->Draw({size.cx * scale, size.cy * scale});
+    const int scale = isSmaller ? EnlargementOf(maxSize) : 1;
+    Drawing drawing = m_drawing->Draw(Enlarge(size, scale));
     if (scale > 1)
     {
         drawing = Shrink(drawing, scale);

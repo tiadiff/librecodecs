@@ -185,14 +185,7 @@ std::vector<FramePtr> DecodeAll(std::span<const CodedPicture> pictures)
             failure = wil::ResultFromCaughtException();
         }
     };
-    {
-        std::vector<std::jthread> threads;
-        for (size_t i = 1; i < workers; ++i)
-        {
-            threads.emplace_back(work);
-        }
-        work();
-    }
+    WorkOnParts(static_cast<int>(workers), [&](int) { work(); });
     if (std::ranges::none_of(frames, [](const FramePtr& frame) { return frame != nullptr; }))
     {
         THROW_IF_FAILED(failure.load());

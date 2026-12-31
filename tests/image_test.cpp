@@ -16,6 +16,7 @@
 #include <wincodec.h>
 #include <wincodecsdk.h>
 
+#include <atomic>
 #include <filesystem>
 #include <limits>
 #include <set>
@@ -592,6 +593,45 @@ TEST(PictureFormats, AreWellFormed)
         EXPECT_TRUE(extensions.insert(name.extension).second);
         EXPECT_TRUE(std::wstring_view(name.mimeType).starts_with(L"image/"));
     }
+}
+
+// Several threads share the work. Nothing may be left out, and nothing done twice.
+TEST(Work, IsDoneOnce)
+{
+    for (const int count : {0, 1, 2, 7, 1000})
+    {
+        std::vector<std::atomic<int>> parts(static_cast<size_t>(count));
+        lc::WorkOnParts(count, [&](int part) { ++parts[static_cast<size_t>(part)]; });
+        EXPECT_TRUE(std::ranges::all_of(parts, [](const auto& times) { return times == 1; })) << count;
+
+        std::vector<std::atomic<int>> rows(static_cast<size_t>(count));
+        lc::WorkOnRows(count, [&](int first, int last) {
+            for (int row = first; row < last; ++row)
+            {
+                ++rows[static_cast<size_t>(row)];
+            }
+        });
+        EXPECT_TRUE(std::ranges::all_of(rows, [](const auto& times) { return times == 1; })) << count;
+    }
+    EXPECT_EQ(lc::ThreadsFor(0), 1);
+    EXPECT_EQ(lc::ThreadsFor(512 * 512), 1) << "The others would only have to be waited for.";
+}
+
+// A thread that throws ends the program, which is not ours. So that happens where somebody can do something about it.
+TEST(Work, PassesProblemsOn)
+{
+    std::atomic<int> active{0};
+    const auto work = [&](int part) {
+        ++active;
+        const auto done = wil::scope_exit([&] { --active; });
+        Sleep(1);
+        THROW_HR_IF(E_OUTOFMEMORY, part % 5 == 3);
+    };
+    EXPECT_THROW(lc::WorkOnParts(100, work), wil::ResultException);
+    EXPECT_EQ(active, 0) << "Somebody still works with what is not there any more.";
+    EXPECT_NO_THROW(lc::WorkOnParts(3, work));
+    EXPECT_THROW(lc::WorkOnParts(4, [&](int) { lc::WorkOnParts(8, work); }), wil::ResultException)
+        << "within another one";
 }
 
 // Explorer asks us about films as well, and some of these formats hardly have anything to recognise them by.

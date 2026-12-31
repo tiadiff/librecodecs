@@ -28,7 +28,7 @@ FramePtr Scale(const AVFrame& frame, AVPixelFormat format, int width, int height
     ScalerPtr scaler(sws_alloc_context());
     THROW_IF_NULL_ALLOC(scaler.get());
     scaler->flags = SWS_BICUBIC | SWS_ACCURATE_RND | SWS_FULL_CHR_H_INT | SWS_FULL_CHR_H_INP;
-    scaler->threads = 0;
+    scaler->threads = ThreadsFor(std::max(int64_t{frame.width} * frame.height, int64_t{width} * height));
 
     FramePtr source(av_frame_clone(&frame));
     THROW_IF_NULL_ALLOC(source.get());
@@ -235,7 +235,8 @@ Picture RenderPicture(const AVFrame& frame, const RenderOptions& options)
 
     const Placement place = PlacePixels(turn, picture.width, picture.height);
     auto* const target = reinterpret_cast<uint32_t*>(picture.pixels.data()) + place.first;
-    WorkOnRows(storedHeight, [&](int begin, int end) noexcept {
+    constexpr int kFewestPixels = 1 << 18; // They are only copied.
+    const auto copyRows = [&](int begin, int end) noexcept {
         for (int y = begin; y < end; ++y)
         {
             const auto* row = reinterpret_cast<const uint32_t*>(color->data[0] + ptrdiff_t{color->linesize[0]} * y);
@@ -255,7 +256,8 @@ Picture RenderPicture(const AVFrame& frame, const RenderOptions& options)
                 target[y * place.stepY + x * place.stepX] = pixel;
             }
         }
-    });
+    };
+    WorkOnRows(storedHeight, copyRows, std::max(1, kFewestPixels / storedWidth));
     return picture;
 }
 
@@ -322,36 +324,71 @@ int MostThreads() noexcept
     return std::clamp(static_cast<int>(std::thread::hardware_concurrency()), 1, kEnough);
 }
 
+// Whoever has time takes the next part. The one who has asked does everything that nobody else has begun, so it never
+// has to wait for a thread to have its turn. While other programs use the whole processor, that can take a second.
+struct SharedWork
+{
+    const std::function<void(int part)>& work;
+    const int parts;
+    std::atomic<int> next{0};
+    std::atomic<bool> hasProblem{false};
+    std::exception_ptr problem;
+
+    void DoRest() noexcept
+    {
+        for (int part = next++; part < parts && !hasProblem; part = next++)
+        {
+            try
+            {
+                work(part);
+            }
+            catch (...)
+            {
+                if (!hasProblem.exchange(true))
+                {
+                    problem = std::current_exception();
+                }
+            }
+        }
+    }
+};
+
+void CALLBACK Help(PTP_CALLBACK_INSTANCE, void* shared, PTP_WORK) noexcept
+{
+    static_cast<SharedWork*>(shared)->DoRest();
+}
+
 } // namespace
 
-void WorkOnRows(int rows, const std::function<void(int first, int last)>& work)
+int ThreadsFor(int64_t pixels) noexcept
 {
-    constexpr int kFewestRows = 32; // for less, a thread is not worth it
-    const int parts = std::clamp(rows / kFewestRows, 1, MostThreads());
+    constexpr int64_t kForOne = 1 << 19;
+    return static_cast<int>(std::clamp<int64_t>(pixels / kForOne, 1, MostThreads()));
+}
+
+void WorkOnRows(int rows, const std::function<void(int first, int last)>& work, int fewest)
+{
+    const int parts = std::clamp(rows / fewest, 1, MostThreads());
     const auto beginning = [&](int part) { return static_cast<int>(int64_t{rows} * part / parts); };
-    std::vector<std::jthread> threads;
-    for (int part = 1; part < parts; ++part)
-    {
-        threads.emplace_back(work, beginning(part), beginning(part + 1));
-    }
-    work(0, beginning(1));
+    WorkOnParts(parts, [&](int part) { work(beginning(part), beginning(part + 1)); });
 }
 
 void WorkOnParts(int parts, const std::function<void(int part)>& work)
 {
-    std::atomic<int> next{0};
-    const auto workOnRest = [&] {
-        for (int part = next++; part < parts; part = next++)
-        {
-            work(part);
-        }
-    };
-    std::vector<std::jthread> threads;
-    for (int i = 1; i < std::min(parts, MostThreads()); ++i)
+    SharedWork shared{work, parts};
+    const int helpers = std::min(parts, MostThreads()) - 1;
+    // Without help, it only takes longer.
+    wil::unique_threadpool_work help(helpers > 0 ? CreateThreadpoolWork(&Help, &shared, nullptr) : nullptr);
+    for (int i = 0; help && i < helpers; ++i)
     {
-        threads.emplace_back(workOnRest);
+        SubmitThreadpoolWork(help.get());
     }
-    workOnRest();
+    shared.DoRest();
+    help.reset(); // calls off everybody who has not begun, and waits for the others
+    if (shared.problem)
+    {
+        std::rethrow_exception(shared.problem);
+    }
 }
 
 } // namespace lc

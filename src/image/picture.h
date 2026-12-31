@@ -65,11 +65,15 @@ Picture Shrink(const Picture& picture, int scale);
 // Turns and mirrors a finished picture.
 Picture Turn(Picture picture, const Orientation& orientation);
 
-// Shares the rows of a picture among several threads. Each is given the first one of a part, and the one after the
-// last. The work must not throw.
-void WorkOnRows(int rows, const std::function<void(int first, int last)>& work);
+// How many threads are worth it for so many pixels. For a small picture that is one, because the others would need
+// longer to begin than it takes to finish without them.
+int ThreadsFor(int64_t pixels) noexcept;
 
-// The same for a few things that take long, one by one.
+// Shares the rows of a picture among several threads. Each is given the first one of a part, and the one after the
+// last. Fewer rows than `fewest` are not worth another thread.
+void WorkOnRows(int rows, const std::function<void(int first, int last)>& work, int fewest = 32);
+
+// The same for a few things that take long, one by one. What the work throws gets here when nobody works any more.
 void WorkOnParts(int parts, const std::function<void(int part)>& work);
 
 } // namespace lc

@@ -14,8 +14,9 @@ class PdfDrawing;
 class IllustratorReader final : public PictureReader
 {
 public:
-    // Throws when it is an ordinary document, unless it is for a thumbnail. Nobody looks for pictures there.
-    explicit IllustratorReader(std::unique_ptr<InputStream> input, bool isForThumbnail = false);
+    // Throws when it is an ordinary document, unless it is for a thumbnail, which has a size. Nobody looks for pictures
+    // there.
+    explicit IllustratorReader(std::unique_ptr<InputStream> input, int thumbnailSize = 0);
     ~IllustratorReader() override;
 
     int Width() const noexcept override { return m_width; }

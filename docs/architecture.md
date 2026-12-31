@@ -543,6 +543,12 @@ Phones also store a small version of every photo. For a thumbnail it is enough i
 and is one and a half times as large as needed. A photo with 200 megapixels then takes 14 ms instead of 580. Explorer
 takes the colours of a thumbnail for sRGB, so they are converted if the photo has a profile.
 
+Explorer lets several thumbnails be made at the same time in one process, often while something else needs the
+processor. If every picture began threads of its own, most of them would only wait for their turn: a notebook with small
+pictures in it took up to 20 seconds that way, and now a tenth of one. So [`WorkOnParts()`](../src/image/picture.cpp)
+asks the threads that Windows keeps for everybody, and whoever has asked does everything that nobody else has begun yet.
+Small pictures are not divided at all.
+
 Pictures without colour need care, also in films. `swscale` takes them for full range whatever they say, and black would
 become grey. `WithGreyChroma()` gives them the colour grey, and then they are treated like all others.
 
@@ -671,10 +677,11 @@ KiB. Without paper, one can see what is on a page. If that is nothing, the next 
 is white, the paper becomes dark.
 
 Thumbnails are different: there, everybody wants to see the first page of any document. It is drawn with 1024 pixels and
-made smaller afterwards, because Windows leaves out parts of very small letters. This was tried with 1133 documents that
-the developers of Firefox have collected because something was wrong with them, and 1085 have a thumbnail. Two keep
-Windows busy forever. Nobody can stop it then, so the work is done on a thread of its own, and after eight seconds we go
-on without it. One makes the component crash, which only ends the process in which Explorer lets thumbnails be made.
+made smaller afterwards, because Windows leaves out parts of very small letters. Whether a page is empty is seen in the
+same picture, so Windows only has to draw it once. This was tried with 1133 documents that the developers of Firefox
+have collected because something was wrong with them, and 1085 have a thumbnail. Two keep Windows busy forever. Nobody
+can stop it then, so the work is done on a thread of its own, and after eight seconds we go on without it. One makes the
+component crash, which only ends the process in which Explorer lets thumbnails be made.
 
 ### Previews of other programs
 

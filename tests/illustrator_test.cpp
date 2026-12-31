@@ -142,6 +142,25 @@ TEST(Document, ShowsItsFirstPageInAThumbnail)
     EXPECT_EQ(ColorAt(empty, 0.2, 0.5), 0xffffffu);
 }
 
+// For a thumbnail, Windows draws a page only once. It has to look as if somebody had opened the picture first.
+TEST(IllustratorPicture, HasOneThumbnail)
+{
+    const std::vector<std::string> documents[] = {{kFlag}, {"1 1 1 rg 50 50 200 100 re f"}, {"", "", kFlag}, {"", ""}};
+    for (const std::vector<std::string>& pages : documents)
+    {
+        const std::string file = MakeDocument(pages);
+        for (const int size : {32, 96, 256, 1024})
+        {
+            const lc::Picture direct = Open(file, size)->Decode(size);
+            const lc::Picture later = Open(file)->Decode(size);
+            EXPECT_EQ(direct.width, later.width) << size;
+            EXPECT_EQ(direct.height, later.height) << size;
+            EXPECT_EQ(direct.pixels, later.pixels) << size;
+            EXPECT_EQ(Open(file, size)->Decode(64).pixels, Open(file)->Decode(64).pixels) << "asked for something else";
+        }
+    }
+}
+
 // Windows does a part of the work on other threads, and must not need this one for it.
 TEST(IllustratorPicture, OpensOnThreadsWithWindows)
 {
