@@ -808,6 +808,17 @@ programs write down the two ends of it the other way round.
 [`ReadIges()`](../src/image/iges_file.cpp) writes a STEP file in memory and has that read. Only surfaces without edges
 are drawn right away.
 
+**Buildings** (`.ifc`) are written in the same kind of text as STEP files
+([`step_text.cpp`](../src/image/step_text.cpp)), but they consist of walls, windows and pipes, each with a place and a
+body. Most bodies are an area that was pulled through the room ([`ReadProfile()`](../src/image/ifc_curves.cpp)), and
+others are cut out of them: a window out of a wall, and everything above the roof. So a body is not only a surface, but
+also knows of which blocks it consists, none of which goes inwards ([`Solid`](../src/image/solid.h)). A block cut by a
+plane is always two blocks again, and where the tool ends inside of one, there is a new side: that is why one can see
+how thick a wall is. Round faces, which only newer files have, are written as a STEP file, and `ReadStep()` does the
+rest. [`ReadIfc()`](../src/image/ifc_file.cpp) also has to decide what belongs into the picture. The holes and the air
+in the rooms are products as well. The ground can be a whole valley, of which only a part around the building stays, and
+small things that are far away from all others are marks for surveyors.
+
 Models for the screen in older formats have a scene, in which the same thing can be at several places:
 [COLLADA](../src/image/collada_file.cpp) and [X3D](../src/image/vrml_file.cpp) are written in
 [XML](../src/common/xml.h), and VRML says the same with brackets. [Others](../src/image/simple_models.cpp) only are
@@ -851,6 +862,38 @@ smaller than a pixel becomes fainter instead, so nothing flickers when the pictu
 Whoever scans something also scans what is around it, though with few splats. So only those count that are not much
 farther away from the middle than most others. A small picture is drawn first, which tells how large the real one has to
 be. Rooms are seen from outside, because nobody knows where the camera was.
+
+### Diagrams, circuits and maps
+
+All of these say where something is, and every program has its own words for the same things.
+
+**Boxes and lines** ([`src/diagrams`](../src/diagrams)) are drawn on a [`Canvas`](../src/diagrams/canvas.h). That is a
+sheet of paper which becomes as large as what is on it, and it keeps lines thick enough for a small picture.
+[diagrams.net](../src/diagrams/graph_model.cpp) gives every cell a style of up to fifty words, and only writes down
+where a line goes if somebody has moved it. Otherwise, it leaves a box where the other one is, and turns in the middle.
+Shapes that belong to one diagram are described in it, packed into a word. Those of the large libraries are not. In
+[BPMN](../src/diagrams/process_map.cpp), one part of the file says what there is, and another one where it is. Without
+that, nothing can be drawn. [yEd](../src/diagrams/graphml_file.cpp) brings the pictures of its symbols along.
+
+**Circuits** ([`src/electronics`](../src/electronics)) use the same paper with another scale
+([`Plan`](../src/electronics/plan.h)). KiCad writes brackets in brackets, EAGLE uses XML, and factories get one Gerber
+file for every layer, whose lines are drawn with tools. A [`Board`](../src/electronics/board.h) has the colours of a
+real one, and the parts have the outlines that are printed on it.
+
+**Maps** ([`atlas_file.cpp`](../src/image/atlas_file.cpp)) are lists of corners. If they are degrees, they are put onto
+a flat map as on the web, unless most of the world is there. The map begins where nothing is for the longest way, so
+that countries on both sides of the Pacific stay together.
+
+**Molecules** ([`src/chemistry`](../src/chemistry)) are the other way round: the files say where the atoms are, and
+their best side has to be found. [`View`](../src/chemistry/molecule.cpp) looks for the three directions in which they
+are spread most and least. Most files do not say which atoms are connected, but their distance does. The chain of a
+protein is a ribbon through one atom of each part, and it is as wide as the direction of another atom says. If a drawing
+is flat, [`DrawFormula()`](../src/chemistry/formula.cpp) draws it as chemists do, and adds the hydrogen that nobody
+writes down.
+
+**Scanned books** (`.djvu`) have three layers in every page: a sharp one that says where ink is, and two blurred ones
+with the colours of the ink and of the paper. [`djvu_layers.cpp`](../src/image/djvu_layers.cpp) unpacks them as the
+published description says, and letters that are on several pages are only stored once.
 
 ### What machines get
 
@@ -900,6 +943,14 @@ the Unreal Engine is one thing, and its picture is behind a list that says where
 A game made with Scratch says who is on the stage, and where. [`OpenStage()`](../src/image/scratch_file.cpp) draws
 everybody as large as they are and in their direction, those in front last. [`Collage`](../src/image/collage.cpp) puts
 pictures on top of each other for both, the games and the icons.
+
+**Minecraft.** What somebody has built is a long list of numbers, each of which stands for a block
+([`block_build.cpp`](../src/image/block_build.cpp)). The pictures of the blocks belong to the game, so
+[`LookOfBlock()`](../src/image/block_looks.cpp) finds out from the name which colour a block has and how much space it
+fills. That also works for blocks that somebody else has invented. Only sides next to air are drawn. The largest files
+have 260 million blocks, most of which are air, so they stay packed and whole words of zeros are skipped. Models of
+[Blockbench](../src/image/blockbench_file.cpp) bring their own pictures. They are so small that they are enlarged first,
+because one should see their pixels.
 
 ## File properties
 

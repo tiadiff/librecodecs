@@ -3,7 +3,7 @@
 The format follows [Keep a Changelog](https://keepachangelog.com), the versions
 [Semantic Versioning](https://semver.org).
 
-## [0.16.0-alpha.7] - 2026-12-31
+## [0.16.0-alpha.8] - 2026-12-31
 
 ### Raw photos of cameras and phones
 
@@ -93,6 +93,20 @@ Korea (`.hwp`, `.hwpx`), and the plans and models that Autodesk makes for others
   and a thumbnail has no answer to it.
 - **Contacts and dates** (`.vcf`, `.ics`) become a business card, with the photo or the first letters of the name, and
   the sheet of a calendar, with what happens on that day. If there are several in a file, they are a list.
+- **Websites that somebody has kept** in a single file (`.mht`, `.mhtml`) look like a page, with the pictures that are
+  in the file.
+
+**Scanned books and old magazines look like their first page** (`.djvu`, `.djv`). Libraries and archives have stored
+millions of them in this format, for which Windows has no program at all. All pages open that are complete in one file.
+
+**Notes and calculations of programmers are written on paper** (`.md`, `.ipynb`): titles, lists, tables, code in
+colours, and the pictures that Python has drawn. Those on websites are not fetched.
+
+**What somebody has drawn to explain something can be seen:** the diagrams of diagrams.net, which was called draw.io
+before (`.drawio`), sketches of Excalidraw (`.excalidraw`), how work goes on in a company (`.bpmn`), graphs of yEd
+(`.graphml`), and maps of thoughts (`.xmind`, `.mm`, `.mmap`, `.opml`). Of 731 diagrams from the web, 690 are shown, and
+there is nothing to draw in the others. Only the pictures from the libraries of these programs are missing, because they
+are not in the files.
 
 **Parts and machines that were constructed with any program are shown without it**, if they are in the format STEP
 (`.step`, `.stp`), which all of these programs exchange: with their colours, and every part in its place. Of 303 files
@@ -103,6 +117,16 @@ format IGES (`.igs`, `.iges`), which suppliers still use, is shown as well.
 **So are drawings in the format DXF** (`.dxf`), which every program for drawings knows, and with which laser cutters and
 milling machines work: on white paper, in their colours, with dimensions, areas and the parts that are used several
 times. Of 265 files from 35 years, 262 open. Those that AutoCAD has written without a text open, too.
+
+**Buildings stand there as they were planned** (`.ifc`, `.ifczip`), with walls, windows, roofs, pipes and furniture in
+their colours: this is the format in which architects, engineers and authorities all over the world exchange them, from
+Revit, ArchiCAD, Allplan and others. Windows and doors are cut out of the walls, a valley around a house is only seen
+close to it, and marks for surveyors are left out. All 109 files from the web are shown that have something to see in
+them. Until now, one had to start one of these large programs for that.
+
+**Circuit boards look as if they had just been made**, green and with golden contacts, and circuits as on paper: those
+of KiCad (`.kicad_pcb`, `.kicad_sch`) and of EAGLE (`.brd`, `.sch`), and what factories get, for every layer and for the
+holes (`.gtl`, `.gbr`, `.drl` and others). Of 2021 files, 1931 are shown, and nearly all others are empty.
 
 **Embroidery looks as if it was finished**, with threads that shine and in their colours: the files of Brother (`.pes`),
 Tajima (`.dst`), Janome (`.jef`, `.sew`), Husqvarna Viking and Pfaff (`.vp3`, `.hus`, `.vip`), Melco and Bernina
@@ -116,11 +140,20 @@ before, now also with the packed files of Prusa's newer printers (`.bgcode`), th
 those for printers with resin (`.ctb`, `.photon`, `.pwmx`, `.goo`, `.sl1` and others).
 
 **So is what a mill, a laser, a lathe or a plotter does** (`.nc`, `.ngc`, `.tap`, `.cnc`, `.plt`, `.hpgl`): lines on
-paper, which are the darker the deeper they go. A photo for a laser looks like that photo. Projects of LightBurn
-(`.lbrn2`) have their picture.
+paper, which are the darker the deeper they go. A photo for a laser looks like that photo. The jobs of most lasers from
+China (`.rd`) are drawn in the same way, and projects of LightBurn (`.lbrn2`), xTool (`.xcs`), VCarve (`.crv`) and of
+cutters by Silhouette and Brother (`.studio3`, `.fcm`) have their picture.
 
 **Ways that somebody has gone are drawn as on a map**, with a green dot where they begin: those of watches, phones, and
 programs for maps (`.gpx`, `.kml`, `.kmz`, `.tcx`, `.fit`), and flights of gliders (`.igc`).
+
+**So are borders, roads and places** (`.geojson`, `.topojson`, `.shp`): neighbours have different colours, and large
+maps have a sea. Authorities give away the whole world in these formats, but nobody could see which file is which
+country. Of 205 maps, 199 are shown, and the others are empty or damaged.
+
+**Molecules turn their best side to you.** Flat ones (`.mol`, `.sdf`, `.mol2`) are drawn as in a book, with letters only
+for what is not carbon. Others have balls and sticks, proteins and DNA from the Protein Data Bank (`.pdb`, `.cif`) are
+ribbons in the colours of the rainbow, and salts, metals and stones (`.cif`) fill one cell of their crystal.
 
 **Models look like what they are**: those for 3D printers (`.stl`, `.3mf`), those of scanners (`.ply`), and those for
 the screen (`.obj`, `.glb`, `.fbx`), which many websites give away and most programs for models exchange. They are seen
@@ -151,6 +184,18 @@ programs for a Mac (`.icns`), games for the Nintendo DS (`.nds`), and everything
 (`.unitypackage`), and the things of the Unreal Engine that have a picture (`.uasset`), without starting one of these
 large programs. **Games that children make with Scratch** (`.sb3`, `.sb2`) show the stage as they begin, with everybody
 at their place, and so does what teachers draw with GeoGebra (`.ggb`).
+
+**What somebody has built in Minecraft stands there** (`.litematic`, `.schem`, `.schematic`, `.nbt`, `.mcstructure`):
+houses, castles and machines, block by block, instead of the same sheet for all of them. Models that were made for it in
+Blockbench (`.bbmodel`) have their pictures on them, with sharp pixels.
+
+**Other things for games and consoles have a picture as well:** textures of Half-Life, Warcraft and Arma (`.vtf`,
+`.blp`, `.paa`), and programs for the PlayStation Portable and Vita, the Nintendo 3DS and Switch (`.pbp`, `.vpk`,
+`.cia`, `.3dsx`, `.nro`).
+
+**Brushes, patterns and colours can be told apart** without the program for painting: those of Photoshop (`.abr`,
+`.pat`, `.aco`, `.act`), GIMP (`.gbr`, `.gih`, `.gpl`), Procreate (`.brush`, `.brushset`, `.swatches`) and Krita
+(`.kpp`).
 
 **Many programs put a small picture of what is inside into their files. But Explorer only shows it on computers that
 have the program**, and everybody else sees white sheets. Now it does so for more than 70 kinds of files:

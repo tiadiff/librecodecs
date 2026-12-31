@@ -49,6 +49,20 @@ firmato in più persone. Se la firma è valida, però, lo dice solo un programma
 allegati. Le immagini che stanno su un sito non vengono mai scaricate: chi ha scritto non viene a sapere che qualcuno ha
 guardato. I contatti (`.vcf`) diventano biglietti da visita, gli appuntamenti (`.ics`) il foglio di un calendario.
 
+**Gli edifici si vedono come sono stati progettati** (`.ifc`), con muri, finestre, tetti, impianti e arredi nei loro
+colori, senza Revit o ArchiCAD: è il formato aperto con cui studi, imprese e uffici si scambiano i progetti. I
+**circuiti stampati** di KiCad (`.kicad_pcb`, `.kicad_sch`) e di EAGLE (`.brd`, `.sch`) e i file Gerber per chi li
+produce sembrano già pronti, verdi e con le piazzole dorate.
+
+**Schemi e appunti si leggono a colpo d'occhio**: i diagrammi di diagrams.net, l'ex draw.io (`.drawio`), gli schizzi di
+Excalidraw (`.excalidraw`), i processi aziendali (`.bpmn`), i grafi di yEd (`.graphml`), le mappe mentali (`.xmind`,
+`.mm`, `.mmap`), i testi in Markdown (`.md`) e i quaderni di Jupyter (`.ipynb`). I **libri scansionati** delle
+biblioteche (`.djvu`) mostrano la prima pagina.
+
+**Le cartine mostrano confini, strade e luoghi** (`.geojson`, `.topojson`, `.shp`), come quelle che regioni e comuni
+pubblicano. Le **molecole** (`.mol`, `.sdf`, `.pdb`, `.cif`) sono formule come sui libri, oppure modelli con sfere,
+nastri per le proteine e celle per i cristalli.
+
 **Anche ciò che hai scansionato con il telefono si vede com'è**: gli oggetti e i mobili da mettere nella stanza con un
 iPhone (`.usdz`), e le scansioni che sembrano una foto da ogni lato (`.splat`, `.spz`, `.ksplat`, `.sog` e molti
 `.ply`). Le nuvole di punti di laser scanner e droni (`.las`, `.pcd`, `.pts`, `.xyz`) diventano colline e case.
@@ -59,16 +73,18 @@ iPhone (`.usdz`), e le scansioni che sembrano una foto da ogni lato (`.splat`, `
 
 **Di quello che va a una macchina si vede il risultato**: la stampa 3D finita, anche se lo slicer non ha messo
 l'anteprima nel file (`.gcode`, `.bgcode`), le stampe in resina (`.ctb`, `.photon`, `.pwmx`, `.goo`, `.sl1`), i percorsi
-di frese, laser, torni e plotter (`.nc`, `.ngc`, `.tap`, `.plt`, `.hpgl`) e i progetti di LightBurn (`.lbrn2`). I
-**percorsi GPS** di orologi, telefoni e programmi di mappe (`.gpx`, `.kml`, `.tcx`, `.fit`) sono disegnati come su una
-cartina. Ci sono anche i personaggi in pixel di Aseprite e i caratteri per i siti (`.woff`, `.woff2`).
+di frese, laser, torni e plotter (`.nc`, `.ngc`, `.tap`, `.plt`, `.hpgl`, `.rd`) e i progetti di LightBurn (`.lbrn2`),
+xTool, VCarve, Silhouette e Brother. I **percorsi GPS** di orologi, telefoni e programmi di mappe (`.gpx`, `.kml`,
+`.tcx`, `.fit`) sono disegnati come su una cartina. Ci sono anche i personaggi in pixel di Aseprite e i caratteri per i
+siti (`.woff`, `.woff2`).
 
 **Le app per telefoni mostrano la loro icona** (`.apk`, `.xapk`, `.ipa`), e così i programmi del Microsoft Store
 (`.msix`, `.appx`), le estensioni dei browser (`.crx`, `.xpi`), i programmi del Mac (`.icns`), i giochi per Nintendo DS
 (`.nds`) e tutto ciò che si aggiunge a Minecraft: mod, pacchetti e mondi (`.jar`, `.mcpack`, `.mcaddon`, `.mcworld`).
-Dei pacchetti di Unity (`.unitypackage`) e degli elementi di Unreal Engine (`.uasset`) si vede che cosa contengono. **I
-giochi fatti dai bambini con Scratch** (`.sb3`, `.sb2`) mostrano la scena con cui iniziano, e i fogli di GeoGebra
-(`.ggb`) la loro figura.
+**Le costruzioni di Minecraft si vedono in 3D**, blocco per blocco (`.litematic`, `.schem`, `.schematic`), e così i
+modelli di Blockbench (`.bbmodel`). Dei pacchetti di Unity (`.unitypackage`) e degli elementi di Unreal Engine
+(`.uasset`) si vede che cosa contengono. **I giochi fatti dai bambini con Scratch** (`.sb3`, `.sb2`) mostrano la scena
+con cui iniziano, e i fogli di GeoGebra (`.ggb`) la loro figura.
 
 **Lo stesso vale per i file dei programmi che non hai**: disegni di AutoCAD (`.dwg`), modelli di SolidWorks, Inventor,
 CATIA, NX, Creo, Solid Edge, Fusion, Rhino, SketchUp, 3ds Max, Blender e FreeCAD, CorelDRAW (`.cdr`), InDesign
