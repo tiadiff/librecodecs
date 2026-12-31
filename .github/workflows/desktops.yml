@@ -1,0 +1,71 @@
+name: Desktops
+
+# Tries a candidate on Windows 10 and 11, with Explorer and other programs: tests/desktops/run.py installs them in a
+# virtual machine. Only on a branch of its own, because it takes hours. Nothing is published.
+on:
+  push:
+    branches: [test/desktops]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktops-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The run of the release workflow that has built the candidate.
+  CANDIDATE: '53035018156'
+
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [win10, win11]
+    name: ${{ matrix.system }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    permissions:
+      # For the branches with the steps and their results, while they are being written.
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Make room for Windows
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          place=/mnt
+          if (( $(df --output=avail / | tail -1) > $(df --output=avail /mnt | tail -1) )); then place=/home/runner; fi
+          sudo mkdir -p "$place/desktop"
+          sudo chown "$USER" "$place/desktop"
+          echo "DESKTOP_WORK=$place/desktop" >> "$GITHUB_ENV"
+          df -h
+          free -g
+          lscpu | head -20
+
+      - name: Install QEMU
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -q -y --no-install-recommends qemu-system-x86 qemu-utils ovmf genisoimage
+          sudo chmod 666 /dev/kvm
+          qemu-system-x86_64 --version
+
+      - name: Fetch the candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$CANDIDATE" --name release --dir "$DESKTOP_WORK/share/release"
+
+      - name: Install Windows and work with it
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 tests/desktops/run.py ${{ matrix.system }} --mail
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: desktop-${{ matrix.system }}
+          path: ${{ env.DESKTOP_WORK }}/results
+          retention-days: 30
+          if-no-files-found: warn
