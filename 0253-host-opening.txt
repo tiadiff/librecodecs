@@ -1,0 +1,11 @@
+exit code 0, 17.8 s
+#### prepare: 0
+.lcone kind=[] name=[] command=[]
+.lctwo kind=[] name=[] command=[]
+
+#### open-lcone: 0
+OpenWith: 1
+
+#### open-lctwo: 0
+OpenWith: 1
+
