@@ -1,0 +1,56 @@
+exit code 0, 14.7 s
+
+Count Name            
+----- ----            
+   90 own, 0x00000000 
+    5 own, 0x8004B200 
+    2 own, 0x80004005 
+    1 own, 0x8007065E 
+  111 real, 0x00000000
+    4 real, 0x8004B200
+
+
+
+
+Set  Name                         Status     Size Milliseconds
+---  ----                         ------     ---- ------------
+own  layer.gbr                    0x8004B200                25
+own  other.xml                    0x8004B200                26
+own  picture-alpha.ora            0x80004005                12
+own  picture-alpha.xcf            0x8004B200                24
+own  picture-half-light.xcf       0x8004B200                19
+own  picture-half.pfm             0x8007065E                18
+own  picture-shapes.ai            0x8004B200                33
+own  picture.kra                  0x80004005                13
+real Al2O3.pdb                    0x8004B200                32
+real AppIcon.icns                 0x8004B200                22
+real jsdc.gcode                   0x8004B200                86
+real tinytapeout-demo-F_Paste.gbr 0x8004B200                31
+
+
+
+
+Name           Id Handles PrivateMiB PeakMiB  Ours Command                                                                           
+----           -- ------- ---------- -------  ---- -------                                                                           
+explorer.exe 6600    2602       61.9    63.2 False C:\Windows\Explorer.EXE                                                           
+dllhost.exe  5088     245        6.4     6.6 False {3EB3C877-1F16-487C-9050-104DBCD66683}                                            
+explorer.exe 2068     845       39.7    90.8 False C:\Windows\explorer.exe /factory,{75dff2b7-6936-4c06-a8bb-676a7b00b24b} -Embedding
+dllhost.exe  3960     203        3.2     3.4 False                                                                                   
+dllhost.exe  2552     389       51.5    80.5  True {AB8902B4-09CA-4BB6-B78D-A8F59079A8D5}                                            
+
+
+
+Crashes:
+GSCheck gsdll32.dll  
+=> ic12 
+=> ic07 
+=> ic13 
+=> ic08 
+=> ic04 
+=> ic14 
+=> ic09 
+=> ic05 
+=> ic10 
+=> ic11 
+=> info 
+
