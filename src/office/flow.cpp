@@ -364,4 +364,37 @@ void Flow::Draw(PrintedPage& page, float left, float top) const
     }
 }
 
+LaidText::LaidText(Typesetter& typesetter, std::vector<Block> blocks, float width)
+    : m_blocks(std::make_shared<const std::vector<Block>>(std::move(blocks))),
+      m_flow(std::make_shared<Flow>(typesetter, std::max(width, 1.0f)))
+{
+    m_flow->Put(*m_blocks);
+}
+
+void LaidText::Draw(PrintedPage& page, const Frame& frame, Side side) const
+{
+    const float unused = frame.Height() - Height();
+    Draw(page, frame.left, frame.top + (side == Side::Middle ? unused / 2 : side == Side::Right ? unused : 0));
+}
+
+void DrawWithNotes(PrintedPage& page, Typesetter& typesetter, const Frame& margins, float top, float bottom,
+                   const std::function<std::unique_ptr<Flow>(float bottom)>& lay,
+                   const std::function<std::vector<Block>(const std::vector<int>& notes)>& read)
+{
+    std::unique_ptr<Flow> flow = lay(bottom);
+    if (!flow->Notes().empty())
+    {
+        // With less space, some of them are on the next page.
+        constexpr float kLeast = 20;
+        constexpr float kLine = 144;
+        const LaidText all(typesetter, read(flow->Notes()), margins.Width());
+        flow = lay(std::max(bottom - all.Height(), top + kLeast));
+        const LaidText notes(typesetter, read(flow->Notes()), margins.Width());
+        const float place = bottom - notes.Height();
+        notes.Draw(page, margins.left, place);
+        page.DrawLine({margins.left, place}, {margins.left + kLine, place}, {0xff000000, 0.5f});
+    }
+    flow->Draw(page, 0, 0);
+}
+
 } // namespace lc

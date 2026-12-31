@@ -37,4 +37,7 @@ struct ArchivedFile
 // Nothing is compressed. With large numbers, all of them are somewhere else.
 std::string MakeArchive(const std::vector<ArchivedFile>& files, bool isLarge = false);
 
+// The storage of old Office documents, which is a file with other ones in it
+std::string MakeStorage(const std::vector<ArchivedFile>& files);
+
 } // namespace lctest

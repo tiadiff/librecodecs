@@ -120,4 +120,27 @@ std::string MakeArchive(const std::vector<ArchivedFile>& files, bool isLarge)
            Bytes(isLarge ? UINT32_MAX : place) + "\0\0"s;
 }
 
+std::string MakeStorage(const std::vector<ArchivedFile>& files)
+{
+    wil::com_ptr<ILockBytes> bytes;
+    wil::com_ptr<IStorage> storage;
+    THROW_IF_FAILED(CreateILockBytesOnHGlobal(nullptr, TRUE, &bytes));
+    constexpr DWORD kWay = STGM_CREATE | STGM_READWRITE | STGM_SHARE_EXCLUSIVE;
+    THROW_IF_FAILED(StgCreateDocfileOnILockBytes(bytes.get(), kWay, 0, &storage));
+    for (const ArchivedFile& file : files)
+    {
+        wil::com_ptr<IStream> stream;
+        const std::wstring name(file.name.begin(), file.name.end());
+        THROW_IF_FAILED(storage->CreateStream(name.c_str(), kWay, 0, 0, &stream));
+        THROW_IF_FAILED(stream->Write(file.content.data(), static_cast<ULONG>(file.content.size()), nullptr));
+    }
+    THROW_IF_FAILED(storage->Commit(STGC_DEFAULT));
+    storage.reset();
+    STATSTG about{};
+    THROW_IF_FAILED(bytes->Stat(&about, STATFLAG_NONAME));
+    std::string content(static_cast<size_t>(about.cbSize.QuadPart), '\0');
+    THROW_IF_FAILED(bytes->ReadAt({}, content.data(), static_cast<ULONG>(content.size()), nullptr));
+    return content;
+}
+
 } // namespace lctest

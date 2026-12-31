@@ -31,6 +31,7 @@ struct Outline
     enum class Step : uint8_t
     {
         Move,
+        Trace, // the same, but what follows does not belong to the area
         Line,
         Curve, // with two places that attract it, and the end
         Close,
@@ -39,8 +40,10 @@ struct Outline
     std::vector<D2D1_POINT_2F> places;
 
     void MoveTo(float x, float y);
+    void TraceFrom(float x, float y);
     void LineTo(float x, float y);
     void CurveTo(D2D1_POINT_2F first, D2D1_POINT_2F second, D2D1_POINT_2F end);
+    void CurveTo(D2D1_POINT_2F middle, D2D1_POINT_2F end); // with only one place that attracts it
     void Close();
     static Outline Around(const Frame& frame);
 };
@@ -58,6 +61,7 @@ struct Paint
     float angle = 0;         // of the way from the first to the last, in degrees
     bool isRound = false;    // from the middle to the edges
     std::shared_ptr<const Picture> picture;
+    float tile = 0; // how large one of its pixels is, if it is repeated. Otherwise, it covers everything.
 
     bool IsNothing() const noexcept { return color >> 24 == 0 && stops.empty() && !picture; }
 };

@@ -62,6 +62,7 @@ struct Shape
     Paint paint;
     Pen pen;
     bool isOpen = false; // a line
+    Frame text;          // where letters have space in it
 };
 Shape ReadShape(const Xml& properties, const Xml& style, const Artist& artist, const Frame& frame);
 

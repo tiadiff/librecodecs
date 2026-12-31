@@ -15,50 +15,14 @@ using namespace std::string_view_literals;
 
 constexpr float kPi = std::numbers::pi_v<float>;
 constexpr uint32_t kInk = 0xff595959;
-constexpr uint32_t kThin = 0xffd9d9d9;
 
-// Several values that belong together, and have the same colour
-struct Series
-{
-    std::wstring name;
-    std::vector<double> values;    // NAN where there is none
-    std::vector<double> positions; // of points, if the chart is one with two axes for numbers
-    uint32_t color = 0;
-    std::map<size_t, uint32_t> colors; // of single values
-    float width = 2.25f;
-    bool hasLine = true;
-    bool hasDots = false;
-};
-
-enum class Kind : uint8_t
-{
-    Columns,
-    Bars,
-    Lines,
-    Areas,
-    Pie,
-    Points,
-};
-
-struct Group
-{
-    Kind kind = Kind::Columns;
-    bool isStacked = false;
-    bool isShare = false; // of everything
-    float hole = 0;       // in the middle of a pie
-    float gap = 1.5f;     // between columns, in shares of their width
-    std::vector<Series> series;
-};
-
-class ChartPainter
+// Reads a chart as the versions since 2007 describe it.
+class ChartReader
 {
 public:
-    ChartPainter(PrintedPage& page, const Part& part, const Artist& outside, Typesetter& typesetter, const Frame& frame)
-        : m_page(page), m_artist{outside.archive, part, outside.theme}, m_typesetter(typesetter), m_frame(frame)
-    {
-    }
+    explicit ChartReader(const Artist& artist) : m_artist(artist) {}
 
-    void Draw(const Xml& root)
+    Chart Read(const Xml& root)
     {
         const Xml& chart = root.Find("chart");
         const Xml& plot = chart.Find("plotArea");
@@ -69,34 +33,27 @@ public:
                 ReadGroup(item);
             }
         }
-        const std::optional<Paint> paper = ReadPaint(root.Find("spPr"), m_artist);
-        const std::optional<Pen> edge = ReadPen(root.Find("spPr").Find("ln"), m_artist);
-        m_page.Fill(Outline::Around(m_frame), paper.value_or(Paint{.color = 0xffffffff}), m_frame);
-        m_page.Draw(Outline::Around(m_frame), edge.value_or(Pen{kThin, 0.75f}));
-
-        Frame inside = {m_frame.left + 6, m_frame.top + 6, m_frame.right - 6, m_frame.bottom - 6};
-        DrawTitle(chart, inside);
-        DrawLegend(chart.Find("legend"), inside);
-        if (m_groups.empty() || inside.Width() < 10 || inside.Height() < 10)
+        constexpr size_t kColors = 60;
+        for (size_t i = 0; i < kColors; ++i)
         {
-            return;
+            m_chart.colors.push_back(ColorOf(i));
         }
-        if (m_groups[0].kind == Kind::Pie)
-        {
-            DrawPie(m_groups[0], inside);
-            return;
-        }
+        m_chart.font = m_artist.theme.Font(false);
+        m_chart.paper = ReadPaint(root.Find("spPr"), m_artist).value_or(m_chart.paper);
+        m_chart.edge = ReadPen(root.Find("spPr").Find("ln"), m_artist).value_or(m_chart.edge);
+        ReadTitle(chart);
+        const Xml& legend = chart.Find("legend");
+        const std::string_view place = legend.Find("legendPos")["val"];
+        m_chart.legend = legend.IsNothing() ? Chart::Side::Nowhere
+                         : place == "l"sv   ? Chart::Side::Left
+                         : place == "t"sv   ? Chart::Side::Top
+                         : place == "b"sv   ? Chart::Side::Bottom
+                                            : Chart::Side::Right;
         ReadAxes(plot);
-        DrawAxes(inside);
-        for (const Group& group : m_groups)
-        {
-            DrawGroup(group);
-        }
+        return std::move(m_chart);
     }
 
 private:
-    // --- What is in the file -----------------------------------------------------------------------------------------
-
     uint32_t ColorOf(size_t index) const
     {
         const uint32_t color = m_artist.theme.ColorOf("accent" + std::to_string(index % 6 + 1));
@@ -166,13 +123,14 @@ private:
     void ReadGroup(const Xml& chart)
     {
         const std::string_view name = chart.Name();
-        Group group;
-        group.kind = name.starts_with("bar"sv) ? (chart.Find("barDir")["val"] == "bar"sv ? Kind::Bars : Kind::Columns)
-                     : name.starts_with("area"sv) ? Kind::Areas
+        ChartGroup group;
+        group.kind = name.starts_with("bar"sv)
+                         ? (chart.Find("barDir")["val"] == "bar"sv ? ChartKind::Bars : ChartKind::Columns)
+                     : name.starts_with("area"sv) ? ChartKind::Areas
                      : name.starts_with("pie"sv) || name.starts_with("doughnut"sv) || name.starts_with("ofPie"sv)
-                         ? Kind::Pie
-                     : name.starts_with("scatter"sv) || name.starts_with("bubble"sv) ? Kind::Points
-                                                                                     : Kind::Lines;
+                         ? ChartKind::Pie
+                     : name.starts_with("scatter"sv) || name.starts_with("bubble"sv) ? ChartKind::Points
+                                                                                     : ChartKind::Lines;
         const std::string_view grouping = chart.Find("grouping")["val"];
         group.isStacked = grouping == "stacked"sv || grouping == "percentStacked"sv;
         group.isShare = grouping == "percentStacked"sv;
@@ -186,15 +144,15 @@ private:
                 continue;
             }
             const auto index = static_cast<size_t>(std::clamp(ToNumber(item.Find("idx")["val"]), 0.0f, 1000.0f));
-            Series series{.values = ReadNumbers(item.Find(group.kind == Kind::Points ? "yVal" : "val")),
-                          .positions = ReadNumbers(item.Find("xVal")),
-                          .color = ColorOf(index)};
+            ChartSeries series{.values = ReadNumbers(item.Find(group.kind == ChartKind::Points ? "yVal" : "val")),
+                               .positions = ReadNumbers(item.Find("xVal")),
+                               .color = ColorOf(index)};
             const std::vector<std::wstring> names = ReadNames(item.Find("tx"));
             series.name = names.empty() ? FromXml(item.Find("tx").Find("v").Text()) : names[0];
             const Xml& look = item.Find("spPr");
             const std::optional<Paint> paint = ReadPaint(look, m_artist);
             const std::optional<Pen> pen = ReadPen(look.Find("ln"), m_artist, series.color);
-            const bool isLine = group.kind == Kind::Lines || group.kind == Kind::Points;
+            const bool isLine = group.kind == ChartKind::Lines || group.kind == ChartKind::Points;
             if (isLine && pen)
             {
                 series.color = pen->IsNothing() ? series.color : pen->color;
@@ -205,9 +163,9 @@ private:
             {
                 series.color = paint->stops.empty() ? paint->color : paint->stops[0].color;
             }
-            series.hasLine = series.hasLine && !(group.kind == Kind::Points && style == "marker"sv);
+            series.hasLine = series.hasLine && !(group.kind == ChartKind::Points && style == "marker"sv);
             const Xml& marker = item.Find("marker");
-            series.hasDots = group.kind == Kind::Points
+            series.hasDots = group.kind == ChartKind::Points
                                  ? marker.Find("symbol")["val"] != "none"sv || !series.hasLine
                                  : !marker.IsNothing() && marker.Find("symbol")["val"] != "none"sv;
             if (isLine && !series.hasLine)
@@ -225,25 +183,120 @@ private:
                         own->stops.empty() ? own->color : own->stops[0].color;
                 }
             }
-            if (m_names.empty())
+            if (m_chart.names.empty())
             {
-                m_names = ReadNames(item.Find("cat"));
+                m_chart.names = ReadNames(item.Find("cat"));
             }
             group.series.push_back(std::move(series));
         }
         if (!group.series.empty())
         {
-            m_groups.push_back(std::move(group));
+            m_chart.groups.push_back(std::move(group));
         }
     }
 
-    // --- Letters
-    // -------------------------------------------------------------------------------------------------------
+    void ReadTitle(const Xml& chart)
+    {
+        const Xml& title = chart.Find("title");
+        for (const Xml& paragraph : title.Find("tx").Find("rich").Items())
+        {
+            for (const Xml& run : paragraph.Items())
+            {
+                m_chart.title += FromXml(run.Find("t").WholeText());
+            }
+        }
+        if (m_chart.title.empty() && !title.IsNothing())
+        {
+            const std::vector<std::wstring> names = ReadNames(title.Find("tx"));
+            m_chart.title = names.empty() ? L"" : names[0];
+        }
+        const bool isOff = chart.Find("autoTitleDeleted")["val"] == "1"sv;
+        if (m_chart.title.empty() && !isOff && m_chart.groups.size() == 1 && m_chart.groups[0].series.size() == 1)
+        {
+            m_chart.title = m_chart.groups[0].series[0].name;
+        }
+    }
+
+    void ReadAxes(const Xml& plot)
+    {
+        const bool isPoints = !m_chart.groups.empty() && m_chart.groups[0].kind == ChartKind::Points;
+        const Xml* values = nullptr;
+        const Xml* across = nullptr;
+        for (const Xml& axis : plot.Items())
+        {
+            if (axis.Name() == "valAx"sv)
+            {
+                // Two of them have numbers if there are only points. The first one is that below.
+                (isPoints && !across ? across : values) = !values || (isPoints && !across) ? &axis : values;
+            }
+            else if (axis.Name() == "catAx"sv || axis.Name() == "dateAx"sv)
+            {
+                across = &axis;
+            }
+        }
+        const auto read = [](const Xml* axis) {
+            const auto endOf = [&](const char* name) {
+                const std::string_view end = axis->Find("scaling").Find(name)["val"];
+                return end.empty() ? std::nullopt : std::optional(static_cast<double>(ToNumber(end)));
+            };
+            return axis ? Chart::Axis{axis->Find("delete")["val"] != "1"sv, endOf("min"), endOf("max")} : Chart::Axis();
+        };
+        m_chart.values = read(values);
+        m_chart.positions = read(across);
+        m_chart.hasGrid = values && !values->Find("majorGridlines").IsNothing();
+        m_chart.format = values ? values->Find("numFmt")["formatCode"] : std::string_view();
+    }
+
+    const Artist m_artist;
+    Chart m_chart;
+};
+
+class ChartPainter
+{
+public:
+    ChartPainter(PrintedPage& page, const Chart& chart, Typesetter& typesetter, const Frame& frame)
+        : m_page(page), m_chart(chart), m_typesetter(typesetter), m_frame(frame)
+    {
+    }
+
+    void Draw()
+    {
+        m_page.Fill(Outline::Around(m_frame), m_chart.paper, m_frame);
+        m_page.Draw(Outline::Around(m_frame), m_chart.edge);
+        Frame inside = {m_frame.left + 6, m_frame.top + 6, m_frame.right - 6, m_frame.bottom - 6};
+        if (!m_chart.title.empty())
+        {
+            inside.top += Write(m_chart.title, 14, inside, Side::Middle) + 4;
+        }
+        if (m_chart.groups.empty())
+        {
+            return;
+        }
+        DrawLegend(inside);
+        if (inside.Width() < 10 || inside.Height() < 10)
+        {
+            return;
+        }
+        if (m_chart.groups[0].kind == ChartKind::Pie)
+        {
+            DrawPie(m_chart.groups[0], inside);
+            return;
+        }
+        FindRanges();
+        DrawAxes(inside);
+        for (const ChartGroup& group : m_chart.groups)
+        {
+            DrawGroup(group);
+        }
+    }
+
+private:
+    // --- Letters ----------------------------------------------------------------------------------------------------
 
     float Write(const std::wstring& text, float size, const Frame& frame, Side side, bool isBold = false,
                 uint32_t color = kInk)
     {
-        const Letters letters = {.font = m_artist.theme.Font(false), .size = size, .color = color, .isBold = isBold};
+        const Letters letters = {.font = m_chart.font, .size = size, .color = color, .isBold = isBold};
         const Paragraph paragraph{.pieces = {{.text = text, .letters = letters}}, .end = letters, .side = side};
         float y = frame.top;
         for (const Line& line : m_typesetter.Set(paragraph, std::max(frame.Width(), 1.0f)))
@@ -258,77 +311,55 @@ private:
         return y - frame.top;
     }
 
-    void DrawTitle(const Xml& chart, Frame& inside)
+    void DrawLegend(Frame& inside)
     {
-        std::wstring title;
-        for (const Xml& paragraph : chart.Find("title").Find("tx").Find("rich").Items())
-        {
-            for (const Xml& run : paragraph.Items())
-            {
-                title += FromXml(run.Find("t").WholeText());
-            }
-        }
-        const bool isOff = chart.Find("autoTitleDeleted")["val"] == "1"sv;
-        if (title.empty() && !chart.Find("title").IsNothing())
-        {
-            const std::vector<std::wstring> names = ReadNames(chart.Find("title").Find("tx"));
-            title = names.empty() ? L"" : names[0];
-        }
-        if (title.empty() && !isOff && m_groups.size() == 1 && m_groups[0].series.size() == 1)
-        {
-            title = m_groups[0].series[0].name;
-        }
-        if (!title.empty())
-        {
-            inside.top += Write(title, 14, inside, Side::Middle) + 4;
-        }
-    }
-
-    void DrawLegend(const Xml& legend, Frame& inside)
-    {
-        if (legend.IsNothing() || m_groups.empty())
+        if (m_chart.legend == Chart::Side::Nowhere)
         {
             return;
         }
         std::vector<std::pair<std::wstring, uint32_t>> entries;
-        const bool isPie = m_groups[0].kind == Kind::Pie;
-        for (size_t i = 0; isPie && i < std::min<size_t>(m_groups[0].series[0].values.size(), 20); ++i)
+        const bool isPie = m_chart.groups[0].kind == ChartKind::Pie;
+        for (size_t i = 0; isPie && i < std::min<size_t>(m_chart.groups[0].series[0].values.size(), 20); ++i)
         {
-            entries.emplace_back(i < m_names.size() ? m_names[i] : std::to_wstring(i + 1),
-                                 ColorOfPart(m_groups[0].series[0], i));
+            entries.emplace_back(i < m_chart.names.size() ? m_chart.names[i] : std::to_wstring(i + 1),
+                                 ColorOfPart(m_chart.groups[0].series[0], i));
         }
-        for (const Group& group : m_groups)
+        for (const ChartGroup& group : m_chart.groups)
         {
-            for (const Series& series : isPie ? std::span<const Series>() : std::span(group.series))
+            for (const ChartSeries& series : isPie ? std::span<const ChartSeries>() : std::span(group.series))
             {
                 entries.emplace_back(series.name, series.color);
             }
         }
+        if (std::ranges::all_of(entries, [](const auto& entry) { return entry.first.empty(); }))
+        {
+            return; // Colours alone say nothing.
+        }
         constexpr float kSize = 9;
         constexpr float kBox = 7;
-        const Letters letters = {.font = m_artist.theme.Font(false), .size = kSize};
+        const Letters letters = {.font = m_chart.font, .size = kSize};
         const float high = m_typesetter.HeightOf(letters) + 2;
         std::vector<float> widths;
         std::ranges::transform(entries, std::back_inserter(widths), [&](const auto& entry) {
             return m_typesetter.WidthOf(entry.first, letters) + kBox + 14;
         });
-        const std::string_view position = legend.Find("legendPos")["val"];
         const auto drawEntry = [&](size_t i, float x, float y, float width) {
             m_page.Fill({x, y + (high - kBox) / 2, x + kBox, y + (high + kBox) / 2}, entries[i].second);
             Write(entries[i].first, kSize, {x + kBox + 3, y, x + width, y + high}, Side::Left);
         };
-        if (position == "r"sv || position == "l"sv || position == "tr"sv || position.empty())
+        const bool isLeft = m_chart.legend == Chart::Side::Left;
+        if (isLeft || m_chart.legend == Chart::Side::Right)
         {
             const float widest =
                 widths.empty() ? 0 : std::min(*std::ranges::max_element(widths), inside.Width() * 0.4f);
             const float total = high * static_cast<float>(entries.size());
-            const float left = position == "l"sv ? inside.left : inside.right - widest;
+            const float left = isLeft ? inside.left : inside.right - widest;
             float y = std::max((inside.top + inside.bottom - total) / 2, inside.top);
             for (size_t i = 0; i < entries.size() && y + high <= inside.bottom; ++i, y += high)
             {
                 drawEntry(i, left, y, widest);
             }
-            (position == "l"sv ? inside.left : inside.right) += position == "l"sv ? widest + 4 : -widest - 4;
+            (isLeft ? inside.left : inside.right) += isLeft ? widest + 4 : -widest - 4;
             return;
         }
         // Next to each other, in as many lines as they need
@@ -345,8 +376,9 @@ private:
             x += widths[i];
         }
         const float total = high * static_cast<float>(rows.size());
-        float y = position == "t"sv ? inside.top : inside.bottom - total;
-        (position == "t"sv ? inside.top : inside.bottom) += position == "t"sv ? total + 4 : -total - 4;
+        const bool isAbove = m_chart.legend == Chart::Side::Top;
+        float y = isAbove ? inside.top : inside.bottom - total;
+        (isAbove ? inside.top : inside.bottom) += isAbove ? total + 4 : -total - 4;
         for (const std::vector<size_t>& row : rows)
         {
             float width = 0;
@@ -361,15 +393,14 @@ private:
         }
     }
 
-    // --- Axes
-    // ----------------------------------------------------------------------------------------------------------
+    // --- Axes -------------------------------------------------------------------------------------------------------
 
     size_t Count() const noexcept
     {
-        size_t count = m_names.size();
-        for (const Group& group : m_groups)
+        size_t count = m_chart.names.size();
+        for (const ChartGroup& group : m_chart.groups)
         {
-            for (const Series& series : group.series)
+            for (const ChartSeries& series : group.series)
             {
                 count = std::max(count, series.values.size());
             }
@@ -390,7 +421,7 @@ private:
             most = std::max(most, value);
         }
 
-        void Round(std::string_view wantedLeast, std::string_view wantedMost, bool isFromZero)
+        void Round(const Chart::Axis& wanted, bool isFromZero)
         {
             // If all of them are far away from zero, it does not have to be there.
             const double range = most - least;
@@ -402,28 +433,28 @@ private:
             step = (share <= 1 ? 1 : share <= 2 ? 2 : share <= 5 ? 5 : 10) * power;
             most = std::ceil(most / step + 0.05) * step;
             least = std::floor(least / step) * step;
-            least = wantedLeast.empty() ? least : static_cast<double>(ToNumber(wantedLeast));
-            most = wantedMost.empty() ? most : static_cast<double>(ToNumber(wantedMost));
+            least = wanted.least.value_or(least);
+            most = wanted.most.value_or(most);
             most = most > least ? most : least + 1;
             step = (most - least) / step > 20 ? (most - least) / 5 : step;
         }
     };
 
-    void ReadAxes(const Xml& plot)
+    void FindRanges()
     {
-        const bool isPoints = m_groups[0].kind == Kind::Points;
+        const bool isPoints = m_chart.groups[0].kind == ChartKind::Points;
         m_values = {INFINITY, -INFINITY};
         m_positions = {INFINITY, -INFINITY};
         bool isFromZero = false;
-        for (const Group& group : m_groups)
+        for (const ChartGroup& group : m_chart.groups)
         {
-            isFromZero =
-                isFromZero || group.kind == Kind::Columns || group.kind == Kind::Bars || group.kind == Kind::Areas;
+            isFromZero = isFromZero || group.kind == ChartKind::Columns || group.kind == ChartKind::Bars ||
+                         group.kind == ChartKind::Areas;
             for (size_t i = 0; group.isStacked && i < Count(); ++i)
             {
                 double above = 0;
                 double below = 0;
-                for (const Series& series : group.series)
+                for (const ChartSeries& series : group.series)
                 {
                     const double value =
                         i < series.values.size() && std::isfinite(series.values[i]) ? series.values[i] : 0;
@@ -432,7 +463,7 @@ private:
                 m_values.Widen(group.isShare ? 1 : above);
                 m_values.Widen(group.isShare ? 0 : below);
             }
-            for (const Series& series : group.series)
+            for (const ChartSeries& series : group.series)
             {
                 for (size_t i = 0; i < series.values.size(); ++i)
                 {
@@ -451,31 +482,8 @@ private:
         }
         m_values = m_values.most >= m_values.least ? m_values : Range();
         m_positions = m_positions.most >= m_positions.least ? m_positions : Range();
-        const Xml* values = nullptr;
-        const Xml* across = nullptr;
-        for (const Xml& axis : plot.Items())
-        {
-            if (axis.Name() == "valAx"sv)
-            {
-                // Two of them have numbers if there are only points. The first one is that below.
-                (isPoints && !across ? across : values) = !values || (isPoints && !across) ? &axis : values;
-            }
-            else if (axis.Name() == "catAx"sv || axis.Name() == "dateAx"sv)
-            {
-                across = &axis;
-            }
-        }
-        static const Xml kNothing;
-        const Xml& up = values ? *values : kNothing;
-        const Xml& along = across ? *across : kNothing;
-        m_values.Round(up.Find("scaling").Find("min")["val"], up.Find("scaling").Find("max")["val"], isFromZero);
-        m_positions.Round(along.Find("scaling").Find("min")["val"], along.Find("scaling").Find("max")["val"], false);
-        m_hasValues = up.Find("delete")["val"] != "1"sv;
-        m_hasNames = along.Find("delete")["val"] != "1"sv;
-        m_hasGrid = !up.Find("majorGridlines").IsNothing();
-        m_format = up.Find("numFmt")["formatCode"];
-        const bool isShare = std::ranges::any_of(m_groups, &Group::isShare);
-        m_format = isShare ? "0%" : m_format;
+        m_values.Round(m_chart.values, isFromZero);
+        m_positions.Round(m_chart.positions, false);
     }
 
     std::wstring WriteValue(double value, const std::string& format) const
@@ -488,16 +496,17 @@ private:
     void DrawAxes(Frame inside)
     {
         constexpr float kSize = 9;
-        const Letters letters = {.font = m_artist.theme.Font(false), .size = kSize};
+        const Letters letters = {.font = m_chart.font, .size = kSize};
         const float high = m_typesetter.HeightOf(letters);
-        const bool isLying = m_groups[0].kind == Kind::Bars;
-        const bool isPoints = m_groups[0].kind == Kind::Points;
+        const bool isLying = m_chart.groups[0].kind == ChartKind::Bars;
+        const bool isPoints = m_chart.groups[0].kind == ChartKind::Points;
         const auto count = Count();
         std::vector<std::pair<double, std::wstring>> values;
         for (double value = m_values.least; value <= m_values.most + m_values.step / 1000 && values.size() < 30;
              value += m_values.step)
         {
-            values.emplace_back(value, WriteValue(value, m_format));
+            const bool isShare = std::ranges::any_of(m_chart.groups, &ChartGroup::isShare);
+            values.emplace_back(value, WriteValue(value, isShare ? "0%" : m_chart.format));
         }
         std::vector<std::pair<double, std::wstring>> names;
         for (double value = m_positions.least;
@@ -508,7 +517,8 @@ private:
         }
         for (size_t i = 0; !isPoints && i < count; ++i)
         {
-            names.emplace_back(static_cast<double>(i), i < m_names.size() ? m_names[i] : std::to_wstring(i + 1));
+            names.emplace_back(static_cast<double>(i),
+                               i < m_chart.names.size() ? m_chart.names[i] : std::to_wstring(i + 1));
         }
         const auto widest = [&](const std::vector<std::pair<double, std::wstring>>& texts) {
             float width = 0;
@@ -520,8 +530,8 @@ private:
         };
         const auto& beside = isLying ? names : values;
         const auto& below = isLying ? values : names;
-        const bool hasBeside = isLying ? m_hasNames : m_hasValues;
-        const bool hasBelow = isLying ? m_hasValues : m_hasNames;
+        const bool hasBeside = isLying ? m_chart.positions.isVisible : m_chart.values.isVisible;
+        const bool hasBelow = isLying ? m_chart.values.isVisible : m_chart.positions.isVisible;
         const float besideWidth = hasBeside ? std::min(widest(beside), inside.Width() * 0.35f) + 5 : 0;
         m_plot = {inside.left + besideWidth, inside.top + 4, inside.right - 4, inside.bottom};
         const float slot = m_plot.Width() / static_cast<float>(std::max<size_t>(below.size(), 1));
@@ -537,21 +547,21 @@ private:
             return;
         }
 
-        const Pen thin = {kThin, 0.75f};
+        const Pen thin = {Chart::kThin, 0.75f};
         for (const auto& [value, text] : values)
         {
             const float place = PlaceOf(value);
-            if (m_hasGrid || value == m_values.least)
+            if (m_chart.hasGrid || value == m_values.least)
             {
                 m_page.DrawLine(isLying ? D2D1_POINT_2F{place, m_plot.top} : D2D1_POINT_2F{m_plot.left, place},
                                 isLying ? D2D1_POINT_2F{place, m_plot.bottom} : D2D1_POINT_2F{m_plot.right, place},
                                 thin);
             }
-            if (m_hasValues && isLying)
+            if (m_chart.values.isVisible && isLying)
             {
                 Write(text, kSize, {place - 40, m_plot.bottom + 3, place + 40, m_plot.bottom + 3 + high}, Side::Middle);
             }
-            else if (m_hasValues)
+            else if (m_chart.values.isVisible)
             {
                 Write(text, kSize, {inside.left, place - high / 2, m_plot.left - 5, place + high / 2 + 1}, Side::Right);
             }
@@ -561,7 +571,7 @@ private:
         const auto step = static_cast<size_t>(std::max(
             std::ceil(needed * static_cast<float>(names.size()) / std::max(across, 1.0f) - (isPoints ? 0.5f : 0.05f)),
             1.0f));
-        for (size_t i = 0; m_hasNames && i < names.size();
+        for (size_t i = 0; m_chart.positions.isVisible && i < names.size();
              i += isSlanted || isLying || isPoints || belowWidth > 2.2f * slot ? step : 1)
         {
             const std::wstring& text = names[i].second;
@@ -588,15 +598,14 @@ private:
         }
     }
 
-    // --- Values
-    // --------------------------------------------------------------------------------------------------------
+    // --- Values -----------------------------------------------------------------------------------------------------
 
     float PlaceOf(double value) const noexcept
     {
         const auto share = static_cast<float>((value - m_values.least) / (m_values.most - m_values.least));
         const float inside = std::clamp(share, 0.0f, 1.0f);
-        return m_groups[0].kind == Kind::Bars ? m_plot.left + inside * m_plot.Width()
-                                              : m_plot.bottom - inside * m_plot.Height();
+        return m_chart.groups[0].kind == ChartKind::Bars ? m_plot.left + inside * m_plot.Width()
+                                                         : m_plot.bottom - inside * m_plot.Height();
     }
 
     float PlaceAcross(double value) const noexcept
@@ -605,22 +614,23 @@ private:
         return m_plot.left + std::clamp(share, 0.0f, 1.0f) * m_plot.Width();
     }
 
-    static uint32_t ColorOfValue(const Series& series, size_t index) noexcept
+    static uint32_t ColorOfValue(const ChartSeries& series, size_t index) noexcept
     {
         const auto own = series.colors.find(index);
         return own != series.colors.end() ? own->second : series.color;
     }
 
-    uint32_t ColorOfPart(const Series& series, size_t index) const
+    uint32_t ColorOfPart(const ChartSeries& series, size_t index) const
     {
         const auto own = series.colors.find(index);
-        return own != series.colors.end() ? own->second : ColorOf(index);
+        const std::vector<uint32_t>& others = m_chart.colors;
+        return own != series.colors.end() ? own->second : others.empty() ? series.color : others[index % others.size()];
     }
 
-    void DrawGroup(const Group& group)
+    void DrawGroup(const ChartGroup& group)
     {
         const size_t count = std::max<size_t>(Count(), 1);
-        const bool isLying = group.kind == Kind::Bars;
+        const bool isLying = group.kind == ChartKind::Bars;
         const float slot = (isLying ? m_plot.Height() : m_plot.Width()) / static_cast<float>(count);
         std::vector<double> above(count);
         std::vector<double> below(count);
@@ -628,7 +638,7 @@ private:
         for (size_t i = 0; group.isShare && i < count; ++i)
         {
             totals[i] = 0;
-            for (const Series& series : group.series)
+            for (const ChartSeries& series : group.series)
             {
                 totals[i] +=
                     i < series.values.size() && std::isfinite(series.values[i]) ? std::abs(series.values[i]) : 0;
@@ -637,7 +647,7 @@ private:
         }
         for (size_t number = 0; number < group.series.size(); ++number)
         {
-            const Series& series = group.series[number];
+            const ChartSeries& series = group.series[number];
             std::vector<D2D1_POINT_2F> points;
             std::vector<D2D1_POINT_2F> ground;
             for (size_t i = 0; i < series.values.size(); ++i)
@@ -652,7 +662,7 @@ private:
                 const double to = from + value;
                 before = group.isStacked ? to : before;
                 const float middle = (static_cast<float>(i) + 0.5f) * slot;
-                if (group.kind == Kind::Columns || isLying)
+                if (group.kind == ChartKind::Columns || isLying)
                 {
                     const float columns = group.isStacked ? 1.0f : static_cast<float>(group.series.size());
                     const float width = slot / (columns + group.gap);
@@ -667,11 +677,11 @@ private:
                     m_page.Fill(bar, ColorOfValue(series, i));
                     continue;
                 }
-                const bool isPoint = group.kind == Kind::Points;
+                const bool isPoint = group.kind == ChartKind::Points;
                 const double position = isPoint && i < series.positions.size() && std::isfinite(series.positions[i])
                                             ? series.positions[i]
                                             : static_cast<double>(i + 1);
-                const float edge = group.kind == Kind::Areas && count > 1
+                const float edge = group.kind == ChartKind::Areas && count > 1
                                        ? static_cast<float>(i) * m_plot.Width() / static_cast<float>(count - 1)
                                        : middle;
                 const float x = isPoint ? PlaceAcross(position) : m_plot.left + edge;
@@ -682,7 +692,7 @@ private:
         }
     }
 
-    void DrawPoints(const Group& group, const Series& series, const std::vector<D2D1_POINT_2F>& points,
+    void DrawPoints(const ChartGroup& group, const ChartSeries& series, const std::vector<D2D1_POINT_2F>& points,
                     const std::vector<D2D1_POINT_2F>& ground)
     {
         if (points.empty())
@@ -691,7 +701,7 @@ private:
         }
         Outline line;
         std::ranges::for_each(points, [&](const D2D1_POINT_2F& point) { line.LineTo(point.x, point.y); });
-        if (group.kind == Kind::Areas)
+        if (group.kind == ChartKind::Areas)
         {
             for (size_t i = ground.size(); i > 0; --i)
             {
@@ -714,9 +724,9 @@ private:
         }
     }
 
-    void DrawPie(const Group& group, const Frame& inside)
+    void DrawPie(const ChartGroup& group, const Frame& inside)
     {
-        const Series& series = group.series[0];
+        const ChartSeries& series = group.series[0];
         double total = 0;
         std::ranges::for_each(series.values,
                               [&](double value) { total += std::isfinite(value) ? std::abs(value) : 0; });
@@ -757,37 +767,39 @@ private:
     }
 
     PrintedPage& m_page;
-    const Artist m_artist;
+    const Chart& m_chart;
     Typesetter& m_typesetter;
     const Frame m_frame;
     const NumberSigns m_signs = NumberSigns::OfUser();
-    std::vector<Group> m_groups;
-    std::vector<std::wstring> m_names; // below the axis
     Range m_values;
     Range m_positions;
-    std::string m_format;
-    bool m_hasValues = true;
-    bool m_hasNames = true;
-    bool m_hasGrid = true;
     Frame m_plot;
 };
 
 } // namespace
 
+void DrawChart(PrintedPage& page, const Chart& chart, Typesetter& typesetter, const Frame& frame)
+{
+    if (frame.Width() > 1 && frame.Height() > 1)
+    {
+        ChartPainter(page, chart, typesetter, frame).Draw();
+    }
+}
+
 void DrawChart(PrintedPage& page, const Xml& graphic, const Artist& artist, Typesetter& typesetter, const Frame& frame)
 {
     const Xml& inside = graphic.Find("chart");
-    const Xml& chart = inside.IsNothing() && graphic.Name() == "chart"sv ? graphic : inside;
-    if (chart.IsNothing() || !(frame.Width() > 1 && frame.Height() > 1))
+    const Xml& element = inside.IsNothing() && graphic.Name() == "chart"sv ? graphic : inside;
+    if (element.IsNothing())
     {
         return;
     }
     try
     {
-        const Part part(artist.archive, artist.part.FileOf(chart));
+        const Part part(artist.archive, artist.part.FileOf(element));
         if (!part.Root().IsNothing())
         {
-            ChartPainter(page, part, artist, typesetter, frame).Draw(part.Root());
+            DrawChart(page, ChartReader({artist.archive, part, artist.theme}).Read(part.Root()), typesetter, frame);
         }
     }
     CATCH_LOG(); // Everything around it can still be seen.

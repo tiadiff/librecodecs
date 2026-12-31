@@ -122,6 +122,8 @@ public:
     // The paragraph has to stay as long as the lines are used. The width is that of the column.
     std::vector<Line> Set(const Paragraph& paragraph, float width, const Space& space = {});
     static void Draw(PrintedPage& page, const Line& line, float left, float top);
+    // Makes the letters as large as the frame, even if they become too wide or too high.
+    void DrawStretched(PrintedPage& page, std::wstring_view text, const Letters& letters, const Frame& frame);
 
     // How wide a text is in one line
     float WidthOf(std::wstring_view text, const Letters& letters);

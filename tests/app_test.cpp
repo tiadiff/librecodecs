@@ -53,7 +53,7 @@ uint32_t ColorOf(const std::string& file)
     }
 }
 
-// --- Apps for phones -------------------------------------------------------------------------------------------------
+// --- Apps for phones ------------------------------------------------------------------------------------------------
 
 struct Value
 {
@@ -345,7 +345,7 @@ TEST(App, ForBrowsersSaysWhereItsIconIs)
         << "Visual Studio Code";
 }
 
-// --- Computers of Apple, and the Nintendo DS -------------------------------------------------------------------------
+// --- Computers of Apple, and the Nintendo DS ------------------------------------------------------------------------
 
 std::string MakeMacIcon(const std::vector<ArchivedFile>& parts)
 {
@@ -405,7 +405,7 @@ TEST(App, IsAGameForTheNintendoDs)
     EXPECT_EQ(ColorOf(game), 0u);
 }
 
-// --- Games -----------------------------------------------------------------------------------------------------------
+// --- Games ----------------------------------------------------------------------------------------------------------
 
 TEST(App, ChangesMinecraft)
 {

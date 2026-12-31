@@ -55,8 +55,10 @@ wil::com_ptr<ID2D1Geometry> MakeGeometry(ID2D1RenderTarget& target, const Outlin
         switch (step)
         {
         case Outline::Step::Move:
+        case Outline::Step::Trace:
             finish(D2D1_FIGURE_END_OPEN);
-            sink->BeginFigure(places[0], D2D1_FIGURE_BEGIN_FILLED);
+            sink->BeginFigure(places[0],
+                              step == Outline::Step::Move ? D2D1_FIGURE_BEGIN_FILLED : D2D1_FIGURE_BEGIN_HOLLOW);
             isOpen = true;
             ++next;
             break;
@@ -105,11 +107,14 @@ wil::com_ptr<ID2D1Brush> MakeBrush(ID2D1RenderTarget& target, const Paint& paint
     if (paint.picture)
     {
         const Picture& picture = *paint.picture;
-        const auto matrix = D2D1::Matrix3x2F::Scale(frame.Width() / static_cast<float>(picture.width),
-                                                    frame.Height() / static_cast<float>(picture.height)) *
-                            D2D1::Matrix3x2F::Translation(frame.left, frame.top);
+        const bool isTiled = paint.tile > 0;
+        const float x = isTiled ? paint.tile : frame.Width() / static_cast<float>(picture.width);
+        const float y = isTiled ? paint.tile : frame.Height() / static_cast<float>(picture.height);
+        const auto matrix = D2D1::Matrix3x2F::Scale(x, y) * D2D1::Matrix3x2F::Translation(frame.left, frame.top);
+        const auto beside = isTiled ? D2D1_EXTEND_MODE_WRAP : D2D1_EXTEND_MODE_CLAMP;
         wil::com_ptr<ID2D1BitmapBrush> brush;
-        THROW_IF_FAILED(target.CreateBitmapBrush(MakeBitmap(target, picture).get(), D2D1::BitmapBrushProperties(),
+        THROW_IF_FAILED(target.CreateBitmapBrush(MakeBitmap(target, picture).get(),
+                                                 D2D1::BitmapBrushProperties(beside, beside),
                                                  D2D1::BrushProperties(1, matrix), &brush));
         return brush;
     }
@@ -191,6 +196,12 @@ void Outline::MoveTo(float x, float y)
     places.push_back({x, y});
 }
 
+void Outline::TraceFrom(float x, float y)
+{
+    steps.push_back(Step::Trace);
+    places.push_back({x, y});
+}
+
 void Outline::LineTo(float x, float y)
 {
     if (steps.empty() || steps.back() == Step::Close)
@@ -210,6 +221,15 @@ void Outline::CurveTo(D2D1_POINT_2F first, D2D1_POINT_2F second, D2D1_POINT_2F e
     }
     steps.push_back(Step::Curve);
     places.insert(places.end(), {first, second, end});
+}
+
+void Outline::CurveTo(D2D1_POINT_2F middle, D2D1_POINT_2F end)
+{
+    const D2D1_POINT_2F from = places.empty() ? middle : places.back();
+    const auto between = [&](D2D1_POINT_2F point) {
+        return D2D1_POINT_2F{point.x + (middle.x - point.x) * 2 / 3, point.y + (middle.y - point.y) * 2 / 3};
+    };
+    CurveTo(between(from), between(end), end);
 }
 
 void Outline::Close()
@@ -258,7 +278,17 @@ void PrintedPage::Fill(const Frame& frame, uint32_t color)
     if (color >> 24 != 0)
     {
         Add([=](ID2D1RenderTarget& target) {
+            // With soft edges, there would be a thin line between two of them. Very thin ones need these edges.
+            D2D1_MATRIX_3X2_F matrix{};
+            target.GetTransform(&matrix);
+            constexpr float kThin = 2;
+            const bool isStraight = matrix._12 == 0 && matrix._21 == 0;
+            const bool isThick =
+                std::min(std::abs(matrix._11) * frame.Width(), std::abs(matrix._22) * frame.Height()) > kThin;
+            target.SetAntialiasMode(isStraight && isThick ? D2D1_ANTIALIAS_MODE_ALIASED
+                                                          : D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
             target.FillRectangle(ToRectangle(frame), MakeBrush(target, color).get());
+            target.SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
         });
     }
 }

@@ -169,8 +169,7 @@ private:
         }
     }
 
-    // --- Shapes
-    // ----------------------------------------------------------------------------------------------------------
+    // --- Shapes -----------------------------------------------------------------------------------------------------
 
     static const Xml& PlaceholderOf(const Xml& shape) noexcept
     {
@@ -323,7 +322,9 @@ private:
                 const Shape other = ReadShape(origin->Find("spPr"), origin->Find("style"), artist, frame);
                 look.paint = other.paint;
                 look.pen = other.pen;
-                look.outline = shape.Find("spPr").Find("prstGeom").IsNothing() ? other.outline : look.outline;
+                const bool hasOwn = !shape.Find("spPr").Find("prstGeom").IsNothing();
+                look.outline = hasOwn ? look.outline : other.outline;
+                look.text = hasOwn ? look.text : other.text;
             }
         }
         if (IsTrue(shape["useBgFill"]) && !m_paper.IsNothing())
@@ -339,7 +340,7 @@ private:
             const float angle = ToNumber(place["rot"]) / 60'000 + (IsTrue(place["flipV"]) ? 180.0f : 0.0f);
             page.Turn(D2D1::Matrix3x2F::Rotation(angle, middle) * *D2D1::Matrix3x2F::ReinterpretBaseType(&outside));
         }
-        DrawText(page, shape.Find("txBody"), artist, origins, frame, ReadColor(style.Find("fontRef"), m_theme));
+        DrawText(page, shape.Find("txBody"), artist, origins, look.text, ReadColor(style.Find("fontRef"), m_theme));
     }
 
     void DrawGraphic(PrintedPage& page, const Xml& shape, const Artist& artist, const Frame& frame, int depth)
@@ -394,8 +395,7 @@ private:
         }
     }
 
-    // --- Letters
-    // -----------------------------------------------------------------------------------------------------------
+    // --- Letters ----------------------------------------------------------------------------------------------------
 
     std::wstring FontOf(std::string_view name) const
     {
@@ -768,8 +768,7 @@ private:
         page.Turn(outside);
     }
 
-    // --- Tables
-    // ------------------------------------------------------------------------------------------------------------
+    // --- Tables -----------------------------------------------------------------------------------------------------
 
     // What the style of a table says about a cell
     struct CellLook

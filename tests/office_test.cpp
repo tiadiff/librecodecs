@@ -4,9 +4,9 @@
 #include "pch.h"
 
 #include "common/xml.h"
-#include "image/previews.h"
 #include "office/number_format.h"
 #include "support/made_files.h"
+#include "support/printed_page.h"
 
 #include <gtest/gtest.h>
 
@@ -19,60 +19,6 @@ namespace
 
 using namespace std::string_literals;
 
-constexpr uint32_t kRed = 0xff0000;
-constexpr uint32_t kGreen = 0x00ff00;
-constexpr uint32_t kBlue = 0x0000ff;
-constexpr uint32_t kYellow = 0xffff00;
-constexpr uint32_t kWhite = 0xffffff;
-
-class Page
-{
-public:
-    explicit Page(const std::string& file, float width)
-    {
-        const auto reader = lc::OpenPreview(*lc::InputStream::Create(ToStream(file).get()));
-        THROW_HR_IF_NULL(E_FAIL, reader);
-        m_picture = reader->Decode();
-        m_scale = static_cast<float>(m_picture.width) / width;
-    }
-
-    float Height() const { return static_cast<float>(m_picture.height) / m_scale; }
-
-    // Rounded to colours that are easy to write
-    uint32_t At(float x, float y) const
-    {
-        const int column = std::clamp(static_cast<int>(x * m_scale), 0, m_picture.width - 1);
-        const int row = std::clamp(static_cast<int>(y * m_scale), 0, m_picture.height - 1);
-        const uint8_t* const pixel = &m_picture.pixels[size_t{4} * (size_t{1} * row * m_picture.width + column)];
-        uint32_t color = 0;
-        for (int channel = 2; channel >= 0; --channel)
-        {
-            color = color << 8 | static_cast<uint32_t>((pixel[channel] + 8) / 17 * 17);
-        }
-        return color;
-    }
-
-    // Whether anything has this colour between two places
-    bool Has(uint32_t color, float left, float top, float right, float bottom) const
-    {
-        for (float y = top; y < bottom; y += 0.5f)
-        {
-            for (float x = left; x < right; x += 0.5f)
-            {
-                if (At(x, y) == color)
-                {
-                    return true;
-                }
-            }
-        }
-        return false;
-    }
-
-private:
-    lc::Picture m_picture;
-    float m_scale = 1;
-};
-
 std::string MakeRelations(const std::vector<std::pair<std::string, std::string>>& relations)
 {
     std::string text = "<Relationships>";
@@ -84,8 +30,7 @@ std::string MakeRelations(const std::vector<std::pair<std::string, std::string>>
     return text + "</Relationships>";
 }
 
-// --- Word
-// --------------------------------------------------------------------------------------------------------------
+// --- Word -----------------------------------------------------------------------------------------------------------
 
 struct Document
 {
@@ -237,18 +182,19 @@ TEST(Office, TablesHaveCells)
     };
     const std::string row = R"(<w:tr><w:trPr><w:trHeight w:val="400"/></w:trPr>)";
     const std::string table =
-        R"(<w:tbl><w:tblPr><w:tblStyle w:val="bands"/><w:tblLook w:val="0020"/></w:tblPr><w:tblGrid><w:gridCol w:w="800"/>)"
+        R"(<w:tbl><w:tblPr><w:tblStyle w:val="bands"/><w:tblLook w:val="0020"/></w:tblPr><w:tblGrid>)"
+        R"(<w:gridCol w:w="800"/>)"
         R"(<w:gridCol w:w="600"/><w:gridCol w:w="800"/></w:tblGrid>)" +
         row + makeCell(R"(<w:gridSpan w:val="2"/>)") + makeCell(Paper("FF0000")) + "</w:tr>" + row +
         makeCell(R"(<w:vMerge w:val="restart"/>)" + Paper("0000FF")) + makeCell("") + makeCell("") + "</w:tr>" + row +
         makeCell("<w:vMerge/>") + makeCell("") + makeCell("") + "</w:tr></w:tbl>";
     const Page page = Show({
         .body = table,
-        .styles =
-            R"(<w:style w:type="table" w:styleId="bands"><w:tblPr><w:tblCellMar><w:left w:w="0"/></w:tblCellMar></w:tblPr>)"
-            R"(<w:tblStylePr w:type="firstRow"><w:tcPr>)" +
-            Paper("00FF00") + R"(</w:tcPr></w:tblStylePr><w:tblStylePr w:type="band2Horz"><w:tcPr>)" + Paper("FFFF00") +
-            "</w:tcPr></w:tblStylePr></w:style>",
+        .styles = R"(<w:style w:type="table" w:styleId="bands"><w:tblPr><w:tblCellMar><w:left w:w="0"/></w:tblCellMar>)"
+                  R"(</w:tblPr>)"
+                  R"(<w:tblStylePr w:type="firstRow"><w:tcPr>)" +
+                  Paper("00FF00") + R"(</w:tcPr></w:tblStylePr><w:tblStylePr w:type="band2Horz"><w:tcPr>)" +
+                  Paper("FFFF00") + "</w:tcPr></w:tblStylePr></w:style>",
     });
     EXPECT_EQ(page.At(30, 30), kGreen);
     EXPECT_EQ(page.At(85, 30), kGreen) << "It covers two columns.";
@@ -266,7 +212,8 @@ std::string MakeDrawing(const std::string& kind, const std::string& place, int w
     constexpr int kUnits = 12'700;
     return std::format(
         R"(<w:r><w:drawing><wp:{0} {1}<wp:extent cx="{2}" cy="{3}"/><a:graphic><a:graphicData><pic:pic><pic:blipFill>)"
-        R"(<a:blip r:embed="r3"/></pic:blipFill><pic:spPr/></pic:pic></a:graphicData></a:graphic></wp:{0}></w:drawing></w:r>)",
+        R"(<a:blip r:embed="r3"/></pic:blipFill><pic:spPr/></pic:pic></a:graphicData></a:graphic></wp:{0}>)"
+        R"(</w:drawing></w:r>)",
         kind, place, width * kUnits, height * kUnits);
 }
 
@@ -409,8 +356,7 @@ TEST(Office, DocumentsMayBeDamaged)
     }
 }
 
-// --- Excel
-// -------------------------------------------------------------------------------------------------------------
+// --- Excel ----------------------------------------------------------------------------------------------------------
 
 struct Workbook
 {
@@ -573,8 +519,7 @@ TEST(Office, NumbersHaveAFormat)
     EXPECT_EQ(lc::WriteNumber(1234.5, "#,##0.00", others).text, L"1.234,50");
 }
 
-// --- PowerPoint
-// --------------------------------------------------------------------------------------------------------
+// --- PowerPoint -----------------------------------------------------------------------------------------------------
 
 constexpr const char* kTheme =
     R"(<a:theme><a:themeElements><a:clrScheme><a:dk1><a:srgbClr val="000000"/></a:dk1><a:lt1>)"

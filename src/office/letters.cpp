@@ -60,6 +60,7 @@ constexpr Substitute kSubstitutes[] = {
     {L"Lucida Grande", L"Lucida Sans Unicode"},
     {L"Menlo", L"Consolas"},
     {L"Monaco", L"Consolas"},
+    {L"Monotype Sorts", L"Wingdings"},
     {L"Montserrat", L"Segoe UI"},
     {L"Nimbus Roman No9 L", L"Times New Roman"},
     {L"Open Sans", L"Segoe UI"},
@@ -68,11 +69,13 @@ constexpr Substitute kSubstitutes[] = {
     {L"Source Code Pro", L"Consolas"},
     {L"Times", L"Times New Roman"},
     {L"Tinos", L"Times New Roman"},
+    {L"ZapfDingbats", L"Wingdings"},
 };
 
 bool IsSymbolFont(std::wstring_view name) noexcept
 {
-    return name == L"Symbol"sv || name.starts_with(L"Wingdings"sv) || name == L"Webdings"sv;
+    return name == L"Symbol"sv || name.starts_with(L"Wingdings"sv) || name == L"Webdings"sv ||
+           name == L"Monotype Sorts"sv || name == L"ZapfDingbats"sv;
 }
 
 bool IsEastern(wchar_t letter) noexcept
@@ -212,6 +215,33 @@ float Typesetter::WidthOf(std::wstring_view text, const Letters& letters)
     return metrics.widthIncludingTrailingWhitespace;
 }
 
+void Typesetter::DrawStretched(PrintedPage& page, std::wstring_view text, const Letters& letters, const Frame& frame)
+{
+    const auto layout = Lay(text, letters);
+    THROW_IF_FAILED(layout->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER));
+    DWRITE_TEXT_METRICS metrics{};
+    THROW_IF_FAILED(layout->GetMetrics(&metrics));
+    THROW_IF_FAILED(layout->SetMaxWidth(std::max(metrics.width, 1.0f)));
+    THROW_IF_FAILED(layout->SetMaxHeight(std::max(metrics.height, 1.0f)));
+    // What is drawn is a little smaller than the lines are.
+    DWRITE_OVERHANG_METRICS outside{};
+    THROW_IF_FAILED(layout->GetOverhangMetrics(&outside));
+    const float left = -outside.left;
+    const float top = -outside.top;
+    const float width = metrics.width + outside.right - left;
+    const float height = metrics.height + outside.bottom - top;
+    if (!(width > 0 && height > 0 && frame.Width() > 0 && frame.Height() > 0))
+    {
+        return;
+    }
+    const auto before = page.Turned();
+    page.Turn(D2D1::Matrix3x2F::Translation(-left, -top) *
+              D2D1::Matrix3x2F::Scale(frame.Width() / width, frame.Height() / height) *
+              D2D1::Matrix3x2F::Translation(frame.left, frame.top) * *D2D1::Matrix3x2F::ReinterpretBaseType(&before));
+    page.DrawLetters(layout, {0, 0}, letters.color);
+    page.Turn(before);
+}
+
 float Typesetter::HeightOf(const Letters& letters)
 {
     const Height height = Measure(*Lay(L"x"sv, letters), letters);
@@ -294,6 +324,14 @@ private:
     {
         std::wstring text = piece.draw ? std::wstring(1, kDrawn) : piece.text;
         const Letters& look = piece.letters;
+        // There are several signs that end a line, and others that cannot be seen.
+        std::ranges::replace_if(
+            text,
+            [](wchar_t letter) {
+                return letter == 0x2028 || letter == 0x2029 || letter == 0x85 || (letter >= 0xa && letter <= 0xd);
+            },
+            L'\n');
+        std::erase_if(text, [](wchar_t letter) { return letter < L' ' && letter != L'\n' && letter != L'\t'; });
         // Small capitals have two sizes, and some scripts have fonts of their own.
         const auto isSmall = [&](wchar_t letter) { return look.isSmallCapital && IsCharLowerW(letter); };
         const auto isOther = [&](wchar_t letter) { return !look.eastern.empty() && IsEastern(letter); };

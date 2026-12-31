@@ -54,6 +54,8 @@ struct Floating
         From from = From::Text;
         std::optional<Side> side; // of what it is measured from. Otherwise, the distance counts.
         float distance = 0;
+
+        bool operator==(const Place& other) const = default;
     };
     enum class Text : uint8_t
     {
@@ -152,5 +154,27 @@ private:
     std::vector<Obstacle> m_obstacles;
     std::array<std::vector<Thing>, static_cast<size_t>(Layer::Count)> m_things;
 };
+
+// A text with a place of its own, for example in a frame
+class LaidText
+{
+public:
+    LaidText(Typesetter& typesetter, std::vector<Block> blocks, float width);
+
+    float Width() const noexcept { return m_flow->Width(); } // of the longest line
+    float Height() const noexcept { return m_flow->Bottom(); }
+    void Draw(PrintedPage& page, float left, float top) const { m_flow->Draw(page, left, top); }
+    // At its top, in its middle, or at its bottom
+    void Draw(PrintedPage& page, const Frame& frame, Side side) const;
+
+private:
+    std::shared_ptr<const std::vector<Block>> m_blocks;
+    std::shared_ptr<Flow> m_flow;
+};
+
+// Draws a text that has to end there, and below it the notes to which it refers. They leave less space for it.
+void DrawWithNotes(PrintedPage& page, Typesetter& typesetter, const Frame& margins, float top, float bottom,
+                   const std::function<std::unique_ptr<Flow>(float bottom)>& lay,
+                   const std::function<std::vector<Block>(const std::vector<int>& notes)>& read);
 
 } // namespace lc

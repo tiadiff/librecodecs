@@ -270,6 +270,8 @@ add_library(lc_core STATIC
     src/image/step_file.cpp
     src/image/step_file.h
     src/image/step_geometry.h
+    src/image/storage_file.cpp
+    src/image/storage_file.h
     src/image/svg_reader.cpp
     src/image/svg_reader.h
     src/image/thumbnail_provider.cpp
@@ -294,22 +296,43 @@ add_library(lc_core STATIC
     src/image/xcf_reader.h
     src/image/zip_file.cpp
     src/image/zip_file.h
+    src/office/bytes.h
     src/office/chart.cpp
     src/office/chart.h
     src/office/flow.cpp
     src/office/flow.h
+    src/office/format.cpp
+    src/office/format.h
     src/office/letters.cpp
     src/office/letters.h
     src/office/metafile.cpp
     src/office/metafile.h
     src/office/number_format.cpp
     src/office/number_format.h
+    src/office/old_chart.cpp
+    src/office/old_chart.h
+    src/office/old_drawing.cpp
+    src/office/old_drawing.h
+    src/office/old_slides.cpp
+    src/office/old_slides.h
+    src/office/old_word_file.cpp
+    src/office/old_word_file.h
+    src/office/old_workbook.cpp
+    src/office/old_workbook.h
+    src/office/outlines.cpp
+    src/office/outlines.h
     src/office/package.cpp
     src/office/package.h
     src/office/page.cpp
     src/office/page.h
+    src/office/rich_text.cpp
+    src/office/rich_text.h
+    src/office/rows.cpp
+    src/office/rows.h
     src/office/shapes.cpp
     src/office/shapes.h
+    src/office/sheet.cpp
+    src/office/sheet.h
     src/office/slides.cpp
     src/office/slides.h
     src/office/word_file.cpp

@@ -17,9 +17,14 @@
 #include "image/scratch_file.h"
 #include "image/splat_reader.h"
 #include "image/sprite_reader.h"
+#include "image/storage_file.h"
 #include "image/toolpath_reader.h"
 #include "image/track_reader.h"
 #include "image/zip_file.h"
+#include "office/old_slides.h"
+#include "office/old_word_file.h"
+#include "office/old_workbook.h"
+#include "office/rich_text.h"
 #include "office/slides.h"
 #include "office/word_file.h"
 #include "office/workbook.h"
@@ -602,44 +607,16 @@ Bytes FindBitmap(std::span<const uint8_t> data)
 // SolidWorks until 2014, Inventor, Revit, 3ds Max and Publisher store their files like the old versions of Office.
 Bytes FindInStorage(AVIOContext* file)
 {
-    const Bytes data = ReadAll(file);
-    wil::unique_hglobal memory(GlobalAlloc(GMEM_MOVEABLE, data.size()));
-    THROW_LAST_ERROR_IF_NULL(memory);
-    {
-        const wil::unique_hglobal_locked locked(memory.get());
-        THROW_LAST_ERROR_IF_NULL(locked);
-        memcpy(locked.get(), data.data(), data.size());
-    }
-    wil::com_ptr<ILockBytes> bytes;
-    THROW_IF_FAILED(CreateILockBytesOnHGlobal(memory.get(), FALSE, &bytes));
-    wil::com_ptr<IStorage> storage;
-    THROW_IF_FAILED(
-        StgOpenStorageOnILockBytes(bytes.get(), nullptr, STGM_READ | STGM_SHARE_EXCLUSIVE, nullptr, 0, &storage));
-    const auto read = [&](const wchar_t* name) {
-        wil::com_ptr<IStream> stream;
-        THROW_IF_FAILED(storage->OpenStream(name, nullptr, STGM_READ | STGM_SHARE_EXCLUSIVE, 0, &stream));
-        STATSTG status{};
-        THROW_IF_FAILED(stream->Stat(&status, STATFLAG_NONAME));
-        THROW_HR_IF(WINCODEC_ERR_BADIMAGE, status.cbSize.QuadPart > data.size());
-        Bytes content(static_cast<size_t>(status.cbSize.QuadPart));
-        ULONG length = 0;
-        THROW_IF_FAILED(stream->Read(content.data(), static_cast<ULONG>(content.size()), &length));
-        content.resize(length);
-        return content;
-    };
-    wil::com_ptr<IEnumSTATSTG> streams;
-    THROW_IF_FAILED(storage->EnumElements(0, nullptr, 0, &streams));
+    const StorageFile storage(ReadAll(file));
     Bytes bitmap;
-    for (STATSTG each{}; streams->Next(1, &each, nullptr) == S_OK; each = {})
+    for (const std::wstring& name : storage.Names())
     {
-        const wil::unique_cotaskmem_string name(each.pwcsName);
-        const std::wstring_view text = name.get();
-        const bool isDescription = text.starts_with(L'\5');
-        if (each.type != STGTY_STREAM || (!isDescription && text != L"PreviewPNG" && text != L"RevitPreview4.0"))
+        const bool isDescription = name.starts_with(L'\5');
+        if (!isDescription && name != L"PreviewPNG" && name != L"RevitPreview4.0")
         {
             continue;
         }
-        const Bytes content = read(name.get());
+        const Bytes content = storage.Read(name);
         if (Bytes picture = FindPng(content, Which::First); !picture.empty())
         {
             return picture;
@@ -1250,6 +1227,20 @@ std::unique_ptr<PictureReader> OpenDocument(const ZipFile& archive)
     return nullptr;
 }
 
+// The same for those of the last century
+std::unique_ptr<PictureReader> OpenOldDocument(const StorageFile& storage)
+{
+    try
+    {
+        return IsOldWordFile(storage)       ? OpenOldWordFile(storage)
+               : IsOldWorkbook(storage)     ? OpenOldWorkbook(storage)
+               : IsOldPresentation(storage) ? OpenOldPresentation(storage)
+                                            : nullptr;
+    }
+    CATCH_LOG(); // Some have a small picture as well.
+    return nullptr;
+}
+
 std::unique_ptr<PictureReader> OpenModel(Model model)
 {
     return std::make_unique<ModelReader>(std::move(model));
@@ -1318,6 +1309,10 @@ std::unique_ptr<PictureReader> OpenPreview(InputStream& input, const wchar_t* na
     {
         return OpenTrack(ReadAll(input.Context()));
     }
+    if (IsRichText(beginning))
+    {
+        return OpenRichText(ReadAll(input.Context()));
+    }
     if (IsEmbroidery(beginning, name))
     {
         return OpenEmbroidery(ReadAll(input.Context()), name);
@@ -1357,6 +1352,13 @@ std::unique_ptr<PictureReader> OpenPreview(InputStream& input, const wchar_t* na
         if (map != archive.Entries().end() && !HasModel(archive))
         {
             return OpenTrack(archive.Extract(*map));
+        }
+    }
+    if (kind->find == FindInStorage)
+    {
+        if (auto document = OpenOldDocument(StorageFile(ReadAll(input.Context()))))
+        {
+            return document;
         }
     }
     const Bytes picture = kind->find(input.Context());

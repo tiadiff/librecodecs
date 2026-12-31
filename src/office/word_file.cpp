@@ -3,7 +3,7 @@
 #include "office/word_file.h"
 #include "common/xml.h"
 #include "office/chart.h"
-#include "office/flow.h"
+#include "office/format.h"
 #include "office/shapes.h"
 
 #include <cmath>
@@ -19,9 +19,6 @@ namespace
 
 using namespace std::string_view_literals;
 
-// Letters without a colour of their own are black, or white if the paper is dark.
-constexpr uint32_t kAutomatic = 0;
-
 float FromTwips(std::string_view text, float usual = 0) noexcept
 {
     // Newer files may have a unit behind the number.
@@ -33,12 +30,6 @@ bool IsOn(const Xml& element) noexcept
 {
     const std::string_view value = element["val"];
     return !element.IsNothing() && value != "0"sv && value != "false"sv && value != "off"sv && value != "none"sv;
-}
-
-bool IsDark(uint32_t color) noexcept
-{
-    const uint32_t brightness = (color >> 16 & 255) * 3 + (color >> 8 & 255) * 6 + (color & 255);
-    return color >> 24 != 0 && brightness < 10 * 96;
 }
 
 uint32_t ColorOfMarker(std::string_view name) noexcept
@@ -67,17 +58,7 @@ uint32_t ReadPaper(const Xml& shading) noexcept
     {
         return paper;
     }
-    const float share = ToNumber(pattern.substr(3)) / 100;
-    const uint32_t below = paper != 0 ? paper : 0xffffffff;
-    const uint32_t above = ink != 0 ? ink : 0xff000000;
-    uint32_t color = 0xff000000;
-    for (const int shift : {0, 8, 16})
-    {
-        const auto mixed =
-            static_cast<float>(below >> shift & 255) * (1 - share) + static_cast<float>(above >> shift & 255) * share;
-        color |= static_cast<uint32_t>(std::clamp(mixed, 0.0f, 255.0f)) << shift;
-    }
-    return color;
+    return MixInk(ink, paper, ToNumber(pattern.substr(3)) / 100);
 }
 
 Pen ReadEdge(const Xml& edge) noexcept
@@ -97,61 +78,16 @@ Pen ReadEdge(const Xml& edge) noexcept
                                                    : Pen::Dashes::None};
 }
 
-std::wstring ToRoman(int number, bool isSmall)
+Numbering ToNumbering(std::string_view name) noexcept
 {
-    constexpr std::pair<int, std::wstring_view> kDigits[] = {
-        {1000, L"M"}, {900, L"CM"}, {500, L"D"}, {400, L"CD"}, {100, L"C"}, {90, L"XC"}, {50, L"L"},
-        {40, L"XL"},  {10, L"X"},   {9, L"IX"},  {5, L"V"},    {4, L"IV"},  {1, L"I"},
+    constexpr std::pair<std::string_view, Numbering> kNames[] = {
+        {"lowerRoman", Numbering::LowerRoman},   {"upperRoman", Numbering::UpperRoman},
+        {"lowerLetter", Numbering::LowerLetter}, {"upperLetter", Numbering::UpperLetter},
+        {"decimalZero", Numbering::WithZero},    {"none", Numbering::None},
     };
-    std::wstring text;
-    for (const auto& [value, digits] : kDigits)
-    {
-        for (; number >= value && text.size() < 100; number -= value)
-        {
-            text += digits;
-        }
-    }
-    if (isSmall)
-    {
-        CharLowerBuffW(text.data(), static_cast<DWORD>(text.size()));
-    }
-    return text;
+    const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Numbering>::first);
+    return found != std::end(kNames) ? found->second : Numbering::Decimal;
 }
-
-std::wstring ToListNumber(int number, std::string_view format)
-{
-    if (format == "lowerRoman"sv || format == "upperRoman"sv)
-    {
-        return ToRoman(number, format == "lowerRoman"sv);
-    }
-    if ((format == "lowerLetter"sv || format == "upperLetter"sv) && number > 0)
-    {
-        // After z comes aa, and then bb.
-        const auto letter = static_cast<wchar_t>((format == "lowerLetter"sv ? L'a' : L'A') + (number - 1) % 26);
-        return std::wstring(static_cast<size_t>(std::min((number - 1) / 26, 20)) + 1, letter);
-    }
-    if (format == "decimalZero"sv && number < 10)
-    {
-        return L"0" + std::to_wstring(number);
-    }
-    return format == "none"sv ? L"" : std::to_wstring(number);
-}
-
-// How a paragraph and its letters look
-struct Format
-{
-    Paragraph paragraph;
-    Letters letters;
-    uint32_t paper = 0;
-    Sides<Pen> edges;
-    Sides<float> distances{};
-    bool isCloseToSame = false;
-    bool beginsPage = false;
-    bool isHidden = false;
-    std::string list; // the number of the list to which it belongs
-    int level = 0;
-    const Xml* frame = nullptr; // if it has a place of its own
-};
 
 constexpr const char* kSides[] = {"left", "top", "right", "bottom"};
 
@@ -233,19 +169,8 @@ public:
             }
             return flow;
         };
-        std::unique_ptr<Flow> flow = lay(end);
-        if (!flow->Notes().empty())
-        {
-            // They leave less space for the text, and then some of them are on the next page.
-            const Notes all = LayNotes(flow->Notes(), margins.Width());
-            flow = lay(std::max(end - all.flow->Bottom(), top + 20));
-            const Notes notes = LayNotes(flow->Notes(), margins.Width());
-            const float place = end - notes.flow->Bottom();
-            notes.flow->Draw(*printed, margins.left, place);
-            constexpr float kLine = 144;
-            printed->DrawLine({margins.left, place}, {margins.left + kLine, place}, {0xff000000, 0.5f});
-        }
-        flow->Draw(*printed, 0, 0);
+        DrawWithNotes(*printed, m_typesetter, margins, top, end, lay,
+                      [&](const std::vector<int>& numbers) { return ReadNotes(numbers); });
         DrawEdges(*printed, setup.Find("pgBorders"), page, margins);
         return printed;
     }
@@ -270,19 +195,13 @@ private:
     };
 
     // The notes below the text
-    struct Notes
-    {
-        std::shared_ptr<std::vector<Block>> blocks;
-        std::shared_ptr<Flow> flow;
-    };
-
-    Notes LayNotes(const std::vector<int>& numbers, float width)
+    std::vector<Block> ReadNotes(const std::vector<int>& numbers)
     {
         if (m_noteTexts.Name().empty())
         {
             m_noteTexts = Part(m_archive, m_document.FileOfType("/footnotes"), kMostElements);
         }
-        const Notes notes = {std::make_shared<std::vector<Block>>(), std::make_shared<Flow>(m_typesetter, width)};
+        std::vector<Block> blocks;
         for (const int number : numbers)
         {
             for (const Xml& note : m_noteTexts.Root().Items())
@@ -291,12 +210,11 @@ private:
                 {
                     m_note = number;
                     m_isFull = false;
-                    ReadBlocks(note, {m_noteTexts, m_usual, 0, 0}, *notes.blocks);
+                    ReadBlocks(note, {m_noteTexts, m_usual, 0, 0}, blocks);
                 }
             }
         }
-        notes.flow->Put(*notes.blocks);
-        return notes;
+        return blocks;
     }
 
     static void DrawEdges(PrintedPage& page, const Xml& edges, const Frame& paper, const Frame& margins)
@@ -315,8 +233,7 @@ private:
         page.DrawLine({left, bottom}, {right, bottom}, ReadEdge(edges.Find("bottom")));
     }
 
-    // --- Styles
-    // --------------------------------------------------------------------------------------------------------
+    // --- Styles -----------------------------------------------------------------------------------------------------
 
     void ApplyFont(const Xml& fonts, Letters& letters) const
     {
@@ -566,8 +483,7 @@ private:
         ApplyLetters(style.Find("rPr"), format);
     }
 
-    // --- Lists
-    // ---------------------------------------------------------------------------------------------------------
+    // --- Lists ------------------------------------------------------------------------------------------------------
 
     const Xml& FindAbstractList(std::string_view id, int depth = 0) const
     {
@@ -647,7 +563,9 @@ private:
             if (place != text.npos)
             {
                 const std::string_view kind = FindLevel(format.list, each).Find("numFmt")["val"];
-                text.replace(place, mark.size(), ToListNumber(number, IsOn(level.Find("isLgl")) ? "decimal"sv : kind));
+                text.replace(
+                    place, mark.size(),
+                    WriteListNumber(number, IsOn(level.Find("isLgl")) ? Numbering::Decimal : ToNumbering(kind)));
             }
         }
         format.letters.isUnderlined = false;
@@ -657,8 +575,7 @@ private:
         paragraph.pieces.push_back({.text = std::move(text), .letters = format.letters});
     }
 
-    // --- Paragraphs
-    // ------------------------------------------------------------------------------------------------------
+    // --- Paragraphs -------------------------------------------------------------------------------------------------
 
     void ReadParagraph(const Xml& element, const Surroundings& around, std::vector<Block>& blocks)
     {
@@ -1032,8 +949,7 @@ private:
         }
     }
 
-    // --- Drawings
-    // --------------------------------------------------------------------------------------------------------
+    // --- Drawings ---------------------------------------------------------------------------------------------------
 
     void ReadDrawing(const Xml& drawing, const Format& format, const Surroundings& around, Block& block)
     {
@@ -1123,7 +1039,7 @@ private:
             Shape shape = ReadShape(properties, item.Find("style"), artist, frame);
             page.Fill(shape.outline, shape.paint, frame);
             page.Draw(shape.outline, shape.pen);
-            DrawTextBox(page, item.Find("txbx").Find("txbxContent"), item.Find("bodyPr"), part, frame,
+            DrawTextBox(page, item.Find("txbx").Find("txbxContent"), item.Find("bodyPr"), part, shape.text,
                         shape.paint.color, depth);
             page.Turn(outside);
         }
@@ -1341,8 +1257,7 @@ private:
         }
     }
 
-    // --- Tables
-    // ----------------------------------------------------------------------------------------------------------
+    // --- Tables -----------------------------------------------------------------------------------------------------
 
     // The four sides of a cell, and what is between cells
     struct Edges
@@ -1653,8 +1568,7 @@ private:
         }
     }
 
-    // --- The whole document
-    // ----------------------------------------------------------------------------------------------
+    // --- The whole document -----------------------------------------------------------------------------------------
 
     void ReadBlocks(const Xml& parent, const Surroundings& around, std::vector<Block>& blocks, float width = 0)
     {
