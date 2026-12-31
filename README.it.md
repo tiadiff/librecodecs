@@ -46,6 +46,11 @@ di frese, laser, torni e plotter (`.nc`, `.ngc`, `.tap`, `.plt`, `.hpgl`) e i pr
 **percorsi GPS** di orologi, telefoni e programmi di mappe (`.gpx`, `.kml`, `.tcx`, `.fit`) sono disegnati come su una
 cartina. Ci sono anche i personaggi in pixel di Aseprite e i caratteri per i siti (`.woff`, `.woff2`).
 
+**Le app per Android mostrano la loro icona** (`.apk`, `.xapk`), e così le estensioni dei browser (`.crx`, `.xpi`), i
+programmi del Mac (`.icns`), i giochi per Nintendo DS (`.nds`) e tutto ciò che si aggiunge a Minecraft: mod, pacchetti e
+mondi (`.jar`, `.mcpack`, `.mcaddon`, `.mcworld`). **I giochi fatti dai bambini con Scratch** (`.sb3`, `.sb2`) mostrano
+la scena con cui iniziano, e i fogli di GeoGebra (`.ggb`) la loro figura.
+
 **Lo stesso vale per i file dei programmi che non hai**: disegni di AutoCAD (`.dwg`), modelli di SolidWorks, Inventor,
 Fusion, Rhino, SketchUp, 3ds Max, Blender e FreeCAD, CorelDRAW (`.cdr`), InDesign (`.indd`), `.eps`, Affinity, Sketch e
 Procreate, i documenti del Mac (`.pages`, `.numbers`, `.key`), di PowerPoint e di LibreOffice. È l'immagine che il

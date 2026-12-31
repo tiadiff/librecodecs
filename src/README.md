@@ -207,6 +207,8 @@ La [tabella dei formati](image/picture_formats.cpp) dice per ognuno estensioni, 
 | [OpenEmbroidery](image/embroidery_reader.cpp) | I ricami in 17 formati. Metà non dice che cos’è: decide il nome del file, che `CreateThumbnail` riceve da Esplora file. |
 | [OpenToolPath](image/toolpath_reader.cpp) | Il G-code: con l’estrusione diventa un modello, senza un disegno visto dall’alto. |
 | [OpenTrack](image/track_reader.cpp), [OpenPlot](image/plotter_reader.cpp), [OpenSprite](image/sprite_reader.cpp), [OpenWebFont](image/font_reader.cpp) | Percorsi GPS, HP-GL, Aseprite e caratteri WOFF. |
+| [OpenAppIcon](image/app_file.cpp) | L’icona di un’app Android: legge il manifesto e la tabella delle risorse nei loro formati binari, sceglie l’immagine per lo schermo più fine oppure sovrappone i livelli di un’icona adattiva. I disegni vettoriali diventano SVG. |
+| [OpenStage](image/scratch_file.cpp), [OpenMacIcon e OpenGameIcon](image/icon_file.cpp) | La scena di un gioco di Scratch 2 o 3, le icone del Mac e quelle dei giochi per Nintendo DS. [Collage](image/collage.cpp) sovrappone le immagini, girate e ingrandite. |
 | [DicomReader](image/dicom_reader.cpp) | Immagini mediche: [DicomFile](image/dicom_file.cpp) legge gli elementi, il lettore applica scala, finestra e tavolozza e lascia a FFmpeg JPEG, JPEG 2000 e JPEG-LS. Di una serie mostra quella a metà. |
 | [DdsReader](image/dds_reader.cpp) | Texture: blocchi BC1–BC7 con bcdec, numeri interi e in virgola mobile, tavolozze; i cubi si vedono aperti. Ignora l’opacità se non si vedrebbe niente. Nel registro finiscono solo i tipi che Windows non apre (`unknownToWindows`): il suo decoder fallisce se prima ne è stato interpellato un altro. |
 

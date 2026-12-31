@@ -12,7 +12,6 @@
 #include <map>
 #include <numbers>
 
-#include <shlwapi.h>
 #include <wincodec.h>
 
 namespace lc
@@ -250,7 +249,7 @@ public:
             if (file.size() > 4 && file[0] == 'P' && file[1] == 'K' && m_archives.size() < kMostArchives)
             {
                 // Archives can be in other ones.
-                const ZipFile& inner = OpenArchive(file);
+                const ZipFile& inner = *m_archives.emplace_back(file);
                 const ZipFile::Entry* const main = FindMain(inner);
                 const Source* const found = main ? Open(inner, *main) : nullptr;
                 source = found ? *found : Source();
@@ -265,25 +264,8 @@ public:
     }
 
 private:
-    struct Archive
-    {
-        std::unique_ptr<InputStream> input;
-        std::unique_ptr<ZipFile> file;
-    };
-
-    const ZipFile& OpenArchive(const std::vector<uint8_t>& file)
-    {
-        wil::com_ptr<IStream> stream;
-        stream.attach(SHCreateMemStream(file.data(), static_cast<UINT>(file.size())));
-        THROW_IF_NULL_ALLOC(stream);
-        Archive& archive = m_archives.emplace_back();
-        archive.input = InputStream::Create(stream.get());
-        archive.file = std::make_unique<ZipFile>(archive.input->Context());
-        return *archive.file;
-    }
-
     std::list<std::vector<uint8_t>> m_files;
-    std::list<Archive> m_archives;
+    std::list<InnerZipFile> m_archives;
     std::vector<std::unique_ptr<UsdLayer>> m_layers;
     std::map<const ZipFile::Entry*, Source> m_sources;
 };

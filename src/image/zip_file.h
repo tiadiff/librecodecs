@@ -7,6 +7,8 @@
 namespace lc
 {
 
+class InputStream;
+
 class ZipFile
 {
 public:
@@ -35,6 +37,20 @@ private:
 
     AVIOContext* const m_file;
     std::vector<Entry> m_entries;
+};
+
+// An archive that somebody has taken out of another file
+class InnerZipFile
+{
+public:
+    explicit InnerZipFile(std::span<const uint8_t> data);
+    ~InnerZipFile();
+
+    const ZipFile& operator*() const noexcept { return *m_file; }
+
+private:
+    std::unique_ptr<InputStream> m_input;
+    std::unique_ptr<ZipFile> m_file;
 };
 
 } // namespace lc

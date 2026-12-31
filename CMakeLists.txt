@@ -163,6 +163,8 @@ add_library(lc_core STATIC
     src/common/text.h
     src/common/xml.cpp
     src/common/xml.h
+    src/image/app_file.cpp
+    src/image/app_file.h
     src/image/blend.cpp
     src/image/blend.h
     src/image/camera_look.cpp
@@ -173,6 +175,8 @@ add_library(lc_core STATIC
     src/image/codec_picture_reader.h
     src/image/collada_file.cpp
     src/image/collada_file.h
+    src/image/collage.cpp
+    src/image/collage.h
     src/image/color_matrix.cpp
     src/image/color_matrix.h
     src/image/color_profile.cpp
@@ -208,6 +212,8 @@ add_library(lc_core STATIC
     src/image/heif_file.h
     src/image/heif_reader.cpp
     src/image/heif_reader.h
+    src/image/icon_file.cpp
+    src/image/icon_file.h
     src/image/iges_file.cpp
     src/image/iges_file.h
     src/image/image_decoder.cpp
@@ -249,6 +255,8 @@ add_library(lc_core STATIC
     src/image/raw_photo_reader.h
     src/image/raw_tile.cpp
     src/image/raw_tile.h
+    src/image/scratch_file.cpp
+    src/image/scratch_file.h
     src/image/sensor_photo.cpp
     src/image/sensor_photo.h
     src/image/simple_models.cpp

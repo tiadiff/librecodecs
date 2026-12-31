@@ -1,12 +1,14 @@
 #include "pch.h"
 
 #include "image/zip_file.h"
+#include "common/input_stream.h"
 
 extern "C"
 {
 #include <libavutil/avstring.h>
 #include <libavutil/intreadwrite.h>
 }
+#include <shlwapi.h>
 #include <wincodec.h>
 #include <zlib.h>
 #include <zstd.h>
@@ -152,6 +154,17 @@ std::vector<uint8_t> ZipFile::Extract(const Entry& entry) const
     THROW_HR_IF(WINCODEC_ERR_BADIMAGE, inflate(&stream, Z_FINISH) != Z_STREAM_END);
     return data;
 }
+
+InnerZipFile::InnerZipFile(std::span<const uint8_t> data)
+{
+    wil::com_ptr<IStream> stream;
+    stream.attach(SHCreateMemStream(data.data(), static_cast<UINT>(data.size())));
+    THROW_IF_NULL_ALLOC(stream);
+    m_input = InputStream::Create(stream.get());
+    m_file = std::make_unique<ZipFile>(m_input->Context());
+}
+
+InnerZipFile::~InnerZipFile() = default;
 
 std::vector<uint8_t> ZipFile::ReadAt(int64_t place, int64_t size) const
 {

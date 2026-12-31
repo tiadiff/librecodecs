@@ -3,7 +3,7 @@
 The format follows [Keep a Changelog](https://keepachangelog.com), the versions
 [Semantic Versioning](https://semver.org).
 
-## [0.16.0-alpha.6] - 2026-12-31
+## [0.16.0-alpha.7] - 2026-12-31
 
 ### Raw photos of cameras and phones
 
@@ -106,6 +106,12 @@ scanners, drones and cars only see points (`.las`, `.pcd`, `.pts`, `.xyz`). Thes
 
 **Figures for games keep their sharp pixels** (`.aseprite`), and fonts for websites show their letters (`.woff`,
 `.woff2`), as Windows does with others.
+
+**Apps for phones show their icon** (`.apk`, `.xapk`, `.apkm`, `.apks`), as a phone puts it together and rounds it. So do
+extensions for browsers and for Visual Studio Code (`.crx`, `.xpi`, `.vsix`), programs for a Mac (`.icns`), games for the
+Nintendo DS (`.nds`), and everything for Minecraft: mods, packs and worlds (`.jar`, `.mcpack`, `.mcaddon`, `.mcworld`).
+**Games that children make with Scratch** (`.sb3`, `.sb2`) show the stage as they begin, with everybody at their place,
+and so does what teachers draw with GeoGebra (`.ggb`).
 
 **Many programs put a small picture of what is inside into their files. But Explorer only shows it on computers that
 have the program**, and everybody else sees white sheets. Now it does so for more than 60 kinds of files:

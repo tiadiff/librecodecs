@@ -791,6 +791,22 @@ like one with a light on it. Variables and loops, which some machines know, are 
 **Ways.** [`OpenTrack()`](../src/image/track_reader.cpp) reads what watches and phones write down, and puts it on a map
 without anything else on it. It is stretched like all maps on the web, so that every angle is right.
 
+### Apps and games
+
+An app for Android is an archive, but the text that says which picture is its icon only has a number for it. Another file
+says what the number stands for on every kind of screen, and both are in formats of their own, which
+[`OpenAppIcon()`](../src/image/app_file.cpp) reads. If there is a finished picture that is large enough, it is the one.
+Otherwise, the icon consists of a background and something in front of it, and phones only show the middle and cut the
+corners off. Drawings describe their shapes as SVG does, so they become one. Some stores put several apps into another
+archive, and the first of them has the icon.
+
+Extensions of [browsers](../src/image/previews.cpp) and mods for Minecraft are easier: they have a list with the name of
+the picture. Every loader of mods wants its own list, so there are five.
+
+A game made with Scratch says who is on the stage, and where. [`OpenStage()`](../src/image/scratch_file.cpp) draws
+everybody as large as they are and in their direction, those in front last. [`Collage`](../src/image/collage.cpp) puts
+pictures on top of each other for both, the games and the icons.
+
 ## File properties
 
 Explorer shows how long a film takes and who made some music, and people sort and search by that. For every extension

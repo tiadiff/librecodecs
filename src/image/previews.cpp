@@ -1,16 +1,20 @@
 #include "pch.h"
 
 #include "image/previews.h"
+#include "common/json.h"
 #include "common/tags.h"
 #include "common/text.h"
+#include "image/app_file.h"
 #include "image/cloud_file.h"
 #include "image/comic_file.h"
 #include "image/dxf_reader.h"
 #include "image/embroidery_reader.h"
 #include "image/font_reader.h"
+#include "image/icon_file.h"
 #include "image/model_reader.h"
 #include "image/open_picture.h"
 #include "image/plotter_reader.h"
+#include "image/scratch_file.h"
 #include "image/splat_reader.h"
 #include "image/sprite_reader.h"
 #include "image/toolpath_reader.h"
@@ -272,6 +276,112 @@ Bytes FindInComic(const ZipFile& archive)
     return archive.Extract(archive.Entries()[FindFirstPage(names)]);
 }
 
+// What somebody has made for Minecraft has an icon, and several of them can be in another archive. Empty if there is
+// none, as with everything below.
+Bytes FindInPack(const ZipFile& archive)
+{
+    if (const ZipFile::Entry* const icon = archive.FindBelow("pack_icon.png"))
+    {
+        return archive.Extract(*icon);
+    }
+    for (const ZipFile::Entry& entry : archive.Entries())
+    {
+        if (entry.name.ends_with(".mcpack"))
+        {
+            const Bytes data = archive.Extract(entry);
+            const InnerZipFile pack(data);
+            const ZipFile::Entry* const outside = (*pack).Find("pack_icon.png");
+            if (const ZipFile::Entry* const icon = outside ? outside : (*pack).FindBelow("pack_icon.png"))
+            {
+                return (*pack).Extract(*icon);
+            }
+        }
+    }
+    return {};
+}
+
+// So have the programs that change this game, but every kind of them says at another place which picture it is.
+Bytes FindIconOfMod(const ZipFile& archive)
+{
+    const auto extract = [&](std::string_view path) {
+        path.remove_prefix(path.starts_with("./"sv) ? 2 : path.starts_with('/') ? 1 : 0);
+        const ZipFile::Entry* const entry = path.empty() ? nullptr : archive.Find(path);
+        return entry ? archive.Extract(*entry) : Bytes();
+    };
+    for (const std::string_view name : {"fabric.mod.json"sv, "quilt.mod.json"sv})
+    {
+        if (const ZipFile::Entry* const about = archive.Find(name))
+        {
+            const Bytes text = archive.Extract(*about);
+            const Json root = Json::Parse(ToText(text));
+            const Json& usual = root["icon"];
+            const Json& icon = usual.IsNothing() ? root["quilt_loader"]["metadata"]["icon"] : usual;
+            // If there is one for every size, the largest one is the last.
+            return extract(icon.Items().empty() ? icon.Text() : icon.Items().back().Text());
+        }
+    }
+    for (const std::string_view name : {"META-INF/neoforge.mods.toml"sv, "META-INF/mods.toml"sv, "mcmod.info"sv})
+    {
+        const ZipFile::Entry* const about = archive.Find(name);
+        const Bytes data = about ? archive.Extract(*about) : Bytes();
+        const std::string_view text = ToText(data);
+        const size_t value = text.find_first_of(":=", text.find("logoFile"sv));
+        const size_t begin = text.find_first_of("\"'", value);
+        Bytes icon = begin != text.npos ? extract(Between(text, begin + 1, text.substr(begin, 1))) : Bytes();
+        if (!icon.empty())
+        {
+            return icon;
+        }
+    }
+    const auto icon = std::ranges::find_if(archive.Entries(), [](const ZipFile::Entry& entry) {
+        return entry.name.starts_with("assets/"sv) && entry.name.ends_with("/icon.png"sv) &&
+               std::ranges::count(entry.name, '/') == 2;
+    });
+    return icon != archive.Entries().end() ? archive.Extract(*icon) : extract("pack.png"sv);
+}
+
+// Extensions of browsers and of Visual Studio Code have a list of what is in them.
+Bytes FindIconOfExtension(const ZipFile& archive)
+{
+    for (const std::string_view name : {"manifest.json"sv, "extension/package.json"sv})
+    {
+        const ZipFile::Entry* const about = archive.Find(name);
+        if (!about)
+        {
+            continue;
+        }
+        const Bytes text = archive.Extract(*about);
+        std::string_view description = ToText(text);
+        description.remove_prefix(description.starts_with("\xef\xbb\xbf"sv) ? 3 : 0);
+        const Json root = Json::Parse(description);
+        const Json& usual = root["icons"];
+        const Json& button = root["action"]["default_icon"];
+        const Json& older = root["browser_action"]["default_icon"];
+        const Json& icons = !usual.Items().empty() ? usual : !button.IsNothing() ? button : older;
+        // There is one for every size, and the largest one is the last.
+        std::string_view path = root["icon"].IsNothing() ? icons.Text() : root["icon"].Text();
+        path = !root["icon"].IsNothing() || icons.Items().empty() ? path : icons.Items().back().Text();
+        path.remove_prefix(path.starts_with("./"sv) ? 2 : path.starts_with('/') ? 1 : 0);
+        const std::string folder(name.substr(0, name.rfind('/') + 1));
+        if (const ZipFile::Entry* const entry = archive.Find(folder + std::string(path)))
+        {
+            return archive.Extract(*entry);
+        }
+    }
+    return {};
+}
+
+// Chrome puts a signature in front of the archive.
+Bytes FindInChromeExtension(AVIOContext* file)
+{
+    const Bytes header = Read(file, 0, 16);
+    THROW_HR_IF(WINCODEC_ERR_BADIMAGE, header.size() < 16);
+    const int64_t begin = AV_RL32(&header[4]) == 2 ? int64_t{16} + AV_RL32(&header[8]) + AV_RL32(&header[12])
+                                                   : int64_t{12} + AV_RL32(&header[8]);
+    const Bytes data = Read(file, begin, kLargestFile);
+    return FindIconOfExtension(*InnerZipFile(data));
+}
+
 Bytes FindInArchive(AVIOContext* file)
 {
     const ZipFile archive(file);
@@ -294,11 +404,23 @@ Bytes FindInArchive(AVIOContext* file)
              "Thumbnails/thumbnail.png"sv, // OpenDocument, FreeCAD and XMind
              "docProps/thumbnail.jpeg"sv,  // Office
              "docProps/thumbnail.png"sv,
+             "geogebra_thumbnail.png"sv,
+             "world_icon.jpeg"sv, // Minecraft
+             "pack_icon.png"sv,
+             "main.bmp"sv, // the skins of Winamp
+             "icon.png"sv, // apps for phones that consist of several files
          })
     {
         if (const ZipFile::Entry* entry = archive.Find(name))
         {
             return archive.Extract(*entry);
+        }
+    }
+    for (const auto& find : {FindInPack, FindIconOfMod, FindIconOfExtension})
+    {
+        if (Bytes icon = find(archive); !icon.empty())
+        {
+            return icon;
         }
     }
     if (const ZipFile::Entry* entry = archive.FindBelow("Previews/small.png")) // Fusion
@@ -1032,6 +1154,7 @@ constexpr int64_t kBeginning = 1024;
 
 constexpr Kind kKinds[] = {
     {"PK\3\4"sv, 0, FindInArchive},
+    {"Cr24"sv, 0, FindInChromeExtension},
     {"AC10"sv, 0, FindInAutoCad},
     {"\x06\x06\xed\xf5\xd8\x1d\x46\xe5"sv, 0, FindInDesign},
     {"\xc5\xd0\xd3\xc6"sv, 0, FindInPostScript},
@@ -1065,6 +1188,25 @@ constexpr Kind kKinds[] = {
     {"7z\xbc\xaf\x27\x1c"sv, 0, ReadFirstPage},
     {"ustar"sv, 257, ReadFirstPage},
 };
+
+// Some apps consist of several archives in another one. Null if it is something else.
+std::unique_ptr<PictureReader> OpenIconOfApp(const ZipFile& archive)
+{
+    if (HasApp(archive))
+    {
+        return OpenAppIcon(archive);
+    }
+    for (const std::string_view name : {"base.apk"sv, "universal.apk"sv, "splits/base-master.apk"sv})
+    {
+        const ZipFile::Entry* const entry = archive.Find("icon.png") ? nullptr : archive.Find(name);
+        if (entry)
+        {
+            const Bytes data = archive.Extract(*entry);
+            return OpenAppIcon(*InnerZipFile(data));
+        }
+    }
+    return nullptr;
+}
 
 std::unique_ptr<PictureReader> OpenModel(Model model)
 {
@@ -1118,6 +1260,14 @@ std::unique_ptr<PictureReader> OpenPreview(InputStream& input, const wchar_t* na
     {
         return OpenSprite(ReadAll(input.Context()));
     }
+    if (IsMacIcon(beginning))
+    {
+        return OpenMacIcon(ReadAll(input.Context()));
+    }
+    if (const uint32_t place = FindGameIcon(beginning))
+    {
+        return OpenGameIcon(Read(input.Context(), place, kGameIconSize));
+    }
     if (IsPlot(beginning))
     {
         return OpenPlot(ReadAll(input.Context()));
@@ -1147,6 +1297,14 @@ std::unique_ptr<PictureReader> OpenPreview(InputStream& input, const wchar_t* na
         if (HasSplats(archive))
         {
             return std::make_unique<SplatReader>(ReadSplats(archive));
+        }
+        if (auto stage = OpenStage(archive))
+        {
+            return stage;
+        }
+        if (auto icon = OpenIconOfApp(archive))
+        {
+            return icon;
         }
         const auto map = std::ranges::find_if(archive.Entries(),
                                               [](const ZipFile::Entry& entry) { return entry.name.ends_with(".kml"); });
