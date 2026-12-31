@@ -1,0 +1,18 @@
+exit code 0, 2.1 s
+A0-clean -> B1-0.16.0: 16686 differences, 4305 of them name LibreCodec; 211 left out
+
+64 bits: 761 other associations
+  Thumbnails: [] => [{BC2ADA92-E683-4E61-A4C1-84D25B4B6587}]  610: .10o .261 .263 .264 .265 .266 .360 .3dm .3ds .3dsx .3ga .4xm .669 .8svx .a52 .aa .aa3 .abr .aco .act .adx .aea .af .afdesign .afphoto .afpub .ai .aif .aifc .aiff .alaw .als .amf .amv .aob .ape .apk .apkm .apks .appx .appxbundle .aptx .aptxhd .apv .ase .aseprite .asm .at3 .at9 .au .av1 .av2 .avc .avs .awb .ay .azw .azw3 .bbmodel .bcstm
+  Kind: [] => [LibreCodecs.Picture]  89: .ai .als .apng .avci .avcs .avif .avifs .bw .cr3 .dcm .dicom .dpx .emz .exr .fit .fits .fts .gpr .hdp .hdr .heics .heif .heifs .hif .icb .iff .ilbm .insp .j2c .j2k .jfi .jhc .jif .jls .jp2 .jpc .jpeg_large .jpf .jpg-large .jpg-orig .jpg_large .jpg_medium .jpg_orig .jpg_small .jph .jps .jpx .jxl .kpp .kra .lbm .mpo .ora .ori .pam .pbm .pcc .pcd .pct .pcx
+  Thumbnails: [{C7657C4A-9F68-40fa-A4DF-96BC08EB3551}] => [{BC2ADA92-E683-4E61-A4C1-84D25B4B6587}]  39: .3fr .arw .avci .avcs .avif .avifs .cr2 .cr3 .crw .dcr .dds .dng .emf .erf .fff .heic .heics .heif .heifs .hif .iiq .kdc .mef .mos .mrw .nef .nrw .orf .ori .pef .raf .rw2 .rwl .sr2 .srf .srw .webp .wmf .x3f
+  Thumbnails: [] => [{C7657C4A-9F68-40FA-A4DF-96BC08EB3551}]  21: .apng .hdp .insp .jfi .jif .jpeg_large .jpg-large .jpg-orig .jpg_large .jpg_medium .jpg_orig .jpg_small .jps .kpp .mpo .pjp .pjpeg .png-large .png_large .png_orig .thm
+  Thumbnails: [{E64164EB-1AE0-4C50-BAEF-A413C2B3A4BC}] => [{BC2ADA92-E683-4E61-A4C1-84D25B4B6587}]  1: .3mf
+  Kind: [ddsfile] => [LibreCodecs.Picture]  1: .dds
+
+32 bits: 761 other associations
+  Thumbnails: [] => [{BC2ADA92-E683-4E61-A4C1-84D25B4B6587}]  610: .10o .261 .263 .264 .265 .266 .360 .3dm .3ds .3dsx .3ga .4xm .669 .8svx .a52 .aa .aa3 .abr .aco .act .adx .aea .af .afdesign .afphoto .afpub .ai .aif .aifc .aiff .alaw .als .amf .amv .aob .ape .apk .apkm .apks .appx .appxbundle .aptx .aptxhd .apv .ase .aseprite .asm .at3 .at9 .au .av1 .av2 .avc .avs .awb .ay .azw .azw3 .bbmodel .bcstm
+  Kind: [] => [LibreCodecs.Picture]  89: .ai .als .apng .avci .avcs .avif .avifs .bw .cr3 .dcm .dicom .dpx .emz .exr .fit .fits .fts .gpr .hdp .hdr .heics .heif .heifs .hif .icb .iff .ilbm .insp .j2c .j2k .jfi .jhc .jif .jls .jp2 .jpc .jpeg_large .jpf .jpg-large .jpg-orig .jpg_large .jpg_medium .jpg_orig .jpg_small .jph .jps .jpx .jxl .kpp .kra .lbm .mpo .ora .ori .pam .pbm .pcc .pcd .pct .pcx
+  Thumbnails: [{C7657C4A-9F68-40fa-A4DF-96BC08EB3551}] => [{BC2ADA92-E683-4E61-A4C1-84D25B4B6587}]  39: .3fr .arw .avci .avcs .avif .avifs .cr2 .cr3 .crw .dcr .dds .dng .emf .erf .fff .heic .heics .heif .heifs .hif .iiq .kdc .mef .mos .mrw .nef .nrw .orf .ori .pef .raf .rw2 .rwl .sr2 .srf .srw .webp .wmf .x3f
+  Thumbnails: [] => [{C7657C4A-9F68-40FA-A4DF-96BC08EB3551}]  21: .apng .hdp .insp .jfi .jif .jpeg_large .jpg-large .jpg-orig .jpg_large .jpg_medium .jpg_orig .jpg_small .jps .kpp .mpo .pjp .pjpeg .png-large .png_large .png_orig .thm
+  Thumbnails: [{E64164EB-1AE0-4C50-BAEF-A413C2B3A4BC}] => [{BC2ADA92-E683-4E61-A4C1-84D25B4B6587}]  1: .3mf
+  Kind: [ddsfile] => [LibreCodecs.Picture]  1: .dds
