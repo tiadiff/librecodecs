@@ -1,0 +1,36 @@
+
+import json
+checks = machine.checks
+(SHARE / "explorer.ps1").write_text('# Opens folders in Explorer and measures how long it takes until their thumbnails are there. Needs look.ps1.\nAdd-Type -Namespace Desk -Name Window -MemberDefinition @\'\n[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr window, int how);\n[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);\n[DllImport("user32.dll")] public static extern bool IsHungAppWindow(IntPtr window);\n[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowTextW(IntPtr window, System.Text.StringBuilder text, int size);\n[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();\n\'@\n\n# Explorer knows a thumbnail by the place and the time of its file. A copy with another time is new to it.\nfunction New-Copy([string[]]$files, [string]$target) {\n    Remove-Item -LiteralPath $target -Recurse -Force -ErrorAction Ignore\n    New-Item $target -ItemType Directory -Force | Out-Null\n    $time = Get-Date\n    foreach ($file in $files) {\n        $copy = Join-Path $target (Split-Path $file -Leaf)\n        [IO.File]::Copy($file, $copy, $true)\n        [IO.File]::SetAttributes($copy, \'Normal\')\n        [IO.File]::SetLastWriteTime($copy, $time.AddSeconds(-(Get-Random -Maximum 5000000)))\n    }\n}\n\nfunction Get-FolderWindow([string]$path) {\n    $shell = New-Object -ComObject Shell.Application\n    foreach ($window in @($shell.Windows())) {\n        try {\n            if ($window.Document.Folder.Self.Path -eq $path) { return $window }\n        } catch { }\n    }\n}\n\nfunction Open-Folder([string]$path, [int]$size = 256) {\n    $window = Get-FolderWindow $path\n    if (-not $window) {\n        Start-Process explorer.exe "`"$path`""\n        $limit = (Get-Date).AddSeconds(60)\n        while (-not ($window = Get-FolderWindow $path)) {\n            if ((Get-Date) -gt $limit) { throw "Explorer does not open $path." }\n            Start-Sleep -Milliseconds 30\n        }\n    }\n    [Desk.Window]::ShowWindow([IntPtr]$window.HWND, 3) | Out-Null\n    [Desk.Window]::SetForegroundWindow([IntPtr]$window.HWND) | Out-Null\n    $window.Document.CurrentViewMode = 1\n    $window.Document.IconSize = $size\n    $window\n}\n\nfunction Close-Folders {\n    $shell = New-Object -ComObject Shell.Application\n    foreach ($window in @($shell.Windows())) { try { $window.Quit() } catch { } }\n    Start-Sleep -Milliseconds 700\n}\n\n# The processes that make thumbnails for Explorer, and Explorer itself.\nfunction Get-ShellProcesses {\n    Get-CimInstance Win32_Process -Filter "Name = \'dllhost.exe\' or Name = \'explorer.exe\'" | ForEach-Object {\n        $process = Get-Process -Id $_.ProcessId -ErrorAction Ignore\n        if ($process) {\n            $modules = try { $process.Modules.ModuleName } catch { @() }\n            [pscustomobject]@{\n                Name = $_.Name\n                Id = $_.ProcessId\n                Handles = $process.HandleCount\n                PrivateMiB = [math]::Round($process.PrivateMemorySize64 / 1MB, 1)\n                PeakMiB = [math]::Round($process.PeakPagedMemorySize64 / 1MB, 1)\n                Ours = $modules -contains \'librecodecs.dll\'\n                Command = "$($_.CommandLine)" -replace \'.*Processid:\', \'\'\n            }\n        }\n    }\n}\n\n# Looks into the memory of Explorer for the thumbnail of every expected file, without asking for one to be made. As\n# soon as those that can be seen are there, it goes on to the next ones, like somebody who looks through the folder.\nfunction Measure-Folder([string]$path, [string[]]$expected, [int]$size = 256, [int]$quiet = 20000) {\n    $watch = [Diagnostics.Stopwatch]::StartNew()\n    $window = Open-Folder $path $size\n    $handle = [IntPtr]$window.HWND\n    $opened = $watch.ElapsedMilliseconds\n    $pending = New-Object Collections.Generic.List[string] (, [string[]]$expected)\n    $times = [ordered]@{}\n    $answers = New-Object Collections.Generic.List[double]\n    $hung = 0\n    $last = $watch.ElapsedMilliseconds\n    $moved = $last\n    while ($pending.Count -gt 0 -and $watch.ElapsedMilliseconds - $last -lt $quiet) {\n        $answer = [Look]::Ping($handle, 5000)\n        if ($answer -lt 0) { ++$hung } else { $answers.Add($answer) }\n        foreach ($name in @($pending)) {\n            if ([Look]::Thumbnail("$path\\$name", $size, 0x18, $null) -eq 0) {\n                $last = $watch.ElapsedMilliseconds\n                $times[$name] = $last\n                $pending.Remove($name) | Out-Null\n            }\n        }\n        $now = $watch.ElapsedMilliseconds\n        if ($pending.Count -gt 0 -and $now - $last -gt 400 -and $now - $moved -gt 1200) {\n            $item = $window.Document.Folder.ParseName($pending[0])\n            if ($item) { $window.Document.SelectItem($item, 0x8 + 0x10) }\n            $moved = $now\n        }\n    }\n    $ordered = @($answers | Sort-Object)\n    [pscustomobject]@{\n        Opened = $opened\n        Total = $last\n        Shown = $times.Count\n        Missing = @($pending)\n        Times = $times\n        Hung = $hung\n        AnswerMedian = if ($ordered.Count) { [math]::Round($ordered[[int][math]::Floor($ordered.Count / 2)], 1) } else { $null }\n        AnswerMax = if ($ordered.Count) { [math]::Round($ordered[-1], 1) } else { $null }\n    }\n}\n\n# What has gone wrong in Windows since a time: programs that have crashed or do not answer.\nfunction Get-Crashes([datetime]$since) {\n    Get-WinEvent -FilterHashtable @{ LogName = \'Application\'; ProviderName = \'Application Error\', \'Application Hang\'; StartTime = $since } -ErrorAction Ignore |\n        ForEach-Object { "$($_.TimeCreated.ToString(\'HH:mm:ss\')) $($_.ProviderName): $(($_.Message -split "`n")[0..3] -join \' | \')" }\n}\n', "utf-8")
+
+print(checks.must(machine.run("admin", r"""
+Get-Shared 'explorer.ps1' 'C:\Check\explorer.ps1'
+Get-Shared 'HEVC-HEIC-and-More-LibreCodec-0.15.0.zip' 'C:\Check\old.zip'
+Expand-Archive 'C:\Check\old.zip' 'C:\Check\0.15.0' -Force
+Get-ChildItem 'C:\Check\0.15.0' -Recurse -File | Select-Object -ExpandProperty FullName
+Get-Shared 'release/HEVC-HEIC-and-More-LibreCodec-0.16.0.zip' 'C:\Check\new.zip'
+Expand-Archive 'C:\Check\new.zip' 'C:\Check\0.16.0' -Force
+""", 600)))
+
+# As people do it: a double click on install.cmd, without the rights of an administrator. Windows asks for permission.
+import time
+job = machine.begin("user", r"""
+$process = Start-Process 'C:\Check\0.15.0\install.cmd' -PassThru
+$process.WaitForExit(240000) | Out-Null
+"Exit code: $($process.ExitCode)"
+""")
+time.sleep(12)
+machine.photograph(name + "-permission")
+machine.press("alt", "y")
+time.sleep(25)
+machine.photograph(name + "-installed")
+machine.press("ret")
+job.finished.wait(200)
+print(job.code, job.output.decode("utf-8", "replace"))
+print(checks.must(machine.run("user", r"""
+& 'C:\Program Files\LibreCodecs\lcctl.exe' version
+& 'C:\Program Files\LibreCodecs\lcctl.exe' status
+Get-ScheduledTask -TaskPath '\LibreCodecs\' | Format-Table TaskName, State | Out-String
+Get-ChildItem 'C:\Program Files\LibreCodecs' -Recurse -File | Format-Table Length, FullName | Out-String -Width 160
+""")))
+checks.snapshot(machine, "A1-0.15.0")
