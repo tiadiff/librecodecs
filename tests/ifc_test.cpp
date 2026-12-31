@@ -4,6 +4,7 @@
 #include "pch.h"
 
 #include "image/ifc_file.h"
+#include "image/step_text.h"
 
 #include <gtest/gtest.h>
 
@@ -308,6 +309,19 @@ TEST(Ifc, TheSameShapeIsInManyPlaces)
     EXPECT_NEAR(VolumeOf(uneven), 48 + 36, 0.01); // The one in the middle of the world is too far away.
 }
 
+TEST(Ifc, ProductsCanShareTheirBody)
+{
+    // There is a hole in one of them, but not in the others.
+    const std::string text = MakeBox(110, 1, 1, 3) + MakeProduct("IFCCOLUMN", 100, 110) +
+                             MakeProduct("IFCCOLUMN", 200, 110, "#220") + MakePlace(220, 5, 0, 0) +
+                             MakeProduct("IFCCOLUMN", 300, 110, "#320") + MakePlace(320, 10, 0, 0) +
+                             MakeProduct("IFCOPENINGELEMENT", 400, 410) + MakeBox(410, 0.5, 2, 1) +
+                             "#500=IFCRELVOIDSELEMENT('a',$,$,$,#100,#400);\n";
+    const Model columns = Read(text);
+    ExpectSize(columns, 11, 1, 3);
+    EXPECT_NEAR(VolumeOf(columns), 3 * 3 - 0.5, 0.001);
+}
+
 TEST(Ifc, BodiesCanBeSurfaces)
 {
     // A box whose top has a hole, with a smaller box below it
@@ -541,6 +555,26 @@ TEST(Ifc, LibrariesHaveTypes)
     const Model model = Read(text);
     EXPECT_NEAR(VolumeOf(model), 6 + 2, 0.001);
     ExpectSize(model, 2.4f + 2, 2, 3); // next to each other
+}
+
+TEST(Ifc, NumbersAreExact)
+{
+    for (const std::string text :
+         {"0.", "-1.", ".5", "1.E-3", "-6.02E23", "9007199254740991.", "9007199254740993.", "0.1234567890123456789",
+          "0.00000000000000000000025", "123456789012345678901234567.5"})
+    {
+        EXPECT_EQ(lc::step::ToNumber(text), std::strtod(text.c_str(), nullptr)) << text;
+    }
+    for (int i = 1; i < 2000; ++i)
+    {
+        const std::string text = std::format("{:.{}f}", 1e6 / i - 7000, i % 19);
+        EXPECT_EQ(lc::step::ToNumber(text), std::strtod(text.c_str(), nullptr)) << text;
+    }
+    EXPECT_EQ(lc::step::ToNumber("+2.5"), 2.5);
+    for (const std::string_view text : {"", "-", "$", "*", ".T.", "#12", "1.E999"})
+    {
+        EXPECT_EQ(lc::step::ToNumber(text), 0) << text;
+    }
 }
 
 TEST(Ifc, FilesMayBeDamaged)

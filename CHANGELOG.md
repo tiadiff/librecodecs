@@ -122,7 +122,8 @@ times. Of 265 files from 35 years, 262 open. Those that AutoCAD has written with
 their colours: this is the format in which architects, engineers and authorities all over the world exchange them, from
 Revit, ArchiCAD, Allplan and others. Windows and doors are cut out of the walls, a valley around a house is only seen
 close to it, and marks for surveyors are left out. All 109 files from the web are shown that have something to see in
-them. Until now, one had to start one of these large programs for that.
+them. A school, whose file has 57 megabytes, takes two seconds. Until now, one had to start one of these large programs
+for that.
 
 **Circuit boards look as if they had just been made**, green and with golden contacts, and circuits as on paper: those
 of KiCad (`.kicad_pcb`, `.kicad_sch`) and of EAGLE (`.brd`, `.sch`), and what factories get, for every layer and for the

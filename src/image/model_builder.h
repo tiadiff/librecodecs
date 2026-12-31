@@ -14,6 +14,8 @@ class ModelBuilder
 public:
     // The normals are those of the corners. The surface is flat if there are none.
     void Add(const Corners& corners, const Model::Color& color, float opacity = 1, const Corners& normals = {});
+    // Makes space for that many, which takes a while for the largest models.
+    void Expect(size_t triangles);
     size_t Count() const noexcept { return m_model.triangles.size(); }
     // Throws when there is nothing to see.
     Model Finish(Model::Up up) &&;

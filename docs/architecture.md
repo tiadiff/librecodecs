@@ -824,7 +824,8 @@ plane is always two blocks again, and where the tool ends inside of one, there i
 how thick a wall is. Round faces, which only newer files have, are written as a STEP file, and `ReadStep()` does the
 rest. [`ReadIfc()`](../src/image/ifc_file.cpp) also has to decide what belongs into the picture. The holes and the air
 in the rooms are products as well. The ground can be a whole valley, of which only a part around the building stays, and
-small things that are far away from all others are marks for surveyors.
+small things that are far away from all others are marks for surveyors. Hundreds of beams can have the same body, which
+is only read once, no matter whether they say so in a list of shapes or just name it.
 
 Models for the screen in older formats have a scene, in which the same thing can be at several places:
 [COLLADA](../src/image/collada_file.cpp) and [X3D](../src/image/vrml_file.cpp) are written in

@@ -5,6 +5,7 @@
 #include "image/model_builder.h"
 
 #include <algorithm>
+#include <bit>
 #include <map>
 #include <unordered_map>
 
@@ -47,6 +48,12 @@ public:
         std::array<std::vector<uint32_t>, 3> products;
         for (const step::Thing& thing : m_file.Things())
         {
+            // Most of them are points and faces, which begin with a list or another thing.
+            const std::string_view values = step::Trim(thing.text.substr(thing.text.find('(') + 1));
+            if (values.starts_with('(') || values.starts_with('#'))
+            {
+                continue;
+            }
             // IFCWALL('id',#1,'name',$,$,#2,#3,'tag'), for example. What is common to all of them is at the beginning.
             const Entity product = ifc::File::Read(thing.text);
             if (m_file.NameOf(product.Id(6)).starts_with("IFCPRODUCT"sv))
@@ -72,6 +79,7 @@ public:
             AddProducts(products[2]);
         }
         ModelBuilder builder;
+        builder.Expect(m_triangles);
         for (const Part& part : m_parts)
         {
             std::ranges::for_each(part.surfaces, [&](const Surface& surface) { AddSurface(builder, surface); });
@@ -110,6 +118,24 @@ private:
     {
         std::vector<Surface> surfaces;
         Box box;
+    };
+    struct HashOfPoint
+    {
+        size_t operator()(const Model::Point& point) const noexcept
+        {
+            uint64_t hash = 0;
+            for (const float place : point)
+            {
+                hash = (hash ^ std::bit_cast<uint32_t>(place + 0.0f)) * 0x9E3779B97F4A7C15; // -0 is the same as 0.
+            }
+            return static_cast<size_t>(hash ^ hash >> 32);
+        }
+    };
+    // The shapes of something in a representation
+    struct Shared
+    {
+        size_t uses = 0; // that are left
+        std::optional<std::vector<Shape>> shapes;
     };
     enum class Order : uint8_t
     {
@@ -265,20 +291,45 @@ private:
 
     void AddProducts(std::span<const uint32_t> products)
     {
+        std::vector<std::vector<uint32_t>> items;
+        for (const uint32_t id : products)
+        {
+            items.push_back(FindItems(m_file.Find(id)));
+            std::ranges::for_each(items.back(), [&](uint32_t item) { ++m_shared[item].uses; });
+        }
         constexpr size_t kEnough = 5'000'000; // The rest would not make the picture better.
         for (size_t i = 0; i < products.size() && m_triangles < kEnough; ++i)
         {
-            AddProduct(products[i]);
+            AddProduct(products[i], items[i]);
         }
     }
 
-    void AddProduct(uint32_t id)
+    // Hundreds of beams can have the very same one, which is only read once and kept until the last of them has it.
+    std::vector<Shape> ReadShared(uint32_t item)
+    {
+        Shared& shared = m_shared[item];
+        if (!shared.shapes)
+        {
+            shared.shapes = m_shapes.Read(item);
+        }
+        if (--shared.uses == 0)
+        {
+            return std::move(m_shared.extract(item).mapped().shapes).value();
+        }
+        for (const Shape& shape : *shared.shapes)
+        {
+            m_file.Work(10 * uint64_t{shape.solid.facets.size()});
+        }
+        return *shared.shapes;
+    }
+
+    void AddProduct(uint32_t id, std::span<const uint32_t> items)
     {
         const Entity product = m_file.Find(id);
         std::vector<Shape> shapes;
-        for (const uint32_t item : FindItems(product))
+        for (const uint32_t item : items)
         {
-            std::ranges::move(m_shapes.Read(item), std::back_inserter(shapes));
+            std::ranges::move(ReadShared(item), std::back_inserter(shapes));
         }
         if (shapes.empty())
         {
@@ -461,7 +512,8 @@ private:
     {
         constexpr float kRound = 0.5f; // Larger angles between two faces are edges.
         Surface surface{.crease = kRound, .opacity = look.opacity};
-        std::map<Model::Point, uint32_t> known;
+        std::unordered_map<Model::Point, uint32_t, HashOfPoint> known;
+        known.reserve(shape.solid.facets.size());
         for (size_t i = 0; i < shape.solid.facets.size(); ++i)
         {
             const Facet& facet = shape.solid.facets[i];
@@ -493,6 +545,7 @@ private:
     ifc::File m_file;
     ifc::ShapeReader m_shapes;
     std::unordered_map<uint32_t, std::vector<uint32_t>> m_openings; // in a wall, for example
+    std::unordered_map<uint32_t, Shared> m_shared;                  // by all products that are not drawn yet
     std::unordered_map<uint32_t, uint32_t> m_materials;
     std::unordered_map<uint32_t, uint32_t> m_types;
     std::unordered_map<uint32_t, Look> m_materialLooks;

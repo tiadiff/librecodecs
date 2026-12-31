@@ -35,9 +35,16 @@ Point WithLengthOne(const Point& a) noexcept
     return length > 0 && std::isfinite(length) ? Point{a[0] / length, a[1] / length, a[2] / length} : Point();
 }
 
+static constexpr size_t kMostTriangles = 8'000'000;
+
+void ModelBuilder::Expect(size_t triangles)
+{
+    m_model.triangles.reserve(std::min(triangles, kMostTriangles));
+    m_model.covers.reserve(std::min(triangles, kMostTriangles));
+}
+
 void ModelBuilder::Add(const Corners& corners, const Model::Color& color, float opacity, const Corners& normals)
 {
-    constexpr size_t kMostTriangles = 8'000'000;
     constexpr float kFarAway = 1e12f;
     THROW_HR_IF(HRESULT_FROM_WIN32(ERROR_FILE_TOO_LARGE), Count() >= kMostTriangles);
     for (const Point& corner : corners)
@@ -234,12 +241,13 @@ std::vector<Point> FindNormals(const Surface& surface, std::span<const Point> po
             }
         }
     }
+    std::vector<Point> units(faces.size());
+    std::ranges::transform(faces, units.begin(), [](const Face& face) { return WithLengthOne(face.normal); });
     const float limit = std::cos(surface.crease);
     const auto groupOf = [&](size_t face) { return face < surface.groups.size() ? surface.groups[face] : 0; };
     std::vector<Point> normals(surface.corners.size());
     for (size_t face = 0; face < faces.size(); ++face)
     {
-        const Point own = WithLengthOne(faces[face].normal);
         for (size_t corner = faces[face].begin; corner < faces[face].end; ++corner)
         {
             const uint32_t index = surface.corners[corner];
@@ -254,7 +262,7 @@ std::vector<Point> FindNormals(const Surface& surface, std::span<const Point> po
             {
                 const Point& other = faces[around[i]].normal;
                 const bool belongs =
-                    around[i] == face || (surface.groups.empty() ? Dot(own, WithLengthOne(other)) >= limit
+                    around[i] == face || (surface.groups.empty() ? Dot(units[face], units[around[i]]) >= limit
                                                                  : (groupOf(face) & groupOf(around[i])) != 0);
                 for (size_t axis = 0; axis < 3 && belongs; ++axis)
                 {

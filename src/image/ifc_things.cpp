@@ -13,17 +13,25 @@ using step::Vector;
 
 std::vector<uint32_t> Entity::Ids(size_t index) const
 {
-    std::vector<uint32_t> ids;
     const auto list = step::Split(step::Inside((*this)[index]));
-    std::ranges::transform(list, std::back_inserter(ids), step::ToId);
+    std::vector<uint32_t> ids(list.size());
+    std::ranges::transform(list, ids.begin(), step::ToId);
     return ids;
 }
 
+// Most of a file can be points.
 Vector ToVector(std::string_view list)
 {
-    const auto numbers = step::Split(step::Inside(list));
-    const auto at = [&](size_t index) { return index < numbers.size() ? step::ToNumber(numbers[index]) : 0; };
-    return {at(0), at(1), at(2)};
+    std::string_view rest = step::Inside(list);
+    const auto next = [&] {
+        const size_t comma = std::min(rest.find(','), rest.size());
+        const double number = step::ToNumber(step::Trim(rest.substr(0, comma)));
+        rest.remove_prefix(std::min(comma + 1, rest.size()));
+        return number;
+    };
+    const double x = next();
+    const double y = next();
+    return {x, y, next()};
 }
 
 File::File(std::string_view text) : m_things(step::ReadThings(text))
@@ -49,7 +57,7 @@ File::File(std::string_view text) : m_things(step::ReadThings(text))
 
 Vector File::ReadVector(uint32_t id) const
 {
-    return ToVector(Find(id)[0]);
+    return ToVector(step::Inside(step::FindThing(m_things, id))); // IFCCARTESIANPOINT((1.,2.,3.))
 }
 
 Frame File::ReadFrame(uint32_t id) const

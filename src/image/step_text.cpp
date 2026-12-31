@@ -91,6 +91,8 @@ std::string_view Trim(std::string_view text) noexcept
 std::vector<std::string_view> Split(std::string_view text)
 {
     std::vector<std::string_view> values;
+    constexpr size_t kUsual = 8; // Hardly any has more.
+    values.reserve(std::min(text.size() / 2 + 1, kUsual));
     size_t begin = 0;
     for (size_t place = 0; place <= text.size();)
     {
@@ -120,8 +122,39 @@ std::string_view NameOf(std::string_view text) noexcept
 
 double ToNumber(std::string_view text) noexcept
 {
-    double number = 0;
     text.remove_prefix(text.starts_with('+') ? 1 : 0);
+    // Most numbers have so few digits that a single division is exact, which is several times faster.
+    static constexpr double kPowers[] = {1e0,  1e1,  1e2,  1e3,  1e4,  1e5,  1e6,  1e7,  1e8,  1e9,
+                                         1e10, 1e11, 1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18, 1e19};
+    constexpr uint64_t kMostDigits = uint64_t{1} << 53;
+    const bool isBelow = text.starts_with('-');
+    uint64_t digits = 0;
+    size_t behind = 0; // the point
+    bool hasPoint = false;
+    size_t place = isBelow ? 1 : 0;
+    for (; place < text.size() && digits < kMostDigits && behind < std::size(kPowers); ++place)
+    {
+        const char character = text[place];
+        if (character >= '0' && character <= '9')
+        {
+            digits = 10 * digits + static_cast<uint64_t>(character - '0');
+            behind += hasPoint ? 1 : 0;
+        }
+        else if (character == '.' && !hasPoint)
+        {
+            hasPoint = true;
+        }
+        else
+        {
+            break;
+        }
+    }
+    if (place == text.size() && digits < kMostDigits && behind < std::size(kPowers))
+    {
+        const double number = static_cast<double>(digits) / kPowers[behind];
+        return isBelow ? -number : number;
+    }
+    double number = 0;
     std::from_chars(text.data(), text.data() + text.size(), number);
     return std::isfinite(number) ? number : 0;
 }
