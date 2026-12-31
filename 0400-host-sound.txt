@@ -1,0 +1,19 @@
+exit code 0, 41.8 s
+{}
+['film.mkv', 'film.mp4', 'tone.flac', 'tone.m4a', 'tone.mp3', 'tone.wav']
+The operation completed successfully.
+
+Name             Status
+----             ------
+USB Audio Device OK    
+
+
+
+
+Name      Status
+----      ------
+Audiosrv Running
+
+
+
+
