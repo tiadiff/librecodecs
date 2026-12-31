@@ -1,0 +1,25 @@
+exit code 0, 195.0 s
+['around.opus', 'dvd.mpg', 'film.mkv', 'film.mp4', 'flash.flv', 'hevc.mkv', 'prores.mov', 'theora.ogv', 'tone.dts', 'tone.flac', 'tone.m4a', 'tone.mp3', 'tone.tta', 'tone.wav', 'tone.wv']
+0 sources 579, decoders 709
+  source {5327220B-9EAD-47D9-B6F0-39DB17A4DBE1}: 526
+  source {C1E0161C-8C69-4457-9E08-E3B5732333FE}: 50
+  source {EFE6208A-0A2C-49FA-8A01-3768B559B6DA}: 1
+  source {65964407-A5D8-4060-85B0-1CCD63F768E2}: 2
+  decoder {29D35099-5A65-49F6-9738-E77AF7BE962F}: 621
+  decoder {2D709E52-123F-49b5-9CBC-9AF5CDE28FB9}: 2
+  decoder {5686A0D9-FE39-409F-9DFF-3FDBC849F9F5}: 2
+  decoder {750FE6E8-4890-4938-A174-C70D6592B669}: 81
+  decoder {cf5eeedf-0e92-4b3b-a161-bd0ffe545e4b}: 1
+  decoder {d035e24c-c877-42d7-a795-2a8a339b472f}: 1
+  decoder {63e17c10-2d43-4c42-8fe3-8d8b63e46a6a}: 1
+all names                          tone.mp3 5193 5230 | tone.wav 2292* 2238*
+all names                          flash.flv 5248* | theora.ogv 2572 | hevc.mkv 5218* | dvd.mpg 5409* | prores.mov 5190* | tone.wv 5175* | tone.tta 5244* | tone.dts 5252* | around.opus -1* | film.mp4 5227*
+decoders 350, no sources           tone.mp3 1047 1018 | tone.wav 401 409
+decoders 175, no sources           tone.mp3 616 633 | tone.wav 397 413
+decoders 90, no sources            tone.mp3 525 520 | tone.wav 420 386
+decoders 45, no sources            tone.mp3 477 539 | tone.wav 437 427
+few: sources 54, decoders 7
+one name for each                  tone.mp3 512 494 | tone.wav 467* 459*
+one name for each                  flash.flv 535* | theora.ogv 654 | hevc.mkv 519* | dvd.mpg 554* | prores.mov 501* | tone.wv 521* | tone.tta 453* | tone.dts 509* | around.opus -1 | film.mp4 524*
+all names again                    tone.mp3 5181 5200 | tone.wav 2289* 2280*
+
