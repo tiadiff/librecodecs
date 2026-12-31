@@ -1,0 +1,107 @@
+exit code 0, 0.6 s
+
+#### P0-programs -> P2-0.16.0, 64 bits: 1340 associations
+  App: [] => [Microsoft.ZuneVideo_8wekyb3d8bbwe!Microsoft.ZuneVideo]  113: .261 .263 .264 .265 .266 .360 .4xm .amv .apv .av1 .av2 .avc .avs .bik .bmv .cdg .cdxl .cine .cmfv .dav .dnxhd .dnxhr .dv .dxa .evo .f4v .flv .gdv .gvi .gxf .h261 .h263 .h264 .h265 .h266 .hevc .hnm .ifv .insv .ipu .ismv .ivf .ivr .jv .k3g
+  App: [] => [Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic]  109: .3ga .669 .8svx .a52 .aa .aa3 .adx .aea .alaw .aob .ape .aptx .aptxhd .at3 .at9 .awb .ay .bcstm .bfstm .binka .bonk .brstm .bwf .caf .cmfa .dff .ds2 .dsf .dss .dts .dtshd .dtsma .eac3 .f4a .f4b .fsb .g722 .g723_1 .g728 .g729 .gbs .gsm .gym .hca .hes
+  App: [Microsoft.Windows.Photos_8wekyb3d8bbwe!App] => []  1: .iiq
+  Kind: [] => [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  113: .261 .263 .264 .265 .266 .360 .4xm .amv .apv .av1 .av2 .avc .avs .bik .bmv .cdg .cdxl .cine .cmfv .dav .dnxhd .dnxhr .dv .dxa .evo .f4v .flv .gdv .gvi .gxf .h261 .h263 .h264 .h265 .h266 .hevc .hnm .ifv .insv .ipu .ismv .ivf .ivr .jv .k3g
+  Kind: [] => [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  109: .3ga .669 .8svx .a52 .aa .aa3 .adx .aea .alaw .aob .ape .aptx .aptxhd .at3 .at9 .awb .ay .bcstm .bfstm .binka .bonk .brstm .bwf .caf .cmfa .dff .ds2 .dsf .dss .dts .dtshd .dtsma .eac3 .f4a .f4b .fsb .g722 .g723_1 .g728 .g729 .gbs .gsm .gym .hca .hes
+  Kind: [] => [LibreCodecs.Picture]  46: .avci .avcs .avifs .cr3 .dcm .dicom .fit .fits .fts .gpr .hdp .heics .heifs .icb .insp .j2c .j2k .jfi .jhc .jls .jp2 .jpc .jpeg_large .jpf .jpg-large .jpg-orig .jpg_large .jpg_medium .jpg_orig .jpg_small .jph .jps .jpx .mpo .ori .pam .pjp .pjpeg .png-large .png_large .png_orig .psb .qoi .rgbe .svgz
+  Kind: [SageThumbsImage.ai] => [LibreCodecs.Picture]  1: .ai
+  Kind: [SageThumbsImage.als] => [LibreCodecs.Picture]  1: .als
+  Kind: [SageThumbsImage.apng] => [LibreCodecs.Picture]  1: .apng
+  Kind: [SageThumbsImage.bw] => [LibreCodecs.Picture]  1: .bw
+  Kind: [SageThumbsImage.dpx] => [LibreCodecs.Picture]  1: .dpx
+  Kind: [SageThumbsImage.emz] => [LibreCodecs.Picture]  1: .emz
+  Kind: [SageThumbsImage.hdr] => [LibreCodecs.Picture]  1: .hdr
+  Kind: [SageThumbsImage.iff] => [LibreCodecs.Picture]  1: .iff
+  Kind: [AppX9rkaq77s0jzh1tyccadx9ghba15r6t3h] => [LibreCodecs.Picture]  1: .iiq
+  Kind: [SageThumbsImage.ilbm] => [LibreCodecs.Picture]  1: .ilbm
+  Kind: [SageThumbsImage.jif] => [LibreCodecs.Picture]  1: .jif
+  Kind: [SageThumbsImage.lbm] => [LibreCodecs.Picture]  1: .lbm
+  Kind: [SageThumbsImage.pcc] => [LibreCodecs.Picture]  1: .pcc
+  Kind: [SageThumbsImage.pic] => [LibreCodecs.Picture]  1: .pic
+  Kind: [SageThumbsImage.pict] => [LibreCodecs.Picture]  1: .pict
+  Kind: [SageThumbsImage.pix] => [LibreCodecs.Picture]  1: .pix
+  Kind: [SageThumbsImage.pnm] => [LibreCodecs.Picture]  1: .pnm
+  Kind: [SageThumbsImage.rgb] => [LibreCodecs.Picture]  1: .rgb
+  Kind: [SageThumbsImage.rgba] => [LibreCodecs.Picture]  1: .rgba
+  Kind: [SageThumbsImage.sgi] => [LibreCodecs.Picture]  1: .sgi
+  Kind: [SageThumbsImage.sun] => [LibreCodecs.Picture]  1: .sun
+  Kind: [soffice.StarConfigFile.6] => [LibreCodecs.Picture]  1: .thm
+  Kind: [SageThumbsImage.xwd] => [LibreCodecs.Picture]  1: .xwd
+  Name: [] => [Movies & TV]  113: .261 .263 .264 .265 .266 .360 .4xm .amv .apv .av1 .av2 .avc .avs .bik .bmv .cdg .cdxl .cine .cmfv .dav .dnxhd .dnxhr .dv .dxa .evo .f4v .flv .gdv .gvi .gxf .h261 .h263 .h264 .h265 .h266 .hevc .hnm .ifv .insv .ipu .ismv .ivf .ivr .jv .k3g
+  Name: [] => [Groove Music]  109: .3ga .669 .8svx .a52 .aa .aa3 .adx .aea .alaw .aob .ape .aptx .aptxhd .at3 .at9 .awb .ay .bcstm .bfstm .binka .bonk .brstm .bwf .caf .cmfa .dff .ds2 .dsf .dss .dts .dtshd .dtsma .eac3 .f4a .f4b .fsb .g722 .g723_1 .g728 .g729 .gbs .gsm .gym .hca .hes
+  Name: [Photos] => []  1: .iiq
+  Thumbnails: [] => [LibreCodecs Thumbnail Provider {BC2ADA92]  531: .10o .261 .263 .264 .265 .266 .360 .3dm .3ds .3dsx .3ga .4xm .669 .8svx .a52 .aa .aa3 .abr .aco .act .adx .aea .af .afdesign .afphoto .afpub .aif .aifc .aiff .alaw .amf .amv .aob .ape .apk .apkm .apks .appx .appxbundle .aptx .aptxhd .apv .ase .aseprite .asm
+  Thumbnails: [Photo Thumbnail Provider {C7657C4A] => [LibreCodecs Thumbnail Provider {BC2ADA92]  35: .3fr .arw .avci .avcs .avif .avifs .cr2 .cr3 .crw .dcr .dng .erf .fff .heic .heics .heif .heifs .iiq .kdc .mef .mos .mrw .nef .nrw .orf .ori .pef .raf .rw2 .rwl .sr2 .srf .srw .webp .x3f
+  Thumbnails: [] => [Photo Thumbnail Provider {C7657C4A]  19: .hdp .insp .jfi .jpeg_large .jpg-large .jpg-orig .jpg_large .jpg_medium .jpg_orig .jpg_small .jps .kpp .mpo .pjp .pjpeg .png-large .png_large .png_orig .thm
+  Thumbnails: [Microsoft PowerPoint Thumbnail Handler {35C5242B] => [LibreCodecs Thumbnail Provider {BC2ADA92]  6: .potm .potx .ppsm .ppsx .pptm .pptx
+  Thumbnails: [Microsoft Excel Thumbnail Handler {72B66649] => [LibreCodecs Thumbnail Provider {BC2ADA92]  5: .xlsb .xlsm .xlsx .xltm .xltx
+  Thumbnails: [Microsoft Word Thumbnail Handler {355822FC] => [LibreCodecs Thumbnail Provider {BC2ADA92]  4: .docm .docx .dotm .dotx
+  Thumbnails: [Microsoft Visio Thumbnail Handler {AFE9E2F0] => [LibreCodecs Thumbnail Provider {BC2ADA92]  2: .vsdm .vsdx
+  Thumbnails: [Microsoft 3MF Shell Thumbnail and Preview Handler {E64164EB] => [LibreCodecs Thumbnail Provider {BC2ADA92]  1: .3mf
+
+#### P0-programs -> P2-0.16.0, 32 bits: 1340 associations
+  App: [] => [Microsoft.ZuneVideo_8wekyb3d8bbwe!Microsoft.ZuneVideo]  113: .261 .263 .264 .265 .266 .360 .4xm .amv .apv .av1 .av2 .avc .avs .bik .bmv .cdg .cdxl .cine .cmfv .dav .dnxhd .dnxhr .dv .dxa .evo .f4v .flv .gdv .gvi .gxf .h261 .h263 .h264 .h265 .h266 .hevc .hnm .ifv .insv .ipu .ismv .ivf .ivr .jv .k3g
+  App: [] => [Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic]  109: .3ga .669 .8svx .a52 .aa .aa3 .adx .aea .alaw .aob .ape .aptx .aptxhd .at3 .at9 .awb .ay .bcstm .bfstm .binka .bonk .brstm .bwf .caf .cmfa .dff .ds2 .dsf .dss .dts .dtshd .dtsma .eac3 .f4a .f4b .fsb .g722 .g723_1 .g728 .g729 .gbs .gsm .gym .hca .hes
+  App: [Microsoft.Windows.Photos_8wekyb3d8bbwe!App] => []  1: .iiq
+  Kind: [] => [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h]  113: .261 .263 .264 .265 .266 .360 .4xm .amv .apv .av1 .av2 .avc .avs .bik .bmv .cdg .cdxl .cine .cmfv .dav .dnxhd .dnxhr .dv .dxa .evo .f4v .flv .gdv .gvi .gxf .h261 .h263 .h264 .h265 .h266 .hevc .hnm .ifv .insv .ipu .ismv .ivf .ivr .jv .k3g
+  Kind: [] => [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs]  109: .3ga .669 .8svx .a52 .aa .aa3 .adx .aea .alaw .aob .ape .aptx .aptxhd .at3 .at9 .awb .ay .bcstm .bfstm .binka .bonk .brstm .bwf .caf .cmfa .dff .ds2 .dsf .dss .dts .dtshd .dtsma .eac3 .f4a .f4b .fsb .g722 .g723_1 .g728 .g729 .gbs .gsm .gym .hca .hes
+  Kind: [] => [LibreCodecs.Picture]  46: .avci .avcs .avifs .cr3 .dcm .dicom .fit .fits .fts .gpr .hdp .heics .heifs .icb .insp .j2c .j2k .jfi .jhc .jls .jp2 .jpc .jpeg_large .jpf .jpg-large .jpg-orig .jpg_large .jpg_medium .jpg_orig .jpg_small .jph .jps .jpx .mpo .ori .pam .pjp .pjpeg .png-large .png_large .png_orig .psb .qoi .rgbe .svgz
+  Kind: [SageThumbsImage.ai] => [LibreCodecs.Picture]  1: .ai
+  Kind: [SageThumbsImage.als] => [LibreCodecs.Picture]  1: .als
+  Kind: [SageThumbsImage.apng] => [LibreCodecs.Picture]  1: .apng
+  Kind: [SageThumbsImage.bw] => [LibreCodecs.Picture]  1: .bw
+  Kind: [SageThumbsImage.dpx] => [LibreCodecs.Picture]  1: .dpx
+  Kind: [SageThumbsImage.emz] => [LibreCodecs.Picture]  1: .emz
+  Kind: [SageThumbsImage.hdr] => [LibreCodecs.Picture]  1: .hdr
+  Kind: [SageThumbsImage.iff] => [LibreCodecs.Picture]  1: .iff
+  Kind: [AppX9rkaq77s0jzh1tyccadx9ghba15r6t3h] => [LibreCodecs.Picture]  1: .iiq
+  Kind: [SageThumbsImage.ilbm] => [LibreCodecs.Picture]  1: .ilbm
+  Kind: [SageThumbsImage.jif] => [LibreCodecs.Picture]  1: .jif
+  Kind: [SageThumbsImage.lbm] => [LibreCodecs.Picture]  1: .lbm
+  Kind: [SageThumbsImage.pcc] => [LibreCodecs.Picture]  1: .pcc
+  Kind: [SageThumbsImage.pic] => [LibreCodecs.Picture]  1: .pic
+  Kind: [SageThumbsImage.pict] => [LibreCodecs.Picture]  1: .pict
+  Kind: [SageThumbsImage.pix] => [LibreCodecs.Picture]  1: .pix
+  Kind: [SageThumbsImage.pnm] => [LibreCodecs.Picture]  1: .pnm
+  Kind: [SageThumbsImage.rgb] => [LibreCodecs.Picture]  1: .rgb
+  Kind: [SageThumbsImage.rgba] => [LibreCodecs.Picture]  1: .rgba
+  Kind: [SageThumbsImage.sgi] => [LibreCodecs.Picture]  1: .sgi
+  Kind: [SageThumbsImage.sun] => [LibreCodecs.Picture]  1: .sun
+  Kind: [soffice.StarConfigFile.6] => [LibreCodecs.Picture]  1: .thm
+  Kind: [SageThumbsImage.xwd] => [LibreCodecs.Picture]  1: .xwd
+  Name: [] => [Movies & TV]  113: .261 .263 .264 .265 .266 .360 .4xm .amv .apv .av1 .av2 .avc .avs .bik .bmv .cdg .cdxl .cine .cmfv .dav .dnxhd .dnxhr .dv .dxa .evo .f4v .flv .gdv .gvi .gxf .h261 .h263 .h264 .h265 .h266 .hevc .hnm .ifv .insv .ipu .ismv .ivf .ivr .jv .k3g
+  Name: [] => [Groove Music]  109: .3ga .669 .8svx .a52 .aa .aa3 .adx .aea .alaw .aob .ape .aptx .aptxhd .at3 .at9 .awb .ay .bcstm .bfstm .binka .bonk .brstm .bwf .caf .cmfa .dff .ds2 .dsf .dss .dts .dtshd .dtsma .eac3 .f4a .f4b .fsb .g722 .g723_1 .g728 .g729 .gbs .gsm .gym .hca .hes
+  Name: [Photos] => []  1: .iiq
+  Thumbnails: [] => [LibreCodecs Thumbnail Provider {BC2ADA92]  531: .10o .261 .263 .264 .265 .266 .360 .3dm .3ds .3dsx .3ga .4xm .669 .8svx .a52 .aa .aa3 .abr .aco .act .adx .aea .af .afdesign .afphoto .afpub .aif .aifc .aiff .alaw .amf .amv .aob .ape .apk .apkm .apks .appx .appxbundle .aptx .aptxhd .apv .ase .aseprite .asm
+  Thumbnails: [Photo Thumbnail Provider {C7657C4A] => [LibreCodecs Thumbnail Provider {BC2ADA92]  35: .3fr .arw .avci .avcs .avif .avifs .cr2 .cr3 .crw .dcr .dng .erf .fff .heic .heics .heif .heifs .iiq .kdc .mef .mos .mrw .nef .nrw .orf .ori .pef .raf .rw2 .rwl .sr2 .srf .srw .webp .x3f
+  Thumbnails: [] => [Photo Thumbnail Provider {C7657C4A]  19: .hdp .insp .jfi .jpeg_large .jpg-large .jpg-orig .jpg_large .jpg_medium .jpg_orig .jpg_small .jps .kpp .mpo .pjp .pjpeg .png-large .png_large .png_orig .thm
+  Thumbnails: [Microsoft PowerPoint Thumbnail Handler {35C5242B] => [LibreCodecs Thumbnail Provider {BC2ADA92]  6: .potm .potx .ppsm .ppsx .pptm .pptx
+  Thumbnails: [Microsoft Excel Thumbnail Handler {72B66649] => [LibreCodecs Thumbnail Provider {BC2ADA92]  5: .xlsb .xlsm .xlsx .xltm .xltx
+  Thumbnails: [Microsoft Word Thumbnail Handler {355822FC] => [LibreCodecs Thumbnail Provider {BC2ADA92]  4: .docm .docx .dotm .dotx
+  Thumbnails: [Microsoft Visio Thumbnail Handler {AFE9E2F0] => [LibreCodecs Thumbnail Provider {BC2ADA92]  2: .vsdm .vsdx
+  Thumbnails: [Microsoft 3MF Shell Thumbnail and Preview Handler {E64164EB] => [LibreCodecs Thumbnail Provider {BC2ADA92]  1: .3mf
+
+#### P2-0.16.0: who draws thumbnails
+  LibreCodecs Thumbnail Provider {BC2ADA92: 584: .10o .261 .263 .264 .265 .266 .360 .3dm .3ds .3dsx .3fr .3ga .3mf .4xm .669 .8svx .a52 .aa .aa3 .abr .aco .act .adx .aea .af .afdesign .afphoto .afpub .aif .aifc .aiff .alaw .amf .amv .aob .ape .apk .apkm .apks .appx .appxbundle .aptx .aptxhd .apv .arw .ase .aseprite .asm .at3 .at9 .au .av1 .av2 .avc .avci .avcs .avif .avifs .avs .awb .ay .azw .azw3 .bbmodel .bcstm .bfstm .bik .binka .blend .blp
+  SageThumbs Shell Extension {4A34B3E3: 190: .ai .alias .als .apng .apx .bga .blk .bm .bmp .bpx .bw .cal .cals .cam .ch .cin .cit .clo .cloe .clp .cmt .cs1 .ct .cursor .dcx .dds .dib .dis .dpx .ei .eidi .emf .emz .epi .eps .ept .flc .fli .fx3 .fxd .fxm .fxo .fxr .fxs .g3n .gbr .gif .giff .gp4 .grey .gry .hdr .hdri .ia .icns .icon .iff .ilbm .img .int .inta .iris .itg .ivb .j .j6i .jbf .jbr .jfif .jif
+  Property Thumbnail Handler {9DBD2C50: 47: .3g2 .3gp .3gp2 .3gpp .asf .avi .dvr-ms .flac .library-ms .m1v .m2t .m2ts .m2v .m4a .m4b .m4p .m4v .mkv .mod .mov .mp2 .mp2v .mp3 .mp4 .mp4v .mpa .mpe .mpeg .mpg .mpv2 .mts .oga .ogg .ogm .ogv .ogx .opus .searchconnector-ms .tod .ts .tts .uvu .vob .wav .webm .wma .wmv
+  Photo Thumbnail Provider {C7657C4A: 32: .ari .bay .cap .dcs .drf .eip .hdp .insp .jfi .jpeg_large .jpg-large .jpg-orig .jpg_large .jpg_medium .jpg_orig .jpg_small .jps .jxr .k25 .kpp .mpo .pjp .pjpeg .png .png-large .png_large .png_orig .ptx .pxn .raw .thm .wdp
+  Microsoft Visio Thumbnail Handler {AFE9E2F0: 4: .vssm .vssx .vstm .vstx
+  Paint.NET Thumbnail Provider {FBF113F1: 3: .hif .pdn .wmp
+  Krita Thumbnail Provider {C6806289: 3: .kra .krz .ora
+  Microsoft PowerPoint Thumbnail Handler {35C5242B: 2: .ppam .thmx
+  Microsoft Access Thumbnail Handler {C41662BB: 1: .accdt
+  CLSID_AccountPictureThumbnailHandler {80FCA77A: 1: .accountpicture-ms
+  Typed Data Thumbnail Handler {7C67EB93: 1: .appcontent-ms
+  BgcodeThumbnailProvider {5C93A1E4: 1: .bgcode
+  GcodeThumbnailProvider {F2847CBE: 1: .gcode
+  ? {43372ADA: 1: .ico
+  Shortcut {00021401: 1: .lnk
+  QoiThumbnailProvider {AD856B15: 1: .qoi
+  StlThumbnailProvider {77257004: 1: .stl
+  SvgThumbnailProvider {10144713: 1: .svg
+  Windows Theme Thumbnail Preview {49C407EF: 1: .theme
+  Microsoft Excel Thumbnail Handler {72B66649: 1: .xlam
