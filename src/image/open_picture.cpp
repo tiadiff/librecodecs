@@ -1,6 +1,7 @@
 #include "pch.h"
 
 #include "image/open_picture.h"
+#include "common/unpack.h"
 #include "image/codec_picture_reader.h"
 #include "image/dds_reader.h"
 #include "image/dicom_reader.h"
@@ -13,6 +14,7 @@
 #include "image/raw_photo_reader.h"
 #include "image/svg_reader.h"
 #include "image/xcf_reader.h"
+#include "office/metafile.h"
 
 #include <shlwapi.h>
 #include <wincodec.h>
@@ -51,17 +53,26 @@ const PictureFormat* FindPictureFormat(std::span<const PictureFormat> formats, I
     avio_seek(input.Context(), 0, SEEK_SET);
     const int read = avio_read(input.Context(), beginning.data(), static_cast<int>(beginning.size()));
     avio_seek(input.Context(), 0, SEEK_SET);
-    const std::span<const uint8_t> data(beginning.data(), static_cast<size_t>(std::max(read, 0)));
-    const auto matches = [&](const FilePattern& pattern) { return Matches(pattern, data); };
-    const auto found = std::ranges::find_if(
-        formats, [&](const PictureFormat& format) { return std::ranges::any_of(format.patterns, matches); });
-    if (found == formats.end())
+    std::span<const uint8_t> data(beginning.data(), static_cast<size_t>(std::max(read, 0)));
+    const auto find = [&]() -> const PictureFormat* {
+        const auto matches = [&](const FilePattern& pattern) { return Matches(pattern, data); };
+        const auto found = std::ranges::find_if(
+            formats, [&](const PictureFormat& format) { return std::ranges::any_of(format.patterns, matches); });
+        return found != formats.end() ? &*found : nullptr;
+    };
+    const PictureFormat* format = find();
+    const std::vector<uint8_t> unpacked =
+        format && IsPacked(data) ? UnpackBeginning(data, data.size()) : std::vector<uint8_t>();
+    if (format && IsPacked(data))
     {
-        return nullptr;
+        // Drawings are often packed, but so are many other things.
+        data = unpacked;
+        format = find();
+        const bool isDrawing = format && (format->codec == AV_CODEC_ID_SVG || format->kind == PictureKind::Metafile);
+        format = isDrawing ? format : nullptr;
     }
     const std::string_view text(reinterpret_cast<const char*>(data.data()), data.size());
-    const bool isDrawing = data[0] == 0x1f ? IsCompressedText(data) : !IsOtherText(text);
-    return found->codec != AV_CODEC_ID_SVG || isDrawing ? &*found : nullptr;
+    return format && format->codec == AV_CODEC_ID_SVG && IsOtherText(text) ? nullptr : format;
 }
 
 const PictureFormat* FindPictureFormat(InputStream& input)
@@ -94,6 +105,11 @@ std::unique_ptr<PictureReader> OpenPicture(const PictureFormat& format, std::uni
         return std::make_unique<DdsReader>(std::move(input));
     case PictureKind::Illustrator:
         return std::make_unique<IllustratorReader>(std::move(input), maxSize > 0);
+    case PictureKind::Metafile:
+    {
+        const PacketPtr file = ReadWhole(*input);
+        return OpenMetafile({file->data, static_cast<size_t>(file->size)});
+    }
     case PictureKind::Codec:
         break;
     }

@@ -259,6 +259,35 @@ Picture RenderPicture(const AVFrame& frame, const RenderOptions& options)
     return picture;
 }
 
+Picture Shrink(const Picture& picture, int scale)
+{
+    if (scale <= 1)
+    {
+        return picture;
+    }
+    Picture result{.width = picture.width / scale, .height = picture.height / scale, .hasAlpha = picture.hasAlpha};
+    result.pixels.reserve(size_t{4} * result.width * result.height);
+    for (int y = 0; y < result.height; ++y)
+    {
+        for (int x = 0; x < result.width; ++x)
+        {
+            std::array<int, 4> sums{};
+            for (int row = y * scale; row < (y + 1) * scale; ++row)
+            {
+                const uint8_t* const first = &picture.pixels[size_t{4} * (size_t{1} * row * picture.width + x * scale)];
+                for (int i = 0; i < 4 * scale; ++i)
+                {
+                    sums[static_cast<size_t>(i % 4)] += first[i];
+                }
+            }
+            std::ranges::transform(sums, std::back_inserter(result.pixels), [&](int sum) {
+                return static_cast<uint8_t>((sum + scale * scale / 2) / (scale * scale));
+            });
+        }
+    }
+    return result;
+}
+
 Picture Turn(Picture picture, const Orientation& orientation)
 {
     if (orientation == Orientation{})

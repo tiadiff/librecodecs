@@ -147,7 +147,7 @@ Picture CreateThumbnail(IStream* stream, const wchar_t* name, int size)
             }
             CATCH_LOG(); // slightly wrong colours are better than none
         }
-        if (format && format->codec == AV_CODEC_ID_SVG)
+        if (format && (format->codec == AV_CODEC_ID_SVG || format->kind == PictureKind::Metafile))
         {
             PutOnBackground(picture);
         }

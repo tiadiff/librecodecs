@@ -27,6 +27,8 @@ public:
     std::string_view Text() const noexcept { return m_text; }
     // The same with the spaces around it
     std::string_view WholeText() const noexcept { return m_wholeText; }
+    // What stands behind it, until the next element
+    std::string_view TextBehind() const noexcept { return m_textBehind; }
     const std::vector<Xml>& Items() const noexcept { return m_items; }
     // The first one in it that is called like this
     const Xml& Find(std::string_view name) const noexcept;
@@ -44,6 +46,7 @@ private:
     std::string_view m_name;
     std::string_view m_text;
     std::string_view m_wholeText;
+    std::string_view m_textBehind;
     std::vector<Attribute> m_attributes;
     std::vector<Xml> m_items;
 };

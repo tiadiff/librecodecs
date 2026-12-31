@@ -28,6 +28,7 @@ enum class PictureKind : uint8_t
     Painting, // in an archive
     Dds,
     Illustrator,
+    Metafile, // what Windows itself has drawn
 };
 
 struct PictureFormat

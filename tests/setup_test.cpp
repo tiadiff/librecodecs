@@ -166,7 +166,7 @@ TEST(Containers, AreWellFormed)
     }
 }
 
-// --- The registry --------------------------------------------------------------------------------------------------
+// --- The registry ---------------------------------------------------------------------------------------------------
 
 // Everything written to HKEY_CURRENT_USER goes to a key that is deleted afterwards.
 class RegistrationTest : public ::testing::Test
@@ -434,6 +434,48 @@ TEST_F(RegistrationTest, ShowsMoreModelsThanWindows)
     EXPECT_EQ(wil::reg::try_get_value_string(HKEY_CURRENT_USER, kPlace, nullptr), ours);
     lc::Unregister(lc::Scope::CurrentUser);
     EXPECT_EQ(wil::reg::try_get_value_string(HKEY_CURRENT_USER, kPlace, nullptr), kWindows);
+}
+
+// Neither does Office, which only stores a picture if somebody asks for that. Its own entry comes back as well.
+TEST_F(RegistrationTest, ShowsMoreDocumentsThanOffice)
+{
+    wchar_t ours[39] = {};
+    ASSERT_NE(StringFromGUID2(lc::CLSID_ThumbnailProvider, ours, ARRAYSIZE(ours)), 0);
+    constexpr wchar_t kNobody[] = L"{11111111-1111-1111-1111-111111111111}";
+    // The last one is of somebody else, who may know better.
+    const std::vector<std::tuple<std::wstring, std::wstring, bool>> providers = {
+        {L".docx", L"{355822FC-86F1-4BE8-B5F0-A33736789641}", true},
+        {L".xlsm", L"{72B66649-3DBF-429F-BD6F-7774A9784B78}", true},
+        {L".pptx", L"{35C5242B-7455-4F9C-962B-369EA43ED6F3}", true},
+        {L".vsdx", L"{AFE9E2F0-5BBA-4169-A33B-EE3727AC3482}", true},
+        {L".rtf", kNobody, false},
+    };
+    const auto place = [](const std::wstring& extension) {
+        return L"Software\\Classes\\" + extension + L"\\ShellEx\\{E357FCCD-A995-4576-B01F-234630154E96}";
+    };
+    const auto read = [&](const std::wstring& extension) {
+        return wil::reg::try_get_value_string(HKEY_CURRENT_USER, place(extension).c_str(), nullptr).value_or(L"");
+    };
+    for (const auto& [extension, provider, isReplaced] : providers)
+    {
+        wil::reg::set_value_string(HKEY_CURRENT_USER, place(extension).c_str(), nullptr, provider.c_str());
+    }
+    // What is there is seen together with what is on this computer, unless somebody else is asked for it.
+    wil::unique_hkey classes;
+    ASSERT_EQ(RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Classes", 0, KEY_ALL_ACCESS, &classes), ERROR_SUCCESS);
+    ASSERT_EQ(RegOverridePredefKey(HKEY_CLASSES_ROOT, classes.get()), ERROR_SUCCESS);
+    const auto restore = wil::scope_exit([] { RegOverridePredefKey(HKEY_CLASSES_ROOT, nullptr); });
+    lc::Register(lc::Scope::CurrentUser, Everything());
+    for (const auto& [extension, provider, isReplaced] : providers)
+    {
+        const std::string name = std::filesystem::path(extension).string();
+        EXPECT_EQ(read(extension), isReplaced ? ours : provider) << name;
+    }
+    lc::Unregister(lc::Scope::CurrentUser);
+    for (const auto& [extension, provider, isReplaced] : providers)
+    {
+        EXPECT_EQ(read(extension), provider);
+    }
 }
 
 class SharedRegistrationTest : public RegistrationTest

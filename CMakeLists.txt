@@ -161,6 +161,8 @@ add_library(lc_core STATIC
     src/common/tags.h
     src/common/text.cpp
     src/common/text.h
+    src/common/unpack.cpp
+    src/common/unpack.h
     src/common/xml.cpp
     src/common/xml.h
     src/image/app_file.cpp
@@ -299,6 +301,8 @@ add_library(lc_core STATIC
     src/office/bytes.h
     src/office/chart.cpp
     src/office/chart.h
+    src/office/diagram.cpp
+    src/office/diagram.h
     src/office/flow.cpp
     src/office/flow.h
     src/office/format.cpp
@@ -325,6 +329,10 @@ add_library(lc_core STATIC
     src/office/package.h
     src/office/page.cpp
     src/office/page.h
+    src/office/plain_text.cpp
+    src/office/plain_text.h
+    src/office/printed_file.cpp
+    src/office/printed_file.h
     src/office/rich_text.cpp
     src/office/rich_text.h
     src/office/rows.cpp
@@ -450,6 +458,7 @@ target_link_libraries(lc_core
     PRIVATE "${LIBRECODECS_DRACO_LIBRARY}" meshoptimizer::meshoptimizer
     PRIVATE "${LIBRECODECS_LIBRAW_LIBRARY}" "${LIBRECODECS_UFBX_LIBRARY}"
     PRIVATE d2d1 d3d11 dwrite dxgi mf mfplat mfuuid strmiids propsys shcore shell32 shlwapi windowscodecs gdi32
+    PRIVATE gdiplus
     PRIVATE advapi32 ole32 oleaut32
     PRIVATE runtimeobject # the class factories of WRL, and the runtime classes of Windows
 )
@@ -458,8 +467,10 @@ add_library(librecodecs SHARED
     src/dll/exports.cpp
     src/dll/librecodecs.def
 )
-target_link_libraries(librecodecs PRIVATE lc_core)
+target_link_libraries(librecodecs PRIVATE lc_core delayimp)
 target_link_options(librecodecs PRIVATE /CETCOMPAT)
+# Only some drawings by Windows need this, and most programs that load us never see one.
+target_link_options(librecodecs PRIVATE /DELAYLOAD:gdiplus.dll)
 lc_add_version_info(librecodecs librecodecs.dll VFT_DLL "${LC_PRODUCT_NAME} media decoders")
 
 # --- The control tool -----------------------------------------------------------------------------------

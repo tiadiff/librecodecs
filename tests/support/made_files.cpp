@@ -103,8 +103,10 @@ std::string MakeArchive(const std::vector<ArchivedFile>& files, bool isLarge)
             isLarge ? "\1\0\x18\0"s + Bytes(uint64_t{size}) + Bytes(uint64_t{size}) + Bytes(uint64_t{place}) : "";
         const std::string lengths =
             Bytes(static_cast<uint16_t>(name.size())) + Bytes(static_cast<uint16_t>(more.size()));
-        archive += "PK\3\4\x14\0\0\0\0\0\0\0\0\0\0\0\0\0"s + sizes + lengths + name + more + content;
-        list += "PK\1\2\x14\0\x14\0\0\0\0\0\0\0\0\0\0\0\0\0"s + sizes + lengths + std::string(10, '\0') +
+        const std::string sum =
+            Bytes(static_cast<uint32_t>(crc32(0, reinterpret_cast<const Bytef*>(content.data()), size)));
+        archive += "PK\3\4\x14\0\0\0\0\0\0\0\0\0"s + sum + sizes + lengths + name + more + content;
+        list += "PK\1\2\x14\0\x14\0\0\0\0\0\0\0\0\0"s + sum + sizes + lengths + std::string(10, '\0') +
                 Bytes(isLarge ? UINT32_MAX : place) + name + more;
     }
     const auto place = static_cast<uint32_t>(archive.size());
@@ -116,7 +118,8 @@ std::string MakeArchive(const std::vector<ArchivedFile>& files, bool isLarge)
         archive += "PK\6\6"s + std::string(36, '\0') + Bytes(uint64_t{length}) + Bytes(uint64_t{place});
         archive += "PK\6\7\0\0\0\0"s + Bytes(end) + "\1\0\0\0"s;
     }
-    return archive + "PK\5\6"s + std::string(8, '\0') + Bytes(isLarge ? UINT32_MAX : length) +
+    const std::string count = Bytes(static_cast<uint16_t>(files.size()));
+    return archive + "PK\5\6\0\0\0\0"s + count + count + Bytes(isLarge ? UINT32_MAX : length) +
            Bytes(isLarge ? UINT32_MAX : place) + "\0\0"s;
 }
 

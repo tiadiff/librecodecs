@@ -31,8 +31,9 @@ public:
     // The name of the file that an attribute of this element means. Empty if there is none.
     std::string FileOf(const Xml& element) const;
     std::string FileOfId(std::string_view id) const;
-    // The first one of its kind
+    // The first one of its kind, and all of them
     std::string FileOfType(std::string_view type) const;
+    std::vector<std::string> FilesOfType(std::string_view type) const;
 
 private:
     struct Relation

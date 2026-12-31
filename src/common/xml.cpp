@@ -120,6 +120,7 @@ private:
         while (!m_rest.empty() && !m_rest.starts_with("</"sv))
         {
             element.m_items.push_back(TakeElement(depth + 1));
+            element.m_items.back().m_textBehind = m_rest.substr(0, m_rest.find('<'));
             TakeText();
             m_rest = m_most > 0 ? m_rest : std::string_view();
         }

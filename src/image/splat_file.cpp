@@ -2,6 +2,7 @@
 
 #include "image/splat_file.h"
 #include "common/json.h"
+#include "common/unpack.h"
 #include "image/half.h"
 #include "image/open_picture.h"
 #include "image/zip_file.h"
@@ -11,7 +12,6 @@
 #include <cmath>
 
 #include <wincodec.h>
-#include <zlib.h>
 #include <zstd.h>
 
 namespace lc
@@ -103,7 +103,7 @@ Bytes ReadAll(AVIOContext* file)
     return Read(file, 0, kLargest);
 }
 
-// --- .splat ----------------------------------------------------------------------------------------------------------
+// --- .splat ---------------------------------------------------------------------------------------------------------
 
 // There is nothing in front of the first one. So only the name says what it is.
 Splats ReadPlain(std::span<const uint8_t> file)
@@ -134,40 +134,18 @@ Splats ReadPlain(std::span<const uint8_t> file)
     return all;
 }
 
-// --- .spz ------------------------------------------------------------------------------------------------------------
+// --- .spz -----------------------------------------------------------------------------------------------------------
 
 constexpr std::string_view kSpzMark = "NGSP";
-
-Bytes Unzip(std::span<const uint8_t> packed)
-{
-    constexpr size_t kPart = 1 << 20;
-    constexpr size_t kLargest = 1024 * 1024 * 1024;
-    Bytes data;
-    z_stream stream{};
-    THROW_HR_IF(E_OUTOFMEMORY, inflateInit2(&stream, 16 + MAX_WBITS) != Z_OK);
-    const auto end = wil::scope_exit([&] { inflateEnd(&stream); });
-    stream.next_in = const_cast<uint8_t*>(packed.data());
-    stream.avail_in = static_cast<uInt>(packed.size());
-    int result = Z_OK;
-    while (result == Z_OK && data.size() < kLargest)
-    {
-        const size_t before = data.size();
-        data.resize(before + kPart);
-        stream.next_out = &data[before];
-        stream.avail_out = static_cast<uInt>(kPart);
-        result = inflate(&stream, Z_NO_FLUSH);
-        data.resize(data.size() - stream.avail_out);
-    }
-    return data; // What is left of a damaged one can be enough.
-}
 
 // The same numbers of all splats are beside each other: places, opacities, colours, sizes and directions.
 Splats ReadSpz(std::span<const uint8_t> file)
 {
+    constexpr size_t kLargest = 1024 * 1024 * 1024;
     Bytes data;
     if (!ToText(file).starts_with(kSpzMark))
     {
-        data = Unzip(file);
+        data = Unpack(file, kLargest);
         file = data;
     }
     Require(file.size() >= 32 && ToText(file).starts_with(kSpzMark));
@@ -238,7 +216,7 @@ Splats ReadSpz(std::span<const uint8_t> file)
     return all;
 }
 
-// --- .ksplat ---------------------------------------------------------------------------------------------------------
+// --- .ksplat --------------------------------------------------------------------------------------------------------
 
 constexpr size_t kKsplatHeader = 4096;
 constexpr size_t kKsplatSection = 1024;
@@ -324,7 +302,7 @@ Splats ReadKsplat(std::span<const uint8_t> file)
     return all;
 }
 
-// --- .ply ------------------------------------------------------------------------------------------------------------
+// --- .ply -----------------------------------------------------------------------------------------------------------
 
 struct Element
 {

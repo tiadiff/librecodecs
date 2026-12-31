@@ -84,6 +84,7 @@ ZipFile::ZipFile(AVIOContext* file) : m_file(file)
         };
         ReadLargeNumbers(left.subspan(kHeader + nameLength, moreLength),
                          {&entry.size, &entry.packedSize, &entry.place});
+        std::ranges::replace(entry.name, '\\', '/'); // Some programs write them as Windows does.
         m_entries.push_back(std::move(entry));
         left = left.subspan(whole);
     }

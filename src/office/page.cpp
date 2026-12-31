@@ -162,30 +162,11 @@ wil::com_ptr<ID2D1StrokeStyle> MakeStyle(ID2D1RenderTarget& target, Pen::Dashes 
     return style;
 }
 
-// Makes one pixel out of several ones.
-Picture Shrink(const std::vector<uint8_t>& pixels, int width, int height, int scale)
+Frame FrameOf(const Outline& outline) noexcept
 {
-    Picture picture{.width = width / scale, .height = height / scale};
-    picture.pixels.reserve(size_t{4} * picture.width * picture.height);
-    for (int y = 0; y < picture.height; ++y)
-    {
-        for (int x = 0; x < picture.width; ++x)
-        {
-            std::array<int, 4> sums{};
-            for (int row = y * scale; row < (y + 1) * scale; ++row)
-            {
-                const uint8_t* const first = &pixels[size_t{4} * (size_t{1} * row * width + x * scale)];
-                for (int i = 0; i < 4 * scale; ++i)
-                {
-                    sums[static_cast<size_t>(i % 4)] += first[i];
-                }
-            }
-            std::ranges::transform(sums, std::back_inserter(picture.pixels), [&](int sum) {
-                return static_cast<uint8_t>((sum + scale * scale / 2) / (scale * scale));
-            });
-        }
-    }
-    return picture;
+    const auto [left, right] = std::ranges::minmax(outline.places, {}, &D2D1_POINT_2F::x);
+    const auto [top, bottom] = std::ranges::minmax(outline.places, {}, &D2D1_POINT_2F::y);
+    return {left.x, top.y, right.x, bottom.y};
 }
 
 } // namespace
@@ -251,7 +232,12 @@ Outline Outline::Around(const Frame& frame)
     return outline;
 }
 
-PrintedPage::PrintedPage(float width, float height, uint32_t paper) : m_width(width), m_height(height), m_paper(paper)
+PrintedPage::PrintedPage(float width, float height, uint32_t paper) : m_paper(paper)
+{
+    SetSize(width, height);
+}
+
+void PrintedPage::SetSize(float width, float height)
 {
     constexpr float kLongest = 14400; // 200 inches, which is more than any program allows
     THROW_HR_IF(WINCODEC_ERR_BADIMAGE, !(width >= 1 && height >= 1 && width <= kLongest && height <= kLongest));
@@ -260,16 +246,35 @@ PrintedPage::PrintedPage(float width, float height, uint32_t paper) : m_width(wi
     constexpr float kLargest = 4096;
     const float longer = std::max(width, height);
     const float scale = std::clamp(2 * longer, kSmallest, kLargest) / longer;
+    m_width = width;
+    m_height = height;
     m_pixelWidth = std::max(1, static_cast<int>(std::lround(width * scale)));
     m_pixelHeight = std::max(1, static_cast<int>(std::lround(height * scale)));
 }
 
-void PrintedPage::Add(std::function<void(ID2D1RenderTarget& target)> draw)
+void PrintedPage::CropTo(const Frame& frame)
+{
+    SetSize(frame.Width(), frame.Height());
+    m_left = frame.left;
+    m_top = frame.top;
+}
+
+void PrintedPage::Add(const Frame& frame, std::function<void(ID2D1RenderTarget& target)> draw)
 {
     constexpr size_t kMostThings = 200'000; // Nobody could see more than that.
     if (m_things.size() < kMostThings)
     {
         m_things.push_back({m_matrix, m_window, std::move(draw)});
+    }
+    const auto& matrix = *D2D1::Matrix3x2F::ReinterpretBaseType(&m_matrix);
+    for (const D2D1_POINT_2F corner :
+         {D2D1_POINT_2F{frame.left, frame.top}, D2D1_POINT_2F{frame.right, frame.top},
+          D2D1_POINT_2F{frame.right, frame.bottom}, D2D1_POINT_2F{frame.left, frame.bottom}})
+    {
+        const D2D1_POINT_2F place = matrix.TransformPoint(corner);
+        const Frame before = m_used.value_or(Frame{place.x, place.y, place.x, place.y});
+        m_used = {std::min(before.left, place.x), std::min(before.top, place.y), std::max(before.right, place.x),
+                  std::max(before.bottom, place.y)};
     }
 }
 
@@ -277,7 +282,7 @@ void PrintedPage::Fill(const Frame& frame, uint32_t color)
 {
     if (color >> 24 != 0)
     {
-        Add([=](ID2D1RenderTarget& target) {
+        Add(frame, [=](ID2D1RenderTarget& target) {
             // With soft edges, there would be a thin line between two of them. Very thin ones need these edges.
             D2D1_MATRIX_3X2_F matrix{};
             target.GetTransform(&matrix);
@@ -297,7 +302,8 @@ void PrintedPage::Fill(Outline outline, Paint paint, const Frame& frame)
 {
     if (!paint.IsNothing() && !outline.steps.empty())
     {
-        Add([=, outline = std::move(outline), paint = std::move(paint)](ID2D1RenderTarget& target) {
+        const Frame around = FrameOf(outline);
+        Add(around, [=, outline = std::move(outline), paint = std::move(paint)](ID2D1RenderTarget& target) {
             target.FillGeometry(MakeGeometry(target, outline).get(), MakeBrush(target, paint, frame).get());
         });
     }
@@ -335,7 +341,8 @@ void PrintedPage::Draw(Outline outline, const Pen& pen)
         {
             DrawArrow(places.back(), places[places.size() - 2], pen);
         }
-        Add([pen, outline = std::move(outline)](ID2D1RenderTarget& target) {
+        const Frame around = FrameOf(outline);
+        Add(around, [pen, outline = std::move(outline)](ID2D1RenderTarget& target) {
             target.DrawGeometry(MakeGeometry(target, outline).get(), MakeBrush(target, pen.color).get(), pen.width,
                                 MakeStyle(target, pen.dashes).get());
         });
@@ -346,7 +353,8 @@ void PrintedPage::DrawLine(D2D1_POINT_2F from, D2D1_POINT_2F to, const Pen& pen)
 {
     if (!pen.IsNothing())
     {
-        Add([=](ID2D1RenderTarget& target) {
+        const Frame around = {from.x, from.y, to.x, to.y};
+        Add(around, [=](ID2D1RenderTarget& target) {
             target.DrawLine(from, to, MakeBrush(target, pen.color).get(), pen.width,
                             MakeStyle(target, pen.dashes).get());
         });
@@ -355,7 +363,11 @@ void PrintedPage::DrawLine(D2D1_POINT_2F from, D2D1_POINT_2F to, const Pen& pen)
 
 void PrintedPage::DrawLetters(wil::com_ptr<IDWriteTextLayout> letters, D2D1_POINT_2F place, uint32_t color)
 {
-    Add([=, letters = std::move(letters)](ID2D1RenderTarget& target) {
+    DWRITE_TEXT_METRICS size{};
+    letters->GetMetrics(&size);
+    const Frame around = {place.x + size.left, place.y + size.top, place.x + size.left + size.width,
+                          place.y + size.top + size.height};
+    Add(around, [=, letters = std::move(letters)](ID2D1RenderTarget& target) {
         constexpr auto kOptions = D2D1_DRAW_TEXT_OPTIONS_NO_SNAP | D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT;
         target.DrawTextLayout(place, letters.get(), MakeBrush(target, color).get(), kOptions);
     });
@@ -368,7 +380,7 @@ void PrintedPage::DrawPicture(std::shared_ptr<const Picture> picture, const Fram
     {
         return;
     }
-    Add([=, picture = std::move(picture)](ID2D1RenderTarget& target) {
+    Add(frame, [=, picture = std::move(picture)](ID2D1RenderTarget& target) {
         const auto width = static_cast<float>(picture->width);
         const auto height = static_cast<float>(picture->height);
         const D2D1_RECT_F source = {part.left * width, part.top * height, part.right * width, part.bottom * height};
@@ -416,6 +428,7 @@ Picture PrintedPage::Decode(int maxSize)
     target->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
 
     const auto scale =
+        D2D1::Matrix3x2F::Translation(-m_left, -m_top) *
         D2D1::Matrix3x2F::Scale(static_cast<float>(width) / m_width, static_cast<float>(height) / m_height);
     target->BeginDraw();
     target->Clear(ToColor(m_paper | 0xff000000));
@@ -434,10 +447,11 @@ Picture PrintedPage::Decode(int maxSize)
     }
     THROW_IF_FAILED(target->EndDraw());
 
-    std::vector<uint8_t> pixels(size_t{4} * width * height);
-    THROW_IF_FAILED(
-        bitmap->CopyPixels(nullptr, static_cast<UINT>(4 * width), static_cast<UINT>(pixels.size()), pixels.data()));
-    return Shrink(pixels, width, height, finer);
+    Picture picture{.width = width, .height = height};
+    picture.pixels.resize(size_t{4} * width * height);
+    THROW_IF_FAILED(bitmap->CopyPixels(nullptr, static_cast<UINT>(4 * width), static_cast<UINT>(picture.pixels.size()),
+                                       picture.pixels.data()));
+    return Shrink(picture, finer);
 }
 
 } // namespace lc

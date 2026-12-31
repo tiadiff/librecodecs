@@ -58,6 +58,10 @@ Picture RenderPicture(const AVFrame& frame, const RenderOptions& options);
 // something about the range, and are not liked any more.
 void UseCommonFormat(AVFrame& frame) noexcept;
 
+// Makes one pixel out of several ones, as many as this in each direction. Colours that are not opaque have to be
+// multiplied by their opacity.
+Picture Shrink(const Picture& picture, int scale);
+
 // Turns and mirrors a finished picture.
 Picture Turn(Picture picture, const Orientation& orientation);
 

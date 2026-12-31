@@ -102,11 +102,23 @@ std::string Part::FileOfId(std::string_view id) const
     return found != m_relations.end() ? found->second.file : std::string();
 }
 
+std::vector<std::string> Part::FilesOfType(std::string_view type) const
+{
+    std::vector<std::string> files;
+    for (const auto& [id, relation] : m_relations)
+    {
+        if (relation.type.ends_with(type))
+        {
+            files.push_back(relation.file);
+        }
+    }
+    return files;
+}
+
 std::string Part::FileOfType(std::string_view type) const
 {
-    const auto found =
-        std::ranges::find_if(m_relations, [&](const auto& relation) { return relation.second.type.ends_with(type); });
-    return found != m_relations.end() ? found->second.file : std::string();
+    const std::vector<std::string> files = FilesOfType(type);
+    return files.empty() ? std::string() : files[0];
 }
 
 float ToNumber(std::string_view text, float usual) noexcept

@@ -39,8 +39,15 @@ constexpr wchar_t kOldThumbnailInterface[] = L"{BB2E617C-0920-11D1-9A0B-00C04FC2
 
 // The one of Windows for photos. It takes all colours for sRGB, and always decodes the whole picture.
 constexpr wchar_t kPhotoThumbnails[] = L"{C7657C4A-9F68-40FA-A4DF-96BC08EB3551}";
-// Of .3mf files, this one only shows those that somebody has put a picture into.
-constexpr wchar_t kModelThumbnails[] = L"{E64164EB-1AE0-4C50-BAEF-A413C2B3A4BC}";
+// These only show files into which somebody has put a picture. So do we, and all others as well.
+constexpr const wchar_t* kEmbeddedThumbnails[] = {
+    L"{E64164EB-1AE0-4C50-BAEF-A413C2B3A4BC}", // of Windows, for .3mf
+    L"{355822FC-86F1-4BE8-B5F0-A33736789641}", // Word
+    L"{72B66649-3DBF-429F-BD6F-7774A9784B78}", // Excel
+    L"{35C5242B-7455-4F9C-962B-369EA43ED6F3}", // PowerPoint
+    L"{AFE9E2F0-5BBA-4169-A33B-EE3727AC3482}", // Visio
+    L"{506F4668-F13E-4AA1-BB04-B43203AB3CC0}", // and its viewer
+};
 
 // What tells Explorer how large a photo is, and when it was taken. It comes with Windows and asks our decoders.
 constexpr wchar_t kPhotoProperties[] = L"{A38B883C-1682-497E-97B0-0A3A9E801682}";
@@ -524,8 +531,9 @@ std::wstring TextOfClass(const std::wstring& path, const wchar_t* name = nullptr
 bool HasOtherThumbnailsAt(const std::wstring& place, const wchar_t* interfaceId)
 {
     const std::wstring provider = TextOfClass(Join({place, L"ShellEx", interfaceId}));
+    const auto isProvider = [&](const wchar_t* other) { return IsSame(provider, other); };
     return !provider.empty() && !IsSame(provider, ToText(kThumbnailProvider.clsid, true)) &&
-           !IsSame(provider, kPhotoThumbnails) && !IsSame(provider, kModelThumbnails);
+           !isProvider(kPhotoThumbnails) && std::ranges::none_of(kEmbeddedThumbnails, isProvider);
 }
 
 // Whether Windows or another program makes the thumbnails of a file type, and does it better than we could.

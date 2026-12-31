@@ -6,6 +6,7 @@ add_executable(lc_tests
     audio_test.cpp
     dds_test.cpp
     decode_test.cpp
+    diagram_test.cpp
     dolby_vision_test.cpp
     format_test.cpp
     frame_writer_test.cpp
@@ -15,6 +16,7 @@ add_executable(lc_tests
     image_test.cpp
     lateness_test.cpp
     machine_test.cpp
+    metafile_test.cpp
     midi_test.cpp
     model_test.cpp
     office_test.cpp
@@ -23,6 +25,7 @@ add_executable(lc_tests
     picture_times_test.cpp
     player_test.cpp
     preview_test.cpp
+    printed_file_test.cpp
     property_test.cpp
     raw_photo_test.cpp
     recording_test.cpp
@@ -65,7 +68,7 @@ target_compile_definitions(lc_tests PRIVATE
 target_link_libraries(lc_tests PRIVATE
     lc_core GTest::gtest GTest::gtest_main
     "${LIBRECODECS_DRACO_LIBRARY}" meshoptimizer::meshoptimizer
-    bcrypt d3d11 dxgi gdi32 mf mfplat mfreadwrite mfuuid propsys runtimeobject shlwapi windowscodecs ole32
+    bcrypt d3d11 dxgi gdi32 gdiplus mf mfplat mfreadwrite mfuuid propsys runtimeobject shlwapi windowscodecs ole32
 )
 add_dependencies(lc_tests librecodecs lcctl)
 

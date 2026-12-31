@@ -111,6 +111,11 @@ public:
                      float opacity = 1);
 
     bool IsEmpty() const noexcept { return m_things.empty(); }
+    // The part on which there is something, even if some of it is beside the paper. Shadows and wide lines go a bit
+    // farther.
+    const std::optional<Frame>& Used() const noexcept { return m_used; }
+    // Only this part is shown.
+    void CropTo(const Frame& frame);
 
 private:
     struct Thing
@@ -120,16 +125,20 @@ private:
         std::function<void(ID2D1RenderTarget& target)> draw;
     };
 
-    void Add(std::function<void(ID2D1RenderTarget& target)> draw);
+    void Add(const Frame& frame, std::function<void(ID2D1RenderTarget& target)> draw);
+    void SetSize(float width, float height);
     void DrawArrow(D2D1_POINT_2F tip, D2D1_POINT_2F from, const Pen& pen);
 
-    float m_width;
-    float m_height;
+    float m_width = 0;
+    float m_height = 0;
+    float m_left = 0; // where it begins, if it is cropped
+    float m_top = 0;
     int m_pixelWidth = 0;
     int m_pixelHeight = 0;
     uint32_t m_paper;
     Matrix m_matrix = D2D1::Matrix3x2F::Identity();
     std::optional<Frame> m_window;
+    std::optional<Frame> m_used;
     std::vector<Thing> m_things;
 };
 

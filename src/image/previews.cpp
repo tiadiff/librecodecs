@@ -4,6 +4,7 @@
 #include "common/json.h"
 #include "common/tags.h"
 #include "common/text.h"
+#include "common/xml.h"
 #include "image/app_file.h"
 #include "image/cloud_file.h"
 #include "image/comic_file.h"
@@ -21,9 +22,13 @@
 #include "image/toolpath_reader.h"
 #include "image/track_reader.h"
 #include "image/zip_file.h"
+#include "office/diagram.h"
+#include "office/metafile.h"
 #include "office/old_slides.h"
 #include "office/old_word_file.h"
 #include "office/old_workbook.h"
+#include "office/plain_text.h"
+#include "office/printed_file.h"
 #include "office/rich_text.h"
 #include "office/slides.h"
 #include "office/word_file.h"
@@ -127,7 +132,7 @@ Bytes Unpack(std::span<const uint8_t> packed, size_t size, int bits)
     return result == Z_STREAM_END || stream.avail_out == 0 ? data : Bytes();
 }
 
-// --- Pictures somewhere in a file ------------------------------------------------------------------------------------
+// --- Pictures somewhere in a file -----------------------------------------------------------------------------------
 
 constexpr std::string_view kPngBeginning = "\x89PNG\r\n\x1a\n";
 
@@ -198,7 +203,7 @@ Bytes ToBitmapFile(std::span<const uint8_t> bitmap)
     return data;
 }
 
-// --- Archives ------------------------------------------------------------------------------------------------------
+// --- Archives -------------------------------------------------------------------------------------------------------
 
 std::string ToString(const Bytes& data)
 {
@@ -390,6 +395,38 @@ Bytes FindInChromeExtension(AVIOContext* file)
     return FindIconOfExtension(*InnerZipFile(data));
 }
 
+// What Autodesk makes for printing and sending has a picture of every sheet, and a list that tells which file it is.
+Bytes FindInPublished(const ZipFile& archive)
+{
+    for (const ZipFile::Entry& list : archive.Entries())
+    {
+        if (!list.name.ends_with("/descriptor.xml") || !Contains(list.name, "com.autodesk.dwf."))
+        {
+            continue;
+        }
+        const Bytes data = archive.Extract(list);
+        const Xml sheet = Xml::Parse(ToText(data));
+        for (const Xml& resource : sheet.Find("Resources").Items())
+        {
+            std::string name(resource["role"] == "thumbnail"sv ? resource["href"] : ""sv);
+            std::ranges::replace(name, '\\', '/');
+            const size_t begin = name.starts_with('/') ? 1 : 0;
+            const ZipFile::Entry* const picture = archive.Find(std::string_view(name).substr(begin));
+            if (picture)
+            {
+                return archive.Extract(*picture);
+            }
+        }
+    }
+    return {};
+}
+
+// There, the archive has its version in front.
+Bytes FindInDesignWebFormat(AVIOContext* file)
+{
+    return FindInPublished(ZipFile(file));
+}
+
 Bytes FindInArchive(AVIOContext* file)
 {
     const ZipFile archive(file);
@@ -412,6 +449,9 @@ Bytes FindInArchive(AVIOContext* file)
              "Thumbnails/thumbnail.png"sv, // OpenDocument, FreeCAD and XMind
              "docProps/thumbnail.jpeg"sv,  // Office
              "docProps/thumbnail.png"sv,
+             "docProps/thumbnail.emf"sv,
+             "docProps/thumbnail.wmf"sv,
+             "Documents/1/Metadata/Page1_Thumbnail.JPG"sv, // something printed
              "geogebra_thumbnail.png"sv,
              "world_icon.jpeg"sv, // Minecraft
              "pack_icon.png"sv,
@@ -424,7 +464,7 @@ Bytes FindInArchive(AVIOContext* file)
             return archive.Extract(*entry);
         }
     }
-    for (const auto& find : {FindInPack, FindIconOfMod, FindIconOfExtension})
+    for (const auto& find : {FindInPack, FindIconOfMod, FindIconOfExtension, FindInPublished})
     {
         if (Bytes icon = find(archive); !icon.empty())
         {
@@ -442,7 +482,7 @@ Bytes FindInArchive(AVIOContext* file)
     return archive.Find("META-INF/container.xml") ? FindCoverOfBook(archive) : FindInComic(archive);
 }
 
-// --- Drawings ------------------------------------------------------------------------------------------------------
+// --- Drawings -------------------------------------------------------------------------------------------------------
 
 Bytes FindInAutoCad(AVIOContext* file)
 {
@@ -604,11 +644,23 @@ Bytes FindBitmap(std::span<const uint8_t> data)
     return {};
 }
 
+// In a description, the one of the document can also be recorded by Windows.
+Bytes FindMetafile(std::span<const uint8_t> description)
+{
+    constexpr size_t kMark = 40; // where a new one says what it is
+    const std::string_view text = ToText(description);
+    const size_t mark = text.find(" EMF", kMark);
+    const size_t begin = mark != text.npos ? mark - kMark : text.find("\x01\0\x09\0\0\x03"sv);
+    const auto found = begin < text.size() ? description.subspan(begin) : std::span<const uint8_t>();
+    return IsMetafile(found) ? Bytes(found.begin(), found.end()) : Bytes();
+}
+
 // SolidWorks until 2014, Inventor, Revit, 3ds Max and Publisher store their files like the old versions of Office.
 Bytes FindInStorage(AVIOContext* file)
 {
     const StorageFile storage(ReadAll(file));
     Bytes bitmap;
+    Bytes metafile;
     for (const std::wstring& name : storage.Names())
     {
         const bool isDescription = name.starts_with(L'\5');
@@ -622,8 +674,9 @@ Bytes FindInStorage(AVIOContext* file)
             return picture;
         }
         bitmap = bitmap.empty() && isDescription ? FindBitmap(content) : std::move(bitmap);
+        metafile = metafile.empty() && isDescription ? FindMetafile(content) : std::move(metafile);
     }
-    return bitmap;
+    return bitmap.empty() ? metafile : bitmap;
 }
 
 // Since 2015, SolidWorks has a storage of its own. Every piece has a header like in an archive, and its name with the
@@ -801,7 +854,7 @@ Bytes FindInInstructions(AVIOContext* file)
     return DecodeBase64(found);
 }
 
-// --- Printers ------------------------------------------------------------------------------------------------------
+// --- Printers -------------------------------------------------------------------------------------------------------
 
 // Newer printers by Prusa get their instructions packed, in blocks that say what they are. See
 // https://github.com/prusa3d/libbgcode/blob/main/doc/specifications.md.
@@ -943,7 +996,7 @@ Bytes FindInLightBurn(AVIOContext* file)
     return place == text.npos ? Bytes() : DecodeBase64(Between(text, place + kBegin.size(), "\""));
 }
 
-// --- Databases -----------------------------------------------------------------------------------------------------
+// --- Databases ------------------------------------------------------------------------------------------------------
 
 // A number whose length is not fixed. Moves the place behind it.
 uint64_t ReadNumber(std::span<const uint8_t> data, size_t& place)
@@ -1029,7 +1082,7 @@ Bytes FindInDatabase(AVIOContext* file)
     return {};
 }
 
-// --- Books ---------------------------------------------------------------------------------------------------------
+// --- Books ----------------------------------------------------------------------------------------------------------
 
 // Those for the Kindle are a list of pieces. The first one describes the book, and every picture is one of its own.
 Bytes FindInKindle(AVIOContext* file)
@@ -1100,7 +1153,7 @@ Bytes FindInFictionBook(AVIOContext* file)
     return {};
 }
 
-// --- All of them ---------------------------------------------------------------------------------------------------
+// --- All of them ----------------------------------------------------------------------------------------------------
 
 Bytes FindInAffinity(AVIOContext* file)
 {
@@ -1136,6 +1189,7 @@ constexpr Kind kKinds[] = {
     {"PK\3\4"sv, 0, FindInArchive},
     {"Cr24"sv, 0, FindInChromeExtension},
     {"AC10"sv, 0, FindInAutoCad},
+    {"(DWF V06."sv, 0, FindInDesignWebFormat},
     {"\x06\x06\xed\xf5\xd8\x1d\x46\xe5"sv, 0, FindInDesign},
     {"\xc5\xd0\xd3\xc6"sv, 0, FindInPostScript},
     {"%!PS"sv, 0, FindInPostScript},
@@ -1168,6 +1222,12 @@ constexpr Kind kKinds[] = {
     {"7z\xbc\xaf\x27\x1c"sv, 0, ReadFirstPage},
     {"ustar"sv, 257, ReadFirstPage},
 };
+
+// Some of them have been recorded by Windows, which others cannot read.
+std::unique_ptr<PictureReader> OpenFound(const Bytes& picture)
+{
+    return IsMetafile(picture) ? OpenMetafile(picture, true) : OpenPicture(picture);
+}
 
 // Some apps consist of several archives in another one. Null if it is something else.
 std::unique_ptr<PictureReader> OpenIconOfApp(const ZipFile& archive)
@@ -1221,6 +1281,7 @@ std::unique_ptr<PictureReader> OpenDocument(const ZipFile& archive)
         return IsWordFile(archive)       ? OpenWordFile(archive)
                : IsWorkbook(archive)     ? OpenWorkbook(archive)
                : IsPresentation(archive) ? OpenPresentation(archive)
+               : IsDiagram(archive)      ? OpenDiagram(archive)
                                          : nullptr;
     }
     CATCH_LOG(); // Some have a small picture of it.
@@ -1239,6 +1300,34 @@ std::unique_ptr<PictureReader> OpenOldDocument(const StorageFile& storage)
     }
     CATCH_LOG(); // Some have a small picture as well.
     return nullptr;
+}
+
+// Hancom Office stores a picture of every document, and its first words. Other programs leave the picture out, or put
+// an empty one there. Null if there is neither of both.
+std::unique_ptr<PictureReader> OpenHancom(const Bytes& picture, std::wstring_view text)
+{
+    constexpr size_t kEmpty = 200;
+    constexpr size_t kSmallest = 1000;
+    auto page = picture.size() < kSmallest ? OpenPlainText(text) : nullptr;
+    return page || picture.size() < kEmpty ? std::move(page) : OpenPicture(picture);
+}
+
+std::unique_ptr<PictureReader> OpenHancom(const ZipFile& archive)
+{
+    const auto read = [&](std::string_view name) {
+        const ZipFile::Entry* const entry = archive.Find(name);
+        return entry ? archive.Extract(*entry) : Bytes();
+    };
+    const std::string text(ToText(read("Preview/PrvText.txt")));
+    return OpenHancom(read("Preview/PrvImage.png"), ToWide(text.c_str()));
+}
+
+std::unique_ptr<PictureReader> OpenHancom(const StorageFile& storage)
+{
+    const Bytes text = storage.Read(L"PrvText");
+    std::wstring letters(text.size() / sizeof(wchar_t), L'\0');
+    memcpy(letters.data(), text.data(), letters.size() * sizeof(wchar_t));
+    return OpenHancom(storage.Read(L"PrvImage"), letters);
 }
 
 std::unique_ptr<PictureReader> OpenModel(Model model)
@@ -1343,7 +1432,23 @@ std::unique_ptr<PictureReader> OpenPreview(InputStream& input, const wchar_t* na
         {
             return icon;
         }
+        // Models cannot be printed. There is only a remark about them, and a picture beside it.
+        const bool isModel = std::ranges::any_of(archive.Entries(), [](const ZipFile::Entry& entry) {
+            return entry.name.find("com.autodesk.dwf.eModel_") != entry.name.npos;
+        });
+        if (IsPrintedFile(archive) && !isModel)
+        {
+            try
+            {
+                return OpenPrintedFile(ReadAll(input.Context()));
+            }
+            CATCH_LOG(); // Some have a small picture of it.
+        }
         if (auto document = OpenDocument(archive))
+        {
+            return document;
+        }
+        if (auto document = OpenHancom(archive))
         {
             return document;
         }
@@ -1356,13 +1461,18 @@ std::unique_ptr<PictureReader> OpenPreview(InputStream& input, const wchar_t* na
     }
     if (kind->find == FindInStorage)
     {
-        if (auto document = OpenOldDocument(StorageFile(ReadAll(input.Context()))))
+        const StorageFile storage(ReadAll(input.Context()));
+        if (auto document = OpenOldDocument(storage))
+        {
+            return document;
+        }
+        if (auto document = OpenHancom(storage))
         {
             return document;
         }
     }
     const Bytes picture = kind->find(input.Context());
-    return picture.empty() && isArchive ? OpenModel(ReadModel(ZipFile(input.Context()))) : OpenPicture(picture);
+    return picture.empty() && isArchive ? OpenModel(ReadModel(ZipFile(input.Context()))) : OpenFound(picture);
 }
 
 } // namespace lc
