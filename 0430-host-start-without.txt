@@ -1,0 +1,9 @@
+exit code 0, 42.2 s
+0 Peak now: 0; LibreCodec: 
+wmplayer       tone.mp3   1403  854  811
+wmplayer       tone.wav   835  796  826
+wmplayer       film.mp4   889  857  897
+ZuneMusic      tone.mp3   1205  1233  1159
+ZuneMusic      tone.wav   1106  1046  1143
+ZuneMusic      film.mp4   1281  1271  1204
+
