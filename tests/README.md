@@ -69,7 +69,7 @@ I nomi seguenti sono ricavati dalle dichiarazioni `TEST`, `TEST_F` e `TEST_P`. U
 | --- | --- | --- |
 | [app_test.cpp](app_test.cpp) | 8 | `App.HasOneIconForEveryScreen`, `App.HasAnIconOfSeveralLayers`, `App.MayBeDamaged`, `App.ForBrowsersSaysWhereItsIconIs`, `App.OfAMacHasAnIcon`, `App.IsAGameForTheNintendoDs`, `App.ChangesMinecraft`, `App.IsAGameOfAChild` |
 | [audio_test.cpp](audio_test.cpp) | 11 | `SoundFile.HasTheRightToneOnEveryChannel`, `AudioDecoder.MixesForTwoSpeakers`, `AudioDecoder.UnderstandsDvdsTheWayWindowsReadsThem`, `AudioDecoder.UnderstandsDtsFromDvds`, `AudioDecoder.OnlyTakesPcmThatIsDescribedWrongly`, `AudioDecoder.UnderstandsAacWithItsOwnHeaders`, `AudioDecoder.UnderstandsLosslessSoundMadeByApple`, `AudioDecoder.GoesOnAfterDamagedRecordingsOfCourts`, `Music.HasTheRightNotes`, `Music.PlaysAllTracks`, `AudioDecoder.DeliversPcm` |
-| [binary_workbook_test.cpp](binary_workbook_test.cpp) | 4 | `BinaryWorkbook.CellsHaveTheirPlace`, `BinaryWorkbook.TheRightSheetIsSeen`, `BinaryWorkbook.CellsHaveNumbersAndTexts`, `BinaryWorkbook.TablesMayBeDamaged` |
+| [binary_workbook_test.cpp](binary_workbook_test.cpp) | 5 | `BinaryWorkbook.CellsHaveTheirPlace`, `BinaryWorkbook.TheRightSheetIsSeen`, `BinaryWorkbook.CellsHaveNumbersAndTexts`, `BinaryWorkbook.DrawingsAreAboveTheCells`, `BinaryWorkbook.TablesMayBeDamaged` |
 | [dds_test.cpp](dds_test.cpp) | 9 | `Texture.MayHaveAnyFormat`, `Texture.MayBeOld`, `Texture.SaysWhichBitsMeanWhat`, `Texture.UnfoldsCubes`, `Texture.TakesASmallOneForThumbnails`, `Texture.IsTransparentIfItHasToBe`, `Texture.IsShownWhenItsEndIsMissing`, `Texture.StaysWithWindowsIfThatKnowsIt`, `Texture.IsRefusedIfNobodyKnowsIt` |
 | [decode_test.cpp](decode_test.cpp) | 3 | `VideoFile.MatchesIndependentDecoder`, `VideoFile.GpuMatchesCpu`, `MediaSource.PassesTheColorsOn` |
 | [diagram_test.cpp](diagram_test.cpp) | 8 | `Diagram.ShapesHaveTheirPlace`, `Diagram.ShapesTakeWhatIsMissingFromTheirMaster`, `Diagram.CurvesAreRound`, `Diagram.ColorsComeFromManyPlaces`, `Diagram.TextsHaveAPlaceOfTheirOwn`, `Diagram.SomeShapesAreOnOtherPagesOrLayers`, `Diagram.ThePictureEndsWithTheShapes`, `Diagram.DocumentsMayBeDamaged` |
@@ -120,7 +120,7 @@ Per una regressione registrare versione della libreria, architettura, sistema, p
 
 ### Dalle dichiarazioni agli ingressi
 
-La matrice comprende **569 dichiarazioni di regressione**. Non include prove aggiunte solo in locale. La [matrice input–riferimento](media/README.md) separa i casi parametrizzati, le dimensioni attese e la scelta della sorgente. Per le regressioni su MXF e 4:2:2 controllare innanzitutto il sottotipo prodotto da `MediaSource.KeepsWhatOthersCannotDecode`, poi il formato di memoria richiesto al decoder. Un errore in uno stadio non si diagnostica aggiornando i riferimenti dell’altro.
+La matrice comprende **570 dichiarazioni di regressione**. Non include prove aggiunte solo in locale. La [matrice input–riferimento](media/README.md) separa i casi parametrizzati, le dimensioni attese e la scelta della sorgente. Per le regressioni su MXF e 4:2:2 controllare innanzitutto il sottotipo prodotto da `MediaSource.KeepsWhatOthersCannotDecode`, poi il formato di memoria richiesto al decoder. Un errore in uno stadio non si diagnostica aggiornando i riferimenti dell’altro.
 
 ### Uscita NV12 da sorgenti a 10 e 12 bit
 

@@ -6,6 +6,8 @@
 #include "office/shapes.h"
 #include "office/sheet.h"
 
+#include <deque>
+
 namespace lc
 {
 
@@ -25,13 +27,13 @@ public:
     void Read(std::string file, Sheet& sheet);
 
 private:
-    void DrawItems(PrintedPage& page, const Xml& anchor, const Frame& frame);
+    void DrawItems(PrintedPage& page, const Xml& anchor, const Artist& artist, const Frame& frame);
     void DrawText(PrintedPage& page, const Xml& body, const Frame& frame, const Xml& style);
 
     const ZipFile& m_archive;
     const Theme& m_theme;
     Typesetter& m_typesetter;
-    Part m_part;
+    std::deque<Part> m_parts; // They stay where they are.
 };
 
 } // namespace lc

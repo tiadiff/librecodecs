@@ -73,6 +73,7 @@ struct Workbook
     std::string texts;
     int active = 0;
     bool isFirstHidden = false;
+    std::vector<ArchivedFile> files;
 };
 
 // The looks 1 to 4 are red, green, blue and yellow, and 5 has red letters.
@@ -98,7 +99,7 @@ std::string Write(const Workbook& book)
         return std::format(R"(<Relationship Id="r{}" Type="http://schemas/{}" Target="{}"/>)", number, type, file);
     };
     const std::string view = MakeRecord(137, Join(uint16_t{0})); // without the letters above and the numbers beside
-    return MakeArchive({
+    std::vector<ArchivedFile> files = {
         {"_rels/.rels", "<Relationships>" + relate(1, "officeDocument", "xl/workbook.bin") + "</Relationships>"},
         {"xl/workbook.bin", MakeRecord(158, std::string(24, '\0') + Bytes(book.active)) +
                                 makeSheet(book.isFirstHidden ? 1 : 0, 1, L"r1") + makeSheet(0, 2, L"r2")},
@@ -109,7 +110,9 @@ std::string Write(const Workbook& book)
         {"xl/two.bin", view + book.other},
         {"xl/styles.bin", styles + looks},
         {"xl/texts.bin", book.texts},
-    });
+    };
+    files.insert(files.end(), book.files.begin(), book.files.end());
+    return MakeArchive(files);
 }
 
 TEST(BinaryWorkbook, CellsHaveTheirPlace)
@@ -169,6 +172,25 @@ TEST(BinaryWorkbook, CellsHaveNumbersAndTexts)
         EXPECT_FALSE(page.Has(kRed, 0, 0, left, 20)) << static_cast<int>(cell[0]);
         EXPECT_FALSE(page.Has(kRed, right, 0, 210, 20)) << static_cast<int>(cell[0]);
     }
+}
+
+TEST(BinaryWorkbook, DrawingsAreAboveTheCells)
+{
+    // Some programs mention the same drawing twice.
+    const std::string drawing = MakeRecord(550, MakeText(L"r1"));
+    std::vector<ArchivedFile> files = {
+        {"xl/_rels/one.bin.rels",
+         R"(<Relationships><Relationship Id="r1" Type="http://schemas/drawing" Target="drawing.xml"/></Relationships>)"},
+        {"xl/drawing.xml",
+         R"(<xdr:wsDr><xdr:absoluteAnchor><xdr:pos x="254000" y="127000"/><xdr:ext cx="508000" cy="254000"/><xdr:sp>)"
+         R"(<xdr:spPr><a:prstGeom prst="rect"/><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill></xdr:spPr>)"
+         "</xdr:sp></xdr:absoluteAnchor></xdr:wsDr>"},
+    };
+    const Page page(Write({.sheet = MakeRow(0, 20) + MakeCell(1, 0, 3) + drawing + drawing, .files = files}), 210);
+    EXPECT_EQ(page.At(10, 5), kBlue);
+    EXPECT_EQ(page.At(22, 12), kRed);
+    EXPECT_EQ(page.At(58, 28), kRed);
+    EXPECT_EQ(page.At(62, 28), kWhite);
 }
 
 TEST(BinaryWorkbook, TablesMayBeDamaged)

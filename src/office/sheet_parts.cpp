@@ -39,15 +39,20 @@ std::optional<Sheet::StyledArea> StyleOfTable(std::string_view name, const Theme
 }
 
 SheetDrawings::SheetDrawings(const ZipFile& archive, const Theme& theme, Typesetter& typesetter)
-    : m_archive(archive), m_theme(theme), m_typesetter(typesetter), m_part(archive, "")
+    : m_archive(archive), m_theme(theme), m_typesetter(typesetter)
 {
 }
 
 void SheetDrawings::Read(std::string file, Sheet& sheet)
 {
     constexpr size_t kMostElements = 400'000;
-    m_part = Part(m_archive, std::move(file), kMostElements);
-    for (const Xml& anchor : m_part.Root().Items())
+    constexpr size_t kMostParts = 10; // Usually, there is only one. Some programs mention it twice.
+    if (m_parts.size() >= kMostParts || std::ranges::find(m_parts, file, &Part::Name) != m_parts.end())
+    {
+        return;
+    }
+    const Part& part = m_parts.emplace_back(m_archive, std::move(file), kMostElements);
+    for (const Xml& anchor : part.Root().Items())
     {
         const auto readCorner = [&](const Xml& corner) {
             const auto number = [&](const char* name) { return static_cast<int>(ToNumber(corner.Find(name).Text())); };
@@ -67,14 +72,15 @@ void SheetDrawings::Read(std::string file, Sheet& sheet)
         {
             drawing.size = {FromUnits(size["cx"]), FromUnits(size["cy"])};
         }
-        drawing.draw = [this, &anchor](PrintedPage& page, const Frame& frame) { DrawItems(page, anchor, frame); };
+        drawing.draw = [this, &anchor, &part](PrintedPage& page, const Frame& frame) {
+            DrawItems(page, anchor, {m_archive, part, m_theme}, frame);
+        };
         sheet.drawings.push_back(std::move(drawing));
     }
 }
 
-void SheetDrawings::DrawItems(PrintedPage& page, const Xml& anchor, const Frame& frame)
+void SheetDrawings::DrawItems(PrintedPage& page, const Xml& anchor, const Artist& artist, const Frame& frame)
 {
-    const Artist artist = {m_archive, m_part, m_theme};
     for (const Xml& item : anchor.Items())
     {
         const std::string_view name = item.Name();
@@ -95,7 +101,7 @@ void SheetDrawings::DrawItems(PrintedPage& page, const Xml& anchor, const Frame&
         }
         else if (name == "AlternateContent"sv)
         {
-            DrawItems(page, item.Find("Choice"), frame);
+            DrawItems(page, item.Find("Choice"), artist, frame);
         }
     }
 }
