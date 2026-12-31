@@ -337,7 +337,189 @@ private:
     bool m_isArea = false;
 };
 
+// --- Lasers ---------------------------------------------------------------------------------------------------------
+
+// The bits of every byte are exchanged, so that nobody can read them.
+constexpr uint8_t ToPlain(uint8_t byte) noexcept
+{
+    byte = static_cast<uint8_t>((byte - 1) ^ 0x88);
+    return static_cast<uint8_t>((byte & 0x7e) | (byte & 1) << 7 | byte >> 7);
+}
+
+// Only an order has its highest bit set, and numbers follow it, in which seven bits of each byte are used.
+class LaserJob
+{
+public:
+    void Obey(uint8_t order, std::span<const uint8_t> numbers)
+    {
+        constexpr size_t kLong = 5;
+        constexpr size_t kShort = 2;
+        const bool isOn = order >= 0xa0;
+        Drawing::Place target = m_place;
+        switch (order)
+        {
+        case 0x88: // to a place
+        case 0xa8:
+            if (numbers.size() < 2 * kLong)
+            {
+                return;
+            }
+            target = {static_cast<double>(ToNumber(numbers.first(kLong))),
+                      static_cast<double>(ToNumber(numbers.subspan(kLong, kLong)))};
+            break;
+        case 0x89: // across and down
+        case 0xa9:
+            if (numbers.size() < 2 * kShort)
+            {
+                return;
+            }
+            target.x += static_cast<double>(ToNumber(numbers.first(kShort)));
+            target.y += static_cast<double>(ToNumber(numbers.subspan(kShort, kShort)));
+            break;
+        case 0x8a: // only across
+        case 0xaa:
+            target.x += static_cast<double>(ToNumber(numbers.first(std::min(kShort, numbers.size()))));
+            break;
+        case 0x8b: // only down
+        case 0xab:
+            target.y += static_cast<double>(ToNumber(numbers.first(std::min(kShort, numbers.size()))));
+            break;
+        case 0xca:
+            ChangeLayer(numbers);
+            return;
+        default:
+            return;
+        }
+        if (isOn)
+        {
+            AddLine(target);
+        }
+        m_place = target;
+        m_isOn = isOn;
+    }
+
+    Drawing Finish() &&
+    {
+        // Lines that are close to each other become a photo, and a single one is seen as well.
+        Drawing::Place least{INFINITY, INFINITY};
+        Drawing::Place most{-INFINITY, -INFINITY};
+        for (const Line& line : m_lines)
+        {
+            for (const Drawing::Place& place : line.places)
+            {
+                least = {std::min(least.x, place.x), std::min(least.y, place.y)};
+                most = {std::max(most.x, place.x), std::max(most.y, place.y)};
+            }
+        }
+        constexpr double kBeam = 100; // micrometres
+        const double seen = std::max(std::max(most.x - least.x, most.y - least.y) / 170, kBeam);
+        const auto isPhoto = [](const Layer& layer) { return layer.across > 50 && layer.across > layer.lines / 2; };
+        Drawing drawing{.isToScale = std::ranges::any_of(m_layers, isPhoto)};
+        for (Line& line : m_lines)
+        {
+            const Layer& layer = m_layers[line.layer];
+            for (Drawing::Place& place : line.places)
+            {
+                place.y = -place.y;
+            }
+            drawing.strokes.push_back({.places = std::move(line.places),
+                                       .color = layer.color,
+                                       .width = !drawing.isToScale ? 0
+                                                : isPhoto(layer)   ? kBeam
+                                                                   : seen});
+        }
+        return drawing;
+    }
+
+private:
+    struct Layer
+    {
+        Drawing::Color color{};
+        size_t lines = 0;
+        size_t across = 0; // of them
+    };
+    struct Line
+    {
+        std::vector<Drawing::Place> places;
+        size_t layer = 0;
+    };
+
+    static int64_t ToNumber(std::span<const uint8_t> bytes) noexcept
+    {
+        int64_t number = 0;
+        for (const uint8_t byte : bytes)
+        {
+            number = number << 7 | byte;
+        }
+        const int bits = bytes.size() > 2 ? 32 : 14;
+        const int64_t half = int64_t{1} << (bits - 1);
+        return number >= half ? number - 2 * half : number;
+    }
+
+    void ChangeLayer(std::span<const uint8_t> numbers)
+    {
+        constexpr uint8_t kUse = 2;
+        constexpr uint8_t kColor = 6;
+        if (numbers.size() == 2 && numbers[0] == kUse)
+        {
+            m_layer = numbers[1];
+        }
+        if (numbers.size() == 7 && numbers[0] == kColor)
+        {
+            const auto color = static_cast<uint32_t>(ToNumber(numbers.subspan(2)));
+            m_layers[numbers[1]].color = {static_cast<uint8_t>(color), static_cast<uint8_t>(color >> 8),
+                                          static_cast<uint8_t>(color >> 16)};
+        }
+        m_isOn = false;
+    }
+
+    void AddLine(const Drawing::Place& target)
+    {
+        constexpr size_t kMost = 5'000'000;
+        THROW_HR_IF(WINCODEC_ERR_BADIMAGE, ++m_count > kMost);
+        Layer& layer = m_layers[m_layer];
+        if (!m_isOn || m_lines.empty())
+        {
+            m_lines.push_back({.places = {m_place}, .layer = m_layer});
+        }
+        m_lines.back().places.push_back(target);
+        ++layer.lines;
+        layer.across += target.y == m_place.y ? 1 : 0;
+    }
+
+    std::vector<Line> m_lines;
+    std::array<Layer, 128> m_layers{};
+    size_t m_layer = 0;
+    size_t m_count = 0;
+    Drawing::Place m_place;
+    bool m_isOn = false;
+};
+
 } // namespace
+
+bool IsLaserJob(std::span<const uint8_t> beginning) noexcept
+{
+    constexpr std::array<uint8_t, 6> kFirst = {0xd8, 0x12, 0xf0, 0xf1, 0x02, 0x00};
+    return beginning.size() > kFirst.size() && std::ranges::equal(beginning.first(kFirst.size()), kFirst, {}, ToPlain);
+}
+
+std::unique_ptr<PictureReader> OpenLaserJob(std::span<const uint8_t> file)
+{
+    constexpr uint8_t kIsOrder = 0x80;
+    LaserJob job;
+    std::vector<uint8_t> numbers;
+    for (size_t place = 0; place < file.size();)
+    {
+        const uint8_t order = ToPlain(file[place++]);
+        numbers.clear();
+        for (; place < file.size() && ToPlain(file[place]) < kIsOrder; ++place)
+        {
+            numbers.push_back(ToPlain(file[place]));
+        }
+        job.Obey(order, numbers);
+    }
+    return std::make_unique<DrawingReader>(std::move(job).Finish());
+}
 
 bool IsPlot(std::span<const uint8_t> beginning) noexcept
 {

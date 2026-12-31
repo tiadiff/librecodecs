@@ -7,8 +7,10 @@
 #include "common/unpack.h"
 #include "common/xml.h"
 #include "image/app_file.h"
+#include "image/brush_file.h"
 #include "image/cloud_file.h"
 #include "image/comic_file.h"
+#include "image/djvu_reader.h"
 #include "image/dxf_reader.h"
 #include "image/embroidery_reader.h"
 #include "image/font_reader.h"
@@ -22,6 +24,7 @@
 #include "image/splat_reader.h"
 #include "image/sprite_reader.h"
 #include "image/storage_file.h"
+#include "image/texture_file.h"
 #include "image/toolpath_reader.h"
 #include "image/track_reader.h"
 #include "image/zip_file.h"
@@ -31,6 +34,7 @@
 #include "office/invoice.h"
 #include "office/mail.h"
 #include "office/metafile.h"
+#include "office/mind_map.h"
 #include "office/odf_file.h"
 #include "office/old_slides.h"
 #include "office/old_word_file.h"
@@ -435,7 +439,8 @@ Bytes FindInArchive(AVIOContext* file)
              "docProps/thumbnail.wmf"sv,
              "Documents/1/Metadata/Page1_Thumbnail.JPG"sv, // something printed
              "geogebra_thumbnail.png"sv,
-             "world_icon.jpeg"sv, // Minecraft
+             "sce_sys/icon0.png"sv, // programs for the PlayStation Vita
+             "world_icon.jpeg"sv,   // Minecraft
              "pack_icon.png"sv,
              "main.bmp"sv, // the skins of Winamp
              "icon.png"sv, // apps for phones that consist of several files
@@ -720,6 +725,16 @@ Bytes FindInStorage(AVIOContext* file)
         if (MeasureJpeg(photo).length > 0)
         {
             return photo;
+        }
+    }
+    if (const std::optional<StorageFile> pictures = storage.Open(L"PreviewData")) // Vectric
+    {
+        for (const wchar_t* const name : {L"Preview3D_GIF", L"Preview2D_GIF"})
+        {
+            if (Bytes picture = pictures->Read(name); !picture.empty())
+            {
+                return picture;
+            }
         }
     }
     Bytes bitmap;
@@ -1230,6 +1245,38 @@ Bytes FindInSketchUp(AVIOContext* file)
     return FindPng(Read(file, 0, kEnough), Which::First);
 }
 
+// Machines for the home that cut paper and vinyl. Silhouette stores a PNG file, and Brother a small bitmap.
+Bytes FindInCutter(AVIOContext* file)
+{
+    const Bytes data = ReadAll(file);
+    if (Bytes picture = FindPng(data, Which::First); !picture.empty())
+    {
+        return picture;
+    }
+    const std::string_view text = ToText(data);
+    for (size_t place = text.find("BM"sv); place != text.npos; place = text.find("BM"sv, place + 1))
+    {
+        constexpr size_t kHead = 54;
+        const size_t length = place + kHead < data.size() ? AV_RL32(&data[place + 2]) : 0;
+        if (length > kHead && length <= data.size() - place && AV_RL32(&data[place + 14]) == 40)
+        {
+            const auto begin = data.begin() + static_cast<ptrdiff_t>(place);
+            return {begin, begin + static_cast<ptrdiff_t>(length)};
+        }
+    }
+    return {};
+}
+
+// Projects for the lasers of xTool are a text with a picture in it.
+Bytes FindInLaserProject(AVIOContext* file)
+{
+    const Bytes data = ReadAll(file);
+    const std::string_view text = ToText(data);
+    const size_t cover = text.find("\"cover\":\"data:image/"sv);
+    const size_t begin = cover == text.npos ? cover : text.find(";base64,"sv, cover);
+    return begin == text.npos ? Bytes() : FromBase64(Between(text, begin + 8, "\""));
+}
+
 Bytes FindInPaintNet(AVIOContext* file)
 {
     constexpr int64_t kEnough = 4 * 1024 * 1024;
@@ -1266,6 +1313,10 @@ constexpr Kind kKinds[] = {
     {"CSFCHUNK"sv, 0, FindInDatabase},
     {"SQLite format 3\0"sv, 0, FindInDatabase},
     {"PDN3"sv, 0, FindInPaintNet},
+    {"silhouette"sv, 0, FindInCutter},
+    {"#FCM"sv, 0, FindInCutter},
+    {"#VCM"sv, 0, FindInCutter},
+    {"{\"canvasId\""sv, 0, FindInLaserProject},
     {"Paint Shop Pro Image File"sv, 0, FindInPaintShop},
     {"CDR"sv, 8, FindInCorel},
     {"CDr"sv, 8, FindInCorel},
@@ -1465,6 +1516,18 @@ std::unique_ptr<PictureReader> OpenPreview(InputStream& input, const wchar_t* na
         const Bytes picture = FindInInstructions(input.Context());
         return picture.empty() ? OpenToolPath(ReadAll(input.Context())) : OpenPicture(picture);
     }
+    if (IsBrush(beginning, name))
+    {
+        return OpenBrushes(ReadAll(input.Context()), name);
+    }
+    if (IsGameTexture(beginning))
+    {
+        return OpenGameTexture(ReadAll(input.Context()));
+    }
+    if (IsDjvu(beginning))
+    {
+        return OpenDjvu(input.Context());
+    }
     if (IsWebFont(beginning))
     {
         return OpenWebFont(ReadAll(input.Context()));
@@ -1490,6 +1553,14 @@ std::unique_ptr<PictureReader> OpenPreview(InputStream& input, const wchar_t* na
     {
         return OpenGameIcon(Read(input.Context(), place, kGameIconSize));
     }
+    if (IsConsoleGame(beginning))
+    {
+        return OpenConsoleGame(input.Context());
+    }
+    if (IsLaserJob(beginning))
+    {
+        return OpenLaserJob(ReadAll(input.Context()));
+    }
     if (IsPlot(beginning))
     {
         return OpenPlot(ReadAll(input.Context()));
@@ -1509,6 +1580,10 @@ std::unique_ptr<PictureReader> OpenPreview(InputStream& input, const wchar_t* na
     if (IsInvoice(beginning))
     {
         return OpenInvoice(ReadAll(input.Context()));
+    }
+    if (IsMindMap(beginning))
+    {
+        return OpenMindMap(ReadAll(input.Context()));
     }
     if (IsMail(beginning, name))
     {
@@ -1551,6 +1626,10 @@ std::unique_ptr<PictureReader> OpenPreview(InputStream& input, const wchar_t* na
         if (auto icon = OpenIconOfPackage(archive))
         {
             return icon;
+        }
+        if (auto brushes = OpenBrushes(archive))
+        {
+            return brushes;
         }
         // Models cannot be printed. There is only a remark about them, and a picture beside it.
         const bool isModel = std::ranges::any_of(archive.Entries(), [](const ZipFile::Entry& entry) {

@@ -180,38 +180,6 @@ struct Preview
     size_t order = 0;
 };
 
-// Beside each other, or the only one
-std::unique_ptr<PictureReader> Arrange(const std::vector<Picture>& pictures)
-{
-    constexpr int kSide = 256;
-    constexpr int kGap = 6;
-    constexpr int kInRow = 2;
-    constexpr int kCell = (kSide - kGap) / kInRow;
-    const bool isOne = pictures.size() < size_t{kInRow} * kInRow;
-    auto collage = isOne ? std::make_unique<Collage>(pictures[0].width, pictures[0].height)
-                         : std::make_unique<Collage>(kSide, kSide);
-    if (isOne)
-    {
-        collage->Add(pictures[0]);
-        return collage;
-    }
-    for (int i = 0; i < kInRow * kInRow; ++i)
-    {
-        const Picture& picture = pictures[static_cast<size_t>(i)];
-        const float scale =
-            static_cast<float>(kCell) / static_cast<float>(std::max({picture.width, picture.height, 1}));
-        const auto middleOf = [&](int index, int length) {
-            const float unused = static_cast<float>(kCell) - scale * static_cast<float>(length);
-            return static_cast<float>(index * (kCell + kGap)) + unused / 2;
-        };
-        collage->Add(picture, {.xx = scale,
-                               .yy = scale,
-                               .left = middleOf(i % kInRow, picture.width),
-                               .top = middleOf(i / kInRow, picture.height)});
-    }
-    return collage;
-}
-
 } // namespace
 
 bool IsUnrealAsset(std::span<const uint8_t> beginning) noexcept
@@ -360,8 +328,7 @@ std::unique_ptr<PictureReader> OpenUnityPackage(AVIOContext* file)
             break;
         }
     }
-    THROW_HR_IF(WINCODEC_ERR_BADIMAGE, pictures.empty());
-    return Arrange(pictures);
+    return ShowTogether(pictures, pictures.size() < kEnough ? 1 : kEnough);
 }
 
 } // namespace lc

@@ -14,6 +14,7 @@
 #include <charconv>
 #include <format>
 
+#include <shlwapi.h>
 #include <wincodec.h>
 
 namespace lc
@@ -32,6 +33,7 @@ struct Attachment
 
 struct Mail
 {
+    bool isPage = false; // Browsers store pages from the web like letters.
     std::wstring subject;
     std::wstring sender;
     std::wstring address; // of the sender
@@ -281,6 +283,8 @@ public:
         std::tie(mail.sender, mail.address) = SplitAddress(ReadWords(heads["from"]));
         mail.receivers = ReadNames(ReadWords(heads["to"]));
         mail.date = ReadDate(heads["date"]);
+        mail.isPage = ToLower(heads["content-type"]).starts_with("multipart/related") && heads["to"].empty() &&
+                      heads["received"].empty() && heads["message-id"].empty();
         parser.ReadPart(whole, 0);
         return std::move(mail);
     }
@@ -313,6 +317,7 @@ private:
             std::string_view address = heads["content-id"];
             address.remove_prefix(address.starts_with('<') ? 1 : 0);
             address = address.substr(0, address.find('>'));
+            address = address.empty() ? heads["content-location"] : address; // where it was in the web
             m_mail.attachments.push_back({ReadWords(name), std::string(address), std::move(content)});
             return;
         }
@@ -502,11 +507,25 @@ public:
 
     std::unique_ptr<PrintedPage> Write()
     {
-        constexpr Frame kPaper = {0, 0, 595.3f, 841.9f}; // A4
-        constexpr float kMargin = 46;
-        constexpr float kRight = kPaper.right - kMargin;
-        constexpr float kWidth = kRight - kMargin;
         auto page = std::make_unique<PrintedPage>(kPaper.right, kPaper.bottom);
+        const float top = m_mail.isPage ? kMargin : WriteHead(*page);
+        const std::vector<Block> blocks = ReadText(kRight - kMargin);
+        Flow flow(m_typesetter, kPaper, {kMargin, top, kRight, kPaper.bottom - kMargin}, top, kPaper.bottom - kMargin);
+        flow.Put(blocks);
+        flow.Draw(*page, 0, 0);
+        return page;
+    }
+
+private:
+    static constexpr Frame kPaper = {0, 0, 595.3f, 841.9f}; // A4
+    static constexpr float kMargin = 46;
+    static constexpr float kRight = kPaper.right - kMargin;
+
+    // Who has written what to whom. Returns where the text begins.
+    float WriteHead(PrintedPage& paper)
+    {
+        PrintedPage* const page = &paper;
+        constexpr float kWidth = kRight - kMargin;
         float top = kMargin;
         const LaidText subject(m_typesetter, MakeList(MakeLine(m_mail.subject, 17, kInk, true)), kWidth);
         subject.Draw(*page, kMargin, top);
@@ -536,16 +555,9 @@ public:
         top += std::max(who.Height(), kCircle) + 12;
         top = DrawAttachments(*page, kMargin, kRight, top);
         page->DrawLine({kMargin, top}, {kRight, top}, {.color = 0xffd0d0d0, .width = 0.75f});
-        top += 14;
-
-        const std::vector<Block> blocks = ReadText(kWidth);
-        Flow flow(m_typesetter, kPaper, {kMargin, top, kRight, kPaper.bottom - kMargin}, top, kPaper.bottom - kMargin);
-        flow.Put(blocks);
-        flow.Draw(*page, 0, 0);
-        return page;
+        return top + 14;
     }
 
-private:
     std::vector<Block> ReadText(float width) const
     {
         std::vector<Block> blocks;
@@ -623,6 +635,18 @@ private:
     Typesetter m_typesetter;
 };
 
+// The program for mail on a Mac writes how long a letter is into a line in front of it. Behind it, there are only notes
+// of this program.
+std::string_view WithoutNotes(std::string_view text) noexcept
+{
+    const size_t end = text.find('\n');
+    size_t length = 0;
+    const char* const digits = std::from_chars(text.data(), text.data() + text.size(), length).ptr;
+    const bool isLength = end != text.npos && digits != text.data() &&
+                          Trim(text.substr(0, end)).size() == static_cast<size_t>(digits - text.data());
+    return isLength ? text.substr(end + 1, length) : text;
+}
+
 std::unique_ptr<PictureReader> Show(const Mail& mail)
 {
     THROW_HR_IF(WINCODEC_ERR_BADIMAGE,
@@ -639,7 +663,7 @@ try
                                            "received",     "return-path",  "message-id",   "mime-version",
                                            "content-type", "delivered-to", "reply-to",     "x-mailer",
                                            "sender",       "x-received",   "thread-topic", "x-originating-ip"};
-    std::string_view text = ToText(beginning);
+    std::string_view text = WithoutNotes(ToText(beginning));
     int known = 0;
     int all = 0;
     for (int line = 0; line < 60 && !text.empty(); ++line)
@@ -673,9 +697,9 @@ try
         known += isHead && std::ranges::find(kKnown, ToLower(one.substr(0, colon))) != std::end(kKnown) ? 1 : 0;
         all += isHead ? 1 : 0;
     }
-    const std::wstring_view whole = name ? name : L"";
-    const bool isNamed =
-        whole.size() > 4 && CompareStringOrdinal(whole.data() + whole.size() - 4, 4, L".eml", 4, TRUE) == CSTR_EQUAL;
+    const wchar_t* const ending = name ? PathFindExtensionW(name) : L"";
+    const bool isNamed = std::ranges::any_of(std::array{L".eml", L".emlx", L".mht", L".mhtml"},
+                                             [&](const wchar_t* each) { return _wcsicmp(ending, each) == 0; });
     return known >= 3 || (isNamed && all > 0);
 }
 catch (...)
@@ -688,7 +712,7 @@ std::unique_ptr<PictureReader> OpenMail(const std::vector<uint8_t>& file)
 {
     std::string_view text = ToText(file);
     text.remove_prefix(text.starts_with("\xef\xbb\xbf"sv) ? 3 : 0);
-    return Show(MailParser::Read(text));
+    return Show(MailParser::Read(WithoutNotes(text)));
 }
 
 bool IsOutlookItem(const StorageFile& storage) noexcept

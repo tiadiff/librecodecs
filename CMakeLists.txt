@@ -178,6 +178,8 @@ add_library(lc_core STATIC
     src/image/blend.h
     src/image/camera_look.cpp
     src/image/camera_look.h
+    src/image/brush_file.cpp
+    src/image/brush_file.h
     src/image/cloud_file.cpp
     src/image/cloud_file.h
     src/image/codec_picture_reader.cpp
@@ -198,6 +200,12 @@ add_library(lc_core STATIC
     src/image/dicom_file.h
     src/image/dicom_reader.cpp
     src/image/dicom_reader.h
+    src/image/djvu_bits.cpp
+    src/image/djvu_bits.h
+    src/image/djvu_layers.cpp
+    src/image/djvu_layers.h
+    src/image/djvu_reader.cpp
+    src/image/djvu_reader.h
     src/image/drawing.cpp
     src/image/drawing.h
     src/image/dxf_reader.cpp
@@ -287,6 +295,8 @@ add_library(lc_core STATIC
     src/image/storage_file.h
     src/image/svg_reader.cpp
     src/image/svg_reader.h
+    src/image/texture_file.cpp
+    src/image/texture_file.h
     src/image/thumbnail_provider.cpp
     src/image/thumbnail_provider.h
     src/image/toolpath_reader.cpp
@@ -332,6 +342,8 @@ add_library(lc_core STATIC
     src/office/mail.h
     src/office/metafile.cpp
     src/office/metafile.h
+    src/office/mind_map.cpp
+    src/office/mind_map.h
     src/office/number_format.cpp
     src/office/number_format.h
     src/office/odf_chart.cpp

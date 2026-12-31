@@ -203,6 +203,19 @@ int64_t InputStream::Seek(void* opaque, int64_t offset, int whence) noexcept
     return target;
 }
 
+std::vector<uint8_t> ReadPart(AVIOContext* file, int64_t place, int64_t length)
+{
+    constexpr int64_t kMost = 1024 * 1024 * 1024;
+    const int64_t size = avio_size(file);
+    if (place < 0 || place >= size || length <= 0 || avio_seek(file, place, SEEK_SET) < 0)
+    {
+        return {};
+    }
+    std::vector<uint8_t> data(static_cast<size_t>(std::min({length, size - place, kMost})));
+    data.resize(static_cast<size_t>(std::max(avio_read(file, data.data(), static_cast<int>(data.size())), 0)));
+    return data;
+}
+
 PacketPtr ReadBeginning(InputStream& stream, int64_t most)
 {
     AVIOContext* file = stream.Context();

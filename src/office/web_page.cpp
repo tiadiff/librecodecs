@@ -613,6 +613,20 @@ struct Wish
     float most = 0;
 };
 
+// Null if there is none.
+const Element* FindFirst(const Element& element, std::string_view name) // NOLINT(misc-no-recursion)
+{
+    for (const Element& item : element.items)
+    {
+        const Element* const found = item.name == name ? &item : FindFirst(item, name);
+        if (found)
+        {
+            return found;
+        }
+    }
+    return nullptr;
+}
+
 class WebReader
 {
 public:
@@ -774,7 +788,9 @@ private:
 
     static bool IsHidden(const Element& element, const Declarations& own)
     {
-        return IsAny(element.name, {"head", "meta", "link", "input", "select", "button", "object", "iframe", "map"}) ||
+        // Some of these only lead to other pages, or somebody has to press them.
+        return IsAny(element.name, {"head", "meta", "link", "input", "select", "button", "object", "iframe", "map",
+                                    "nav", "aside", "footer", "dialog", "template"}) ||
                ToLower(Get(own, "display")) == "none"sv || ToLower(Get(own, "visibility")) == "hidden"sv ||
                ToLower(Get(own, "mso-hide")) == "all"sv || Get(own, "max-height").starts_with('0') ||
                Get(own, "font-size").starts_with("0"sv);
@@ -1404,7 +1420,14 @@ std::vector<Block> ReadWebPage(const WebPage& page)
 {
     Parser parser(page.text);
     const Element root = parser.Parse();
-    return WebReader(page, parser.Styles()).Read(root);
+    // Newer pages say what is in their middle. Everything around it is the same on all pages of a website.
+    const Element* middle = &root;
+    for (const std::string_view name : {"main"sv, "article"sv})
+    {
+        const Element* const found = middle == &root ? FindFirst(root, name) : nullptr;
+        middle = found ? found : middle;
+    }
+    return WebReader(page, parser.Styles()).Read(*middle);
 }
 
 } // namespace lc

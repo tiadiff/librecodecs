@@ -9,6 +9,7 @@ add_executable(lc_tests
     dds_test.cpp
     decode_test.cpp
     diagram_test.cpp
+    djvu_test.cpp
     dolby_vision_test.cpp
     format_test.cpp
     frame_writer_test.cpp
@@ -21,6 +22,8 @@ add_executable(lc_tests
     lateness_test.cpp
     machine_test.cpp
     mail_test.cpp
+    mind_map_test.cpp
+    paint_test.cpp
     metafile_test.cpp
     midi_test.cpp
     model_test.cpp
@@ -51,6 +54,8 @@ add_executable(lc_tests
     update_test.cpp
     support/app_player.cpp
     support/app_player.h
+    support/djvu_writer.cpp
+    support/djvu_writer.h
     support/made_files.cpp
     support/made_files.h
     support/media.cpp

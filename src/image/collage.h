@@ -42,4 +42,7 @@ private:
     Picture m_picture;
 };
 
+// The first ones of several pictures, in as many rows as there are in each. If there is only one, it stays as it is.
+std::unique_ptr<Collage> ShowTogether(const std::vector<Picture>& pictures, size_t most, uint32_t paper = 0);
+
 } // namespace lc

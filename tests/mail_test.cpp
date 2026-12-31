@@ -241,6 +241,29 @@ TEST(Mail, FilesInItHaveAName)
     EXPECT_TRUE(LookTheSame(makeWith(";\r\n\tfilename=\"=?utf-8?B?Y2FmZsOoIDEucGRm?=\""), usual, kName));
 }
 
+TEST(Mail, BrowsersStorePagesLikeLetters)
+{
+    const std::string file =
+        "From: <Saved by Blink>\r\nSnapshot-Content-Location: https://example.org/\r\nSubject: Page\r\n"
+        "MIME-Version: 1.0\r\nContent-Type: multipart/related; boundary=b\r\n\r\n--b\r\nContent-Type: text/html\r\n"
+        "Content-Location: https://example.org/\r\n\r\n<body><nav style=\"background:#ff0000\">other pages</nav>"
+        "<main><div style=\"background:#0000ff\">text</div><img src=\"https://example.org/a.png\" width=400 height=100>"
+        "</main></body>\r\n--b\r\nContent-Type: image/png\r\nContent-Location: https://example.org/a.png\r\n"
+        "Content-Transfer-Encoding: base64\r\n\r\n" +
+        EncodeBase64(MakePng(kGreen)) + "\r\n--b--\r\n";
+    const Page page(file, kPaper);
+    EXPECT_TRUE(page.Has(kBlue, 300, 40, 500, 60)) << "It begins with the page, and nobody has sent it.";
+    EXPECT_TRUE(page.Has(kGreen, 300, 60, 340, 160));
+    EXPECT_FALSE(page.Has(kRed, 40, 40, 500, 200));
+}
+
+TEST(Mail, ProgramsAddNotes)
+{
+    const std::string letter = kHead + "Content-Type: text/plain\r\n\r\ntext\r\n";
+    const std::string noted = std::to_string(letter.size()) + "      \n" + letter + "<?xml version=\"1.0\"?><plist/>";
+    EXPECT_TRUE(LookTheSame(noted, letter, L"1.emlx"));
+}
+
 TEST(Mail, OutlookStoresTheSame)
 {
     const auto wide = [](const std::wstring& text) {

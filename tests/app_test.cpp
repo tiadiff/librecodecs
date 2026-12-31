@@ -500,6 +500,47 @@ TEST(App, IsAGameForTheNintendoDs)
     EXPECT_EQ(ColorOf(game), 0u);
 }
 
+TEST(App, IsAGameForOtherConsoles)
+{
+    const std::string png = MakePng(kRed);
+    // Of the PSP: where the parts are, of which the second one is the icon
+    std::string psp = "\0PBP"s + Bytes(0x10000u) + Bytes(40u) + Bytes(44u);
+    for (int i = 0; i < 6; ++i)
+    {
+        psp += Bytes(static_cast<uint32_t>(44 + png.size()));
+    }
+    EXPECT_EQ(ColorOf(psp + "info" + png + std::string(64, '\0')), kRed);
+    EXPECT_EQ(ColorOf(MakeArchive({{"sce_sys/param.sfo", "info"}, {"sce_sys/icon0.png", png}})), kRed);
+    // Of the Switch: a list behind the program
+    std::string program(64, '\0');
+    program.replace(16, 4, "NRO0");
+    program.replace(24, 4, Bytes(64u));
+    EXPECT_EQ(
+        ColorOf(program + "ASET" + Bytes(0u) + Bytes(uint64_t{24}) + Bytes(static_cast<uint64_t>(png.size())) + png),
+        kRed);
+    EXPECT_EQ(ColorOf(program), 0u);
+
+    // Of the Nintendo 3DS: 48 by 48 pixels in squares, whose first ones go across, down, and to the third corner
+    std::string about(0x36c0, '\0');
+    about.replace(0, 4, "SMDH");
+    about.replace(0x24c0 + 2, 6, Bytes(uint16_t{0xf800}) + Bytes(uint16_t{0x001f}) + Bytes(uint16_t{0x07e0}));
+    std::string homebrew = "3DSX" + std::string(28, '\0') + Bytes(64u) + Bytes(static_cast<uint32_t>(about.size()));
+    homebrew.resize(64);
+    // There, it comes last, and all parts begin at multiples of 64.
+    std::string game = Bytes(0x2020u) + Bytes(0u) + Bytes(10u) + Bytes(100u) + Bytes(1u) +
+                       Bytes(static_cast<uint32_t>(0x400 + about.size())) + Bytes(64u);
+    game.resize(0x2040 + 64 + 128 + 64 + 64 + 0x400);
+    for (const std::string& file : {homebrew + about, game + about})
+    {
+        const lc::Picture picture = Show(file);
+        ASSERT_EQ(picture.width, 192);
+        EXPECT_EQ(ColorAt(picture, 1, 1), kOpaque);
+        EXPECT_EQ(ColorAt(picture, 5, 1), kOpaque | kRed);
+        EXPECT_EQ(ColorAt(picture, 1, 5), kOpaque | kBlue);
+        EXPECT_EQ(ColorAt(picture, 5, 5), kOpaque | kGreen);
+    }
+}
+
 // --- Games ----------------------------------------------------------------------------------------------------------
 
 TEST(App, ChangesMinecraft)

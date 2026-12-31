@@ -150,6 +150,39 @@ void Collage::Add(const Picture& picture)
                   .yy = static_cast<float>(m_picture.height) / static_cast<float>(std::max(picture.height, 1))});
 }
 
+std::unique_ptr<Collage> ShowTogether(const std::vector<Picture>& pictures, size_t most, uint32_t paper)
+{
+    constexpr int kSide = 512;
+    THROW_HR_IF(WINCODEC_ERR_BADIMAGE, pictures.empty());
+    const int count = static_cast<int>(std::min(pictures.size(), most));
+    const int inRow = static_cast<int>(std::ceil(std::sqrt(static_cast<float>(count))));
+    const int gap = inRow > 1 ? kSide / inRow / 20 : 0;
+    const int cell = (kSide - (inRow - 1) * gap) / inRow;
+    const int rows = (count + inRow - 1) / inRow;
+    auto collage = count == 1 ? std::make_unique<Collage>(pictures[0].width, pictures[0].height)
+                              : std::make_unique<Collage>(kSide, rows * (cell + gap) - gap);
+    collage->Fill(paper);
+    if (count == 1)
+    {
+        collage->Add(pictures[0]);
+        return collage;
+    }
+    for (int i = 0; i < count; ++i)
+    {
+        const Picture& picture = pictures[static_cast<size_t>(i)];
+        const float scale = static_cast<float>(cell) / static_cast<float>(std::max({picture.width, picture.height, 1}));
+        const auto middleOf = [&](int index, int length) {
+            return static_cast<float>(index * (cell + gap)) +
+                   (static_cast<float>(cell) - scale * static_cast<float>(length)) / 2;
+        };
+        collage->Add(picture, {.xx = scale,
+                               .yy = scale,
+                               .left = middleOf(i % inRow, picture.width),
+                               .top = middleOf(i / inRow, picture.height)});
+    }
+    return collage;
+}
+
 void Collage::Round(float radius) noexcept
 {
     const auto width = static_cast<float>(m_picture.width);

@@ -134,6 +134,91 @@ uint32_t FindGameIcon(Bytes beginning) noexcept
     return beginning.size() >= kHeader && AV_RL16(&beginning[0x15c]) == kChecksum ? AV_RL32(&beginning[0x68]) : 0;
 }
 
+namespace
+{
+
+constexpr std::string_view kPspGame = "\0PBP"sv;
+constexpr std::string_view k3dsProgram = "3DSX"sv;
+constexpr std::string_view k3dsGame = "\x20\x20\0\0"sv; // how long the first part is
+constexpr std::string_view kSwitchProgram = "NRO0"sv;
+constexpr size_t kPlaceOfSwitch = 16;
+
+// 48 by 48 pixels in squares with a side of 8. In each, the bits of a number say in turns where it is across and down.
+std::unique_ptr<PictureReader> Open3dsIcon(Bytes about)
+{
+    constexpr size_t kIcon = 0x24c0;
+    constexpr int kWidth = 48;
+    constexpr int kLarger = 4;
+    Require(ToText(about).starts_with("SMDH"sv) && about.size() >= kIcon + size_t{2} * kWidth * kWidth);
+    Picture picture{.width = kWidth * kLarger, .height = kWidth * kLarger};
+    picture.pixels.resize(size_t{4} * picture.width * picture.height, 255);
+    for (int i = 0; i < picture.width * picture.height; ++i)
+    {
+        const int x = i % picture.width / kLarger;
+        const int y = i / picture.width / kLarger;
+        int place = (y / 8 * (kWidth / 8) + x / 8) * 64;
+        for (int bit = 0; bit < 3; ++bit)
+        {
+            place += (x >> bit & 1) << (2 * bit) | (y >> bit & 1) << (2 * bit + 1);
+        }
+        const int color = AV_RL16(&about[kIcon + static_cast<size_t>(2 * place)]);
+        uint8_t* const pixel = &picture.pixels[size_t{4} * i];
+        pixel[0] = static_cast<uint8_t>((color & 31) * 255 / 31);
+        pixel[1] = static_cast<uint8_t>((color >> 5 & 63) * 255 / 63);
+        pixel[2] = static_cast<uint8_t>((color >> 11) * 255 / 31);
+    }
+    return Show(picture);
+}
+
+} // namespace
+
+bool IsConsoleGame(Bytes beginning) noexcept
+{
+    const std::string_view text = ToText(beginning);
+    return text.starts_with(kPspGame) || text.starts_with(k3dsProgram) || text.starts_with(k3dsGame) ||
+           text.substr(std::min(kPlaceOfSwitch, text.size())).starts_with(kSwitchProgram);
+}
+
+std::unique_ptr<PictureReader> OpenConsoleGame(AVIOContext* file)
+{
+    constexpr size_t kLongest = 0x40;
+    constexpr int64_t kLargest = 16 * 1024 * 1024;
+    const std::vector<uint8_t> head = ReadPart(file, 0, kLongest);
+    Require(head.size() == kLongest);
+    const auto numberAt = [&](size_t place) { return AV_RL32(&head[place]); };
+    const std::string_view text = ToText(head);
+    if (text.starts_with(kPspGame))
+    {
+        // The places of all parts, of which the second one is the icon
+        const uint32_t begin = numberAt(12);
+        const uint32_t end = numberAt(16);
+        Require(end > begin);
+        return OpenPicture(ReadPart(file, begin, std::min<int64_t>(end - begin, kLargest)));
+    }
+    if (text.starts_with(k3dsProgram))
+    {
+        return Open3dsIcon(ReadPart(file, numberAt(0x20), numberAt(0x24)));
+    }
+    if (text.starts_with(k3dsGame))
+    {
+        // What it is about comes last, behind five parts that begin at multiples of 64. The sizes are not in this
+        // order.
+        constexpr int64_t kAround = 64;
+        constexpr int64_t kBeforeIcon = 0x400;
+        int64_t place = 0;
+        for (const size_t size : {0x00, 0x08, 0x0c, 0x10, 0x18}) // the head, signatures, a ticket, a list, the content
+        {
+            place += (int64_t{numberAt(size)} + kAround - 1) / kAround * kAround;
+        }
+        return Open3dsIcon(ReadPart(file, place + kBeforeIcon, numberAt(0x14)));
+    }
+    // Behind the program, there is a list with the place and the length of the icon.
+    const int64_t behind = numberAt(kPlaceOfSwitch + 8);
+    const std::vector<uint8_t> list = ReadPart(file, behind, 24);
+    Require(list.size() == 24 && ToText(list).starts_with("ASET"sv));
+    return OpenPicture(ReadPart(file, behind + AV_RL32(&list[8]), std::min<int64_t>(AV_RL32(&list[16]), kLargest)));
+}
+
 // Sixteen squares with 8 by 8 pixels, and 16 colours, of which the first one is none
 std::unique_ptr<PictureReader> OpenGameIcon(Bytes icon)
 {

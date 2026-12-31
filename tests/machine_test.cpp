@@ -125,7 +125,7 @@ std::string ToHex(const Color& color)
 
 constexpr uint32_t kPaper = 0xffffff;
 
-// --- Embroidery ----------------------------------------------------------------------------------------------------
+// --- Embroidery -----------------------------------------------------------------------------------------------------
 
 enum class Do
 {
@@ -556,7 +556,7 @@ TEST(Embroidery, HasDarkClothBehindWhiteThreads)
     EXPECT_LT(std::ranges::max(cloth), 100);
 }
 
-// --- Texts for machines --------------------------------------------------------------------------------------------
+// --- Texts for machines ---------------------------------------------------------------------------------------------
 
 // How much of the picture is covered
 double Covered(const lc::Picture& picture)
@@ -783,7 +783,7 @@ TEST(PrinterPreview, IsNoDrawing)
     EXPECT_FALSE(isDrawing("<?xml version=\"1.0\"?>\n<gpx version=\"1.1\"><svg>"));
 }
 
-// --- Maps ----------------------------------------------------------------------------------------------------------
+// --- Maps -----------------------------------------------------------------------------------------------------------
 
 // Around a square, and a bit more
 TEST(Track, IsDrawnOnAMap)
@@ -864,7 +864,7 @@ TEST(Track, HasAreasAndPlaces)
     EXPECT_TRUE(HasColorNear(places, 0.06, 0.94, 0x1862b2));
 }
 
-// --- Plotters ------------------------------------------------------------------------------------------------------
+// --- Plotters -------------------------------------------------------------------------------------------------------
 
 TEST(Plot, IsDrawnWithPens)
 {
@@ -895,7 +895,7 @@ TEST(Plot, IsDrawnWithPens)
     EXPECT_TRUE(IsRefused("Include the plot of today, please.", L"letter.plt"));
 }
 
-// --- Figures for games ---------------------------------------------------------------------------------------------
+// --- Figures for games ----------------------------------------------------------------------------------------------
 
 std::string MakeSprite(int width, int height, int depth, const std::vector<std::pair<int, std::string>>& pieces)
 {
@@ -926,6 +926,68 @@ std::string MakeCel(int layer, int x, int y, int width, int height, const std::s
            "\xff"s + Bytes(static_cast<uint16_t>(isPacked ? 2 : 0)) + std::string(7, '\0') +
            Bytes(static_cast<uint16_t>(width)) + Bytes(static_cast<uint16_t>(height)) +
            (isPacked ? Pack(pixels, MAX_WBITS) : pixels);
+}
+
+// The bits of every byte are exchanged.
+std::string ToRuida(std::string file)
+{
+    for (char& letter : file)
+    {
+        const auto byte = static_cast<uint8_t>(letter);
+        const auto exchanged = static_cast<uint8_t>((byte & 0x7e) | (byte & 1) << 7 | byte >> 7);
+        letter = static_cast<char>((exchanged ^ 0x88) + 1);
+    }
+    return file;
+}
+
+TEST(LaserJob, IsDrawnInItsColors)
+{
+    const auto number = [](int value) {
+        std::string text;
+        for (int shift = 28; shift >= 0; shift -= 7)
+        {
+            text += static_cast<char>(static_cast<uint32_t>(value) >> shift & (shift == 28 ? 15 : 127));
+        }
+        return text;
+    };
+    const auto goTo = [&](bool isOn, int x, int y) { return (isOn ? "\xa8"s : "\x88"s) + number(x) + number(y); };
+    const std::string head =
+        "\xd8\x12\xf0\xf1\x02\0\xd8\0"s + "\xca\6\0"s + number(0x0000ff) + "\xca\6\1"s + number(0xff0000) + "\xca\2\0"s;
+    // A square, whose last two sides say how far it is instead of where, and a line in another colour
+    const std::string square = goTo(false, 0, 0) + goTo(true, 100'000, 0) + goTo(true, 100'000, 8000) +
+                               "\xa9\0\0\x3e\x40"s + goTo(true, 100'000, 100'000) + goTo(true, 0, 100'000) +
+                               goTo(true, 0, 0);
+    const std::string line = "\xca\2\1"s + goTo(false, 20'000, 80'000) + goTo(true, 40'000, 80'000);
+    constexpr int kLarge = 1024; // so that every line has at least a pixel for itself
+    const lc::Picture picture = Draw(ToRuida(head + square + line + "\xd7"), L"job.rd", kLarge);
+    EXPECT_TRUE(HasColorNear(picture, 0.5, 0.04, 0xff0000));
+    EXPECT_TRUE(HasColorNear(picture, 0.96, 0.5, 0xff0000));
+    EXPECT_TRUE(HasColorNear(picture, 0.3, 0.77, 0x0000ff)) << "What is far from the beginning is far down.";
+    EXPECT_FALSE(HasColorNear(picture, 0.3, 0.23, 0x0000ff));
+    EXPECT_TRUE(IsRefused(ToRuida("\xd8\x12\xf0\xf1\x02\0\xd8\0"s), L"empty.rd"));
+}
+
+TEST(Cutter, FilesHaveAPicture)
+{
+    const std::string png = MakePng(0xff0000);
+    std::string pixels;
+    for (int i = 0; i < 16; ++i)
+    {
+        pixels += "\xff\0\0"s; // blue
+    }
+    const std::string bitmap = "BM" + Bytes(static_cast<uint32_t>(54 + pixels.size())) + Bytes(0u) + Bytes(54u) +
+                               Bytes(40u) + Bytes(4u) + Bytes(4u) + Bytes(uint16_t{1}) + Bytes(uint16_t{24}) +
+                               std::string(24, '\0') + pixels;
+    const Color red = {255, 0, 0};
+    const Color blue = {0, 0, 255};
+    EXPECT_EQ(ColorAt(Draw("silhouette05;" + std::string(20, '\0') + png + "more", L"a.studio3"), 0.5, 0.5), red);
+    EXPECT_EQ(ColorAt(Draw("#FCM0100BM" + std::string(20, '\0') + bitmap + "more", L"a.fcm"), 0.5, 0.5), blue);
+    const std::string project =
+        R"({"canvasId":"1","canvas":[],"cover":"data:image/png;base64,)" + EncodeBase64(png) + R"("})";
+    EXPECT_EQ(ColorAt(Draw(project, L"a.xcs"), 0.5, 0.5), red);
+    EXPECT_EQ(ColorAt(Draw(MakeStorage({{"PreviewData/Preview2D_GIF", png}, {"VectorData/2dDataV2", "a"}}), L"a.crv"),
+                      0.5, 0.5),
+              red);
 }
 
 TEST(Sprite, HasLargePixels)
@@ -971,7 +1033,7 @@ TEST(Sprite, HasLargePixels)
     EXPECT_TRUE(IsRefused(indexed.substr(0, 200), L"figure.ase"));
 }
 
-// --- Fonts for websites --------------------------------------------------------------------------------------------
+// --- Fonts for websites ---------------------------------------------------------------------------------------------
 
 // The same tables as in the font of Windows, with another list of them
 std::string MakeWebFont(const std::filesystem::path& path)
