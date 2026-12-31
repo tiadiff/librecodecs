@@ -1,0 +1,14 @@
+exit code 0, 62.7 s
+
+0 Exit code: 0
+
+HEVC, HEIC, & More LibreCodec 0.15.0 with FFmpeg 9.1
+Installed for all    C:\Program Files\LibreCodecs\librecodecs.dll
+Store apps           supported
+Updates              automatic
+HEIC and AVIF        supported
+Other pictures       JPEG XL, JPEG 2000, Photoshop, OpenEXR, Radiance HDR, Targa and older ones
+
+VIDEO                                DECODER
+HEVC (H.265)                         LibreCodecs Video Decoder
+
