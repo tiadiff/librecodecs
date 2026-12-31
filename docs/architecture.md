@@ -698,9 +698,13 @@ the picture is easy to find, because it is a PNG file or a bitmap:
 - Clip Studio Paint and older versions of Sketch store a database. The picture is spread over many pages of it, and each
   one names the next. That is all we read of SQLite.
 - Blender and Rhino store the pixels without any format, Rhino packed.
+- CATIA, NX and Creo put a JPEG file somewhere into their own formats, which only they know. The first one is right,
+  except for the name of the maker of NX, which is much wider than high. In drawings of CATIA it is the last one, behind
+  the pictures that somebody has inserted.
 
 This was tried with 459 files of 35 programs that others have put on GitHub: 366 have such a picture, and it is shown.
-If the program is installed, its own thumbnails stay.
+Of 248 parts, machines and drawings by CATIA, NX, Creo and Solid Edge, 243 have one. If the program is installed, its
+own thumbnails stay.
 
 ### Documents
 
@@ -709,15 +713,15 @@ thumbnail, it does not have to be the same to the last letter. What matters is t
 logo, the colours of a table, and by where everything is. [`src/office`](../src/office) does that in two steps.
 
 **Reading.** Since 2007, documents are archives with texts in XML, and each of them has a list of the others that it
-uses ([`Part`](../src/office/package.cpp)). There is one reader for each program:
-[Word](../src/office/word_file.cpp), [Excel](../src/office/workbook.cpp), [PowerPoint](../src/office/slides.cpp) and
-[Visio](../src/office/diagram.cpp). Before that, every program had a format of its own, which only consists of numbers
+uses ([`Part`](../src/office/package.cpp)). There is one reader for each program: [Word](../src/office/word_file.cpp),
+[Excel](../src/office/workbook.cpp), [PowerPoint](../src/office/slides.cpp) and [Visio](../src/office/diagram.cpp).
+Before that, every program had a format of its own, which only consists of numbers
 ([Word](../src/office/old_word_file.cpp), [Excel](../src/office/old_workbook.cpp),
 [PowerPoint](../src/office/old_slides.cpp)), but their [drawings](../src/office/old_drawing.cpp) were already the same.
 Excel can still store the cells of a new document in such a way, because that opens faster (`.xlsb`,
-[`binary_workbook.cpp`](../src/office/binary_workbook.cpp)).
-The [Rich Text Format](../src/office/rich_text.cpp) knows what Word knew at that time, and says it with words between
-the letters. All of these formats have been published by Microsoft.
+[`binary_workbook.cpp`](../src/office/binary_workbook.cpp)). The [Rich Text Format](../src/office/rich_text.cpp) knows
+what Word knew at that time, and says it with words between the letters. All of these formats have been published by
+Microsoft.
 
 - Hardly anything is said where it is needed. A title in PowerPoint can get its colour from the slide, its layout, its
   master or the theme, and a paragraph in Word from a style that is based on another one, or from the table around it.
@@ -726,8 +730,8 @@ the letters. All of these formats have been published by Microsoft.
   to be calculated.
 - There are more than 200 shapes with names, from an arrow to a gear, and the same ones in all programs
   ([`outlines.cpp`](../src/office/outlines.cpp)).
-- Office can store a picture of the first page, which is better than ours. But other programs that change a document keep
-  the old one. So it only counts if everything in the archive has the date that Office writes. The thumbnails that
+- Office can store a picture of the first page, which is better than ours. But other programs that change a document
+  keep the old one. So it only counts if everything in the archive has the date that Office writes. The thumbnails that
   Office itself registers do nothing else than show that picture. So ours take their place, and give it back when
   LibreCodec is removed.
 
@@ -755,6 +759,32 @@ so that becomes their first order. Many have a second version for GDI+, which ha
 ([`printed_file.cpp`](../src/office/printed_file.cpp)). Hancom Office stores a picture of every document. If another
 program has left it out, the first words of the text are beside it, and these are shown.
 
+### Letters, invoices and what is signed
+
+These use the same paper, but nobody has designed them, so [`simple_page.cpp`](../src/office/simple_page.cpp) says what
+their letters look like, and how people are shown.
+
+**Letters** consist of parts that can have parts again, and each one says how it was made safe for its journey
+([`mail.cpp`](../src/office/mail.cpp)). Outlook stores the same things in the format of old Office documents. Most texts
+were written for a browser. [`ReadWebPage()`](../src/office/web_page.cpp) makes the same paragraphs and tables out of
+them that a document of Word has. It only knows what programs for mail understand, and that is little: tables, colours,
+pictures, and looks that have a name at the beginning. Pictures have to be in the letter. There is no code that could
+get one from a website, and that is on purpose: whoever has sent the letter would see that somebody has it on the
+screen.
+
+**Invoices** exist in three formats, and [`invoice.cpp`](../src/office/invoice.cpp) has a reader for each and one sheet
+of paper for all. The words beside the numbers are in the language of the seller. The name of these files ends with
+`.xml`, and so does that of many others. So the first element has to say that it is an invoice, and Explorer keeps the
+usual icon for the rest.
+
+**People and dates** ([`cards.cpp`](../src/office/cards.cpp)) are lists of names and values. A calendar also tells the
+rules of its time zone, which are left out: the times are shown as somebody has written them.
+
+**What is signed** is in an envelope with the signatures ([`signed_file.cpp`](../src/common/signed_file.cpp)), sometimes
+in several, and any file can be inside. So the thumbnail provider takes it out before it does anything else, and goes on
+as if somebody had asked for that one. Nothing is said about whether the signature is right, because that needs a
+connection to those who have given it.
+
 ### Models
 
 Models have no picture, but they can be drawn. [`ReadModel()`](../src/image/model_file.cpp) makes a list of triangles
@@ -768,9 +798,9 @@ become darker, as in a drawing.
 **STEP** files have no triangles. They describe parts like the programs for construction do: with planes, cylinders,
 cones, spheres, rings, splines, and what a curve leaves behind when something moves or turns it. Every face is a piece
 of such a surface, and other curves say where it ends. [`ReadStep()`](../src/image/step_file.cpp) looks for these curves
-on the surface, where two numbers describe every place. So each face becomes a flat drawing. That is cut into strips from
-one corner to the next, and these are put back onto the surface. Neighbours do not have to fit together exactly in a
-thumbnail, so this does not need one of the large libraries for construction. A face that nobody can draw is missing,
+on the surface, where two numbers describe every place. So each face becomes a flat drawing. That is cut into strips
+from one corner to the next, and these are put back onto the surface. Neighbours do not have to fit together exactly in
+a thumbnail, so this does not need one of the large libraries for construction. A face that nobody can draw is missing,
 which is better than nothing. How the parts are put together is described by a chain of five other things, and some
 programs write down the two ends of it the other way round.
 
@@ -779,16 +809,17 @@ programs write down the two ends of it the other way round.
 are drawn right away.
 
 Models for the screen in older formats have a scene, in which the same thing can be at several places:
-[COLLADA](../src/image/collada_file.cpp) and [X3D](../src/image/vrml_file.cpp) are written in [XML](../src/common/xml.h),
-and VRML says the same with brackets. [Others](../src/image/simple_models.cpp) only are lists. Where a format says which
-edges are sharp, [`AddSurface()`](../src/image/model_builder.cpp) makes the others round. Faces with many corners can go
-inwards, which `FaceSplitter` takes care of.
+[COLLADA](../src/image/collada_file.cpp) and [X3D](../src/image/vrml_file.cpp) are written in
+[XML](../src/common/xml.h), and VRML says the same with brackets. [Others](../src/image/simple_models.cpp) only are
+lists. Where a format says which edges are sharp, [`AddSurface()`](../src/image/model_builder.cpp) makes the others
+round. Faces with many corners can go inwards, which `FaceSplitter` takes care of.
 
-**USDZ** files are archives with pictures and a scene in one of the formats of Pixar. [`UsdLayer`](../src/image/usd_layer.h)
-reads both of them, the text and the one with numbers, whose parts are compressed. In the second one, everything is in
-one list, and other lists say where in the tree it belongs. [`ReadUsd()`](../src/image/usd_file.cpp) goes through the tree:
-things can refer to others, also in another file of the archive, have several variants, and be moved by a skeleton. If
-there is a film, only its beginning counts. Colours are stored as light and not as eyes see them.
+**USDZ** files are archives with pictures and a scene in one of the formats of Pixar.
+[`UsdLayer`](../src/image/usd_layer.h) reads both of them, the text and the one with numbers, whose parts are
+compressed. In the second one, everything is in one list, and other lists say where in the tree it belongs.
+[`ReadUsd()`](../src/image/usd_file.cpp) goes through the tree: things can refer to others, also in another file of the
+archive, have several variants, and be moved by a skeleton. If there is a film, only its beginning counts. Colours are
+stored as light and not as eyes see them.
 
 **DXF** files consist of lines, circles and splines with the numbers of a palette as colours.
 [`OpenDxf()`](../src/image/dxf_reader.cpp) puts them on white paper. What is white there becomes black, because the
@@ -799,6 +830,9 @@ Letters are too small to be read in a thumbnail, so there are bars instead of th
   file if its first lines begin with the right words. Compilers call their files `.obj` as well.
 - For printers, the third axis goes up, and for the screen, mostly the second one. PLY files have both, and nothing in
   them says which. But something that only stands on a flat bottom when it is turned probably has to be turned.
+- Figures for virtual worlds (`.vrm`) are `.glb` files that say what each of their bones is. They look away from us and
+  hold their arms out, so that others can move them. [`ReadGltf()`](../src/image/gltf_file.cpp) turns them around and
+  lets the arms down.
 - [Scans](../src/image/cloud_file.cpp) often consist of points without any surface. They become dots, which are the
   larger the fewer there are, and their neighbours tell how the light falls on them.
 - What is half transparent covers only some of the spots of a pixel, so nothing has to be sorted.
@@ -808,53 +842,60 @@ Letters are too small to be read in a thumbnail, so there are bars instead of th
 
 ### Scans that look like photos
 
-A Gaussian splat is a small cloud with a colour, a size along three axes, and a direction. Millions of them look like the
-photos from which a computer has learned them. [`ReadSplats()`](../src/image/splat_file.cpp) knows six formats, which all
-store the same numbers with more or fewer bits. [`SplatReader`](../src/image/splat_reader.cpp) sorts them by how far away
-they are. Seen from one side, every one is an ellipse, and it covers what is behind it a little. What is smaller than a
-pixel becomes fainter instead, so nothing flickers when the picture is small.
+A Gaussian splat is a small cloud with a colour, a size along three axes, and a direction. Millions of them look like
+the photos from which a computer has learned them. [`ReadSplats()`](../src/image/splat_file.cpp) knows six formats,
+which all store the same numbers with more or fewer bits. [`SplatReader`](../src/image/splat_reader.cpp) sorts them by
+how far away they are. Seen from one side, every one is an ellipse, and it covers what is behind it a little. What is
+smaller than a pixel becomes fainter instead, so nothing flickers when the picture is small.
 
-Whoever scans something also scans what is around it, though with few splats. So only those count that are not much farther
-away from the middle than most others. A small picture is drawn first, which tells how large the real one has to be. Rooms are
-seen from outside, because nobody knows where the camera was.
+Whoever scans something also scans what is around it, though with few splats. So only those count that are not much
+farther away from the middle than most others. A small picture is drawn first, which tells how large the real one has to
+be. Rooms are seen from outside, because nobody knows where the camera was.
 
 ### What machines get
 
-[`DrawingReader`](../src/image/drawing.cpp) draws lines and areas for everything that is flat. Who asks it says what they
-mean, and whether they are ink or threads.
+[`DrawingReader`](../src/image/drawing.cpp) draws lines and areas for everything that is flat. Who asks it says what
+they mean, and whether they are ink or threads.
 
 **Embroidery.** Every maker of machines has a format of its own, and none of them has ever been published. What is known
 about them comes from [pyembroidery](https://github.com/EmbroidePy/pyembroidery) and
 [libembroidery](https://github.com/Embroidermodder/libembroidery). In 1787 of 1811 files,
-[`OpenEmbroidery()`](../src/image/embroidery_reader.cpp) finds the same stitches as the first of them, and in most of the
-others, the same embroidery in another format shows that ours are right. Most formats only say how far the needle goes
-next, in tenths of a millimetre, and when to change the thread. Some have the number of the thread in the shop. Half of
-the formats do not say what they are, so the name of the file has to: Explorer hands it over.
-A thread shines more in some directions than in others, and has dark edges, which makes the parts of a picture look
-different even in one colour.
+[`OpenEmbroidery()`](../src/image/embroidery_reader.cpp) finds the same stitches as the first of them, and in most of
+the others, the same embroidery in another format shows that ours are right. Most formats only say how far the needle
+goes next, in tenths of a millimetre, and when to change the thread. Some have the number of the thread in the shop.
+Half of the formats do not say what they are, so the name of the file has to: Explorer hands it over. A thread shines
+more in some directions than in others, and has dark edges, which makes the parts of a picture look different even in
+one colour.
 
-**Instructions.** [`OpenToolPath()`](../src/image/toolpath_reader.cpp) follows the machine through a text with orders such
-as `G1 X10 Y20 E3`. If plastic comes out of a nozzle, every line becomes a box, and a model consists of them. Only the
-top and the side in front are there, because nobody sees the others. The nozzle is cleaned before a print, and a line
-goes around it. Newer programs say so in remarks. Otherwise, it is a line on which nothing stands, and which has nothing
-beside it. If nothing comes out, the lines are drawn as they are seen from above. If they were so close to each other
-that all would be black, they are as wide as their distance. So a photo for a laser looks like a photo, and a relief
-like one with a light on it. Variables and loops, which some machines know, are not calculated.
+**Instructions.** [`OpenToolPath()`](../src/image/toolpath_reader.cpp) follows the machine through a text with orders
+such as `G1 X10 Y20 E3`. If plastic comes out of a nozzle, every line becomes a box, and a model consists of them. Only
+the top and the side in front are there, because nobody sees the others. The nozzle is cleaned before a print, and a
+line goes around it. Newer programs say so in remarks. Otherwise, it is a line on which nothing stands, and which has
+nothing beside it. If nothing comes out, the lines are drawn as they are seen from above. If they were so close to each
+other that all would be black, they are as wide as their distance. So a photo for a laser looks like a photo, and a
+relief like one with a light on it. Variables and loops, which some machines know, are not calculated.
 
 **Ways.** [`OpenTrack()`](../src/image/track_reader.cpp) reads what watches and phones write down, and puts it on a map
 without anything else on it. It is stretched like all maps on the web, so that every angle is right.
 
 ### Apps and games
 
-An app for Android is an archive, but the text that says which picture is its icon only has a number for it. Another file
-says what the number stands for on every kind of screen, and both are in formats of their own, which
+An app for Android is an archive, but the text that says which picture is its icon only has a number for it. Another
+file says what the number stands for on every kind of screen, and both are in formats of their own, which
 [`OpenAppIcon()`](../src/image/app_file.cpp) reads. If there is a finished picture that is large enough, it is the one.
 Otherwise, the icon consists of a background and something in front of it, and phones only show the middle and cut the
 corners off. Drawings describe their shapes as SVG does, so they become one. Some stores put several apps into another
 archive, and the first of them has the icon.
 
 Extensions of [browsers](../src/image/previews.cpp) and mods for Minecraft are easier: they have a list with the name of
-the picture. Every loader of mods wants its own list, so there are five.
+the picture. Every loader of mods wants its own list, so there are five. Apps for iPhones and those from the Microsoft
+Store name their icon as well ([`package_icon.cpp`](../src/image/package_icon.cpp)), but there are several of it in
+different sizes, whose names only begin like that. The PNG files of Apple have their colours the other way round and
+lack a part, so they are repaired first.
+
+Packages for Unity contain a small picture of everything in them, and up to four of these are shown together. A file of
+the Unreal Engine is one thing, and its picture is behind a list that says where
+([`game_file.cpp`](../src/image/game_file.cpp)).
 
 A game made with Scratch says who is on the stage, and where. [`OpenStage()`](../src/image/scratch_file.cpp) draws
 everybody as large as they are and in their direction, those in front last. [`Collage`](../src/image/collage.cpp) puts

@@ -40,9 +40,18 @@ tutti. Quelli di LibreOffice e OpenOffice (`.odt`, `.ods`, `.odp`, `.odg`) sono 
 per i disegni di Visio (`.vsdx`, `.vsd`), le stampe su file (`.xps`, `.oxps`), i documenti di WPS Office (`.wps`, `.et`,
 `.dps`) e di Hancom Office (`.hwp`, `.hwpx`), e le tavole di Autodesk (`.dwf`, `.dwfx`).
 
+**Le fatture elettroniche sembrano fatture** (`.xml`), con chi vende, chi compra, le voci, l'IVA e il totale, senza
+caricarle su un sito: quelle italiane (*FatturaPA*) e quelle europee (UBL e CII, come Peppol, ZUGFeRD e Factur-X). **Dei
+file firmati (`.p7m`) si vede il contenuto**: la prima pagina del contratto, dell'atto o della fattura, anche se hanno
+firmato in più persone. Se la firma è valida, però, lo dice solo un programma di verifica.
+
+**Le e-mail salvate come file** (`.eml`, e `.msg` di Outlook) mostrano mittente, data, testo, immagini e nomi degli
+allegati. Le immagini che stanno su un sito non vengono mai scaricate: chi ha scritto non viene a sapere che qualcuno ha
+guardato. I contatti (`.vcf`) diventano biglietti da visita, gli appuntamenti (`.ics`) il foglio di un calendario.
+
 **Anche ciò che hai scansionato con il telefono si vede com'è**: gli oggetti e i mobili da mettere nella stanza con un
-iPhone (`.usdz`), e le scansioni che sembrano una foto da ogni lato (`.splat`, `.spz`, `.ksplat`, `.sog` e molti `.ply`).
-Le nuvole di punti di laser scanner e droni (`.las`, `.pcd`, `.pts`, `.xyz`) diventano colline e case.
+iPhone (`.usdz`), e le scansioni che sembrano una foto da ogni lato (`.splat`, `.spz`, `.ksplat`, `.sog` e molti
+`.ply`). Le nuvole di punti di laser scanner e droni (`.las`, `.pcd`, `.pts`, `.xyz`) diventano colline e case.
 
 **I ricami si vedono come finiti**, con i fili colorati e lucidi: sono i file per le macchine Brother (`.pes`), Tajima
 (`.dst`), Janome (`.jef`, `.sew`), Husqvarna Viking e Pfaff (`.vp3`, `.hus`, `.vip`), Bernina e Melco (`.exp`), Singer
@@ -54,15 +63,17 @@ di frese, laser, torni e plotter (`.nc`, `.ngc`, `.tap`, `.plt`, `.hpgl`) e i pr
 **percorsi GPS** di orologi, telefoni e programmi di mappe (`.gpx`, `.kml`, `.tcx`, `.fit`) sono disegnati come su una
 cartina. Ci sono anche i personaggi in pixel di Aseprite e i caratteri per i siti (`.woff`, `.woff2`).
 
-**Le app per Android mostrano la loro icona** (`.apk`, `.xapk`), e così le estensioni dei browser (`.crx`, `.xpi`), i
-programmi del Mac (`.icns`), i giochi per Nintendo DS (`.nds`) e tutto ciò che si aggiunge a Minecraft: mod, pacchetti e
-mondi (`.jar`, `.mcpack`, `.mcaddon`, `.mcworld`). **I giochi fatti dai bambini con Scratch** (`.sb3`, `.sb2`) mostrano
-la scena con cui iniziano, e i fogli di GeoGebra (`.ggb`) la loro figura.
+**Le app per telefoni mostrano la loro icona** (`.apk`, `.xapk`, `.ipa`), e così i programmi del Microsoft Store
+(`.msix`, `.appx`), le estensioni dei browser (`.crx`, `.xpi`), i programmi del Mac (`.icns`), i giochi per Nintendo DS
+(`.nds`) e tutto ciò che si aggiunge a Minecraft: mod, pacchetti e mondi (`.jar`, `.mcpack`, `.mcaddon`, `.mcworld`).
+Dei pacchetti di Unity (`.unitypackage`) e degli elementi di Unreal Engine (`.uasset`) si vede che cosa contengono. **I
+giochi fatti dai bambini con Scratch** (`.sb3`, `.sb2`) mostrano la scena con cui iniziano, e i fogli di GeoGebra
+(`.ggb`) la loro figura.
 
 **Lo stesso vale per i file dei programmi che non hai**: disegni di AutoCAD (`.dwg`), modelli di SolidWorks, Inventor,
-Fusion, Rhino, SketchUp, 3ds Max, Blender e FreeCAD, CorelDRAW (`.cdr`), InDesign (`.indd`), `.eps`, Affinity, Sketch e
-Procreate, i documenti del Mac (`.pages`, `.numbers`, `.key`) e di Publisher. È l'immagine che il programma ha messo nel
-file quando l'ha salvato: per vederlo tutto serve il programma.
+CATIA, NX, Creo, Solid Edge, Fusion, Rhino, SketchUp, 3ds Max, Blender e FreeCAD, CorelDRAW (`.cdr`), InDesign
+(`.indd`), `.eps`, Affinity, Sketch e Procreate, i documenti del Mac (`.pages`, `.numbers`, `.key`) e di Publisher. È
+l'immagine che il programma ha messo nel file quando l'ha salvato: per vederlo tutto serve il programma.
 
 **Si aprono anche le foto RAW**: quelle di Canon, Nikon, Sony, Fujifilm, Panasonic, Olympus, Pentax, Samsung, Leica,
 Sigma e GoPro (`.cr2`, `.cr3`, `.nef`, `.arw`, `.raf`, `.rw2`, `.orf`, `.pef`, `.gpr`, …), per cui Windows 11 rimanda a

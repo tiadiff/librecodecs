@@ -15,8 +15,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com), the versions
 - **So do the ProRAW photos of new iPhones, and all other `.dng` files that Windows refuses.** It knows version 1.4 of
   this format. iPhones have asked for version 1.7 since they store such photos as JPEG XL, and so do the programs of
   Adobe.
-- What is shown is the finished photo that the camera has put into the file, upright and in the right colours. That is as
-  fast as with a JPEG file. Explorer also tells when a photo was taken, and with which camera.
+- What is shown is the finished photo that the camera has put into the file, upright and in the right colours. That is
+  as fast as with a JPEG file. Explorer also tells when a photo was taken, and with which camera.
 - **If that one is small, you still see every pixel.** Panasonic and many cameras of Sony only store 2 megapixels, and
   Hasselblad, Leaf and Minolta even less. LibreCodec then makes a photo of what the sensor has seen, in about a second.
   **It looks like the one of the camera**, because both are compared: how bright everything becomes, which colours the
@@ -62,11 +62,11 @@ documents changes that, and Edge does not.
 
 **So do documents of Word, Excel and PowerPoint, on computers without Office as well** (`.docx`, `.xlsx`, `.xlsb`,
 `.pptx`): with their fonts, colours, pictures, tables and diagrams. Those of Office 97 to 2003 (`.doc`, `.xls`, `.ppt`)
-and texts in the Rich Text Format (`.rtf`) are shown, too. If Office is installed, Explorer only shows documents into which somebody
-has asked to store a picture. Hardly anybody does that, so there is more to see on these computers as well. Of 1372
-documents that others have put on the web, 1296 are shown, and most of the others have a password or are damaged. They
-look nearly the same as in the programs of Microsoft: this was compared with PDF files that those have made of the same
-documents, and with the small pictures of PowerPoint.
+and texts in the Rich Text Format (`.rtf`) are shown, too. If Office is installed, Explorer only shows documents into
+which somebody has asked to store a picture. Hardly anybody does that, so there is more to see on these computers as
+well. Of 1372 documents that others have put on the web, 1296 are shown, and most of the others have a password or are
+damaged. They look nearly the same as in the programs of Microsoft: this was compared with PDF files that those have
+made of the same documents, and with the small pictures of PowerPoint.
 
 **Those of LibreOffice and OpenOffice are sharp in every size** (`.odt`, `.ods`, `.odp`, `.odg`). They have a picture of
 their first page in them, but Explorer only shows it if one of these programs is installed, it is small, and other
@@ -79,6 +79,21 @@ well.
 has printed into a file (`.xps`, `.oxps`), documents of WPS Office (`.wps`, `.et`, `.dps`) and of Hancom Office from
 Korea (`.hwp`, `.hwpx`), and the plans and models that Autodesk makes for others (`.dwf`, `.dwfx`).
 
+**What comes in the mail can be seen without opening it:**
+
+- **Letters that somebody has stored as a file** (`.eml`, and `.msg` of Outlook): who has written them, to whom and
+  when, the text with its colours, tables and pictures, and the names of the files that came with them. Pictures on
+  websites are never fetched, because that tells the sender that somebody has looked at the letter.
+- **Electronic invoices** (`.xml`) are written for computers, and people only see brackets. Now they look like an
+  invoice, with the seller, the customer, every position, the taxes and the sum: those of Italy (*FatturaPA*), and those
+  of all of Europe in both of its formats (*UBL*, which Peppol uses, and *CII*, which is in ZUGFeRD and Factur-X). 149
+  of 150 real ones and examples of authorities are shown. For all other `.xml` files, nothing changes.
+- **What was signed** (`.p7m`), as authorities, lawyers and banks in Italy send it: one sees what is inside, for example
+  the first page of the contract, also if several people have signed. Whether a signature is right is another question,
+  and a thumbnail has no answer to it.
+- **Contacts and dates** (`.vcf`, `.ics`) become a business card, with the photo or the first letters of the name, and
+  the sheet of a calendar, with what happens on that day. If there are several in a file, they are a list.
+
 **Parts and machines that were constructed with any program are shown without it**, if they are in the format STEP
 (`.step`, `.stp`), which all of these programs exchange: with their colours, and every part in its place. Of 303 files
 from SolidWorks, Inventor, Fusion, Creo, NX, Solid Edge, Onshape, FreeCAD, KiCad and others, 302 are shown, and the last
@@ -86,14 +101,14 @@ one only has lines. A circuit board with all of its parts, whose file has 57 meg
 format IGES (`.igs`, `.iges`), which suppliers still use, is shown as well.
 
 **So are drawings in the format DXF** (`.dxf`), which every program for drawings knows, and with which laser cutters and
-milling machines work: on white paper, in their colours, with dimensions, areas and the parts that are used several times.
-Of 265 files from 35 years, 262 open. Those that AutoCAD has written without a text open, too.
+milling machines work: on white paper, in their colours, with dimensions, areas and the parts that are used several
+times. Of 265 files from 35 years, 262 open. Those that AutoCAD has written without a text open, too.
 
 **Embroidery looks as if it was finished**, with threads that shine and in their colours: the files of Brother (`.pes`),
 Tajima (`.dst`), Janome (`.jef`, `.sew`), Husqvarna Viking and Pfaff (`.vp3`, `.hus`, `.vip`), Melco and Bernina
-(`.exp`), Singer (`.xxx`), and of the large machines in factories. Windows shows the same white sheet for all of them. Of
-1876 files in 17 formats, 1846 are shown, and there is hardly a stitch in the others. Some only say when another thread
-comes, but not which one. These get colours that are easy to tell apart.
+(`.exp`), Singer (`.xxx`), and of the large machines in factories. Windows shows the same white sheet for all of them.
+Of 1876 files in 17 formats, 1846 are shown, and there is hardly a stitch in the others. Some only say when another
+thread comes, but not which one. These get colours that are easy to tell apart.
 
 **What a 3D printer makes is shown even if the slicer has left out the picture** (`.gcode`): the finished print, in the
 colours of the filaments, with grey supports, and without the line around it. If there is a picture, it is shown as
@@ -110,40 +125,44 @@ programs for maps (`.gpx`, `.kml`, `.kmz`, `.tcx`, `.fit`), and flights of glide
 **Models look like what they are**: those for 3D printers (`.stl`, `.3mf`), those of scanners (`.ply`), and those for
 the screen (`.obj`, `.glb`, `.fbx`), which many websites give away and most programs for models exchange. They are seen
 from the front, from the right and from above, with their colours, the pictures on their surfaces, and what is behind
-glass. Of 271 models from the collections of three projects for such programs, all are shown that have something in them,
-except for two whose parts are in other files. Every fifth `.glb` file from the web is packed, with Draco or
-meshoptimizer, and these are shown as well. Another collection has models for
-games in every version of their format, and all 656 that have a surface are shown. One with 5 million triangles takes
-less than a second. Windows itself only shows `.3mf` files into which somebody has put a picture. **What iPhones show in
-a room is there, too** (`.usdz`): things that somebody has scanned, and furniture from the websites of shops, as well as
-the formats of Pixar that are in these files (`.usdc`, `.usda`). Figures stand as their film begins. Older formats are there
-as well, from 3D Studio (`.3ds`), COLLADA (`.dae`) and the first models for the web (`.wrl`, `.x3d`) to those of
-MagicaVoxel (`.vox`), which consist of cubes, `.amf` and `.off`.
+glass. Of 271 models from the collections of three projects for such programs, all are shown that have something in
+them, except for two whose parts are in other files. Every fifth `.glb` file from the web is packed, with Draco or
+meshoptimizer, and these are shown as well. Another collection has models for games in every version of their format,
+and all 656 that have a surface are shown. One with 5 million triangles takes less than a second. Windows itself only
+shows `.3mf` files into which somebody has put a picture. Figures for virtual worlds (`.vrm`) look at whoever sees them,
+and have let their arms down. **What iPhones show in a room is there, too** (`.usdz`): things that somebody has scanned,
+and furniture from the websites of shops, as well as the formats of Pixar that are in these files (`.usdc`, `.usda`).
+Figures stand as their film begins. Older formats are there as well, from 3D Studio (`.3ds`), COLLADA (`.dae`) and the
+first models for the web (`.wrl`, `.x3d`) to those of MagicaVoxel (`.vox`), which consist of cubes, `.amf` and `.off`.
 
 **Scans that look like a photo from every side look like one in Explorer.** Apps for phones make them from a film of
-something, and they are known as Gaussian splats (`.splat`, `.spz`, `.ksplat`, `.sog`, and many `.ply` files). Until now,
-one had to open a website to see what is in such a file. The street around a thing that was scanned is left out. Laser
-scanners, drones and cars only see points (`.las`, `.pcd`, `.pts`, `.xyz`). These become hills, trees and houses.
+something, and they are known as Gaussian splats (`.splat`, `.spz`, `.ksplat`, `.sog`, and many `.ply` files). Until
+now, one had to open a website to see what is in such a file. The street around a thing that was scanned is left out.
+Laser scanners, drones and cars only see points (`.las`, `.pcd`, `.pts`, `.xyz`). These become hills, trees and houses.
 
 **Figures for games keep their sharp pixels** (`.aseprite`), and fonts for websites show their letters (`.woff`,
 `.woff2`), as Windows does with others.
 
-**Apps for phones show their icon** (`.apk`, `.xapk`, `.apkm`, `.apks`), as a phone puts it together and rounds it. So do
-extensions for browsers and for Visual Studio Code (`.crx`, `.xpi`, `.vsix`), programs for a Mac (`.icns`), games for the
-Nintendo DS (`.nds`), and everything for Minecraft: mods, packs and worlds (`.jar`, `.mcpack`, `.mcaddon`, `.mcworld`).
-**Games that children make with Scratch** (`.sb3`, `.sb2`) show the stage as they begin, with everybody at their place,
-and so does what teachers draw with GeoGebra (`.ggb`).
+**Apps for phones show their icon** (`.apk`, `.xapk`, `.apkm`, `.apks`, and `.ipa` for iPhones), as a phone puts it
+together and rounds it. So do programs from the Microsoft Store (`.msix`, `.appx` and bundles of them), extensions for
+browsers and for Visual Studio Code (`.crx`, `.xpi`, `.vsix`), what programmers use in their programs (`.nupkg`),
+programs for a Mac (`.icns`), games for the Nintendo DS (`.nds`), and everything for Minecraft: mods, packs and worlds
+(`.jar`, `.mcpack`, `.mcaddon`, `.mcworld`). **Whoever makes games** sees what is in packages for Unity
+(`.unitypackage`), and the things of the Unreal Engine that have a picture (`.uasset`), without starting one of these
+large programs. **Games that children make with Scratch** (`.sb3`, `.sb2`) show the stage as they begin, with everybody
+at their place, and so does what teachers draw with GeoGebra (`.ggb`).
 
 **Many programs put a small picture of what is inside into their files. But Explorer only shows it on computers that
-have the program**, and everybody else sees white sheets. Now it does so for more than 60 kinds of files:
+have the program**, and everybody else sees white sheets. Now it does so for more than 70 kinds of files:
 
-- **Construction and models:** AutoCAD (`.dwg`), SolidWorks (`.sldprt`, `.sldasm`), Inventor (`.ipt`, `.iam`), Fusion
-  (`.f3d`), Revit (`.rvt`), Rhino (`.3dm`), SketchUp (`.skp`), 3ds Max (`.max`), Blender (`.blend`), FreeCAD (`.FCStd`),
-  and the instructions for 3D printers (`.gcode`).
+- **Construction and models:** AutoCAD (`.dwg`), SolidWorks (`.sldprt`, `.sldasm`), Inventor (`.ipt`, `.iam`), CATIA
+  (`.CATPart`, `.CATProduct`, `.CATDrawing`), NX (`.prt`), Creo (`.prt`, `.asm`), Solid Edge (`.par`, `.psm`, `.asm`,
+  `.dft`), Fusion (`.f3d`), Revit (`.rvt`), Rhino (`.3dm`), SketchUp (`.skp`), 3ds Max (`.max`), Blender (`.blend`),
+  FreeCAD (`.FCStd`), and the instructions for 3D printers (`.gcode`).
 - **Design and painting:** CorelDRAW (`.cdr`), InDesign (`.indd`), PostScript (`.eps`), Affinity, Sketch, Adobe XD,
   Procreate, Clip Studio Paint, paint.net and PaintShop Pro.
-- **Books and comics:** the covers of `.epub`, `.fb2`, and of books for the Kindle (`.mobi`, `.azw3`), and the first page
-  of comics, whichever program has packed them (`.cbz`, `.cbr`, `.cb7`).
+- **Books and comics:** the covers of `.epub`, `.fb2`, and of books for the Kindle (`.mobi`, `.azw3`), and the first
+  page of comics, whichever program has packed them (`.cbz`, `.cbr`, `.cb7`).
 - **Documents:** what comes from a Mac (`.pages`, `.numbers`, `.key`), Publisher, and music from MuseScore.
 
 Nothing else changes for these files: a double click opens the same program as before. Where the program itself makes
