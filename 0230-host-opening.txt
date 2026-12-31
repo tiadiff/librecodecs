@@ -1,0 +1,13 @@
+exit code 0, 28.4 s
+#### prepare: 0
+.lcone kind=[LibreCodecs.Picture] name=[] command=[]
+.lctwo kind=[LibreCodecs.Picture] name=[] command=[]
+
+#### open-lcone: 0
+dllhost [sample - Windows Photo Viewer]
+OpenWith: 0
+
+#### open-lctwo: 0
+dllhost [sample - Windows Photo Viewer]
+OpenWith: 0
+
