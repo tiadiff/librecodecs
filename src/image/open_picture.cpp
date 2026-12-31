@@ -63,8 +63,7 @@ const PictureFormat* FindPictureFormat(std::span<const PictureFormat> formats, I
         avio_seek(input.Context(), 0, SEEK_SET);
         text = {reinterpret_cast<const char*>(more.data()), static_cast<size_t>(std::max(length, 0))};
     }
-    const std::string_view name = NameOfRoot(text);
-    return name.empty() || name == "svg" ? format : nullptr;
+    return NameOfRoot(text) == "svg" || HasOnlyRemarks(text) ? format : nullptr;
 }
 
 const PictureFormat* FindPictureFormat(InputStream& input)

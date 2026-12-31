@@ -446,15 +446,30 @@ TEST(Preview, IsInModels)
         EXPECT_EQ(ColorOf(file), kRed) << wil::make_process_heap_string(stream).get();
     }
 
+    // SolidWorks once had its own way: 16 pixels that are written as one, and then the end.
+    const BITMAPINFOHEADER header{.biSize = sizeof(header),
+                                  .biWidth = 16,
+                                  .biHeight = 1,
+                                  .biPlanes = 1,
+                                  .biBitCount = 8,
+                                  .biCompression = BI_RLE8,
+                                  .biSizeImage = 4,
+                                  .biClrUsed = 2};
+    EXPECT_EQ(
+        ColorOf(MakeStorage({{"Preview", Bytes(52u) + Bytes(header) + Bytes(kGreen) + Bytes(kRed) + "\x10\1\0\1"s},
+                             {"Definition", "something"}})),
+        kRed);
+
     const std::string bitmap = MakeBitmap(kGreen);
     const std::string pixels = Pack(bitmap.substr(40), MAX_WBITS);
     for (const bool isNew : {false, true})
     {
         const std::string length = std::string(isNew ? 8 : 4, '\7');
         const std::string rhino = "3D Geometry File Format "s + (isNew ? "      70" : "       4") + "\x25\x80\0\x20"s +
-                                  length + bitmap.substr(0, 40) + Bytes(4u) + Bytes(0u) + "\1"s + "\0\x80\0\x40"s +
-                                  length + pixels + "end";
-        EXPECT_EQ(ColorOf(rhino), kGreen) << isNew;
+                                  length + bitmap.substr(0, 40) + Bytes(4u) + Bytes(0u);
+        EXPECT_EQ(ColorOf(rhino + "\1\0\x80\0\x40"s + length + pixels + "end"), kGreen) << isNew;
+        EXPECT_EQ(ColorOf(rhino + "\0"s + bitmap.substr(40) + "end"), kGreen) << isNew << " as it is";
+        EXPECT_EQ(ColorOf(rhino + "\0"s + bitmap.substr(40, 3)), 0u) << isNew << " without its end";
 
         const std::string pixel = Bytes(1u) + Bytes(1u) + "\0\0\xff\xff"s; // red comes first
         const std::string address(8, '\5');

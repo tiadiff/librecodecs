@@ -306,7 +306,10 @@ private:
         name = name.empty() ? heads.Parameter("content-type", "name") : name;
         const std::string about = ToLower(heads["content-disposition"]);
         const bool isText = kind.empty() || kind == "text/plain"sv || kind == "text/html"sv;
-        const bool isAttachment = about.starts_with("attachment") || !isText || !name.empty();
+        // Some programs also give a name to the page itself.
+        const bool isPage =
+            kind == "text/html"sv && about.starts_with("inline") && m_mail.web.empty() && m_mail.text.empty();
+        const bool isAttachment = about.starts_with("attachment") || !isText || (!name.empty() && !isPage);
         if (isAttachment && m_mail.attachments.size() >= kMostAttachments)
         {
             return;

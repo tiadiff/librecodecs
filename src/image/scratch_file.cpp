@@ -133,7 +133,9 @@ std::optional<Actor> ReadOldActor(const Json& about, bool isStage, const ZipFile
     const std::string number = std::format("{}.", costume["baseLayerID"].Text());
     for (const ZipFile::Entry& entry : archive.Entries())
     {
-        actor.file = entry.name.starts_with(number) ? entry.name : actor.file;
+        // Sounds have the same numbers.
+        const bool isSound = entry.name.ends_with(".wav") || entry.name.ends_with(".mp3");
+        actor.file = entry.name.starts_with(number) && !isSound ? entry.name : actor.file;
     }
     if (!isStage)
     {

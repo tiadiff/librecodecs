@@ -7,11 +7,20 @@
 namespace lc
 {
 
+// It only takes something away. Nobody sees how far that goes.
+static bool IsPaper(uint32_t color) noexcept
+{
+    return color == 0xffffffff;
+}
+
 void Circuit::AddLine(PlanPlaces line, uint32_t color, double width)
 {
     if (!line.empty())
     {
-        m_edges.Add(line, width / 2);
+        if (!IsPaper(color))
+        {
+            m_edges.Add(line, width / 2);
+        }
         m_things.push_back({.places = std::move(line), .color = color, .width = width});
     }
 }
@@ -20,7 +29,10 @@ void Circuit::AddArea(PlanPlaces area, uint32_t color)
 {
     if (area.size() > 2)
     {
-        m_edges.Add(area);
+        if (!IsPaper(color))
+        {
+            m_edges.Add(area);
+        }
         m_things.push_back({.places = std::move(area), .color = color, .isArea = true});
     }
 }
@@ -47,7 +59,10 @@ void Circuit::Repeat(size_t first, const PlanPlaces& places)
             {
                 each = {each.x + place.x, each.y + place.y};
             }
-            m_edges.Add(thing.places);
+            if (!IsPaper(thing.color))
+            {
+                m_edges.Add(thing.places);
+            }
             m_things.push_back(std::move(thing));
         }
     }

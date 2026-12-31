@@ -216,9 +216,21 @@ std::string_view NameOfRoot(std::string_view beginning) noexcept
 
 bool HasOnlyRemarks(std::string_view beginning) noexcept
 {
+    constexpr std::string_view kEnd = "-->";
+    const auto skipSpaces = [&] {
+        beginning.remove_prefix(std::min(beginning.find_first_not_of(" \t\r\n"), beginning.size()));
+    };
     beginning.remove_prefix(beginning.starts_with("\xef\xbb\xbf"sv) ? 3 : 0);
-    beginning.remove_prefix(std::min(beginning.find_first_not_of(" \t\r\n"), beginning.size()));
-    return beginning.starts_with('<') && NameOfRoot(beginning).empty();
+    skipSpaces();
+    const bool isRemark = beginning.starts_with('<');
+    while (beginning.starts_with("<!--"sv))
+    {
+        const size_t end = beginning.find(kEnd);
+        beginning.remove_prefix(end != beginning.npos ? end + kEnd.size() : beginning.size());
+        skipSpaces();
+    }
+    // An ordinary text can also begin with a remark.
+    return isRemark && (beginning.empty() || beginning.starts_with('<')) && NameOfRoot(beginning).empty();
 }
 
 } // namespace lc

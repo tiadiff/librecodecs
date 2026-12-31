@@ -681,7 +681,7 @@ std::string MakeStudio()
                  piece(0x0002, Bytes(3u)) + piece(0x3d3d, materials + piece(0x4000, "cube\0"s + piece(0x4100, mesh))));
 }
 
-std::string MakeOff(bool isFace)
+std::string MakeOff(bool isFace, const char* between = " ")
 {
     std::string points;
     std::string faces;
@@ -693,7 +693,8 @@ std::string MakeOff(bool isFace)
         {
             points += Text(corner) + (isFace ? "" : " " + color + " 255") + "\n";
         }
-        faces += std::format("4 {} {} {} {} ", count, count + 1, count + 2, count + 3) + (isFace ? color : "") + "\n";
+        faces += std::format("4{4}{0}{4}{1}{4}{2}{4}{3} ", count, count + 1, count + 2, count + 3, between) +
+                 (isFace ? color : "") + "\n";
         count += 4;
     }
     return "# a cube\n"s + (isFace ? "OFF" : "COFF") + "\n24 6 0 # and nothing else\n\n" + points + faces;
@@ -1029,6 +1030,7 @@ const std::vector<std::pair<std::string, std::function<std::string()>>> kFormats
     {"3D Studio", MakeStudio},
     {"OFF with colours of faces", [] { return MakeOff(true); }},
     {"OFF with colours of points", [] { return MakeOff(false); }},
+    {"OFF with a line for every number", [] { return MakeOff(false, "\n"); }},
     {"AMF", MakeAmf},
     {"AMF in an archive", [] { return MakeArchive({{"cube.amf", MakeAmf()}}); }},
     {"MagicaVoxel", [] { return MakeVoxels(false); }},

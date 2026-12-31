@@ -9,6 +9,7 @@
 #include <cmath>
 #include <map>
 #include <numbers>
+#include <optional>
 
 #include <shlwapi.h>
 
@@ -419,6 +420,7 @@ private:
         std::optional<double> y;
         double i = 0;
         double j = 0;
+        std::optional<int> order;
         while (!text.empty())
         {
             const char letter = text[0];
@@ -446,7 +448,7 @@ private:
                 j = -m_format.Read(number) * m_scale;
                 break;
             case 'D':
-                m_order = static_cast<int>(ToNumber(number));
+                order = static_cast<int>(ToNumber(number));
                 break;
             default:
                 break;
@@ -454,13 +456,13 @@ private:
             text.remove_prefix(number.size());
         }
         constexpr int kFirstTool = 10;
-        if (m_order >= kFirstTool)
+        if (order >= kFirstTool)
         {
-            m_tool = &m_tools[m_order];
-            m_order = 0;
+            m_tool = &m_tools[*order]; // What it does is still the same.
             return;
         }
-        if (!x && !y && i == 0 && j == 0 && m_order != 3)
+        m_order = order.value_or(m_order);
+        if (!x && !y && i == 0 && j == 0 && order != 3)
         {
             return;
         }
@@ -536,7 +538,7 @@ private:
                 }
             }
         }
-        else if (m_order == kDraw || m_order == 0)
+        else if (m_order == kDraw)
         {
             PlanPlaces line = m_way == 1 ? PlanPlaces{m_place, target} : MakeWay(target, i, j);
             if (m_isRegion)
@@ -781,7 +783,9 @@ std::unique_ptr<PictureReader> OpenDrillFile(const std::vector<uint8_t>& file)
             drawing.AddLine({place}, kHole, width);
         }
     }
-    return drawing.Finish(0.5f);
+    // The smallest ones of a large board would not be seen.
+    constexpr float kThinnest = 2.5f;
+    return drawing.Finish(kThinnest);
 }
 
 } // namespace lc

@@ -158,6 +158,11 @@ std::string FromWords(std::string_view text, int depth = 0) // NOLINT(misc-no-re
                 continue;
             }
         }
+        if (text.starts_with("<!--"sv) && text.find("-->"sv) != text.npos)
+        {
+            text.remove_prefix(text.find("-->"sv) + 3);
+            continue;
+        }
         if (letter == '<')
         {
             const size_t end = text.find('>');
@@ -329,6 +334,10 @@ private:
                 }
                 m_web += "</pre>";
             }
+            else if (words.starts_with("<!--"sv))
+            {
+                i = SkipRemark(lines, i);
+            }
             else if (words[0] == '<' && words.size() > 1 &&
                      (isalpha(static_cast<unsigned char>(words[1])) != 0 || words[1] == '/' || words[1] == '!') &&
                      !words.starts_with("<http"sv))
@@ -347,6 +356,20 @@ private:
                 i = ReadParagraph(lines, i);
             }
         }
+    }
+
+    // Such as a licence, which nobody sees. Its lines can be empty, and only its end is the end of it.
+    size_t SkipRemark(std::span<const std::string_view> lines, size_t i)
+    {
+        constexpr std::string_view kEnd = "-->";
+        size_t end = lines[i].find(kEnd, lines[i].find("<!--"sv) + 4);
+        while (end == std::string_view::npos && ++i < lines.size())
+        {
+            end = lines[i].find(kEnd);
+        }
+        const std::string_view rest = i < lines.size() ? Trim(lines[i].substr(end + kEnd.size())) : std::string_view();
+        m_web += rest.empty() ? "" : std::string(rest) + "\n";
+        return i + 1;
     }
 
     void AddTitle(std::string_view title, size_t level)

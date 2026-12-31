@@ -704,7 +704,7 @@ the picture is easy to find, because it is a PNG file or a bitmap:
   picture. In a file of InDesign, it is behind the pages, and the first two pages say how many there are.
 - Clip Studio Paint and older versions of Sketch store a database. The picture is spread over many pages of it, and each
   one names the next. That is all we read of SQLite.
-- Blender and Rhino store the pixels without any format, Rhino packed.
+- Blender and Rhino store the pixels without any format. Most files of Rhino have them packed.
 - CATIA, NX and Creo put a JPEG file somewhere into their own formats, which only they know. The first one is right,
   except for the name of the maker of NX, which is much wider than high. In drawings of CATIA it is the last one, behind
   the pictures that somebody has inserted.
@@ -924,6 +924,13 @@ line goes around it. Newer programs say so in remarks. Otherwise, it is a line o
 nothing beside it. If nothing comes out, the lines are drawn as they are seen from above. If they were so close to each
 other that all would be black, they are as wide as their distance. So a photo for a laser looks like a photo, and a
 relief like one with a light on it. Variables and loops, which some machines know, are not calculated.
+
+**Plotters** ([`OpenPlot()`](../src/image/plotter_reader.cpp)) have pens instead, and orders with two letters such as
+`PD100,200`. Printers for large plans understand the same ones between others that are only for them, and those are left
+out. A file can choose how long a step is, and does so again whenever something has a scale of its own, like the curve
+of an instrument in its frame. What it says about how the paper lies is only for the plotter: whoever looks at the
+drawing wants to read it. Letters are left out, because every plotter has its own, and so is everything behind the first
+sheet.
 
 **Ways.** [`OpenTrack()`](../src/image/track_reader.cpp) reads what watches and phones write down, and puts it on a map
 without anything else on it. It is stretched like all maps on the web, so that every angle is right.

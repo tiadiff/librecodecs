@@ -924,8 +924,10 @@ Format FindFormat(std::string_view text)
     }
     constexpr std::string_view kRecords[] = {"HEADER    ", "ATOM  ", "HETATM", "REMARK", "CRYST1", "TITLE     ",
                                              "COMPND",     "MODEL ", "EXPDTA", "AUTHOR", "SEQRES"};
-    const bool isRecord =
-        std::ranges::any_of(kRecords, [&](std::string_view record) { return text.starts_with(record); });
+    // Some programs leave out what would follow the first word.
+    const bool isRecord = Trim(lines[0]) == "HEADER"sv || std::ranges::any_of(kRecords, [&](std::string_view record) {
+                              return text.starts_with(record);
+                          });
     if (isRecord && (text.starts_with("HEADER    "sv) || text.starts_with("ATOM  "sv) || text.starts_with("HETATM"sv) ||
                      text.find("\nATOM  "sv) != text.npos || text.find("\nHETATM"sv) != text.npos ||
                      text.find("\nREMARK "sv) != text.npos))

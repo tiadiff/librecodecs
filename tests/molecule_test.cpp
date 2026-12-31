@@ -194,6 +194,7 @@ TEST(Protein, ChainsAreRibbons)
     const std::string more =
         second + MakePdbLine("HETATM", 1, " O", "HOH", 'A', 90, {5, 5, 5}, "O") + "ENDMDL\n" + MakeChain('C', 9, 30);
     EXPECT_EQ(Draw("HEADER    TEST\n" + chain + more).pixels, one.pixels);
+    EXPECT_EQ(Draw("HEADER\nREMARK of a program that says no more\n" + chain).pixels, one.pixels);
     // What is attached to it is seen.
     const std::string iron = MakePdbLine("HETATM", 1, "FE", "HEM", 'A', 90, {30, 6, 0}, "FE");
     EXPECT_GT(ShareOf(Draw("HEADER    TEST\n" + chain + iron), "Fe"), 0.0005);

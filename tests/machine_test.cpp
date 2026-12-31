@@ -781,6 +781,10 @@ TEST(PrinterPreview, IsNoDrawing)
     EXPECT_TRUE(isDrawing("<?xml version=\"1.0\"?><!-- " + std::string(5000, '-')));
     EXPECT_FALSE(isDrawing("<?xml version=\"1.0\"?><!-- <svg> --><LightBurnProject>"));
     EXPECT_FALSE(isDrawing("<?xml version=\"1.0\"?>\n<gpx version=\"1.1\"><svg>"));
+    // An ordinary text can begin with the same remark.
+    EXPECT_TRUE(isDrawing("<!-- a licence -->\n<!-- a program -->\n<svg/>"));
+    EXPECT_TRUE(isDrawing("<!-- a licence -->\n"));
+    EXPECT_FALSE(isDrawing("<!-- a licence -->\n\n# A title\n\nand a text\n"));
 }
 
 // --- Maps -----------------------------------------------------------------------------------------------------------
@@ -876,7 +880,21 @@ TEST(Plot, IsDrawnWithPens)
           "IN;SP2;PU10,10;ea1010,1010;PU;"s,
           // 10 and 1000 to the right or up, as six or five bits in every letter
           "\x1b%0BBPINSP2PE<=\xd3\xd3O\xde\xbf\xbfO\xdeP\xde\xbf\xbfP\xde;PU500,500"s,
-          "BPINSP2PE7<=ssO]`__O]`P]`__P]`;PU"s})
+          "BPINSP2PE7<=ssO]`__O]`P]`__P]`;PU"s, "\3IN;SP2;" + square, "IN;SP2;DT@;LBPD0,0;@" + square,
+          "IN;SP2;LBthe end is missing\r\n" + square, "IN;SP2;CO PD0,0 is a remark;CO\"PD0,0; as well\";" + square,
+          "IN;SP2;" + square + "PG;PD5000,5000;", // on the second sheet
+          // Printers have colours instead of pens.
+          "\x1b%-1BBPINNP8;" + "PC3,1,2,3;"s + std::string(2000, '\n') + "PC5,205,30,30;SP5;" + square,
+          // They also get what is not for a plotter, for example photos.
+          "\x1b%-12345X@PJL SET PAPERLENGTH = 11907\n@PJL ENTER LANGUAGE = HPGL2\n\x1b%1B" +
+              "BP5,1,1,\"PD0,0;\"INSP2PU10,10\x1b%1A\x1b*v6W\0\3PD0,0;\x1b%1BPA"s + square +
+              "\x1b%-12345X@PJL EOJ PD0,0;",
+          "\x1b%-12345X@PJL ENTER LANGUAGE=HPGL2\nIN;SP2;" + square,
+          // The steps are longer, and those up go down.
+          "IN;IP0,8000,8000,0;SC0,100,0,100;SP2;PU10,10;PD90,10,90,90,10,90,10,10;PU50,50;"s,
+          "IN;PS4000,2000;SC0,40,0,20;SP2;PU10,5;PD15,5,15,10,10,10,10,5;PU;"s,
+          "IN;IP0,0,4000,2000;SC0,1,0,1,1;SP2;PU0,0;PD1,0,1,1,0,1,0,0;PU;"s,
+          "IN;SC5,2,7,2,2;SP2;PU10,10;PD110,10,110,110,10,110,10,10;PU;"s})
     {
         const lc::Picture picture = Draw(text, L"square.plt", 1024);
         EXPECT_EQ(picture.width, picture.height) << text;
@@ -889,10 +907,88 @@ TEST(Plot, IsDrawnWithPens)
     EXPECT_TRUE(HasLineAt(round, 0.5, 0.04));
     EXPECT_TRUE(HasLineAt(round, 0.5, 0.5));
     EXPECT_FALSE(HasLineAt(round, 0.5, 0.2));
-    // The paper is turned: this is wide in the file.
-    const lc::Picture turned = Draw("IN;RO90;SP1;PU0,0;PD2000,0,2000,1000,0,1000,0,0;", L"turned.plt");
-    EXPECT_GT(turned.height, turned.width);
+    // The paper lies differently, so that everything can be written from left to right. This is how somebody reads it.
+    for (const std::string& turn : {"RO90;"s, "RO180;"s, ""s})
+    {
+        const lc::Picture turned = Draw(
+            "IN;" + turn + "SP1;PU0,0;PD2000,0,2000,1000,0,1000,0,0;SP2;PU500,100;PD1500,100;", L"turned.plt", 1024);
+        EXPECT_GT(turned.width, turned.height) << turn;
+        EXPECT_TRUE(HasColorNear(turned, 0.5, 0.87, 0xcd1e1e)) << turn;
+    }
+    EXPECT_NO_THROW(Draw("IN;SP-nan;" + square, L"none.plt"));
     EXPECT_TRUE(IsRefused("Include the plot of today, please.", L"letter.plt"));
+    EXPECT_TRUE(IsRefused("\x1b%-12345X@PJL ENTER LANGUAGE = PCL\nPD10,10,20,20;", L"letter.plt"));
+}
+
+// Instruments draw a curve in the steps of their screen, and a mark on it in those of the plotter.
+TEST(Plot, HasStepsOfItsOwn)
+{
+    const std::string frame = "SP1;PU0,0;PD100,0,100,100,0,100,0,0;";
+    const lc::Picture marked = Draw("IN;IP0,0,8000,4000;SC0,100,0,100;" + frame + "PU50,50;SC;SP2;PR;PD800,0;PU;PA;" +
+                                        "IP0,0,1000,1000;SC0,1,0,1;SP3;PU0,0;PD1,1;PU;",
+                                    L"curve.plt", 1024);
+    EXPECT_NEAR(marked.width, 2 * marked.height, 2);
+    EXPECT_TRUE(HasColorNear(marked, 0.55, 0.5, 0xcd1e1e)) << "The pen stays where it is.";
+    EXPECT_FALSE(HasLineAt(marked, 0.4, 0.5));
+    EXPECT_FALSE(HasLineAt(marked, 0.7, 0.5));
+    EXPECT_TRUE(HasColorNear(marked, 0.04 + 0.92 / 16, 0.96 - 0.92 / 8, 0x148c32));
+    // Programs for construction begin at the upper left corner.
+    const lc::Picture down = Draw("IN;PS5000,5000;IP0,0,1000,-1000;IR0,100;SC0,10,0,10;" +
+                                      "SP1;PU0,0;PD40,0;SP2;PU0,0;PD0,40;PU;SP3;PU10,40;PD40,40;"s,
+                                  L"down.plt", 1024);
+    EXPECT_TRUE(HasColorNear(down, 0.6, 0.04, 0x141414));
+    EXPECT_TRUE(HasColorNear(down, 0.6, 0.96, 0x148c32));
+    // Nothing may go wrong if somebody has forgotten how long a step is.
+    EXPECT_NO_THROW(Draw("IN;IP;SC0,0,0,0;IP0,0,0,0;SC1,1;" + frame, L"zero.plt"));
+}
+
+TEST(Plot, HasAreas)
+{
+    const auto draw = [](const std::string& before, const std::string& after) {
+        return Draw("IN;SP1;PU0,0;PD1000,0,1000,1000,0,1000,0,0;" + before +
+                        "PU200,200;PM0;PD800,200,800,800,200,800;" + after,
+                    L"area.plt", 1024);
+    };
+    constexpr double kLeft = 0.04 + 0.92 * 0.2;
+    constexpr uint32_t kRed = 0xcd1e1e;
+    const lc::Picture full = draw("SP2;", "PM2;FP;");
+    EXPECT_TRUE(IsLike(ColorAt(full, 0.5, 0.5), kRed));
+    const lc::Picture edges = draw("SP2;", "PM2;EP;");
+    EXPECT_FALSE(HasLineAt(edges, 0.5, 0.5));
+    EXPECT_TRUE(HasColorNear(edges, kLeft, 0.5, kRed));
+    EXPECT_TRUE(HasColorNear(edges, 1 - kLeft, 0.5, kRed));
+    const lc::Picture open = draw("SP2;", "PU;PM2;EP;");
+    EXPECT_FALSE(HasLineAt(open, kLeft, 0.5)) << "The pen was up on the way back.";
+    EXPECT_TRUE(HasColorNear(open, 1 - kLeft, 0.5, kRed));
+    EXPECT_FALSE(HasLineAt(draw("SP2;", "PM2;"), 1 - kLeft, 0.5)) << "Nobody has asked to draw it.";
+    const lc::Picture light = draw("SP2;FT10,50;", "PM2;FP;");
+    EXPECT_NEAR(ColorAt(light, 0.5, 0.5)[2], (255 + 0x1e) / 2, 3);
+    const lc::Picture covered = draw("PC4,255,255,255;PU0,500;PD1000,500;SP4;", "PM2;FP;");
+    EXPECT_TRUE(HasLineAt(covered, 0.1, 0.5));
+    EXPECT_FALSE(HasLineAt(covered, 0.5, 0.5)) << "It is on top of what was there before.";
+    // The next part begins with the first place behind it.
+    const lc::Picture parts = draw("SP2;", "PM1;PD400,400,600,400,600,600,400,600;PM2;FP;");
+    EXPECT_TRUE(IsLike(ColorAt(parts, 0.5, 0.7), kRed));
+    EXPECT_FALSE(HasLineAt(parts, 0.5, 0.5));
+}
+
+TEST(Plot, HasCurves)
+{
+    const auto draw = [](const std::string& curve) {
+        return Draw("IN;SP1;PU100,100;PD;" + curve + "PU;", L"curve.plt", 1024);
+    };
+    const lc::Picture half = draw("AT600,600,1100,100;");
+    EXPECT_NEAR(half.width, 2 * half.height, 4);
+    EXPECT_TRUE(HasLineAt(half, 0.5, 0.04));
+    EXPECT_FALSE(HasLineAt(half, 0.5, 0.9));
+    EXPECT_EQ(half.pixels, draw("RT500,500,1000,0;").pixels);
+    const lc::Picture below = draw("AT600,-400,1100,100;");
+    EXPECT_TRUE(HasLineAt(below, 0.5, 0.96));
+    const lc::Picture curve = draw("BZ100,1100,1100,1100,1100,100;");
+    EXPECT_NEAR(3 * curve.width, 4 * curve.height, 8);
+    EXPECT_TRUE(HasLineAt(curve, 0.5, 0.04));
+    EXPECT_EQ(curve.pixels, draw("BR0,1000,1000,1000,1000,0;").pixels);
+    EXPECT_NO_THROW(draw("AT200,200,300,300;AT300,300,300,300;"));
 }
 
 // --- Figures for games ----------------------------------------------------------------------------------------------

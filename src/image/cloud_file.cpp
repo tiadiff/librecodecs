@@ -292,8 +292,11 @@ Model ReadPcd(const Bytes& file)
         field.place = size;
         size += field.size * field.count;
     }
+    // Some programs write the names with large letters.
     const auto find = [&](std::string_view name) {
-        const auto found = std::ranges::find(fields, name, &Field::name);
+        const auto found = std::ranges::find_if(fields, [&](const Field& field) {
+            return field.name.size() == name.size() && _strnicmp(field.name.data(), name.data(), name.size()) == 0;
+        });
         return found != fields.end() && (found->size == 4 || found->size == 8) ? &*found : nullptr;
     };
     const std::array<const Field*, 3> places = {find("x"), find("y"), find("z")};

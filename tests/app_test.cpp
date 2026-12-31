@@ -625,8 +625,10 @@ TEST(App, IsAGameOfAChild)
             R"("currentCostumeIndex": 0, "costumes": [{{"baseLayerID": 12, "rotationCenterX": 0,)"
             R"("rotationCenterY": 0}}]}}, {{"target": "Stage", "cmd": "timer", "visible": true}}]}})",
             each.direction, each.oldStyle);
-        for (const std::string& file :
-             {MakeArchive(MakeActors(game, "one.svg", "back.svg")), MakeArchive(MakeActors(old, "12.svg", "1.svg"))})
+        std::vector<ArchivedFile> older = MakeActors(old, "12.svg", "1.svg");
+        older.push_back({"1.wav", "a sound, which has a number as well"});
+        older.push_back({"12.mp3", "another one"});
+        for (const std::string& file : {MakeArchive(MakeActors(game, "one.svg", "back.svg")), MakeArchive(older)})
         {
             const lc::Picture picture = Show(file);
             ASSERT_EQ(picture.width, 960);

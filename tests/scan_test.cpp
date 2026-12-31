@@ -462,12 +462,13 @@ std::string MakeLas(int minor, int format, const std::array<uint8_t, 2>& classes
     return file;
 }
 
-std::string MakePcd(const std::string& kind)
+std::string MakePcd(const std::string& kind, const std::string& names = "x y z rgb _")
 {
     const std::array<std::array<float, 3>, 3> places = {{{-1, 0, 0}, {-1, 0, 0}, {1, 0, 0}}};
     const std::array<uint32_t, 3> colors = {0xff0000, 0xff0000, 0x0000ff};
-    std::string file = "# .PCD v0.7 - Point Cloud Data file format\nVERSION 0.7\nFIELDS x y z rgb _\nSIZE 4 4 4 4 1\n"
-                       "TYPE F F F U U\nCOUNT 1 1 1 1 2\nWIDTH 3\nHEIGHT 1\nVIEWPOINT 0 0 0 1 0 0 0\nPOINTS 3\nDATA " +
+    std::string file = "# .PCD v0.7 - Point Cloud Data file format\nVERSION 0.7\nFIELDS " + names +
+                       "\nSIZE 4 4 4 4 1\nTYPE F F F U U\nCOUNT 1 1 1 1 2\nWIDTH 3\nHEIGHT 1\n"
+                       "VIEWPOINT 0 0 0 1 0 0 0\nPOINTS 3\nDATA " +
                        kind + "\n";
     std::string columns;
     for (size_t i = 0; i < places.size(); ++i)
@@ -498,6 +499,7 @@ const std::vector<Format> kClouds = {
     {"las 1.4", L"cloud.las", [] { return MakeLas(4, 7, {0, 0}); }},
     {"pcd as a text", L"cloud.pcd", [] { return MakePcd("ascii"); }},
     {"pcd", L"cloud.pcd", [] { return MakePcd("binary"); }},
+    {"pcd with large letters", L"cloud.pcd", [] { return MakePcd("binary", "X Y Z RGB Other"); }},
     {"packed pcd", L"cloud.pcd", [] { return MakePcd("binary_compressed"); }},
     {"xyz", L"cloud.xyz", [] { return "-1 0 0 255 0 0\r\n-1 0 0 255 0 0\r\n1 0 0 0 0 255\r\n"s; }},
     {"pts", L"cloud.pts", [] { return "3\n-1 0 0 7 255 0 0\n-1 0 0 7 255 0 0\n1 0 0 7 0 0 255\n"s; }},

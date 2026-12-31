@@ -632,7 +632,7 @@ Bytes FindBitmap(std::span<const uint8_t> data)
             header.biPlanes == 1 && header.biWidth > 0 && header.biWidth <= kLongestSide && header.biHeight > 0 &&
             header.biHeight <= kLongestSide &&
             (header.biBitCount == 4 || header.biBitCount == 8 || header.biBitCount == 24 || header.biBitCount == 32) &&
-            header.biCompression == BI_RGB;
+            (header.biCompression == BI_RGB || (header.biCompression == BI_RLE8 && header.biBitCount == 8));
         if (isPossible)
         {
             return ToBitmapFile(data.subspan(place));
@@ -752,7 +752,8 @@ Bytes FindInStorage(AVIOContext* file)
     for (const std::wstring& name : storage.Names())
     {
         const bool isDescription = name.starts_with(L'\5');
-        if (!isDescription && name != L"PreviewPNG" && name != L"RevitPreview4.0")
+        const bool isBitmap = isDescription || name == L"Preview"; // SolidWorks before it had the other one
+        if (!isBitmap && name != L"PreviewPNG" && name != L"RevitPreview4.0")
         {
             continue;
         }
@@ -761,7 +762,7 @@ Bytes FindInStorage(AVIOContext* file)
         {
             return picture;
         }
-        bitmap = bitmap.empty() && isDescription ? FindBitmap(content) : std::move(bitmap);
+        bitmap = bitmap.empty() && isBitmap ? FindBitmap(content) : std::move(bitmap);
         metafile = metafile.empty() && isDescription ? FindMetafile(content) : std::move(metafile);
     }
     return bitmap.empty() ? metafile : bitmap;
@@ -792,7 +793,7 @@ Bytes FindInSolidWorks(AVIOContext* file)
     return {};
 }
 
-// Rhino packs a bitmap without its header.
+// Rhino stores a bitmap without its header, packed or as it is.
 Bytes FindInRhino(AVIOContext* file)
 {
     constexpr int64_t kEnough = 32 * 1024 * 1024;
@@ -807,13 +808,20 @@ Bytes FindInRhino(AVIOContext* file)
     std::from_chars(number.data(), number.data() + number.size(), version);
     const size_t length = version >= kLongNumbers ? 8 : 4;
     const size_t header = text.find(kPicture) + kPicture.size() + length;
-    // Behind the header there are the length, a checksum, the way it is packed, and another header.
-    const size_t begin = header + kBitmapHeader + 9 + 4 + length;
-    if (text.find(kPicture) == text.npos || begin >= data.size())
+    // Behind the header there are the length, a checksum, and whether it is packed. If so, another header follows.
+    const size_t about = header + kBitmapHeader;
+    constexpr size_t kAbout = 9;
+    if (text.find(kPicture) == text.npos || about + kAbout > data.size())
     {
         return {};
     }
-    const Bytes pixels = Unpack(std::span(data).subspan(begin), AV_RL32(&data[header + kBitmapHeader]), MAX_WBITS);
+    const size_t size = AV_RL32(&data[about]);
+    const bool isPacked = data[about + kAbout - 1] != 0;
+    const size_t begin = about + kAbout + (isPacked ? 4 + length : 0);
+    const auto rest = std::span(data).subspan(std::min(begin, data.size()));
+    const Bytes pixels = isPacked              ? Unpack(rest, size, MAX_WBITS)
+                         : size <= rest.size() ? Bytes(rest.begin(), rest.begin() + static_cast<ptrdiff_t>(size))
+                                               : Bytes();
     Bytes bitmap(data.begin() + static_cast<ptrdiff_t>(header),
                  data.begin() + static_cast<ptrdiff_t>(header + kBitmapHeader));
     bitmap.insert(bitmap.end(), pixels.begin(), pixels.end());
@@ -1482,6 +1490,14 @@ std::unique_ptr<PictureReader> OpenModel(Model model)
     return std::make_unique<ModelReader>(std::move(model));
 }
 
+// Some have a licence in front of everything else, or many words about how they were made.
+bool BeginsWithRemarks(std::string_view beginning) noexcept
+{
+    constexpr std::array kRemarks = {"G04"sv, "\x1b%-12345X@PJL"sv}; // of boards, and of jobs for printers
+    return HasOnlyRemarks(beginning) ||
+           std::ranges::any_of(kRemarks, [&](std::string_view each) { return beginning.starts_with(each); });
+}
+
 } // namespace
 
 std::unique_ptr<PictureReader> OpenPainting(InputStream& input)
@@ -1500,9 +1516,9 @@ std::unique_ptr<PictureReader> OpenPainting(InputStream& input)
 std::unique_ptr<PictureReader> OpenPreview(InputStream& input, const wchar_t* name, int size)
 {
     Bytes beginning = Read(input.Context(), 0, kBeginning);
-    if (HasOnlyRemarks(ToText(beginning)))
+    if (BeginsWithRemarks(ToText(beginning)))
     {
-        constexpr int64_t kLongBeginning = 65'536; // Some have a licence in front of everything else.
+        constexpr int64_t kLongBeginning = 65'536;
         beginning = Read(input.Context(), 0, kLongBeginning);
     }
     if (IsDxf(beginning))

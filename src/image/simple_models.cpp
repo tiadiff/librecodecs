@@ -253,10 +253,10 @@ Model ReadOff(std::string_view text)
     text = WithoutRemarks(text);
     const std::string_view kind = text.substr(0, text.find_first_of(" \t\r\n"));
     text.remove_prefix(kind.size());
-    std::vector<float> numbers; // of a line that says something
-    const auto takeLine = [&] {
-        numbers.clear();
-        while (numbers.empty())
+    std::vector<float> numbers;
+    // Goes on until a line says something.
+    const auto addLine = [&] {
+        for (const size_t before = numbers.size(); numbers.size() == before;)
         {
             Require(!text.empty());
             const size_t end = std::min(text.find('\n'), text.size());
@@ -270,6 +270,10 @@ Model ReadOff(std::string_view text)
                 i = next;
             }
         }
+    };
+    const auto takeLine = [&] {
+        numbers.clear();
+        addLine();
     };
     takeLine();
     Require(numbers.size() >= 2 && numbers[0] >= 3 && numbers[1] >= 1);
@@ -299,7 +303,10 @@ Model ReadOff(std::string_view text)
     {
         takeLine();
         const size_t count = numbers[0] >= 0 && numbers[0] < 1e6f ? static_cast<size_t>(numbers[0]) : 0;
-        Require(numbers.size() > count);
+        while (numbers.size() <= count)
+        {
+            addLine(); // Some programs begin a new one in between.
+        }
         const bool hasOwn = numbers.size() >= count + 4;
         for (size_t corner = 1; corner <= count; ++corner)
         {

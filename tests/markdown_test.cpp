@@ -49,6 +49,10 @@ TEST(Markdown, LinesHaveSigns)
          "<table border=1 cellspacing=0 cellpadding=5><tr><th align=left>a</th><th align=right>b</th></tr><tr>"
          "<td align=left>1</td><td align=right><code>x\\|y</code></td></tr></table><p>end</p>"},
         {"<div align=center>\n<b>x</b>\n</div>\n\n*y*", "<div align=center>\n<b>x</b>\n</div>\n<p><i>y</i></p>"},
+        {"<!--\nA licence\n\n  with <b>empty</b> lines\n-->\n# One\n\ntwo <!-- <b>x</b> -->three",
+         "<h1>One</h1><p>two three</p>"},
+        {"<!-- one --> *x*\n<!-- two -->\n< [y](z) >\n\n<!-- without an end\n\nx",
+         "*x*\n<p>&lt; <a href=\"x\">y</a> &gt;</p>"},
     };
     for (const auto& [text, expected] : examples)
     {
@@ -101,7 +105,7 @@ TEST(Markdown, TextsMayBeStrange)
     for (const std::string& text :
          {std::string(5000, '*'), std::string(5000, '>'), std::string(5000, '['), std::string(5000, '`'),
           std::string(5000, '|') + "\n" + std::string(5000, '-') + "|", std::string(500, ' ') + "- a", "- \n- \n"s,
-          "***\n**\n*"s, "|\n|-|\n|"s, "```"s, "<"s, "&"s, "[a]("s, "1."s, ""s})
+          "***\n**\n*"s, "|\n|-|\n|"s, "```"s, "<"s, "&"s, "[a]("s, "1."s, "<!--"s, "<!-->"s, "a <!--"s, ""s})
     {
         EXPECT_NO_THROW(lc::FromMarkdown(text)) << text.substr(0, 20);
     }

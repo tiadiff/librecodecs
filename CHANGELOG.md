@@ -142,7 +142,8 @@ those for printers with resin (`.ctb`, `.photon`, `.pwmx`, `.goo`, `.sl1` and ot
 **So is what a mill, a laser, a lathe or a plotter does** (`.nc`, `.ngc`, `.tap`, `.cnc`, `.plt`, `.hpgl`): lines on
 paper, which are the darker the deeper they go. A photo for a laser looks like that photo. The jobs of most lasers from
 China (`.rd`) are drawn in the same way, and projects of LightBurn (`.lbrn2`), xTool (`.xcs`), VCarve (`.crv`) and of
-cutters by Silhouette and Brother (`.studio3`, `.fcm`) have their picture.
+cutters by Silhouette and Brother (`.studio3`, `.fcm`) have their picture. Of 144 files for plotters from instruments
+and programs for construction, 142 are shown.
 
 **Ways that somebody has gone are drawn as on a map**, with a green dot where they begin: those of watches, phones, and
 programs for maps (`.gpx`, `.kml`, `.kmz`, `.tcx`, `.fit`), and flights of gliders (`.igc`).

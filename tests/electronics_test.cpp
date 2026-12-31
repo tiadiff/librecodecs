@@ -203,6 +203,27 @@ TEST(Layer, IsDrawnWithTools)
     EXPECT_EQ(layer.At(1 + 35, 10), kWhite) << "Something can be taken away again.";
 }
 
+// What a tool does stays the same when another one is taken, and it does it only at the places that are written.
+TEST(Layer, RemembersWhatToDo)
+{
+    const std::string head = std::string(60, ' ') + "\n%MOMM*%\n%ADD10C,2*%\n%ADD11C,6*%\n%FSLAX24Y24*%\n";
+    std::string remarks;
+    for (int i = 0; i < 100; ++i)
+    {
+        remarks += "G04 many words about how it was made*\n";
+    }
+    const std::string body = "D02*\nD10*\nX100000Y100000*\nX300000D01*\nD11*\nG01*\nX500000Y100000D02*\nD10*\n"
+                             "X500000D03*\nD11*\nG01*\n%LPC*%\nG01*\nX200000Y100000D03*\nX9000000D03*\n%LPD*%\nM02*\n";
+    const Shown layer(remarks + head + body, 42, 2, L"board.gto");
+    EXPECT_NE(layer.At(1, 1), kWhite) << "Nothing goes there from the beginning, which is far away.";
+    EXPECT_NE(layer.At(5, 1), kWhite);
+    EXPECT_EQ(layer.At(11, 1), kWhite) << "This is taken away again.";
+    EXPECT_NE(layer.At(19, 1), kWhite);
+    EXPECT_EQ(layer.At(30, 1), kWhite);
+    EXPECT_NE(layer.At(41, 1), kWhite);
+    EXPECT_EQ(layer.At(38, 1), kWhite) << "The larger tool has done nothing there.";
+}
+
 TEST(Layer, LinesCanBeRound)
 {
     for (const std::string& arc :
@@ -244,6 +265,8 @@ TEST(Drill, MakesHoles)
         EXPECT_EQ(holes.At(8.5f, 6), kHole) << file;
         EXPECT_EQ(holes.At(15, 6), kWhite) << file;
     }
+    const Shown tiny("M48\nMETRIC,TZ\nT1C0.050\n%\nT1\nX0.0Y0.0\nX200.0Y0.0\nX100.0Y100.0\nM30\n", 200.05f, 100.05f);
+    EXPECT_EQ(tiny.At(100, 0.02f), kHole) << "Even the smallest one can be seen.";
     const auto isDrill = [](const std::string& text) {
         return lc::IsDrillFile({reinterpret_cast<const uint8_t*>(text.data()), text.size()});
     };
