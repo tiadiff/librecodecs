@@ -1,0 +1,16 @@
+exit code 0, 1.5 s
+
+After the removal:
+  .m4r kind=[AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs] name=[Groove Music] app=[Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic] key=True classes=True
+  .xvid kind=[AppX6eg8h5sxqq90pv53845wmnbewywdqq5h] name=[Movies & TV] app=[Microsoft.ZuneVideo_8wekyb3d8bbwe!Microsoft.ZuneVideo] key=True classes=True
+  .m4b kind=[] name=[] app=[] key=False classes=True
+  .qt kind=[] name=[] app=[] key=False classes=False
+New-Item : A key in this path already exists.
+At C:\Check\user\29.ps1:32 char:1
++ New-Item 'HKCU:\Software\Classes\.m4r', 'HKCU:\Software\Classes\.xvid ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ResourceExists: (Microsoft.Power...RegistryWrapper:RegistryWrapper) [New-Item], IOExcept 
+   ion
+    + FullyQualifiedErrorId : System.IO.IOException,Microsoft.PowerShell.Commands.NewItemCommand
+ 
+
