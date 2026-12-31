@@ -761,6 +761,8 @@ where their corners are, so none of them has to be known. In every document, the
 ([`metafile.cpp`](../src/office/metafile.cpp)). They say nothing about opacity. So they are drawn on white and on black
 paper, and what looks the same is there. Old ones do not know how large they are, only the header in front of them does,
 so that becomes their first order. Many have a second version for GDI+, which has soft edges and is drawn much faster.
+But GDI+ has a thread of its own, and waiting for its end after every picture took most of the time in a drawing of
+Visio. So it stays until the document is finished (`MetafileSession`).
 
 **What was printed into a file** (`.xps`) is a description of paper as well, and Windows has a component that draws it
 ([`printed_file.cpp`](../src/office/printed_file.cpp)). Hancom Office stores a picture of every document. If another

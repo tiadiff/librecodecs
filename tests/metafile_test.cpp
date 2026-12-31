@@ -10,7 +10,9 @@
 #include <shlwapi.h>
 #include <zlib.h>
 
+#include <atomic>
 #include <functional>
+#include <thread>
 
 // Its headers want two macros that we do not have.
 namespace Gdiplus
@@ -182,38 +184,65 @@ TEST(Metafile, TheyCanBePacked)
     EXPECT_EQ(lc::FindPictureFormat(*input), nullptr);
 }
 
-TEST(Metafile, SomeAreOnlyForNewerPrograms)
+// The same flag in the language of GDI+, and nothing for older programs
+static std::string RecordForNewer()
 {
     ULONG_PTR token = 0;
     const Gdiplus::GdiplusStartupInput setup;
-    ASSERT_EQ(Gdiplus::GdiplusStartup(&token, &setup, nullptr), Gdiplus::Ok);
+    THROW_HR_IF(E_FAIL, Gdiplus::GdiplusStartup(&token, &setup, nullptr) != Gdiplus::Ok);
     const auto end = wil::scope_exit([&] { Gdiplus::GdiplusShutdown(token); });
-    std::string file;
+    wil::com_ptr<IStream> stream;
+    stream.attach(SHCreateMemStream(nullptr, 0));
+    THROW_IF_NULL_ALLOC(stream);
+    const wil::unique_hdc screen(CreateCompatibleDC(nullptr));
     {
-        wil::com_ptr<IStream> stream;
-        stream.attach(SHCreateMemStream(nullptr, 0));
-        ASSERT_TRUE(stream);
-        const wil::unique_hdc screen(CreateCompatibleDC(nullptr));
-        {
-            Gdiplus::Metafile recorded(stream.get(), screen.get(), Gdiplus::RectF(0, 0, 200, 100),
-                                       Gdiplus::MetafileFrameUnitMillimeter, Gdiplus::EmfTypeEmfPlusOnly);
-            Gdiplus::Graphics canvas(&recorded);
-            canvas.SetPageUnit(Gdiplus::UnitMillimeter);
-            const Gdiplus::SolidBrush red(Gdiplus::Color(255, 0, 0));
-            const Gdiplus::SolidBrush blue(Gdiplus::Color(0, 0, 255));
-            canvas.FillRectangle(&red, 0, 0, 50, 100);
-            canvas.FillRectangle(&blue, 150, 0, 50, 100);
-        }
-        STATSTG about{};
-        ASSERT_EQ(stream->Stat(&about, STATFLAG_NONAME), S_OK);
-        file.resize(static_cast<size_t>(about.cbSize.QuadPart));
-        ASSERT_EQ(stream->Seek({}, STREAM_SEEK_SET, nullptr), S_OK);
-        ASSERT_EQ(stream->Read(file.data(), static_cast<ULONG>(file.size()), nullptr), S_OK);
+        Gdiplus::Metafile recorded(stream.get(), screen.get(), Gdiplus::RectF(0, 0, 200, 100),
+                                   Gdiplus::MetafileFrameUnitMillimeter, Gdiplus::EmfTypeEmfPlusOnly);
+        Gdiplus::Graphics canvas(&recorded);
+        canvas.SetPageUnit(Gdiplus::UnitMillimeter);
+        const Gdiplus::SolidBrush red(Gdiplus::Color(255, 0, 0));
+        const Gdiplus::SolidBrush blue(Gdiplus::Color(0, 0, 255));
+        canvas.FillRectangle(&red, 0, 0, 50, 100);
+        canvas.FillRectangle(&blue, 150, 0, 50, 100);
     }
-    const lc::Picture picture = Open(file);
+    STATSTG about{};
+    THROW_IF_FAILED(stream->Stat(&about, STATFLAG_NONAME));
+    std::string file(static_cast<size_t>(about.cbSize.QuadPart), '\0');
+    THROW_IF_FAILED(stream->Seek({}, STREAM_SEEK_SET, nullptr));
+    THROW_IF_FAILED(stream->Read(file.data(), static_cast<ULONG>(file.size()), nullptr));
+    return file;
+}
+
+TEST(Metafile, SomeAreOnlyForNewerPrograms)
+{
+    const lc::Picture picture = Open(RecordForNewer());
     EXPECT_EQ(ColorAt(picture, 0.1, 0.5), kRed);
     EXPECT_EQ(ColorAt(picture, 0.5, 0.5), kNothing);
     EXPECT_EQ(ColorAt(picture, 0.9, 0.5), kBlue);
+}
+
+// Explorer asks for several thumbnails at the same time, and GDI+ ends when nobody needs it any more.
+TEST(Metafile, SeveralAreDrawnAtTheSameTime)
+{
+    const std::string file = RecordForNewer();
+    const lc::Picture expected = lc::CreateThumbnail(ToStream(file).get(), L"drawing.emf", 96);
+    EXPECT_EQ(ColorAt(expected, 0.1, 0.5), kRed);
+    constexpr int kThreads = 6;
+    constexpr int kEach = 8;
+    std::atomic<int> same = 0;
+    {
+        std::vector<std::jthread> threads;
+        for (int i = 0; i < kThreads; ++i)
+        {
+            threads.emplace_back([&] {
+                for (int k = 0; k < kEach; ++k)
+                {
+                    same += lc::CreateThumbnail(ToStream(file).get(), L"drawing.emf", 96).pixels == expected.pixels;
+                }
+            });
+        }
+    }
+    EXPECT_EQ(same, kThreads * kEach);
 }
 
 // Most are black, and nobody would see them if Windows is dark.

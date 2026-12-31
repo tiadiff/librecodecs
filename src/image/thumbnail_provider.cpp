@@ -8,6 +8,7 @@
 #include "image/embedded_picture_reader.h"
 #include "image/open_picture.h"
 #include "image/previews.h"
+#include "office/metafile.h"
 #include "office/plain_text.h"
 #include "source/demuxer.h"
 
@@ -175,6 +176,7 @@ Picture CreateThumbnail(IStream* stream, const wchar_t* name, int size)
     {
         return CreateThumbnailOfSigned(*input, name, size);
     }
+    const MetafileSession session; // A document can have many of them.
     const PictureFormat* const format = FindPictureFormat(*input);
     if (const auto reader = format ? OpenPicture(*format, std::move(input), size) : OpenPreview(*input, name, size))
     {

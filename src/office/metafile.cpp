@@ -4,6 +4,7 @@
 #include "common/unpack.h"
 
 #include <cmath>
+#include <mutex>
 
 extern "C"
 {
@@ -225,15 +226,40 @@ std::optional<NewLanguage> FindNewLanguage(HENHMETAFILE drawing, const ENHMETAHE
                        .isPlausible = share > 0.5 && share < 2};
 }
 
+// GDI+ has a thread of its own, which it waits for at the end.
+struct Interpreter
+{
+    std::mutex mutex;
+    int sessions = 0;
+    ULONG_PTR token = 0; // Nothing until somebody needs it.
+};
+
+Interpreter& TheInterpreter() noexcept
+{
+    static Interpreter interpreter;
+    return interpreter;
+}
+
+bool BeginInterpreter()
+{
+    Interpreter& interpreter = TheInterpreter();
+    const std::scoped_lock lock(interpreter.mutex);
+    const Gdiplus::GdiplusStartupInput input;
+    ULONG_PTR token = 0;
+    if (interpreter.token == 0 && Gdiplus::GdiplusStartup(&token, &input, nullptr) == Gdiplus::Ok)
+    {
+        interpreter.token = token;
+    }
+    return interpreter.token != 0;
+}
+
 void PlayNew(HDC canvas, HENHMETAFILE drawing, const RECT& frame)
 {
-    ULONG_PTR token = 0;
-    const Gdiplus::GdiplusStartupInput input;
-    if (Gdiplus::GdiplusStartup(&token, &input, nullptr) != Gdiplus::Ok)
+    const MetafileSession session;
+    if (!BeginInterpreter())
     {
         return;
     }
-    const auto end = wil::scope_exit([&] { Gdiplus::GdiplusShutdown(token); });
     Gdiplus::Metafile metafile(drawing, FALSE);
     Gdiplus::Graphics graphics(canvas);
     graphics.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
@@ -293,6 +319,7 @@ public:
 
     Picture Draw(int size) const
     {
+        const MetafileSession session;
         const double scale = static_cast<double>(size) / std::max(m_width, m_height);
         const auto toPixels = [&](int length) { return std::max(1, static_cast<int>(std::lround(length * scale))); };
         // It is drawn without soft edges. They come from making it smaller, but thin lines have to stay visible.
@@ -395,6 +422,23 @@ private:
 bool IsMetafile(std::span<const uint8_t> file) noexcept
 {
     return IsNew(file) || IsOld(file) || (file.size() > kPlaceableHeader + 18 && AV_RL32(file.data()) == kPlaceable);
+}
+
+MetafileSession::MetafileSession()
+{
+    Interpreter& interpreter = TheInterpreter();
+    const std::scoped_lock lock(interpreter.mutex);
+    ++interpreter.sessions;
+}
+
+MetafileSession::~MetafileSession()
+{
+    Interpreter& interpreter = TheInterpreter();
+    const std::scoped_lock lock(interpreter.mutex);
+    if (--interpreter.sessions == 0 && interpreter.token != 0)
+    {
+        Gdiplus::GdiplusShutdown(std::exchange(interpreter.token, 0));
+    }
 }
 
 Picture DrawMetafile(std::span<const uint8_t> file, int size)
