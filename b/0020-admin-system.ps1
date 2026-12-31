@@ -16,6 +16,7 @@ foreach ($extension in '.mp4', '.mkv', '.flac', '.avi', '.tif', '.svg', '.heic',
 }
 New-Item C:\Check -ItemType Directory -Force | Out-Null
 Get-Shared 'look.ps1' 'C:\Check\look.ps1'
+Get-Shared 'extensions.txt' 'C:\Check\extensions.txt'
 foreach ($name in 'media', 'real') {
     Get-Shared "$name.zip" "C:\Check\$name.zip"
     Expand-Archive "C:\Check\$name.zip" "C:\Check\$name" -Force
