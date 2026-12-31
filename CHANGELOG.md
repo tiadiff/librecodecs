@@ -3,7 +3,7 @@
 The format follows [Keep a Changelog](https://keepachangelog.com), the versions
 [Semantic Versioning](https://semver.org).
 
-## [0.16.0-alpha.8] - 2026-12-31
+## [0.16.0] - 2026-12-31
 
 ### Raw photos of cameras and phones
 
@@ -770,7 +770,7 @@ The first version.
 - A package that offers the decoders to Store apps.
 - `lcctl` to install and remove all of this, and to find out who decodes what.
 
-[0.16.0-alpha.2]: https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/releases/tag/v0.16.0-alpha.2
+[0.16.0]: https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/releases/tag/v0.16.0
 [0.15.0]: https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/releases/tag/v0.15.0
 [0.14.0]: https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/releases/tag/v0.14.0
 [0.13.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.13.0

@@ -6,10 +6,10 @@
   <a href="README.md">English</a></p>
 
 > [!NOTE]
-> **Novità della 0.15.0: LibreCodec si aggiorna da solo.** Una volta al giorno Windows cerca su GitHub l'ultima
-> versione stabile, la controlla e la installa, senza finestre né domande. Se hai una versione precedente,
-> installaci sopra questa: è l'ultima volta che devi farlo a mano.
-> [Come funzionano gli aggiornamenti](#aggiornamenti)
+> **Novità della 0.16.0:** Esplora file mostra la prima pagina dei documenti anche senza Office, i circuiti
+> stampati, i modelli 3D e i libri scansionati. Foto apre le immagini RAW di fotocamere e telefoni. Il lettore
+> multimediale di Windows 11 riproduce AV2, MIDI e karaoke.
+> [Tutte le novità](CHANGELOG.md) · [Aggiornamenti automatici](#aggiornamenti)
 
 LibreCodec insegna a Windows 10 e 11 ad aprire HEVC e HEIC, AV1, MPEG-2, ProRes, DTS e molti altri formati. Non
 è un lettore: aggiunge i decoder nei punti in cui i programmi per Windows li cercano. Così il lettore
