@@ -1,0 +1,6 @@
+exit code 0, 36.6 s
+associations-32.json 131127
+associations-64.json 131127
+registry.gz 5834418
+356722 entries
+1116 types; 115 with thumbnails
