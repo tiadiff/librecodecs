@@ -1,0 +1,106 @@
+exit code 0, 2.7 s
+stages ['A0-clean', 'B1-0.16.0', 'B2-programs', 'B3-again']
+
+#### A0-clean
+   HKLM\SOFTWARE\Classes\.dng [Content Type] = image/DNG
+   HKLM\SOFTWARE\Classes\.dng [PerceivedType] = image
+   HKLM\SOFTWARE\Classes\.flac [(default)] = WMP11.AssocFile.FLAC
+   HKLM\SOFTWARE\Classes\.flac [Content Type] = audio/x-flac
+   HKLM\SOFTWARE\Classes\.flac [PerceivedType] = audio
+   HKLM\SOFTWARE\Classes\.heic [ContentType] = image/heic
+   HKLM\SOFTWARE\Classes\.heic [PerceivedType] = image
+   HKLM\SOFTWARE\Classes\.mkv [(default)] = WMP11.AssocFile.MKV
+   HKLM\SOFTWARE\Classes\.mkv [Content Type] = video/x-matroska
+   HKLM\SOFTWARE\Classes\.mkv [PerceivedType] = video
+   HKCU\Software\Classes\.dng\OpenWithProgids [AppXvvwq6wxamf7qhxd0vn6wm1wwehyxrdd6] = 
+   HKCU\Software\Classes\.heic\OpenWithProgids [AppX43hnxtbyyps62jhe9sqpdzxn1790zetc] = 
+   HKCU\Software\Classes\.mkv\OpenWithProgids [AppXk0g4vb8gvt7b93tg50ybcy892pge6jmt] = 
+
+#### B1-0.16.0
+   HKLM\SOFTWARE\Classes\.dng [Content Type] = image/DNG
+   HKLM\SOFTWARE\Classes\.dng [PerceivedType] = image
+   HKLM\SOFTWARE\Classes\.flac [(default)] = WMP11.AssocFile.FLAC
+   HKLM\SOFTWARE\Classes\.flac [Content Type] = audio/x-flac
+   HKLM\SOFTWARE\Classes\.flac [PerceivedType] = audio
+   HKLM\SOFTWARE\Classes\.flv [Content Type] = video/x-flv
+   HKLM\SOFTWARE\Classes\.flv [PerceivedType] = video
+   HKLM\SOFTWARE\Classes\.heic [ContentType] = image/heic
+   HKLM\SOFTWARE\Classes\.heic [PerceivedType] = image
+   HKLM\SOFTWARE\Classes\.mkv [(default)] = WMP11.AssocFile.MKV
+   HKLM\SOFTWARE\Classes\.mkv [Content Type] = video/x-matroska
+   HKLM\SOFTWARE\Classes\.mkv [PerceivedType] = video
+   HKLM\SOFTWARE\Classes\.psd [(default)] = LibreCodecs.Picture
+   HKLM\SOFTWARE\Classes\.psd [Content Type] = image/vnd.adobe.photoshop
+   HKLM\SOFTWARE\Classes\.psd [PerceivedType] = image
+   HKLM\SOFTWARE\Classes\.psd\OpenWithProgids [LibreCodecs.Picture] = 
+   HKCU\Software\Classes\.dng\OpenWithProgids [AppXvvwq6wxamf7qhxd0vn6wm1wwehyxrdd6] = 
+   HKCU\Software\Classes\.heic\OpenWithProgids [AppX43hnxtbyyps62jhe9sqpdzxn1790zetc] = 
+   HKCU\Software\Classes\.mkv\OpenWithProgids [AppXk0g4vb8gvt7b93tg50ybcy892pge6jmt] = 
+
+#### B2-programs
+   HKLM\SOFTWARE\Classes\.dng [Content Type] = image/DNG
+   HKLM\SOFTWARE\Classes\.dng [PerceivedType] = image
+   HKLM\SOFTWARE\Classes\.flac [(default)] = WMP11.AssocFile.FLAC
+   HKLM\SOFTWARE\Classes\.flac [Content Type] = audio/x-flac
+   HKLM\SOFTWARE\Classes\.flac [PerceivedType] = audio
+   HKLM\SOFTWARE\Classes\.flv [Content Type] = video/x-flv
+   HKLM\SOFTWARE\Classes\.flv [PerceivedType] = video
+   HKLM\SOFTWARE\Classes\.heic [ContentType] = image/heic
+   HKLM\SOFTWARE\Classes\.heic [PerceivedType] = image
+   HKLM\SOFTWARE\Classes\.heic\OpenWithProgids [Paint.NET.1] = 
+   HKLM\SOFTWARE\Classes\.mkv [(default)] = WMP11.AssocFile.MKV
+   HKLM\SOFTWARE\Classes\.mkv [Content Type] = video/x-matroska
+   HKLM\SOFTWARE\Classes\.mkv [PerceivedType] = video
+   HKLM\SOFTWARE\Classes\.psd [(default)] = SageThumbsImage.psd
+   HKLM\SOFTWARE\Classes\.psd [Content Type] = image/vnd.adobe.photoshop
+   HKLM\SOFTWARE\Classes\.psd [PerceivedType] = image
+   HKLM\SOFTWARE\Classes\.psd [SageThumbs.bak] = LibreCodecs.Picture
+   HKLM\SOFTWARE\Classes\.psd\OpenWithProgids [Krita.GenericImage] = 
+   HKLM\SOFTWARE\Classes\.psd\OpenWithProgids [LibreCodecs.Picture] = 
+   HKLM\SOFTWARE\Classes\.psd\OpenWithProgids [LibreOffice.Psd] =  
+   HKLM\SOFTWARE\Classes\.psd\OpenWithProgids [SageThumbsImage.psd] = 
+   HKCU\Software\Classes\.dng [(default)] = SageThumbsImage.dng
+   HKCU\Software\Classes\.dng [SageThumbs.bak] = AppXvvwq6wxamf7qhxd0vn6wm1wwehyxrdd6
+   HKCU\Software\Classes\.dng\OpenWithProgids [AppX2jm25qtmp2qxstv333wv5mne3k5bf4bm] = 
+   HKCU\Software\Classes\.dng\OpenWithProgids [AppXvvwq6wxamf7qhxd0vn6wm1wwehyxrdd6] = 
+   HKCU\Software\Classes\.dng\OpenWithProgids [SageThumbsImage.dng] = 
+   HKCU\Software\Classes\.flac\OpenWithProgids [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs] = 
+   HKCU\Software\Classes\.heic\OpenWithProgids [AppX43hnxtbyyps62jhe9sqpdzxn1790zetc] = 
+   HKCU\Software\Classes\.heic\OpenWithProgids [Krita.GenericImage] = 
+   HKCU\Software\Classes\.mkv\OpenWithProgids [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h] = 
+   HKCU\Software\Classes\.mkv\OpenWithProgids [AppXk0g4vb8gvt7b93tg50ybcy892pge6jmt] = 
+
+#### B3-again
+   HKLM\SOFTWARE\Classes\.dng [Content Type] = image/DNG
+   HKLM\SOFTWARE\Classes\.dng [PerceivedType] = image
+   HKLM\SOFTWARE\Classes\.flac [(default)] = WMP11.AssocFile.FLAC
+   HKLM\SOFTWARE\Classes\.flac [Content Type] = audio/x-flac
+   HKLM\SOFTWARE\Classes\.flac [PerceivedType] = audio
+   HKLM\SOFTWARE\Classes\.flv [Content Type] = video/x-flv
+   HKLM\SOFTWARE\Classes\.flv [PerceivedType] = video
+   HKLM\SOFTWARE\Classes\.heic [ContentType] = image/heic
+   HKLM\SOFTWARE\Classes\.heic [PerceivedType] = image
+   HKLM\SOFTWARE\Classes\.heic\OpenWithProgids [Paint.NET.1] = 
+   HKLM\SOFTWARE\Classes\.mkv [(default)] = WMP11.AssocFile.MKV
+   HKLM\SOFTWARE\Classes\.mkv [Content Type] = video/x-matroska
+   HKLM\SOFTWARE\Classes\.mkv [PerceivedType] = video
+   HKLM\SOFTWARE\Classes\.psd [(default)] = SageThumbsImage.psd
+   HKLM\SOFTWARE\Classes\.psd [Content Type] = image/vnd.adobe.photoshop
+   HKLM\SOFTWARE\Classes\.psd [PerceivedType] = image
+   HKLM\SOFTWARE\Classes\.psd [SageThumbs.bak] = LibreCodecs.Picture
+   HKLM\SOFTWARE\Classes\.psd\OpenWithProgids [Krita.GenericImage] = 
+   HKLM\SOFTWARE\Classes\.psd\OpenWithProgids [LibreOffice.Psd] =  
+   HKLM\SOFTWARE\Classes\.psd\OpenWithProgids [SageThumbsImage.psd] = 
+   HKCU\Software\Classes\.dng [(default)] = SageThumbsImage.dng
+   HKCU\Software\Classes\.dng [SageThumbs.bak] = AppXvvwq6wxamf7qhxd0vn6wm1wwehyxrdd6
+   HKCU\Software\Classes\.dng\OpenWithProgids [AppX2jm25qtmp2qxstv333wv5mne3k5bf4bm] = 
+   HKCU\Software\Classes\.dng\OpenWithProgids [AppXvvwq6wxamf7qhxd0vn6wm1wwehyxrdd6] = 
+   HKCU\Software\Classes\.dng\OpenWithProgids [SageThumbsImage.dng] = 
+   HKCU\Software\Classes\.flac\OpenWithProgids [AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs] = 
+   HKCU\Software\Classes\.flv\OpenWithProgids [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h] = LibreCodecs
+   HKCU\Software\Classes\.heic\OpenWithProgids [AppX43hnxtbyyps62jhe9sqpdzxn1790zetc] = 
+   HKCU\Software\Classes\.heic\OpenWithProgids [Krita.GenericImage] = 
+   HKCU\Software\Classes\.mkv\OpenWithProgids [AppX6eg8h5sxqq90pv53845wmnbewywdqq5h] = 
+   HKCU\Software\Classes\.mkv\OpenWithProgids [AppXk0g4vb8gvt7b93tg50ybcy892pge6jmt] = 
+
+ {'HKCU\\Software\\Classes\\AppX6eg8h5sxqq90pv53845wmnbewywdqq5h\\Application': 'Microsoft.ZuneVideo_8wekyb3d8bbwe!Microsoft.ZuneVideo', 'HKCU\\Software\\Classes\\AppX6w6n4f8xch1s3vzwf3af6bfe88qhxbza\\Application': 'Microsoft.ZuneVideo_8wekyb3d8bbwe!Microsoft.ZuneVideo', 'HKCU\\Software\\Classes\\AppXqj98qxeaynz6dv4459ayz6bnqxbyaqcs\\Application': 'Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic', 'HKCU\\Software\\Classes\\AppXtggqqtcfspt6ks3fjzyfppwc05yxwtwy\\Application': 'Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic'}
