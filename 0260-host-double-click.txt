@@ -1,0 +1,20 @@
+exit code 0, 216.4 s
+hevc-main.mp4          front=setup_wm title=[Windows Media Player] new=setup_wm
+av1-main.mkv           front=setup_wm title=[Windows Media Player] new=setup_wm
+flac.flac              front=setup_wm title=[Windows Media Player] new=setup_wm
+movie-flv.flv          front=ApplicationFrameHost title=[Photos] new=Video.UI
+dts-51.dts             front=ApplicationFrameHost title=[Photos] new=BackgroundTransferHost,Music.UI
+picture.heic           front=ApplicationFrameHost title=[Photos] new=OpenWith
+picture.jxl            front=ApplicationFrameHost title=[Photos] new=OpenWith
+picture.psd            front=ApplicationFrameHost title=[Photos] new=OpenWith
+picture-phone.dng      front=ApplicationFrameHost title=[Photos] new=OpenWith
+picture.nef            front=ApplicationFrameHost title=[Photos] new=OpenWith
+picture.kra            front=ApplicationFrameHost title=[Photos] new=OpenWith
+drawing.svg            front=ApplicationFrameHost title=[Photos] new=BackgroundTransferHost,MoUsoCoreWorker,OpenWith,sppsvc
+samples.xlsx           front=ApplicationFrameHost title=[Photos] new=OpenWith
+paper.rtf              front=ApplicationFrameHost title=[Photos] new=OpenWith
+notes.md               front=ApplicationFrameHost title=[Photos] new=OpenWith
+invoice.xml            front=ApplicationFrameHost title=[Photos] new=OpenWith
+board.kicad_pcb        front=ApplicationFrameHost title=[Photos] new=pcbnew,SkypeBackgroundHost
+message.eml            front=ApplicationFrameHost title=[Photos] new=OpenWith
+visit.ics              front=ApplicationFrameHost title=[Photos] new=OpenWith
