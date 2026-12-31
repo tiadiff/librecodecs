@@ -1,0 +1,46 @@
+exit code 0, 875.4 s
+libreoffice.msi: 358 MiB
+freecad.exe: 495 MiB
+kicad.exe: 1058 MiB
+blender.msi: 365 MiB
+krita.exe: 158 MiB
+powertoys.exe: 301 MiB
+sagethumbs.exe: 2 MiB
+xnshell.exe: 7 MiB
+paintdotnet.zip: 135 MiB
+office.exe: 6 MiB
+0 14 min
+office.exe ended with 0 after 320 s
+libreoffice.msi ended with 0 after 110 s
+freecad.exe ended with 2 after 21 s
+kicad.exe ended with 0 after 172 s
+blender.msi ended with 0 after 67 s
+krita.exe ended with 0 after 46 s
+powertoys.exe ended with 0 after 21 s
+xnshell.exe ended with 0 after 9 s
+sagethumbs.exe ended with 0 after 27 s
+paintdotnet.zip ended with 0 after 71 s
+  Blender 5.3.1
+  Copilot 159.0.4402.78
+  KiCad 9.0 9.0.8
+  Krita (x64) 5.3.5 (git 1706bc8) 5.3.5.0
+  LibreOffice 26.8.4.1 26.8.4.1
+  Microsoft 365 Apps for enterprise - en-us 16.0.20729.20116
+  Microsoft Edge 159.0.4402.78
+  Microsoft Edge WebView2 Runtime 159.0.4402.78
+  Microsoft Project - en-us 16.0.20729.20116
+  Microsoft Visio - en-us 16.0.20729.20116
+  Microsoft Visual C++ 2022 X64 Additional Runtime - 14.50.35719 14.50.35719
+  Microsoft Visual C++ 2022 X64 Minimum Runtime - 14.50.35719 14.50.35719
+  Microsoft Visual C++ 2022 X86 Additional Runtime - 14.50.35719 14.50.35719
+  Microsoft Visual C++ 2022 X86 Minimum Runtime - 14.50.35719 14.50.35719
+  Microsoft Visual C++ v14 Redistributable (x64) - 14.50.35719 14.50.35719.0
+  Microsoft Visual C++ v14 Redistributable (x86) - 14.50.35719 14.50.35719.0
+  Office 16 Click-to-Run Extensibility Component 16.0.20729.20052
+  Paint.NET 5.2.1
+  PowerToys (Preview) 0.103.3622.0
+  PowerToys (Preview) x64 0.103.3622.0
+  SageThumbs 2.0.0.23 2.0.0.23
+  XnView Shell Extension 4.2.5.0 64bit 4.2.5.0
+Free: 47 GB
+
