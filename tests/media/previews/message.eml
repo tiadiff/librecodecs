@@ -1,0 +1,12 @@
+From: Laboratorio <esempio@example.invalid>
+To: Archivio <archivio@example.invalid>
+Date: Tue, 22 Dec 2026 14:00:00 +0100
+Subject: Campioni pronti per la prova
+MIME-Version: 1.0
+Content-Type: text/html; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+<html><body><h1 style="color:#137a60">Laboratorio di acustica</h1>
+<p>La sessione di ascolto è pronta.</p>
+<table border="1" cellpadding="8"><tr><th>Segnale</th><th>Durata</th></tr><tr><td>Pianoforte</td><td>120 s</td></tr><tr><td>Orchestra</td><td>300 s</td></tr></table>
+<p>Buon ascolto!</p></body></html>

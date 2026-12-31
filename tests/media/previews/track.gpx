@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="Test" xmlns="http://www.topografix.com/GPX/1/1">
+  <trk><name>Percorso di prova</name><trkseg>
+    <trkpt lat="44.70" lon="9.32"/><trkpt lat="44.71" lon="9.34"/>
+    <trkpt lat="44.74" lon="9.31"/><trkpt lat="44.75" lon="9.38"/>
+    <trkpt lat="44.71" lon="9.41"/><trkpt lat="44.69" lon="9.39"/>
+    <trkpt lat="44.70" lon="9.37"/>
+  </trkseg></trk>
+</gpx>

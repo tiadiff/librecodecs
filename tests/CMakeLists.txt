@@ -94,3 +94,13 @@ add_dependencies(lc_tests librecodecs lcctl)
 # The files are decoded in one process: starting Media Foundation for every test would take longer than
 # the tests themselves.
 add_test(NAME lc_tests COMMAND lc_tests --gtest_brief=1)
+
+# A second, clean process is needed to exercise the registered provider after an update.
+# The unit tests keep the installation hidden and would load the build tree instead.
+add_executable(lc_preview_check preview_matrix.cpp)
+target_include_directories(lc_preview_check PRIVATE "${PROJECT_SOURCE_DIR}/src")
+target_link_libraries(lc_preview_check PRIVATE lc_options gdi32 mfplat ole32 shlwapi)
+add_dependencies(lc_preview_check librecodecs)
+add_test(NAME lc_preview_check COMMAND lc_preview_check
+    "$<TARGET_FILE:librecodecs>" "${CMAKE_CURRENT_SOURCE_DIR}/media/previews")
+set_tests_properties(lc_preview_check PROPERTIES TIMEOUT 120)

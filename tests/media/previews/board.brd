@@ -1,0 +1,11 @@
+<?xml version="1.0"?><!DOCTYPE eagle SYSTEM "eagle.dtd"><eagle version="9.0"><drawing><board><plain><wire x1="0" y1="0" x2="40" y2="0" width="0" layer="20"/>
+        <wire x1="40" y1="0" x2="40" y2="20" width="0" layer="20"/>
+        <wire x1="40" y1="20" x2="0" y2="20" width="0" layer="20"/>
+        <wire x1="0" y1="20" x2="0" y2="0" width="0" layer="20"/><hole x="35" y="5" drill="4"/>
+        <rectangle x1="30" y1="14" x2="36" y2="18" layer="21"/></plain><libraries><library name="lib"><packages>
+        <package name="part"><smd name="1" x="-3" y="-1" dx="2" dy="1" layer="1"/>
+        <pad name="2" x="2" y="0" drill="1.5" diameter="3"/></package></packages></library></libraries><elements>
+        <element name="R1" library="lib" package="part" value="" x="5" y="15" rot="R90"/></elements><signals>
+        <signal name="a"><wire x1="5" y1="10" x2="20" y2="10" width="2" layer="1"/>
+        <wire x1="5" y1="6" x2="20" y2="6" width="2" layer="16"/>
+        </signal></signals></board></drawing></eagle>

@@ -11,3 +11,6 @@
 /tests/media/*.py        -binary text eol=lf
 /tests/media/*.framemd5  -binary text eol=lf
 /tests/media/*.md        -binary text eol=lf
+
+# Keep the bytes of the mail, signed document and other shell fixtures intact.
+/tests/media/previews/* -text whitespace=cr-at-eol

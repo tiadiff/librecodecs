@@ -27,6 +27,12 @@ Il vettore `kVideoCases` di [decode_test](../decode_test.cpp) contiene **71 ingr
 | Y210 | y210le | 4:2:2 a 10 bit impacchettato | 8 |
 | RGB32 | bgr0 | RGB a 8 bit per componente, un byte non usato | 11 |
 
+### Miniature di Esplora file
+
+I 29 file in [previews](previews) sono campioni sintetici locali, non documenti degli utenti. I disegni, la struttura dell’edificio e gli schemi riprendono le forme minime delle prove della libreria. Carta, calendario, messaggio, foglio di calcolo, quaderno con grafici e fattura sono esempi fittizi; la busta della fattura usa un certificato di prova e non serve a verificare la validità di una firma. Il quaderno contiene risultati già disegnati: non eseguire codice per leggerlo. La pagina DjVu è un disegno di prova con testo e onde.
+
+[La verifica](../preview_matrix.cpp) richiede 28 immagini non vuote e il rifiuto di un XML che non è una fattura. Confronta le rappresentazioni della stessa fattura, molecola e costruzione, distingue i due significati di GBR e conta i pixel neri della pagina DjVu anche nella sola metà superiore. Conservare i byte dei campioni, compresi i fine riga della posta. Se si cambia la pagina, aggiornare i riferimenti solo dopo averne controllato l’orientamento.
+
 <a id="sezione-02"></a>
 
 ## Inventario delle coppie di verifica

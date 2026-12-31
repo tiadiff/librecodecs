@@ -1,0 +1,6 @@
+(kicad_sch (version 20231120) (lib_symbols (symbol "lib:A"
+        (symbol "A_0_1" (rectangle (start -5 5) (end 5 -5) (stroke (width 1)) (fill (type background))))
+        (symbol "A_1_1" (pin passive line (at 10 0 180) (length 5) (name "~") (number "1")))
+        (symbol "A_2_1" (rectangle (start -9 9) (end 9 -9) (stroke (width 1)) (fill (type outline))))))
+        (symbol (lib_id "lib:A") (at 10 10 90) (unit 1) (property "Reference" "A1" (at 10 10 0) (effects (hide yes))))
+        (wire (pts (xy 0 20) (xy 40 20)) (stroke (width 1))) (junction (at 20 20) (diameter 0)))

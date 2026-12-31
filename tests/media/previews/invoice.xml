@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<p:FatturaElettronica xmlns:p="http://ivaservizi.agenziaentrate.gov.it/docs/xsd/fatture/v1.2" versione="FPR12">
+<FatturaElettronicaHeader>
+<CedentePrestatore>
+  <DatiAnagrafici>
+    <IdFiscaleIVA><IdPaese>IT</IdPaese><IdCodice>00000000000</IdCodice></IdFiscaleIVA>
+    <Anagrafica><Denominazione>Laboratorio di esempio</Denominazione></Anagrafica>
+  </DatiAnagrafici>
+  <Sede><Indirizzo>Via delle Note 4</Indirizzo><CAP>00000</CAP><Comune>Città di prova</Comune><Nazione>IT</Nazione></Sede>
+</CedentePrestatore>
+<CessionarioCommittente>
+  <DatiAnagrafici>
+    <IdFiscaleIVA><IdPaese>IT</IdPaese><IdCodice>00000000000</IdCodice></IdFiscaleIVA>
+    <Anagrafica><Denominazione>Cliente di prova</Denominazione></Anagrafica>
+  </DatiAnagrafici>
+  <Sede><Indirizzo>Via del Suono 24</Indirizzo><CAP>00000</CAP><Comune>Città di prova</Comune><Nazione>IT</Nazione></Sede>
+</CessionarioCommittente>
+</FatturaElettronicaHeader>
+<FatturaElettronicaBody>
+  <DatiGenerali><DatiGeneraliDocumento>
+    <TipoDocumento>TD01</TipoDocumento><Divisa>EUR</Divisa>
+    <Data>2026-12-31</Data><Numero>PROVA-01</Numero>
+    <ImportoTotaleDocumento>366.00</ImportoTotaleDocumento>
+    <Causale>Solo esempio, senza valore fiscale</Causale>
+  </DatiGeneraliDocumento></DatiGenerali>
+  <DatiBeniServizi>
+    <DettaglioLinee><NumeroLinea>1</NumeroLinea>
+      <Descrizione>Tavole di acustica</Descrizione>
+      <Quantita>6.00</Quantita><PrezzoUnitario>50.00</PrezzoUnitario>
+      <PrezzoTotale>300.00</PrezzoTotale><AliquotaIVA>22.00</AliquotaIVA>
+    </DettaglioLinee>
+    <DatiRiepilogo><AliquotaIVA>22.00</AliquotaIVA><ImponibileImporto>300.00</ImponibileImporto>
+      <Imposta>66.00</Imposta></DatiRiepilogo>
+  </DatiBeniServizi>
+</FatturaElettronicaBody>
+</p:FatturaElettronica>

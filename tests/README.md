@@ -19,9 +19,25 @@ Configurare la radice con `LIBRECODECS_BUILD_TESTS` attivo. CMake abilita la fun
 
 Un LibreCodec installato sul computer ha gli stessi nomi e identificatori della libreria in prova, e Windows lo sceglie per alcuni file anche se l’altra è registrata nel processo: la sua sorgente di soccorso viene interpellata per ogni MP4. Per questo il [supporto](support/media.cpp) lo nasconde al solo processo di prova con `IMFPluginControl`, senza toccare il registro, e fa fallire la prima prova che carica comunque un’altra copia di `librecodecs.dll`. Solo `StoreApp` la rende di nuovo visibile, perché verifica proprio l’installazione.
 
-Il target CTest avvia un unico processo con riepilogo breve per evitare di inizializzare Media Foundation da capo per ogni campione. Un solo risultato aggregato di CTest non significa che esista un solo caso GoogleTest. I preset di test dichiarati sono `x64` e `x86`; i comandi di sviluppo vanno eseguiti dalla radice dopo la corrispondente compilazione.
+Il test CTest `lc_tests` avvia GoogleTest in un unico processo con riepilogo breve per evitare di inizializzare Media Foundation da capo per ogni campione. Un solo risultato aggregato di CTest non significa che esista un solo caso GoogleTest. I preset di test dichiarati sono `x64` e `x86`; i comandi di sviluppo vanno eseguiti dalla radice dopo la corrispondente compilazione.
 
 [installation.ps1](installation.ps1) prova invece il pacchetto finito: lo installa per tutti gli utenti, decodifica alcuni campioni, lo rimuove e controlla che non resti nulla. Modifica il computer e richiede un amministratore: è pensato per le macchine di compilazione. Vale anche per [defender.ps1](defender.ps1), che prima di una pubblicazione chiede a Microsoft Defender che cosa pensa dei file.
+
+Il secondo test CTest, [lc_preview_check](preview_matrix.cpp), apre la DLL della build per controllare le [anteprime](media/previews) in un processo nuovo, sia a 128 sia a 512 pixel. I 29 campioni non sono dichiarazioni GoogleTest. Questo percorso non richiede di installare la libreria.
+
+### Passaggio dalla 0.15.0
+
+Sui runner Windows temporanei di GitHub, [upgrade.ps1](upgrade.ps1) parte dallo ZIP ufficiale della 0.15.0, verificato prima di estrarlo. La CI dei rami `release/` usa i file appena compilati; la prova di rilascio usa esattamente lo ZIP e il manifesto prodotti per il download. Il server locale riproduce i reindirizzamenti di GitHub, senza pubblicare nulla. Le versioni preliminari non sono aggiornamenti automatici.
+
+1. Installare la 0.15.0 originale su una macchina pulita e confrontare i tre binari installati con quelli distribuiti.
+2. Lasciare che l’attività pianificata installi la candidata. Controllare i binari, la versione in Impostazioni e la configurazione dell’utente.
+3. Ripetere manualmente dopo aver disattivato gli aggiornamenti. Verificare anche che un gestore di anteprime preesistente rimanga al suo posto.
+4. Decodificare video, audio e immagini. Eseguire `lc_preview_check <DLL> <campioni> --installed`, in entrambe le architetture: questa volta crea il componente tramite il registro di Windows.
+5. Su ciascuna versione offrire una somma errata, un manifesto assente e un archivio troncato. Dopo ogni rifiuto ricontrollare i file e la riproduzione.
+6. Riprovare con lo ZIP integro e disinstallare. Controllare file, registro, attività e associazioni.
+7. Nella prova di rilascio, [Microsoft Defender](defender.ps1) controlla gli archivi e i file estratti sia prima di eseguirli sia dopo l’uso. Il caricamento degli artefatti e l’eventuale pubblicazione richiedono il successo di tutte le prove.
+
+[updates.ps1](updates.ps1) copre separatamente le versioni simulate, la libreria in uso e l’aggiornamento dalla rete. Entrambi i percorsi usano [lo stesso server di prova](support/update_test.ps1).
 
 <a id="sezione-02"></a>
 
