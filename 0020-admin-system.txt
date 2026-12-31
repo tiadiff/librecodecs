@@ -1,0 +1,128 @@
+exit code 0, 16.4 s
+Windows 10 Enterprise Evaluation 22H2 19045.2006 EnterpriseEval
+
+
+Caption        : Microsoft Windows 10 Enterprise Evaluation
+Version        : 10.0.19045
+OSArchitecture : 64-bit
+MUILanguages   : {en-US}
+InstallDate    : 12/31/2026 11:57:51 PM
+
+
+
+
+Memory: 10 GB; processor: AMD EPYC 9V74 80-Core Processor                
+User: Tester; elevated: True
+UAC: 1 prompt 5
+
+
+RealTimeProtectionEnabled     : True
+AntivirusSignatureVersion     : 1.303.25.0
+AntivirusSignatureLastUpdated : 9/24/2019 7:12:58 AM
+
+
+
+
+Store apps:
+  1527c705-839a-4832-9118-54d4Bd6a0c89 10.0.19041.1023
+  c5e2524a-ea46-4f67-841f-6a9465d9d515 10.0.19041.1949
+  E2A4F912-2574-4A75-9BB0-0D023378592B 10.0.19041.1023
+  F46D4000-FD22-4DB4-AC8E-4E1DDDE828FE 10.0.19041.1023
+  Microsoft.549981C3F5F10 1.1911.21713.0
+  Microsoft.AAD.BrokerPlugin 1000.19041.1023.0
+  Microsoft.AccountsControl 10.0.19041.1023
+  Microsoft.AsyncTextService 10.0.19041.1023
+  Microsoft.BingWeather 4.25.20211.0
+  Microsoft.BioEnrollment 10.0.19041.1023
+  Microsoft.CredDialogHost 10.0.19041.1023
+  Microsoft.DesktopAppInstaller 1.0.30251.0
+  Microsoft.ECApp 10.0.19041.1023
+  Microsoft.GetHelp 10.1706.13331.0
+  Microsoft.Getstarted 8.2.22942.0
+  Microsoft.HEIFImageExtension 1.0.22742.0
+  Microsoft.LockApp 10.0.19041.1023
+  Microsoft.Microsoft3DViewer 6.1908.2042.0
+  Microsoft.MicrosoftEdge 44.19041.1266.0
+  Microsoft.MicrosoftEdge.Stable 92.0.902.67
+  Microsoft.MicrosoftEdgeDevToolsClient 1000.19041.1023.0
+  Microsoft.MicrosoftOfficeHub 18.1903.1152.0
+  Microsoft.MicrosoftSolitaireCollection 4.4.8204.0
+  Microsoft.MicrosoftStickyNotes 3.6.73.0
+  Microsoft.MixedReality.Portal 2000.19081.1301.0
+  Microsoft.MSPaint 6.1907.29027.0
+  Microsoft.Office.OneNote 16001.12026.20112.0
+  Microsoft.People 10.1902.633.0
+  Microsoft.ScreenSketch 10.1907.2471.0
+  Microsoft.SkypeApp 14.53.77.0
+  Microsoft.StorePurchaseApp 11811.1001.18.0
+  Microsoft.VP9VideoExtensions 1.0.22681.0
+  Microsoft.Wallet 2.4.18324.0
+  Microsoft.WebMediaExtensions 1.0.20875.0
+  Microsoft.WebpImageExtension 1.0.22753.0
+  Microsoft.Win32WebViewHost 10.0.19041.1023
+  Microsoft.Windows.Apprep.ChxApp 1000.19041.1023.0
+  Microsoft.Windows.AssignedAccessLockApp 1000.19041.1023.0
+  Microsoft.Windows.CallingShellApp 1000.19041.1023.0
+  Microsoft.Windows.CapturePicker 10.0.19041.1023
+  Microsoft.Windows.CloudExperienceHost 10.0.19041.1266
+  Microsoft.Windows.ContentDeliveryManager 10.0.19041.1023
+  Microsoft.Windows.NarratorQuickStart 10.0.19041.1023
+  Microsoft.Windows.OOBENetworkCaptivePortal 10.0.19041.1023
+  Microsoft.Windows.OOBENetworkConnectionFlow 10.0.19041.1023
+  Microsoft.Windows.ParentalControls 1000.19041.1023.0
+  Microsoft.Windows.PeopleExperienceHost 10.0.19041.1023
+  Microsoft.Windows.Photos 2019.19071.12548.0
+  Microsoft.Windows.PinningConfirmationDialog 1000.19041.1023.0
+  Microsoft.Windows.Search 1.14.7.19041
+  Microsoft.Windows.SecHealthUI 10.0.19041.1865
+  Microsoft.Windows.SecureAssessmentBrowser 10.0.19041.1023
+  Microsoft.Windows.ShellExperienceHost 10.0.19041.1949
+  Microsoft.Windows.StartMenuExperienceHost 10.0.19041.1023
+  Microsoft.Windows.XGpuEjectDialog 10.0.19041.1023
+  Microsoft.WindowsAlarms 10.1906.2182.0
+  Microsoft.WindowsCalculator 10.1906.55.0
+  Microsoft.WindowsCamera 2018.826.98.0
+  microsoft.windowscommunicationsapps 16005.11629.20316.0
+  Microsoft.WindowsFeedbackHub 1.1907.3152.0
+  Microsoft.WindowsMaps 5.1906.1972.0
+  Microsoft.WindowsSoundRecorder 10.1906.1972.0
+  Microsoft.WindowsStore 11910.1002.5.0
+  Microsoft.Xbox.TCUI 1.23.28002.0
+  Microsoft.XboxApp 48.49.31001.0
+  Microsoft.XboxGameCallableUI 1000.19041.1023.0
+  Microsoft.XboxGameOverlay 1.46.11001.0
+  Microsoft.XboxGamingOverlay 2.34.28001.0
+  Microsoft.XboxIdentityProvider 12.50.6001.0
+  Microsoft.XboxSpeechToTextOverlay 1.17.29001.0
+  Microsoft.YourPhone 0.19051.7.0
+  Microsoft.ZuneMusic 10.19071.19011.0
+  Microsoft.ZuneVideo 10.19071.19011.0
+  MicrosoftWindows.Client.CBS 120.2212.4180.0
+  MicrosoftWindows.UndockedDevKit 10.0.19041.1023
+  NcsiUwpApp 1000.19041.1023.0
+  Windows.CBSPreview 10.0.19041.1023
+  windows.immersivecontrolpanel 10.0.2.1000
+  Windows.PrintDialog 6.2.1.0
+Choices of the user:
+  .mp4 WMP11.AssocFile.MP4 jNzqbptY5bs=
+  .mkv WMP11.AssocFile.MKV yyaY+lwSjAg=
+  .flac WMP11.AssocFile.FLAC xEVAtibZhdE=
+  .avi WMP11.AssocFile.AVI nHxYnANG2cg=
+  .tif PhotoViewer.FileAssoc.Tiff ffu4nw/cKvk=
+  .svg IE.AssocFile.SVG SyjPTazHx/I=
+  .heic  
+  .jpg AppX43hnxtbyyps62jhe9sqpdzxn1790zetc Gof0fatA5Ro=
+  .png AppX43hnxtbyyps62jhe9sqpdzxn1790zetc hn5ULWPPnig=
+  .docx  
+  .pdf MSEdgePDF Nyjr2GogfPQ=
+  .xml  
+  .dng  
+Files: 478
+
+Deployment Image Servicing and Management tool
+Version: 10.0.19041.844
+
+Image Version: 10.0.19045.2006
+
+The operation completed successfully.
+
