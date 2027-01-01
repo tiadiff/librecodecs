@@ -1,0 +1,18 @@
+exit code 1, 2.8 s
+Traceback (most recent call last):
+  File "/home/runner/work/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/tests/desktops/run.py", line 331, in perform
+    exec(compile(content, file, "exec"), scope)
+  File "0230-host-update.py", line 3, in <module>
+  File "/home/runner/work/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/tests/desktops/checks.py", line 22, in must
+    raise RuntimeError(f"exit code {code}\n{output[-3000:]}")
+RuntimeError: exit code 1
+Get-ItemProperty : Cannot find path 'HKLM:\SOFTWARE\LibreCodecs' because it does not exist.
+At C:\Check\support\update_test.ps1:24 char:34
++ function Get-InstalledVersion { (Get-ItemProperty $productKey).Versio ...
++                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (HKLM:\SOFTWARE\LibreCodecs:String) [Get-ItemProperty], ItemNotFoundExce 
+   ption
+    + FullyQualifiedErrorId : PathNotFound,Microsoft.PowerShell.Commands.GetItemPropertyCommand
+ 
+
+
