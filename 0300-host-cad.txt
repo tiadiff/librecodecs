@@ -1,0 +1,12 @@
+exit code 0, 5409.1 s
+freecad.exe: there already
+blender.msi: curl: (22) The requested URL returned error: 403
+edrawings.exe: 213 MiB
+sketchup.exe: 1311 MiB
+designreview.exe: 816 MiB
+gimp.exe: 181 MiB
+None 90 min
+freecad.exe ended with 2 after 6 s
+blender.msi Exception calling "DownloadFile" with "2" argument(s): "The remote server returned an error: (404) Not Found."
+
+[no end after 5400 s]
