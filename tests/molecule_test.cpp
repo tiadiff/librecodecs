@@ -96,6 +96,26 @@ std::string MakeChain(char chain, int count, double y, const std::string& kind =
 
 } // namespace
 
+// For millions of triangles even the unused end of a vector can cost a 32-bit thumbnail server its address space.
+TEST(Molecule, LeavesLittleUnusedSpaceForLargeModels)
+{
+    lc::Molecule molecule;
+    constexpr size_t kAtoms = 5500;
+    for (size_t i = 0; i < kAtoms; ++i)
+    {
+        molecule.atoms.push_back({{static_cast<double>(i % 100), static_cast<double>(i / 100), 0}, "C"});
+    }
+    molecule.bonds = {{0, 1, 1}, {1, 2, 2}, {2, 3, 3}, {3, 4, 4}};
+    molecule.edges.push_back({Vector{0, 0, 0}, Vector{0, 0, 1}});
+    const lc::Model model = lc::MakeModel(molecule);
+    // 48 faces per ball at this detail, 24 per bond strand and 12 for a single edge.
+    constexpr size_t kFaces = 48 * kAtoms + 24 * (1 + 2 + 3 + 1) + 12;
+    ASSERT_EQ(model.triangles.size(), kFaces);
+    ASSERT_EQ(model.covers.size(), kFaces);
+    EXPECT_LE(model.triangles.capacity(), kFaces + kFaces / 10);
+    EXPECT_LE(model.covers.capacity(), kFaces + kFaces / 10);
+}
+
 TEST(Molecule, AtomsAreBalls)
 {
     const lc::Picture water = Draw(MakeMol(kWater, {{1, 2, 1, 0}, {1, 3, 1, 0}}));

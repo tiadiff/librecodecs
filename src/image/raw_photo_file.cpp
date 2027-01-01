@@ -809,6 +809,11 @@ void RawPhotoFile::KeepProperties(const TiffFile& photoFile, const TiffDirectory
     std::ranges::move(links, std::back_inserter(values));
     if (!values.empty())
     {
+        // We supply upright pixels. A viewer should not have to consult another directory that describes the sensor.
+        if (photo.Find(kOrientation))
+        {
+            values.push_back(writer.Short(kOrientation, 1));
+        }
         m_exif = writer.Finish(writer.AddDirectory(std::move(values)));
     }
 

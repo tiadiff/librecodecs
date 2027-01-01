@@ -434,6 +434,26 @@ Bitmap Halve(const Bitmap& large)
     return half;
 }
 
+// The TIFF directories in the NEF and DNG have opposite byte orders and turn their photos in opposite directions.
+// Report the direction of the decoded pixels, not that of the sensor, even to viewers that look for the tag.
+TEST(RawPhoto, TellsTheViewerItHasAlreadyTurnedThePixels)
+{
+    for (const char* name : {"picture.nef", "picture-phone.dng"})
+    {
+        SCOPED_TRACE(name);
+        const auto frame = OpenPicture(name);
+        const Bitmap photo = ReadPixels(frame.get());
+        EXPECT_EQ(photo.width, 320u);
+        EXPECT_EQ(photo.height, 240u);
+        wil::com_ptr<IWICMetadataQueryReader> metadata;
+        ASSERT_HRESULT_SUCCEEDED(frame->GetMetadataQueryReader(&metadata));
+        wil::unique_prop_variant orientation;
+        ASSERT_HRESULT_SUCCEEDED(metadata->GetMetadataByName(L"/ifd/{ushort=274}", &orientation));
+        ASSERT_EQ(orientation.vt, VT_UI2);
+        EXPECT_EQ(orientation.uiVal, 1);
+    }
+}
+
 TEST(RawPhoto, IsDevelopedInFullSize)
 {
     const Bitmap photo = ReadPixels(OpenPicture("picture-phone-large.dng").get());

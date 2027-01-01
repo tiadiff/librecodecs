@@ -83,6 +83,7 @@ public:
     explicit TiffWriter(bool isLittleEndian);
 
     static TiffValue Text(uint16_t tag, std::string_view text);
+    TiffValue Short(uint16_t tag, uint16_t value) const;
     // Points to a directory that has been added before.
     TiffValue Link(uint16_t tag, uint32_t place) const;
 

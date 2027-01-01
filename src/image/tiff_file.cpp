@@ -21,6 +21,7 @@ constexpr size_t kEntrySize = 12;
 enum TiffType : uint16_t
 {
     kText = 2,
+    kShort = 3,
     kLong = 4,
     kSignedByte = 6,
     kSignedShort = 8,
@@ -227,6 +228,16 @@ TiffValue TiffWriter::Text(uint16_t tag, std::string_view text)
     value.bytes.assign(text.begin(), text.end());
     value.bytes.push_back(0);
     return value;
+}
+
+TiffValue TiffWriter::Short(uint16_t tag, uint16_t value) const
+{
+    const auto low = static_cast<uint8_t>(value);
+    const auto high = static_cast<uint8_t>(value >> 8);
+    return {.tag = tag,
+            .type = kShort,
+            .count = 1,
+            .bytes = {m_isLittleEndian ? low : high, m_isLittleEndian ? high : low}};
 }
 
 TiffValue TiffWriter::Link(uint16_t tag, uint32_t place) const

@@ -248,8 +248,22 @@ private:
     void AddAtoms()
     {
         const std::vector<Atom>& atoms = m_molecule.atoms;
-        const int around = atoms.size() > 5000 ? 8 : atoms.size() > 600 ? 12 : 22;
+        constexpr size_t kLarge = 5000;
+        const int around = atoms.size() > kLarge ? 8 : atoms.size() > 600 ? 12 : 22;
+        const int sides = std::max(around / 2, 6);
+        const auto strandsOf = [](const Bond& bond) { return bond.order == 2 || bond.order == 3 ? bond.order : 1; };
         const bool hasChains = !m_molecule.links.empty();
+        if (!hasChains && atoms.size() > kLarge)
+        {
+            // Avoid holding the old and new arrays together, especially in a 32-bit thumbnail server. A ball lacks
+            // one triangle per sector at each pole. A strand has two sticks, a crystal edge just one with six sides.
+            size_t strands = 0;
+            for (const Bond& bond : m_molecule.bonds)
+            {
+                strands += strandsOf(bond);
+            }
+            m_builder.Expect(atoms.size() * around * (around - 2) + strands * 4 * sides + m_molecule.edges.size() * 12);
+        }
         for (const Atom& atom : atoms)
         {
             const Element& element = FindElement(atom.element);
@@ -275,16 +289,14 @@ private:
             Vector normal = Cross(way, planes[bond.first]);
             normal = Length(normal) < 0.1 ? Cross(way, planes[bond.second]) : normal;
             const Vector side = Length(normal) < 0.1 ? AcrossTo(way) : Normalize(Cross(normal, way));
-            const int count = bond.order == 2 || bond.order == 3 ? bond.order : 1;
+            const int count = strandsOf(bond);
             const double radius = (count > 1 ? 0.075 : 0.12) * (hasChains ? 1.3 : 1);
             for (int i = 0; i < count; ++i)
             {
                 const Vector moved = side * (0.21 * (i - (count - 1) / 2.0));
                 const Vector middle = (first.place + second.place) * 0.5 + moved;
-                AddStick(first.place + moved, middle, radius, FindElement(first.element).color,
-                         std::max(around / 2, 6));
-                AddStick(middle, second.place + moved, radius, FindElement(second.element).color,
-                         std::max(around / 2, 6));
+                AddStick(first.place + moved, middle, radius, FindElement(first.element).color, sides);
+                AddStick(middle, second.place + moved, radius, FindElement(second.element).color, sides);
             }
         }
     }

@@ -599,37 +599,80 @@ bool HasProgram(const wchar_t* extension)
            });
 }
 
+// The old extension of Visio templates is also one of Targa. Do not decide from the extension alone, or from the
+// registering user's choice of a program when updating the whole machine.
+constexpr wchar_t kVisioType[] = L"application/vnd.visio";
+
+bool IsVisioTemplate(const View& view, const std::wstring& extension)
+{
+    return IsSame(extension, L".vst") && IsSame(view.Text(Join({kClassesKey, extension})), L"Visio.Template.11") &&
+           IsSame(view.Text(Join({kClassesKey, L".vsd"})), L"Visio.Drawing.11") &&
+           IsSame(view.Text(Join({kClassesKey, L".vsd"}), L"Content Type"), kVisioType);
+}
+
 // Lets Explorer treat a file type Windows does not know as "video", "audio" or "image".
 void RegisterFileType(const View& view, const wchar_t* extension, const wchar_t* mimeType, const wchar_t* kind)
 {
-    if (!TextOfClass(extension, L"PerceivedType").empty())
+    const std::wstring key = Join({kClassesKey, extension});
+    if (!TextOfClass(extension, L"PerceivedType").empty() || view.FindText(key, L"PerceivedType") ||
+        IsVisioTemplate(view, extension))
     {
         return;
     }
-    const std::wstring key = Join({kClassesKey, extension});
+    // A program can replace either value independently of the other. Record only what we enter.
+    view.SetText(Join({kProductKey, L"FileTypes"}), extension, kind);
     view.SetText(key, L"PerceivedType", kind);
-    // Of some, Windows knows what they are called, but not what they are.
-    const bool hasName = !TextOfClass(extension, L"Content Type").empty() || !view.Text(key, L"Content Type").empty();
-    if (!hasName)
+    if (TextOfClass(extension, L"Content Type").empty() && !view.FindText(key, L"Content Type"))
     {
+        view.SetText(Join({kProductKey, L"ContentTypes"}), extension, mimeType);
         view.SetText(key, L"Content Type", mimeType);
     }
-    // Remembered for the removal: the type may be changed by another program later.
-    view.SetText(Join({kProductKey, L"FileTypes"}), extension, hasName ? kind : mimeType);
+}
+
+// Before the two values were recorded separately, the list only had the MIME type when we entered both.
+const wchar_t* OldFileKind(const std::wstring& extension)
+{
+    for (const Container& container : Containers())
+    {
+        if (!container.isShared && IsSame(extension, container.extension))
+        {
+            return container.isVideo ? L"video" : L"audio";
+        }
+    }
+    return L"image";
 }
 
 void UnregisterFileTypes(const View& view)
 {
+    const bool from015 = view.Text(kProductKey, kVersion) == L"0.15.0";
+    const std::wstring names = Join({kProductKey, L"ContentTypes"});
     for (const auto& [extension, ours] : ValuesOf(view, Join({kProductKey, L"FileTypes"})))
     {
         const std::wstring path = Join({kClassesKey, extension});
-        const bool hasName = view.Text(path, L"Content Type") == ours;
-        const bool hasKind = view.Text(path, L"PerceivedType") == ours;
-        if (hasName || hasKind)
+        const auto key = view.Open(path, KEY_READ | KEY_WRITE);
+        if (!key)
         {
-            const wil::unique_hkey key = view.Open(path, KEY_READ | KEY_WRITE);
+            continue;
+        }
+        const bool old = ours.find(L'/') != std::wstring::npos;
+        const std::wstring name = old ? ours : view.Text(names, extension.c_str());
+        const std::wstring kind = old ? OldFileKind(extension) : ours;
+        const bool hasName = !name.empty() && view.Text(path, L"Content Type") == name;
+        if ((!old || hasName) && !kind.empty() && view.Text(path, L"PerceivedType") == kind)
+        {
             RegDeleteValueW(key.get(), L"PerceivedType");
-            if (hasName)
+        }
+        if (hasName)
+        {
+            // 0.15.0 also wrote over existing names. Windows knows SVG in both directions; Visio still identifies
+            // its templates and supplies their MIME type through its drawings. Do not infer a name in other cases.
+            if (from015 && name == L"image/x-tga" && IsVisioTemplate(view, extension))
+            {
+                wil::reg::set_value_string(key.get(), L"Content Type", kVisioType);
+            }
+            else if (!from015 ||
+                     !IsSame(view.Text(Join({kClassesKey, L"MIME\\Database\\Content Type", name}), L"Extension"),
+                             extension))
             {
                 RegDeleteValueW(key.get(), L"Content Type");
             }
@@ -727,7 +770,7 @@ void RegisterKind(const View& view, const wchar_t* extension, const wchar_t* kin
     }
 }
 
-void UnregisterKinds(const View& view)
+void UnregisterKinds(const View& view, const View& lists)
 {
     const wil::unique_hkey kinds = view.Open(kKindsKey, KEY_READ | KEY_WRITE);
     if (!kinds)
@@ -746,11 +789,13 @@ void UnregisterKinds(const View& view)
     }
     else if (view.Open(Join({kClassesKey, L"CLSID", ToText(kPropertyHandler.clsid, true)})))
     {
-        // Up to 0.15.0 the capital letter was the only mark. Others also write "Picture". Never guess on a first
-        // installation or for files for which we only make previews.
+        // 0.15.0 did not record the kinds. If it left a picture type to another program, do not claim that
+        // program's "Picture" entry either. The file type list is shared by the two views, even before sign-in.
+        const bool from015 = lists.Text(kProductKey, kVersion) == L"0.15.0";
+        const std::wstring types = Join({kProductKey, L"FileTypes"});
         for (const wchar_t* extension : PictureExtensions())
         {
-            if (view.Text(kKindsKey, extension) == kPicture)
+            if (view.Text(kKindsKey, extension) == kPicture && (!from015 || lists.FindText(types, extension)))
             {
                 RegDeleteValueW(kinds.get(), extension);
             }
@@ -845,7 +890,6 @@ void UnregisterProperties(const View& view)
 {
     GiveBack(view, PhotoProperties(), view); // these name a handler of Windows, which others may want as well
     GiveBackEverywhere(view, MediaProperties());
-    UnregisterKinds(view);
     for (const auto& [extension, example] : ValuesOf(view, Join({kProductKey, L"PropertyLists"})))
     {
         const std::wstring place = Join({kClassesKey, kAssociations, extension});
@@ -1197,6 +1241,10 @@ void Unregister(Scope scope)
     const auto views = ViewsOf(scope);
     UnregisterPictures(views[0]);
     GiveBackEverywhere(views[0], Thumbnails());
+    for (const View& view : views)
+    {
+        UnregisterKinds(view, views[0]);
+    }
     UnregisterFileTypes(views[0]);
     // Version 0.10.0 only wrote these for 64-bit programs, and deletes the list of the others when it replaces this
     // one.
