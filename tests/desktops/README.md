@@ -4,7 +4,7 @@ This branch only. The `Desktops` workflow boots a disposable Windows Enterprise 
 not the machine that runs the editor. Never run the guest scripts on a working computer. The trial account, passwords,
 installation of other programs, automatic sign-in and shutdown all belong to that temporary guest. No activation.
 
-Push to `test/desktops-3` after setting `CANDIDATE` (a manual Release run) and `REVISION` (its full commit) in
+Push to `test/desktops-4` after setting `CANDIDATE` (a manual Release run) and `REVISION` (its full commit) in
 `.github/workflows/desktops.yml`. The workflow checks that run and its result before it shares the release with the
 guest. The public 0.15.0 has a pinned checksum. Both the host and guest check the new package, and the test checks the
 three installed binaries after the update. The workflow cannot publish or write to the repository. Every step is
@@ -36,8 +36,19 @@ arrive during the measurement only count as additions if the initial slot was co
 registration was absent in the initial registry snapshot and present in the later one.
 
 Compare the CRW and NEF fixtures against the unmodified Windows image. If Microsoft's Raw Image Extension is present,
-only an identical rejection of those generated files already observed before installation can count as unchanged.
-The real Canon EOS 10D and Nikon D70 photos must both have a thumbnail. They are from the public
+A compares all four with the clean desktop, recording identical refusals as unavailable, not as thumbnails. In B
+the Store package is removed for the disposable Windows 11 test account only, before the baseline. The synthetic
+files and the real Canon EOS 10D and Nikon D70 photos must then all have a thumbnail. The latter are from the public
 [metadata-extractor sample collection](https://github.com/drewnoakes/metadata-extractor-images).
 
 Host checks without a guest or a download: `python3 -B -m unittest discover -s tests/desktops`.
+
+## First sound (#8)
+
+The last job checks all four desktops for #8 separately from file associations. Compare three starts each of MP3,
+MP4, HEVC with DTS in Matroska and a short H.264/AC-3 stream remuxed to M2TS. `playback.py` verifies that the
+installations use a single candidate, reports the medians and fails if the new player is silent or has a median
+900 ms or more above the native MP3 baseline. A new Windows image can take a long time on the first launch; all
+individual times, including timeouts and activation failures, are in the artifacts. These checks do not include
+commercial discs or encrypted streams. Third-party backups of file associations remain the property of that program;
+the test checks both the saved references and the actual providers after removal.

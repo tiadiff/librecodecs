@@ -177,6 +177,11 @@ def wrong_thumbnails(results, before, after, bits=64, installed_after=None, clea
         was = (earlier.get("Thumbnails") or "").upper()
         now = (later.get("Thumbnails") or "").upper()
         old_style = (earlier.get("OldThumbnails") or "").upper()
+        kept_older = (later.get("OldThumbnails") or "").upper()
+        if (old_style and old_style not in EMBEDDED | {PHOTO, OURS, "{3F30C968-480A-4C6C-862D-EFC0897BB84B}"}
+                and old_style != kept_older):
+            yield f"{extension} lost its older thumbnail provider {old_style}"
+            continue
         if was == now:
             continue
         if was == PHOTO and not now and extension in initial and extension in baseline:
@@ -184,7 +189,9 @@ def wrong_thumbnails(results, before, after, bits=64, installed_after=None, clea
             # previously empty slot, never the disappearance of a provider that Windows or another program supplied.
             prior = initial[extension]
             offered = (baseline[extension].get("Thumbnails") or "").upper()
-            if offered == PHOTO and not prior.get("Thumbnails") and not prior.get("OldThumbnails") and not old_style:
+            if (offered == PHOTO and not prior.get("Thumbnails") and not prior.get("OldThumbnails")
+                    and old_style == kept_older):
+                # An older provider may have arrived meanwhile. It is then the one that must stay.
                 continue
         if now == OURS and (was or old_style) in EMBEDDED | {PHOTO, "{3F30C968-480A-4C6C-862D-EFC0897BB84B}"}:
             continue
@@ -231,3 +238,32 @@ def newly_registered_apps(results, before, after, bits, changes):
 
     arrived = registered(after) - registered(before)
     return {ext for ext, kind in pending.items() if kind in arrived}
+
+
+def saved_viewer_entries(results, stage):
+    """A third-party backup is not an installed handler. Require both parts, and the exact registry value types."""
+    saved = set()
+    offered = set()
+    with gzip.open(results / stage / "registry.gz", "rt", encoding="utf-8") as entries:
+        for line in entries:
+            if VIEWER not in line:
+                continue
+            fields = line.rstrip("\n").split("\t")
+            if len(fields) != 4:
+                continue
+            key, name, kind, value = fields
+            if not key.startswith("HKCU\\Software\\Classes\\."):
+                continue
+            if (name, kind, value) == ("SageThumbs.bak", "String", VIEWER):
+                saved.add(key)
+            suffix = "\\OpenWithProgids"
+            if key.endswith(suffix) and (name, kind, value) == (VIEWER, "None", ""):
+                offered.add(key.removesuffix(suffix))
+    return saved & offered
+
+
+def saved_by_sagethumbs(results, before, after):
+    present = saved_viewer_entries(results, before) & saved_viewer_entries(results, after)
+    for key in present:
+        yield f"+ {key}  [SageThumbs.bak]  {VIEWER}"
+        yield f"+ {key}\\OpenWithProgids  [{VIEWER}]  "

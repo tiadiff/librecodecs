@@ -92,3 +92,20 @@ jobs:
           path: ${{ env.DESKTOP_WORK }}/results
           retention-days: 14
           if-no-files-found: warn
+
+  playback:
+    name: First sound (#8)
+    needs: desktop
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: desktop-*
+          path: observations
+      - name: Compare three launches on each desktop
+        run: python3 -B tests/desktops/playback.py observations

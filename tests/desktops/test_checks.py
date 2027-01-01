@@ -7,6 +7,7 @@ import tempfile
 import unittest
 
 import checks
+import playback
 import scenario
 
 
@@ -126,6 +127,50 @@ class Comparisons(unittest.TestCase):
         self.assertFalse(extra())
         self.put("before", OldThumbnails="Some provider")
         self.assertFalse(extra())
+
+    def test_an_older_provider_may_replace_our_temporary_one_and_must_survive(self):
+        self.put("clean")
+        self.put("our", Thumbnails=checks.PHOTO)
+        self.put("programs", Thumbnails=checks.PHOTO, OldThumbnails="From another program")
+        self.put("after", OldThumbnails="From another program")
+
+        def compare():
+            return list(checks.wrong_thumbnails(self.folder, "programs", "after", installed_after="our", clean="clean"))
+
+        self.assertFalse(compare())
+        self.put("after")
+        self.assertTrue(compare())
+        self.put("after", OldThumbnails="Another replacement")
+        self.assertTrue(compare())
+
+    def test_a_sagethumbs_backup_is_not_an_active_registration(self):
+        key = "HKCU\\Software\\Classes\\.pic"
+
+        def save(stage, backup=True, kind="None", value=""):
+            self.put(stage)
+            with gzip.open(self.folder / stage / "registry.gz", "wt", encoding="utf-8") as output:
+                if backup:
+                    output.write(f"{key}\tSageThumbs.bak\tString\tLibreCodecs.Picture\n")
+                output.write(f"{key}\\OpenWithProgids\tLibreCodecs.Picture\t{kind}\t{value}\n")
+
+        save("prior")
+        save("after")
+        self.assertEqual(len(list(checks.saved_by_sagethumbs(self.folder, "prior", "after"))), 2)
+        save("after", kind="String", value="LibreCodecs")
+        self.assertFalse(list(checks.saved_by_sagethumbs(self.folder, "prior", "after")))
+        save("prior", backup=False)
+        save("after")
+        self.assertFalse(list(checks.saved_by_sagethumbs(self.folder, "prior", "after")))
+
+    def test_a_refusal_or_an_incomplete_measurement_is_not_a_fast_launch(self):
+        self.assertFalse(playback.result(600, -1))
+        self.assertFalse(playback.result(600, -2))
+        self.assertFalse(playback.result(-1, 400))
+        self.assertFalse(playback.result(500, 5400))
+        self.assertTrue(playback.result(600, 680))
+        self.assertEqual(playback.samples({"sound": [6000, 500, 900]}, "sound"), 900)
+        with self.assertRaises(ValueError):
+            playback.samples({"sound": [450]}, "sound")
 
     def test_the_file_list_is_unambiguous(self):
         files = json.loads(Path(__file__).with_name("files.json").read_text(encoding="utf-8"))

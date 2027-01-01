@@ -121,6 +121,9 @@ def make_sounds(folder):
         "prores.mov": [*picture, "-c:v", "prores_ks", "-c:a", "pcm_s16le"],
     }.items():
         subprocess.run(["ffmpeg", "-v", "error", "-y", *arguments, str(folder / name)], check=True)
+    # Change the container without encoding the streams again. This is a short transport-stream sample, not a film.
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(folder / "film.mkv"), "-map", "0:v:0", "-map", "0:a:0",
+                    "-c", "copy", "-mpegts_m2ts_mode", "1", str(folder / "remux.m2ts")], check=True)
     shutil.make_archive(str(folder), "zip", folder)
 
 
@@ -264,7 +267,7 @@ def look_back(run, before, after, removed=False, over_our_offer=False):
         offered = {"installed_after": "2-new", "clean": "0-before"} if over_our_offer else {}
         for line in checks.wrong_programs(run.results, before, after, bits, **offered):
             run.check(False, f"{bits} bits: {line}")
-        for line in checks.wrong_thumbnails(run.results, before, after, bits):
+        for line in checks.wrong_thumbnails(run.results, before, after, bits, **offered):
             run.check(False, f"{bits} bits: {line}")
         changes = checks.compare_associations(run.results, before, after, bits)
         additions = checks.newly_registered_apps(run.results, before, after, bits, changes) if removed else set()
@@ -325,7 +328,7 @@ foreach ($player in 'wmplayer', $storePlayer) {
 
 
 ALL_SOUNDS = ["tone.mp3", "tone.wav", "tone.m4a", "tone.flac", "film.mp4", "film.mkv", "hevc.mkv", "flash.flv", "theora.ogv", "dvd.mpg",
-              "prores.mov", "tone.wv", "tone.tta", "tone.dts", "around.opus"]
+              "prores.mov", "tone.wv", "tone.tta", "tone.dts", "around.opus", "remux.m2ts"]
 
 
 def raw_baseline(run):
@@ -352,7 +355,17 @@ foreach ($path in 'media\picture.crw','media\picture.nef','real\z-canon-10d.crw'
 
 @step("ab")
 def before(run):
+    # Exercise the same Windows 11 image with (A) and without (B) the Store package, for this disposable user only.
+    if run.case == "b" and run.system == "win11":
+        print(must(run.machine.run("user", r"""
+if ($env:COMPUTERNAME -ne 'DESKTOP' -or $env:USERNAME -ne 'Tester' -or
+    -not (Test-Path 'C:\Check\media\picture.nef')) { throw 'Not the disposable test account.' }
+Get-AppxPackage Microsoft.RawImageExtension | Remove-AppxPackage -ErrorAction Stop
+'Store RAW extension absent for the disposable test account'
+""", 180)))
     raw_baseline(run)
+    if run.case == "b" and run.system == "win11":
+        run.check(not run.state["raw_store"], "the second image has no Store RAW provider")
     run.state["without"] = measure_players(run, "without", ALL_SOUNDS)
     run.check(statistics.median(run.state["without"]["store tone.mp3"]) > 0, "the player starts on a clean Windows")
 
@@ -432,10 +445,17 @@ Get-Crashes $begin
     if expected is not None:
         failures = {entry["Name"]: entry["Status"] for entry in table if entry["Status"] != "0x00000000"}
         originals = {"z-canon-10d.crw", "z-nikon-d70.nef"}
-        run.check(originals <= {item["Name"] for item in shown}, "a real Canon CRW and Nikon NEF are shown")
         unchanged = checks.raw_refusals(run.state["raw_store"], run.state["raw_before"], failures)
+        if run.state["raw_store"] and run.case == "a":
+            # This is a non-regression comparison, not a claim of support. Case B requires actual thumbnails.
+            previous = run.state["raw_before"]
+            unchanged |= {name for name in originals if previous.get(name) == failures.get(name) == "0x80070490"}
+            run.check(originals <= {item["Name"] for item in shown} | unchanged,
+                      "no loss on real CRW and NEF with the Store provider")
+        else:
+            run.check(originals <= {item["Name"] for item in shown}, "a real Canon CRW and Nikon NEF are shown")
         if unchanged:
-            print("Store RAW extension: generated files already refused before installation", sorted(unchanged))
+            print("Store RAW extension: no thumbnail either before or after installation", sorted(unchanged))
         run.check(set(missing) <= expected | unchanged, f"only without a thumbnail: {missing}")
     else:
         print("  without a thumbnail:", missing)
@@ -550,7 +570,7 @@ CLEAN = {"other.xml", "picture-half.pfm"}  # no invoice, and a name that stands 
 def old_version(run):
     install_by_user(run, "old", OLD)
     checks.snapshot(run.machine, "1-old")
-    measure_players(run, "old", ["tone.mp3", "film.mp4"])
+    measure_players(run, "old", ["tone.mp3", "film.mp4", "hevc.mkv", "remux.m2ts"])
 
 
 @step("a")
@@ -779,7 +799,12 @@ def removal_with_programs_on_top(run):
         run.check(not left, f"{bits} bits: no type belongs to LibreCodec any more {left[:5]}")
     lines, _ = checks.compare_registry(run.results, "0-before", "7-removed")
     left = [line for line in lines if checks.is_ours(line) and "\\Explorer\\FileExts\\" not in line]
-    run.check(not left, f"nothing of LibreCodec is left in the registry {left[:4]}")
+    saved = set(checks.saved_by_sagethumbs(run.results, "5-on-top", "7-removed"))
+    if saved:
+        (run.results / "references-by-sagethumbs.txt").write_text("\n".join(sorted(saved)), "utf-8")
+        print(f"SageThumbs keeps {len(saved) // 2} backup and offer pairs that it wrote before the removal")
+    remaining = [line for line in left if line not in saved]
+    run.check(not remaining, f"no registration of our own left {remaining[:4]}")
 
 
 @step("a")
