@@ -577,6 +577,91 @@ TEST_F(SharedRegistrationTest, LeavesTheFileKindsOfOtherProgramsAlone)
     EXPECT_EQ(Read(kKinds, L".wv"), L"-");
 }
 
+// These values come from the two views of a desktop upgraded from the public 0.15.0. It recorded one name per
+// extension and did not keep a list of its entries in KindMap. Setup can run before that user signs in.
+TEST_F(SharedRegistrationTest, KeepsFileKindsAcrossAnUpgradeFrom015)
+{
+    const std::wstring handler = L"Software\\Classes\\CLSID\\" + NameOf(lc::CLSID_PropertyHandler);
+    wil::reg::set_value_string(HKEY_LOCAL_MACHINE, handler.c_str(), nullptr, L"LibreCodecs");
+    wil::reg::set_value_string(HKEY_LOCAL_MACHINE, L"Software\\LibreCodecs", L"Version", L"0.15.0");
+    wil::reg::set_value_string(HKEY_LOCAL_MACHINE, L"Software\\LibreCodecs\\FileTypes", L".psd",
+                               L"image/vnd.adobe.photoshop");
+    for (const wchar_t* extension : {L".qoi", L".svg", L".psd"})
+    {
+        wil::reg::set_value_string(HKEY_LOCAL_MACHINE, kKinds, extension, L"Picture");
+    }
+    lc::Register(lc::Scope::AllUsers, Everything());
+    lc::Unregister(lc::Scope::AllUsers);
+    EXPECT_EQ(Read(kKinds, L".qoi"), L"Picture");
+    EXPECT_EQ(Read(kKinds, L".svg"), L"Picture");
+    EXPECT_EQ(Read(kKinds, L".psd"), L"-");
+}
+
+TEST_F(SharedRegistrationTest, RecoversIndependentNamesAcrossAnUpgradeFrom015)
+{
+    const wchar_t svg[] = L"Software\\Classes\\.svg";
+    const wchar_t vst[] = L"Software\\Classes\\.vst";
+    const wchar_t vsd[] = L"Software\\Classes\\.vsd";
+    const wchar_t database[] = L"Software\\Classes\\MIME\\Database\\Content Type\\image/svg+xml";
+    const wchar_t types[] = L"Software\\LibreCodecs\\FileTypes";
+    wil::reg::set_value_string(HKEY_LOCAL_MACHINE, L"Software\\LibreCodecs", L"Version", L"0.15.0");
+    wil::reg::set_value_string(HKEY_LOCAL_MACHINE, database, L"Extension", L".svg");
+    wil::reg::set_value_string(HKEY_LOCAL_MACHINE, types, L".svg", L"image/svg+xml");
+    wil::reg::set_value_string(HKEY_LOCAL_MACHINE, svg, L"Content Type", L"image/svg+xml");
+    wil::reg::set_value_string(HKEY_LOCAL_MACHINE, svg, L"PerceivedType", L"image");
+    wil::reg::set_value_string(HKEY_LOCAL_MACHINE, vsd, nullptr, L"Visio.Drawing.11");
+    wil::reg::set_value_string(HKEY_LOCAL_MACHINE, vsd, L"Content Type", L"application/vnd.visio");
+    wil::reg::set_value_string(HKEY_LOCAL_MACHINE, vst, nullptr, L"Visio.Template.11");
+    wil::reg::set_value_string(HKEY_LOCAL_MACHINE, types, L".vst", L"image/x-tga");
+    wil::reg::set_value_string(HKEY_LOCAL_MACHINE, vst, L"Content Type", L"image/x-tga");
+    wil::reg::set_value_string(HKEY_LOCAL_MACHINE, vst, L"PerceivedType", L"image");
+    lc::Register(lc::Scope::AllUsers, Everything());
+    EXPECT_EQ(Read(vst, L"Content Type"), L"application/vnd.visio");
+    EXPECT_EQ(Read(vst, L"PerceivedType"), L"-");
+    lc::Register(lc::Scope::AllUsers, Everything());
+    lc::Unregister(lc::Scope::AllUsers);
+    EXPECT_EQ(Read(svg, L"Content Type"), L"image/svg+xml");
+    EXPECT_EQ(Read(svg, L"PerceivedType"), L"-");
+    EXPECT_EQ(Read(vst, L"Content Type"), L"application/vnd.visio");
+    EXPECT_EQ(Read(vst), L"Visio.Template.11");
+}
+
+TEST_F(SharedRegistrationTest, DoesNotGuessAReplacementForTarga)
+{
+    const wchar_t vst[] = L"Software\\Classes\\.vst";
+    wil::reg::set_value_string(HKEY_LOCAL_MACHINE, L"Software\\LibreCodecs", L"Version", L"0.15.0");
+    wil::reg::set_value_string(HKEY_LOCAL_MACHINE, L"Software\\LibreCodecs\\FileTypes", L".vst", L"image/x-tga");
+    wil::reg::set_value_string(HKEY_LOCAL_MACHINE, vst, nullptr, L"OtherEditor");
+    wil::reg::set_value_string(HKEY_LOCAL_MACHINE, vst, L"Content Type", L"image/x-tga");
+    wil::reg::set_value_string(HKEY_LOCAL_MACHINE, vst, L"PerceivedType", L"document");
+    lc::Unregister(lc::Scope::AllUsers);
+    EXPECT_EQ(Read(vst), L"OtherEditor");
+    EXPECT_EQ(Read(vst, L"Content Type"), L"-");
+    EXPECT_EQ(Read(vst, L"PerceivedType"), L"document");
+}
+
+TEST_F(SharedRegistrationTest, GivesBackTheNameAndTheKindIndependently)
+{
+    const wchar_t qoi[] = L"Software\\Classes\\.qoi";
+    const wchar_t tga[] = L"Software\\Classes\\.tga";
+    wil::unique_hkey testClasses;
+    ASSERT_EQ(RegCreateKeyExW(HKEY_LOCAL_MACHINE, L"Software\\Classes", 0, nullptr, 0, KEY_ALL_ACCESS, nullptr,
+                              &testClasses, nullptr),
+              ERROR_SUCCESS);
+    ASSERT_EQ(RegOverridePredefKey(HKEY_CLASSES_ROOT, testClasses.get()), ERROR_SUCCESS);
+    const auto restore = wil::scope_exit([] { RegOverridePredefKey(HKEY_CLASSES_ROOT, nullptr); });
+    lc::Register(lc::Scope::AllUsers, Everything());
+    ASSERT_EQ(Read(qoi, L"PerceivedType"), L"image");
+    ASSERT_EQ(Read(tga, L"Content Type"), L"image/x-tga");
+    wil::reg::set_value_string(HKEY_LOCAL_MACHINE, qoi, L"PerceivedType", L"document");
+    wil::reg::set_value_string(HKEY_LOCAL_MACHINE, tga, L"Content Type", L"image/targa");
+    lc::Unregister(lc::Scope::AllUsers);
+    EXPECT_EQ(Read(qoi, L"PerceivedType"), L"document");
+    EXPECT_EQ(Read(qoi, L"Content Type"), L"-");
+    EXPECT_EQ(Read(tga, L"Content Type"), L"image/targa");
+    EXPECT_EQ(Read(tga, L"PerceivedType"), L"-");
+}
+
 TEST_F(SharedRegistrationTest, ReadsPropertiesWhenNobodyElseDoes)
 {
     constexpr wchar_t kOther[] = L"{11111111-1111-1111-1111-111111111111}";
