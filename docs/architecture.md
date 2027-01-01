@@ -1001,6 +1001,16 @@ Windows starts it right away. The choices of the user and other programs come fi
 to open Flash and RealMedia, but it is an editor. The text beside the name says that it comes from us, so that the
 removal takes away nothing else.
 
+`OfferViewer` does the same with the photo viewer and pictures. Both are a part of the user setup, because only the user
+knows who opens a file: apps from the Store are entered for everybody separately, and updates are installed by Windows
+itself, which has no apps. Version 0.15.0 still entered the viewer for the whole computer. In a trial with Windows 10,
+the update from it found nobody who opens HEIC and raw photos, and moved ten types from Photos to the old viewer.
+
+An offer is not always enough. In Windows 10, the type `.dds` has a name (`ddsfile`), but no program belongs to it. Then
+Windows says that there is none, whatever is offered. For such types the viewer takes the place of the name, only for
+this user, and the name comes back when LibreCodec is removed. All others keep an empty place, so that a program that is
+installed later can enter itself.
+
 ## Updates
 
 An installation for all users has two tasks in the folder `LibreCodecs` of the Task Scheduler. `lcctl install` creates them

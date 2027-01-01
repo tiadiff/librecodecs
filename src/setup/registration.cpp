@@ -482,11 +482,10 @@ void GiveBack(const View& view, const Role& role, const View& lists)
     }
 }
 
-// The extensions of all files that we open.
-std::vector<const wchar_t*> Extensions()
+// The extensions of all pictures that a viewer can show.
+std::vector<const wchar_t*> PictureExtensions()
 {
     std::vector<const wchar_t*> extensions;
-    std::ranges::transform(Containers(), std::back_inserter(extensions), &Container::extension);
     for (const ImagingClass& type : ImagingClasses())
     {
         for (const PictureFormat& format : type.formats)
@@ -495,6 +494,14 @@ std::vector<const wchar_t*> Extensions()
         }
     }
     std::ranges::transform(OtherNames(), std::back_inserter(extensions), &OtherName::extension);
+    return extensions;
+}
+
+// The extensions of all files that we open.
+std::vector<const wchar_t*> Extensions()
+{
+    std::vector<const wchar_t*> extensions = PictureExtensions();
+    std::ranges::transform(Containers(), std::back_inserter(extensions), &Container::extension);
     std::ranges::copy(PreviewExtensions(), std::back_inserter(extensions));
     return extensions;
 }
@@ -558,7 +565,9 @@ std::wstring AppOf(const std::wstring& type)
     return TextOfClass(Join({type, L"Application"}), L"AppUserModelID");
 }
 
-// Whether a program opens files of a type, or has offered to.
+// Whether a program opens files of a type, or has offered to. Apps from the Store are entered for every user
+// separately, so this only holds for the user of this process. An update is installed by Windows itself, which has no
+// apps.
 bool HasProgram(const wchar_t* extension)
 {
     const auto isUsable = [](const std::wstring& type) {
@@ -641,11 +650,6 @@ void RegisterPictures(const View& view)
         if (!HasOtherThumbnails(extension))
         {
             Take(view, thumbnails, extension);
-        }
-        if (hasViewer && !HasProgram(extension))
-        {
-            Take(view, Program(), extension);
-            view.SetText(Join({kClassesKey, extension, kProgramsKey}), kPictureClass, L"");
         }
     };
     for (const ImagingClass& type : ImagingClasses())
@@ -921,6 +925,12 @@ std::wstring FindPlayer(const wchar_t* knownExtension)
     return {};
 }
 
+// Whether no program opens a type, and the user has not chosen one either.
+bool IsFree(const View& view, const wchar_t* extension)
+{
+    return !view.Open(Join({kChoicesKey, extension, L"UserChoice"})) && !HasProgram(extension);
+}
+
 // No program is responsible for most of the files that only we can open. The media player plays them now, but does not
 // say so, because it only knows the formats of Windows. Somebody who has made a choice keeps it.
 void OfferPlayer(const View& view)
@@ -930,29 +940,59 @@ void OfferPlayer(const View& view)
     for (const Container& container : Containers())
     {
         const std::wstring& player = container.isVideo ? films : music;
-        const bool hasChoice = view.Open(Join({kChoicesKey, container.extension, L"UserChoice"})) != nullptr;
-        if (!player.empty() && !hasChoice && !container.isShared && !HasProgram(container.extension))
+        if (!player.empty() && !container.isShared && IsFree(view, container.extension))
         {
             view.SetText(Join({kClassesKey, container.extension, kProgramsKey}), player.c_str(), kOurMark);
         }
     }
 }
 
-void WithdrawPlayer(const View& view)
+// The same for pictures. Photos opens many of them, which nobody but the user knows.
+void OfferViewer(const View& view)
 {
-    for (const Container& container : Containers())
+    if (!OpenClass(Join({kPictureClass, L"shell"})))
     {
-        const std::wstring type = Join({kClassesKey, container.extension});
+        return; // a server does not have the viewer
+    }
+    for (const wchar_t* extension : PictureExtensions())
+    {
+        if (!IsFree(view, extension))
+        {
+            continue;
+        }
+        view.SetText(Join({kClassesKey, extension, kProgramsKey}), kPictureClass, kOurMark);
+        // An offer is not enough if the type has a name already that leads to no program: then Windows says that there
+        // is none. In all other cases, a program that is installed later for everybody can still enter itself.
+        const std::wstring name = TextOfClass(extension);
+        if (!name.empty() && OpenClass(name))
+        {
+            Take(view, Program(), extension);
+        }
+    }
+}
+
+void WithdrawOffers(const View& view)
+{
+    GiveBack(view, Program(), view);
+    view.DeleteTree(Join({kProductKey, Program().list}));
+    for (const wchar_t* extension : Extensions())
+    {
+        const std::wstring type = Join({kClassesKey, extension});
         const std::wstring programs = Join({type, kProgramsKey});
+        bool isOurs = false;
         for (const auto& [program, mark] : ValuesOf(view, programs))
         {
             if (mark == kOurMark)
             {
                 RegDeleteValueW(view.Open(programs, KEY_READ | KEY_WRITE).get(), program.c_str());
+                isOurs = true;
             }
         }
-        view.DeleteIfEmpty(programs);
-        view.DeleteIfEmpty(type);
+        if (isOurs) // an empty key of somebody else stays
+        {
+            view.DeleteIfEmpty(programs);
+            view.DeleteIfEmpty(type);
+        }
     }
 }
 
@@ -1119,8 +1159,12 @@ void Approve(Scope scope, const std::vector<Subtype>& subtypes)
         if (scope == Scope::AllUsers)
         {
             PreferSources(view, windows);
-            OfferPlayer(view);
         }
+    }
+    OfferViewer(views[0]); // file types are the same for both
+    if (scope == Scope::AllUsers)
+    {
+        OfferPlayer(views[0]);
     }
     if (scope == Scope::AllUsers)
     {
@@ -1171,7 +1215,7 @@ void WithdrawApproval()
         }
         view.DeleteIfEmpty(kSourcesKey);
         DeleteTransformsIfEmpty(view);
-        WithdrawPlayer(view);
+        WithdrawOffers(view);
         for (const wchar_t* name : RescuedTypes())
         {
             DeleteHandler(view, name, CLSID_RescueHandler);

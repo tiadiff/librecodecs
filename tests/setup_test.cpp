@@ -330,26 +330,8 @@ TEST_F(RegistrationTest, FindsAProgramForRarePictures)
     ASSERT_HRESULT_SUCCEEDED(
         wil::ExpandEnvironmentStringsW(L"%ProgramFiles%\\Windows Photo Viewer\\PhotoViewer.dll", viewer));
     const bool hasViewer = GetFileAttributesW(viewer.get()) != INVALID_FILE_ATTRIBUTES;
-    // HEIC pictures belong to the Photos app, for example, but a server does not have it.
-    const auto hasApp = [](const std::wstring& extension) {
-        wil::unique_hkey programs;
-        if (RegOpenKeyExW(HKEY_CLASSES_ROOT, (extension + L"\\OpenWithProgids").c_str(), 0, KEY_READ, &programs) != 0)
-        {
-            return false;
-        }
-        for (const auto& program :
-             wil::make_range(wil::reg::value_iterator(programs.get()), wil::reg::value_iterator()))
-        {
-            if (program.name.starts_with(L"AppX"))
-            {
-                return true;
-            }
-        }
-        return false;
-    };
 
     lc::Register(lc::Scope::CurrentUser, Everything());
-    int ours = 0;
     for (const lc::ImagingClass& type : lc::ImagingClasses())
     {
         for (const lc::PictureFormat& format : type.formats)
@@ -359,16 +341,13 @@ TEST_F(RegistrationTest, FindsAProgramForRarePictures)
                 const std::string name = std::filesystem::path(extension).string();
                 const bool isKnown = !readClass(HKEY_CLASSES_ROOT, extension, L"PerceivedType").empty();
                 EXPECT_EQ(readClass(HKEY_CURRENT_USER, extension, L"PerceivedType"), isKnown ? L"" : L"image") << name;
-                const std::wstring program = readClass(HKEY_CURRENT_USER, extension);
-                EXPECT_TRUE(program.empty() || (program == L"LibreCodecs.Picture" && !hasApp(extension))) << name;
-                ours += program.empty() ? 0 : 1;
+                EXPECT_EQ(readClass(HKEY_CURRENT_USER, extension), L"") << name << " is only offered later";
             }
         }
     }
     const auto command = wil::reg::try_get_value_expanded_string(
         HKEY_CURRENT_USER, L"Software\\Classes\\LibreCodecs.Picture\\shell\\open\\command", nullptr);
     EXPECT_EQ(command && command->find(viewer.get()) != command->npos, hasViewer);
-    EXPECT_EQ(ours > 0, hasViewer);
     // Explorer does not look for this where a user can change it.
     EXPECT_FALSE(wil::reg::try_get_value_string(
         HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\PropertySystem\\PropertyHandlers\\.qoi",
@@ -561,6 +540,69 @@ TEST_F(SharedRegistrationTest, ReadsPropertiesWhenNobodyElseDoes)
         ASSERT_TRUE(after.contains(name)) << std::filesystem::path(name).string();
         EXPECT_EQ(after.at(name), value) << std::filesystem::path(name).string();
     }
+}
+
+// What opens a picture is different for every user. Updates are installed by Windows itself, which does not see the
+// apps that somebody has from the Store. In a trial, one took HEIC and raw photos away from Photos.
+TEST_F(SharedRegistrationTest, OffersTheViewerForWhatNobodyOpens)
+{
+    constexpr wchar_t kViewer[] = L"LibreCodecs.Picture";
+    const std::wstring classes = L"Software\\Classes\\";
+    const auto write = [&](const std::wstring& type, const wchar_t* name, const wchar_t* value) {
+        wil::reg::set_value_string(HKEY_CURRENT_USER, (classes + type).c_str(), name, value);
+    };
+    const auto kindOf = [&](const std::wstring& extension) { return Read(classes + extension); };
+    const auto offerFor = [&](const std::wstring& extension) {
+        return Read(classes + extension + L"\\OpenWithProgids", kViewer);
+    };
+    write(L"AppXphotos\\shell\\open\\command", nullptr, L"photos");
+    write(L".heic\\OpenWithProgids", L"AppXphotos", L"");
+    write(L".heic", nullptr, kViewer); // entered for everybody, as version 0.15.0 does
+    write(L".heic\\OpenWithProgids", kViewer, L"");
+    write(L".dds", nullptr, L"ddsfile"); // a name that says nothing about programs
+    write(L"ddsfile\\DefaultIcon", nullptr, L"icon");
+    write(L".psd", nullptr, L"Gone.psd"); // of a program that has been removed
+    wil::reg::set_value_string(HKEY_CURRENT_USER,
+                               L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts\\.tga\\UserChoice",
+                               L"ProgId", L"Other.tga");
+    wil::unique_hkey key;
+    ASSERT_EQ(RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Classes", 0, KEY_ALL_ACCESS, &key), ERROR_SUCCESS);
+    ASSERT_EQ(RegOverridePredefKey(HKEY_CLASSES_ROOT, key.get()), ERROR_SUCCESS);
+    const auto restore = wil::scope_exit([] { RegOverridePredefKey(HKEY_CLASSES_ROOT, nullptr); });
+
+    lc::Register(lc::Scope::AllUsers, Everything());
+    for (const wchar_t* extension : {L".heic", L".qoi"})
+    {
+        EXPECT_EQ(kindOf(extension), L"-") << std::filesystem::path(extension).string();
+        EXPECT_EQ(offerFor(extension), L"-") << std::filesystem::path(extension).string();
+    }
+    EXPECT_EQ(kindOf(L".dds"), L"ddsfile");
+
+    write(std::wstring(kViewer) + L"\\shell\\open\\command", nullptr, L"viewer"); // which a server does not have
+    for (int round = 0; round < 2; ++round)
+    {
+        lc::Approve(lc::Scope::AllUsers, {});
+        EXPECT_EQ(offerFor(L".qoi"), L"LibreCodecs");
+        EXPECT_EQ(kindOf(L".qoi"), L"-") << "a program that is installed later can still enter itself";
+        EXPECT_EQ(offerFor(L".psd"), L"LibreCodecs");
+        EXPECT_EQ(kindOf(L".psd"), L"Gone.psd");
+        EXPECT_EQ(offerFor(L".dds"), L"LibreCodecs");
+        EXPECT_EQ(kindOf(L".dds"), kViewer) << "otherwise Windows does not look at the offers";
+        EXPECT_EQ(offerFor(L".heic"), L"-") << "an app opens it";
+        EXPECT_EQ(kindOf(L".heic"), L"-");
+        EXPECT_EQ(offerFor(L".tga"), L"-") << "the user has chosen something else";
+    }
+    lc::WithdrawApproval();
+    EXPECT_EQ(kindOf(L".dds"), L"ddsfile");
+    EXPECT_EQ(kindOf(L".psd"), L"Gone.psd");
+    for (const wchar_t* extension : {L".qoi", L".psd", L".dds"})
+    {
+        EXPECT_EQ(offerFor(extension), L"-") << std::filesystem::path(extension).string();
+    }
+    lc::Unregister(lc::Scope::AllUsers);
+    const auto after = Dump(root.get());
+    EXPECT_FALSE(after.contains(L"\\Software\\Classes\\.qoi\\"));
+    EXPECT_FALSE(after.contains(L"\\Software\\LibreCodecs\\"));
 }
 
 // An older version that replaces a newer one deletes the lists of what has to be removed.
