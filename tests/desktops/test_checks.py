@@ -1,5 +1,6 @@
 """Checks on the host, without Windows or any download."""
 
+import gzip
 import json
 from pathlib import Path
 import tempfile
@@ -98,6 +99,33 @@ class Comparisons(unittest.TestCase):
         self.assertFalse(checks.raw_refusals(False, missing, missing))
         self.assertFalse(checks.raw_refusals(True, {}, missing))
         self.assertFalse(checks.raw_refusals(True, missing, {"picture.crw": "0x80070005"}))
+
+    def test_new_apps_are_proven_in_both_the_registry_and_associations(self):
+        kind = "AppX0123456789abcdefghijklmn"
+        self.put("before")
+        self.put("after", Kind=kind, App="Microsoft.Outlook_test!App")
+
+        def install(stage, record):
+            with gzip.open(self.folder / stage / "registry.gz", "wt", encoding="utf-8") as log:
+                log.write(record + "\n")
+
+        def extra():
+            delta = checks.compare_associations(self.folder, "before", "after")
+            return checks.newly_registered_apps(self.folder, "before", "after", 64, delta)
+
+        record = "HKCU\\Software\\Classes\\" + kind
+        install("before", "")
+        install("after", "")
+        self.assertFalse(extra())
+        install("after", record)
+        self.assertEqual(extra(), {".picture"})
+        install("before", record)
+        self.assertFalse(extra())
+        install("before", "")
+        self.put("before", Program="An editor")
+        self.assertFalse(extra())
+        self.put("before", OldThumbnails="Some provider")
+        self.assertFalse(extra())
 
     def test_the_file_list_is_unambiguous(self):
         files = json.loads(Path(__file__).with_name("files.json").read_text(encoding="utf-8"))

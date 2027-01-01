@@ -31,7 +31,9 @@ of a physical computer. Optional downloads are not evidence that a program has b
 
 The old Windows photo thumbnail provider can be offered by LibreCodec for free names. Its removal is only a return
 to normal if the slot was empty, was filled by our installation and becomes empty again. A similar check applies to
-the Store player which can give way to a spreadsheet program for `.dif`. User choices are checked separately.
+the Store player which can give way to a spreadsheet program for `.dif`. User choices are checked separately. Applications of Windows itself that
+arrive during the measurement only count as additions if the initial slot was completely empty and the AppX
+registration was absent in the initial registry snapshot and present in the later one.
 
 Compare the CRW and NEF fixtures against the unmodified Windows image. If Microsoft's Raw Image Extension is present,
 only an identical rejection of those generated files already observed before installation can count as unchanged.

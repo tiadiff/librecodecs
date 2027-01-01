@@ -267,7 +267,12 @@ def look_back(run, before, after, removed=False, over_our_offer=False):
         for line in checks.wrong_thumbnails(run.results, before, after, bits):
             run.check(False, f"{bits} bits: {line}")
         changes = checks.compare_associations(run.results, before, after, bits)
-        run.check(not removed or not changes, f"{before} to {after}, {bits} bits: {len(changes)} associations are different")
+        additions = checks.newly_registered_apps(run.results, before, after, bits, changes) if removed else set()
+        if additions:
+            print(f"{bits} bits: newly registered apps on unassigned extensions: {sorted(additions)}")
+        unexplained = [change for change in changes if change[0] not in additions]
+        run.check(not removed or not unexplained,
+                  f"{before} to {after}, {bits} bits: {len(changes)} changes, {len(unexplained)} outside new apps")
     lines, restless = checks.compare_registry(run.results, before, after)
     (run.results / run.name).mkdir(exist_ok=True)
     (run.results / run.name / f"registry-{before}-{after}.txt").write_text("\n".join(lines), "utf-8")
@@ -347,7 +352,6 @@ foreach ($path in 'media\picture.crw','media\picture.nef','real\z-canon-10d.crw'
 
 @step("ab")
 def before(run):
-    checks.snapshot(run.machine, "0-before")
     raw_baseline(run)
     run.state["without"] = measure_players(run, "without", ALL_SOUNDS)
     run.check(statistics.median(run.state["without"]["store tone.mp3"]) > 0, "the player starts on a clean Windows")
@@ -364,6 +368,7 @@ def package(run):
         if time.monotonic() >= until:
             raise TimeoutError(f"no archive of build {build}")
         time.sleep(5)
+    checks.snapshot(run.machine, "0-before")  # after the Store has had time to provision its apps
     archive = release / ARCHIVE.format(NEW)
     checksum = hashlib.sha256(archive.read_bytes()).hexdigest()
     if f"{checksum}  {archive.name}" not in (release / "SHA256SUMS.txt").read_text("utf-8-sig").splitlines():
@@ -502,15 +507,27 @@ def double_click(run, label):
     observations = []
     for index, (path, seconds) in enumerate(DOUBLE_CLICKS.items()):
         file = path.rsplit("\\", 1)[1]
-        code, output = machine.run("user", fr"""
+        # OpenWith can block ShellExecute until the dialog is dismissed. Keep an image of that dialog rather than
+        # waiting for a timeout and capturing the next window. Dismiss a Start menu left open by a Store app.
+        activation = machine.begin("user", fr"""
+Add-Type -AssemblyName System.Windows.Forms
+[System.Windows.Forms.SendKeys]::SendWait('{{ESC}}')
+Start-Sleep -Milliseconds 250
 $known = @(Get-Process | ForEach-Object Id)
 $known -join ',' | Set-Content C:\Check\user\known.txt
 Start-Process 'C:\Check\{path}'
 Start-Sleep {seconds}
 $others = Get-Process | Where-Object {{ $_.Id -notin $known -and $_.ProcessName -notmatch '^(cmd|conhost|powershell|RuntimeBroker|svchost|backgroundTaskHost|WmiPrvSE|Search.*|sppsvc|MoUso.*|Usoc.*|wermgr|consent|OpenConsole|WindowsTerminal)$' }} | ForEach-Object ProcessName | Sort-Object -Unique
 $others -join ', '
-""", 90)
+""", timeout=75)
+        returned = activation.finished.wait(seconds + 8)
         machine.photograph(f"double-click-{label}/{index:02}-{file}")
+        if not returned:
+            print(f"  {file} still in ShellExecute, closing any open dialog after the photograph")
+            machine.press("esc")
+            returned = activation.finished.wait(60)
+        code = activation.code if returned else None
+        output = activation.output.decode("utf-8", "replace")
         print(f"  {file:26} {output.strip()[-200:]}")
         observations.append({"file": file, "exit": code, "output": output.strip()[-600:]})
         machine.run("user", r"""

@@ -16,8 +16,8 @@ concurrency:
 
 env:
   # The run of the release workflow that has built the candidate.
-  CANDIDATE: '53069949099'
-  REVISION: '15672348681a7ac4dea7972c5396f95abce5230b'
+  CANDIDATE: '53081324258'
+  REVISION: '9a837213b45b1631570f53334ee0eea7aacc899d'
 
 jobs:
   desktop:

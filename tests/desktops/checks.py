@@ -197,3 +197,37 @@ def raw_refusals(store, baseline, failures):
     """Only the two synthetic fixtures, with the very same refusal on a clean Windows with Microsoft's decoder."""
     return {name for name in ("picture.crw", "picture.nef")
             if store and baseline.get(name) == failures.get(name) == "0x80070490"}
+
+
+def newly_registered_apps(results, before, after, bits, changes):
+    """Windows provisions its inbox apps during the first minutes of a new desktop, e.g. Outlook for .eml.
+
+    Report those additions separately. Require an entirely empty previous association AND the creation of the
+    corresponding AppX class in the registry between snapshots. A user choice is always checked separately.
+    """
+    old = read_associations(results, before, bits)
+    new = read_associations(results, after, bits)
+    pending = {}
+    for extension, field, previous, value in changes:
+        if field != "Kind" or previous or not re.fullmatch(r"AppX[a-z0-9]{20,}", value, re.I):
+            continue
+        if any(v for k, v in old.get(extension, {}).items() if k != "Extension"):
+            continue
+        app = new.get(extension, {}).get("App") or ""
+        if app.startswith(("Microsoft.", "Clipchamp.")):
+            pending[extension] = value.lower()
+    if not pending:
+        return set()
+
+    def registered(stage):
+        found = set()
+        match_class = re.compile(r"\\Classes\\(AppX[a-z0-9]{20,})\b", re.I)
+        with gzip.open(results / stage / "registry.gz", "rt", encoding="utf-8") as entries:
+            for line in entries:
+                match = match_class.search(line.split("\t", 1)[0])
+                if match:
+                    found.add(match[1].lower())
+        return found
+
+    arrived = registered(after) - registered(before)
+    return {ext for ext, kind in pending.items() if kind in arrived}
