@@ -25,6 +25,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com), the versions
 - **GoPros, many Android phones, and some apps for iPhones only store what the sensor has seen.** These photos are
   developed the way the file says. So are those with 48 megapixels of an iPhone, because the finished photo in such a
   file only has 12.
+- If a raw file contains a tiny white JPEG in place of the preview, Explorer can use the larger thumbnail from its
+  Exif directory. This does not replace the full-size photo or recover missing sensor data.
 - The decoder reports upright pixels in the EXIF information of rotated TIFF-based photos. Different versions of
   Photos can still show different results. With Microsoft's Raw Image Extension, some CRW and NEF files open in
   Photos but have no thumbnail in Explorer.

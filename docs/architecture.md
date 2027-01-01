@@ -593,6 +593,11 @@ are TIFF files, whose [directories](../src/image/tiff_file.cpp) say where it is.
 picture, and the old ones consist of heaps. If only the notes of the maker know the place, or there are none, everything is
 searched that does not come from the sensor. For a thumbnail, a smaller version of the photo is taken if there is one.
 
+- One Fujifilm sample has a white 8 by 8 JPEG in place of its preview. Its Exif thumbnail directory still points to
+  the photo. For thumbnail requests larger than one block, and only if the primary JPEG fits in that block and has
+  no colour profile to apply, we try the JPEG named by that directory. Its length can include zero padding after the
+  end marker. The JPEG must fit inside the Exif segment and decode within a limit of 1,048,576 pixels. An unusable
+  thumbnail leaves the primary JPEG in place. Full-size reads never take this shortcut.
 - WIC asks us about every TIFF file that Windows cannot open itself, so ordinary ones have to be refused. A raw photo is one
   in which a directory describes a mosaic of colours, or numbers with 9 to 15 bits, which only sensors have.
 - The format of Adobe (DNG) says how the photo has to be developed, so [`Negative`](../src/image/negative.cpp) can do that
