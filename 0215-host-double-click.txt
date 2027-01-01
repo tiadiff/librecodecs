@@ -1,0 +1,20 @@
+exit code 0, 1884.5 s
+hevc-main.mp4          front=SearchHost title=[Search] new=SearchFilterHost,setup_wm
+av1-main.mkv           front=SearchHost title=[Search] new=setup_wm
+flac.flac              front=SearchHost title=[Search] new=rundll32,setup_wm
+movie-flv.flv          front=SearchHost title=[Search] new=Clipchamp
+dts-51.dts             front=SearchHost title=[Search] new=OpenWith
+picture.heic           front=SearchHost title=[Search] new=OpenWith
+picture.jxl            front=SearchHost title=[Search] new=MoUsoCoreWorker,OpenWith
+picture.psd            front=SearchHost title=[Search] new=OpenWith
+picture-phone.dng      front=SearchHost title=[Search] new=ApplicationFrameHost,Microsoft.Lightbox
+picture.nef            front=SearchHost title=[Search] new=ApplicationFrameHost,Microsoft.Lightbox
+picture.kra            front=SearchHost title=[Search] new=krita
+drawing.svg            front=SearchHost title=[Search] new=identity_helper,msedge
+samples.xlsx           [no end after 120 s]
+paper.rtf              [no end after 120 s]
+notes.md               [no end after 120 s]
+invoice.xml            [no end after 120 s]
+board.kicad_pcb        [no end after 120 s]
+message.eml            [no end after 120 s]
+visit.ics              [no end after 120 s]
