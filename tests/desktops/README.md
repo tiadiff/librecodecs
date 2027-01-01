@@ -56,3 +56,7 @@ the test checks both the saved references and the actual providers after removal
 The comparison also checks existing MIME types, perceived types and both views of Explorer's KindMap, including
 updates from 0.15.0. In each guest the WIC probe records the decoder and dimensions chosen for two camera originals
 and two synthetic files. A WIC result is not the same as a shell thumbnail or proof of how Photos displays a file.
+
+Take the RAW baseline after the build arrives and check for the Store extension again when decoding. In the test
+with programs installed later, a removed perceived type must have two matching ownership entries and no prior value.
+The class and MIME type added by the new editor must remain intact. There is no per-extension exception.

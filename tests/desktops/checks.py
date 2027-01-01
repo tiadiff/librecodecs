@@ -93,6 +93,42 @@ def changed_file_types(lines):
     return [line for line in lines if line.startswith(("-", "~")) and protected.search(line)]
 
 
+def file_type_records(results, stage):
+    """Only the evidence needed to tell a returned label from a lost one."""
+    return {key: value for key, value in read_registry(results, stage).items()
+            if key[0].startswith((r"HKLM\SOFTWARE\Classes\.", r"HKLM\SOFTWARE\LibreCodecs")) and
+            (key[1] in ("PerceivedType", "Content Type", "(default)") or key[1].startswith("."))}
+
+
+def returned_own_label(line, clean, installed, before, after):
+    """An editor installed after LibreCodec may take the name but leave our old image label behind.
+    Check the original state and the receipts, not a list of exceptions by file extension.
+    """
+    match = re.fullmatch(r"- (HKLM\\SOFTWARE\\Classes\\(\.[^\\ ]+))  \[PerceivedType\]  (image|video|audio)", line)
+    if not match:
+        return False
+    path, extension, label = match.groups()
+    kind = path, "PerceivedType"
+    claim = r"HKLM\SOFTWARE\LibreCodecs\FileTypes", extension
+    content = path, "Content Type"
+    mime_claim = r"HKLM\SOFTWARE\LibreCodecs\ContentTypes", extension
+    owner = path, "(default)"
+    return (kind not in clean and claim not in clean and
+            all(table.get(kind) == table.get(claim) == ("String", label) for table in (installed, before)) and
+            kind not in after and claim not in after and mime_claim not in after and
+            content in installed and installed[content] == installed.get(mime_claim) == before.get(mime_claim) and
+            all(before.get(field) and before[field][0] == "String" and before[field][1] and
+                before[field] != installed.get(field) and before[field] == after.get(field) for field in (content, owner)))
+
+
+def lost_file_types(results, lines, before, after, over_our_offer):
+    changes = changed_file_types(lines)
+    if not over_our_offer or not changes:
+        return changes
+    snapshots = [file_type_records(results, stage) for stage in ("0-before", "2-new", before, after)]
+    return [line for line in changes if not returned_own_label(line, *snapshots)]
+
+
 def read_associations(results, stage, bits=64):
     text = (results / stage / f"associations-{bits}.json").read_text("utf-8-sig")
     return {entry["Extension"].lower(): entry for entry in json.loads(text)}

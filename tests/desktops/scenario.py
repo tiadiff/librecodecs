@@ -282,7 +282,7 @@ def look_back(run, before, after, removed=False, over_our_offer=False):
     print(f"{len(lines)} differences in the registry; {restless} volatile entries left out")
     choices = [line for line in lines if "\\UserChoice" in line]
     run.check(not choices, f"the choices of the user are the same {choices[:3]}")
-    lost = checks.changed_file_types(lines)
+    lost = checks.lost_file_types(run.results, lines, before, after, over_our_offer)
     run.check(not lost, f"existing file kinds and MIME types stay the same: {lost[:4]}")
     if removed:
         left = [line for line in lines if checks.is_ours(line) and "\\Explorer\\FileExts\\" not in line]
@@ -357,17 +357,6 @@ foreach ($path in 'media\picture.crw','media\picture.nef','real\z-canon-10d.crw'
 
 @step("ab")
 def before(run):
-    # Exercise the same Windows 11 image with (A) and without (B) the Store package, for this disposable user only.
-    if run.case == "b" and run.system == "win11":
-        print(must(run.machine.run("user", r"""
-if ($env:COMPUTERNAME -ne 'DESKTOP' -or $env:USERNAME -ne 'Tester' -or
-    -not (Test-Path 'C:\Check\media\picture.nef')) { throw 'Not the disposable test account.' }
-Get-AppxPackage Microsoft.RawImageExtension | Remove-AppxPackage -ErrorAction Stop
-'Store RAW extension absent for the disposable test account'
-""", 180)))
-    raw_baseline(run)
-    if run.case == "b" and run.system == "win11":
-        run.check(not run.state["raw_store"], "the second image has no Store RAW provider")
     run.state["without"] = measure_players(run, "without", ALL_SOUNDS)
     run.check(statistics.median(run.state["without"]["store tone.mp3"]) > 0, "the player starts on a clean Windows")
 
@@ -383,6 +372,18 @@ def package(run):
         if time.monotonic() >= until:
             raise TimeoutError(f"no archive of build {build}")
         time.sleep(5)
+    # Do this only after the archive arrives. Store provisioning during the wait can change the installed decoders.
+    # Exercise the same Windows 11 image with (A) and without (B) the Store package, for this disposable user only.
+    if run.case == "b" and run.system == "win11":
+        print(must(run.machine.run("user", r"""
+if ($env:COMPUTERNAME -ne 'DESKTOP' -or $env:USERNAME -ne 'Tester' -or
+    -not (Test-Path 'C:\Check\media\picture.nef')) { throw 'Not the disposable test account.' }
+Get-AppxPackage Microsoft.RawImageExtension | Remove-AppxPackage -ErrorAction Stop
+'Store RAW extension absent for the disposable test account'
+""", 180)))
+    raw_baseline(run)
+    if run.case == "b" and run.system == "win11":
+        run.check(not run.state["raw_store"], "the second image has no Store RAW provider")
     checks.snapshot(run.machine, "0-before")  # after the Store has had time to provision its apps
     archive = release / ARCHIVE.format(NEW)
     checksum = hashlib.sha256(archive.read_bytes()).hexdigest()
@@ -424,10 +425,15 @@ $json = 'C:\Check\user\wic.json'
 [IO.File]::WriteAllText($json, (ConvertTo-Json @($rows) -Compress), (New-Object Text.UTF8Encoding $false))
 Send-Result $json 'wic.json'
 $rows | Format-Table -AutoSize | Out-String -Width 240
+$provider = Get-AppxPackage Microsoft.RawImageExtension
+if ($provider) { "STORE AFTER $($provider.Version)" } else { 'NO RAW PACKAGE' }
 """, 240))
     print(output)
     rows = json.loads((run.results / "wic.json").read_text("utf-8-sig"))
     run.check(len(rows) == 4 and len({row["File"] for row in rows}) == 4, "four independent WIC probes")
+    same_store = ("STORE AFTER " in output) == run.state["raw_store"]
+    run.check(same_store and (run.state["raw_store"] or "NO RAW PACKAGE" in output),
+              "the RAW extension state is unchanged between the baseline and the WIC probes")
     if not run.state["raw_store"]:
         decoded = {row["File"] for row in rows if row["Exit"] == 0 and "decoded in " in row["Result"]}
         run.check({"z-canon-10d.crw", "z-nikon-d70.nef"} <= decoded, "WIC decodes both camera originals")

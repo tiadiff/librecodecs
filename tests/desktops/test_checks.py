@@ -25,6 +25,29 @@ class Comparisons(unittest.TestCase):
         entry.update(fields)
         (folder / "associations-64.json").write_text(json.dumps([entry]), encoding="utf-8")
 
+    def test_only_the_label_entered_before_an_editor_arrived_can_be_given_up(self):
+        path = r"HKLM\SOFTWARE\Classes\.test"
+        receipt = r"HKLM\SOFTWARE\LibreCodecs"
+        line = f"- {path}  [PerceivedType]  image"
+        label = (path, "PerceivedType")
+        claim = (receipt + r"\FileTypes", ".test")
+        mime = (path, "Content Type")
+        owner = (path, "(default)")
+        installed = {label: ("String", "image"), claim: ("String", "image"), mime: ("String", "image/old"),
+                     (receipt + r"\ContentTypes", ".test"): ("String", "image/old")}
+        editor = {owner: ("String", "NewEditor"), mime: ("String", "application/new")}
+        before = {**installed, **editor}
+        check = checks.returned_own_label
+        self.assertTrue(check(line, {}, installed, before, editor))
+        self.assertFalse(check(line, {label: installed[label]}, installed, before, editor))
+        self.assertFalse(check(line, {}, {**installed, claim: None}, before, editor))
+        self.assertFalse(check(line, {}, installed, {**before, claim: None}, editor))
+        self.assertFalse(check(line, {}, installed, {**before, label: ("String", "document")}, editor))
+        self.assertFalse(check(line, {}, installed, before, {**editor, mime: None}))
+        self.assertFalse(check(line, {}, installed, before, {**editor, owner: None}))
+        self.assertFalse(check(line.replace("HKLM", "HKCU"), {}, installed, before, editor))
+        self.assertFalse(check(line.replace("PerceivedType", "Content Type"), {}, installed, before, editor))
+
     def test_prior_metadata_in_both_views_is_not_expendable(self):
         removed = r"- HKLM\SOFTWARE\Classes\.vst  [Content Type]  application/vnd.visio"
         changed = r"~ HKLM\SOFTWARE\WOW6432Node\Explorer\KindMap  [.qoi]  Picture  =>  Video"
