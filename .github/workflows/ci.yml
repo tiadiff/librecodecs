@@ -45,6 +45,20 @@ jobs:
       - name: Build and test
         run: .\build.ps1 -Test
 
+      # Temporary, on the measurement branch only. The corpus is on the test computer, not on this runner.
+      - name: Keep the two readers for the local corpus
+        if: github.event_name == 'workflow_dispatch' && matrix.image == 'windows-2022'
+        uses: actions/upload-artifact@v7
+        with:
+          name: readers-only-for-comparison
+          retention-days: 1
+          if-no-files-found: error
+          path: |
+            dist/librecodecs.dll
+            dist/x86/librecodecs.dll
+            dist/LICENSE.txt
+            dist/THIRD-PARTY-NOTICES.txt
+
       # Also when a test fails: the next attempt should not have to compile FFmpeg again.
       - name: Keep the dependencies
         if: ${{ !cancelled() && steps.dependencies.outputs.cache-hit != 'true' }}
