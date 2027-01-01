@@ -282,6 +282,8 @@ def look_back(run, before, after, removed=False, over_our_offer=False):
     print(f"{len(lines)} differences in the registry; {restless} volatile entries left out")
     choices = [line for line in lines if "\\UserChoice" in line]
     run.check(not choices, f"the choices of the user are the same {choices[:3]}")
+    lost = checks.changed_file_types(lines)
+    run.check(not lost, f"existing file kinds and MIME types stay the same: {lost[:4]}")
     if removed:
         left = [line for line in lines if checks.is_ours(line) and "\\Explorer\\FileExts\\" not in line]
         run.check(not left, f"nothing of LibreCodec is left in the registry {left[:4]}")
@@ -407,6 +409,28 @@ def players(run, label):
         most = usual + 900 if name.startswith("store") else statistics.median(without[name]) + 400
         run.check(0 < median < most, f"{name} is heard after {median:.0f} ms, "
                                      f"without LibreCodec {statistics.median(without[name]):.0f}")
+
+
+def wic_pictures(run):
+    """Ask Windows for the decoder, independently of Explorer's cache and whatever app a double click opens."""
+    output = must(run.machine.run("user", r"""
+$tool = 'C:\Program Files\LibreCodecs\lcctl.exe'
+$rows = foreach ($path in 'media\picture.nef', 'media\picture-phone.dng', 'real\z-canon-10d.crw', 'real\z-nikon-d70.nef') {
+    $lines = & $tool probe "C:\Check\$path"
+    $code = $LASTEXITCODE
+    [pscustomobject]@{ File = [IO.Path]::GetFileName($path); Exit = $code; Result = ($lines -join ' ').Trim() }
+}
+$json = 'C:\Check\user\wic.json'
+[IO.File]::WriteAllText($json, (ConvertTo-Json @($rows) -Compress), (New-Object Text.UTF8Encoding $false))
+Send-Result $json 'wic.json'
+$rows | Format-Table -AutoSize | Out-String -Width 240
+""", 240))
+    print(output)
+    rows = json.loads((run.results / "wic.json").read_text("utf-8-sig"))
+    run.check(len(rows) == 4 and len({row["File"] for row in rows}) == 4, "four independent WIC probes")
+    if not run.state["raw_store"]:
+        decoded = {row["File"] for row in rows if row["Exit"] == 0 and "decoded in " in row["Result"]}
+        run.check({"z-canon-10d.crw", "z-nikon-d70.nef"} <= decoded, "WIC decodes both camera originals")
 
 
 def thumbnails(run, label, expected):
@@ -592,6 +616,7 @@ def new_version(run):
 @step("ab")
 def files_alone(run):
     thumbnails(run, "clean", CLEAN)
+    wic_pictures(run)
 
 
 @step("ab")
@@ -617,6 +642,7 @@ def removal(run):
     explorer(run, "without", 4)
 
 
+# FreeCAD checks for a running FreeCAD.exe by image name. The installer must not have that name.
 PROGRAMS = json.loads('''{
  "office.exe": ["https://officecdn.microsoft.com/pr/wsus/setup.exe", null, "/configure C:\\\\Check\\\\programs\\\\office.xml"],
  "libreoffice.msi": ["https://download.documentfoundation.org/libreoffice/stable/26.8.4/win/x86_64/LibreOffice_26.8.4_Win_x86-64.msi",
@@ -631,7 +657,7 @@ PROGRAMS = json.loads('''{
   "85FD478A7BFE3AA88106881A099EB59895242035DCBA013C0167475CF556B8F7", "/quiet /norestart"],
  "sketchup.exe": ["https://download.sketchup.com/SketchUp-2027-0-300-211.exe",
   "B118C34E0B37DA76595C73DFCB85E1B0A153CCBE281C6E303CC7FEE975B7DABB", "/silent"],
- "freecad.exe": ["https://github.com/FreeCAD/FreeCAD/releases/download/1.1.4/FreeCAD_1.1.4-Windows-x86_64-py311-installer.exe",
+ "freecad-installer.exe": ["https://github.com/FreeCAD/FreeCAD/releases/download/1.1.4/FreeCAD_1.1.4-Windows-x86_64-py311-installer.exe",
   "845F7101D33FAF257A82A0CADC5F4F3804441F46EE493EB32B92FCF9C7147A24", "/S /AllUsers"],
  "xnshell.exe": ["https://download.xnview.com/old_versions/XnShellEx/XnShellEx64-4.2.5.exe",
   "BC25141333A9E468612FB6091D8CF807D890743CF3CE22F77AB600ECD01511CA", "/VERYSILENT /NORESTART /SUPPRESSMSGBOXES"],
@@ -728,10 +754,6 @@ def clean_beside_programs(run):
     remove(run)
     checks.snapshot(machine, "4-removed")
     look_back(run, "4-apps", "4-removed", removed=True)
-    lines = (run.results / run.name / "registry-4-apps-4-removed.txt").read_text("utf-8").splitlines()
-    lost = [line for line in lines if line.startswith(("-", "~")) and
-            re.search(r"\\KindMap  \[\.|\\\.[^\\ ]+  \[(Content Type|PerceivedType)\]", line, re.I)]
-    run.check(not lost, f"kinds and content types entered by existing programs are preserved {lost[:4]}")
 
 
 @step("a")

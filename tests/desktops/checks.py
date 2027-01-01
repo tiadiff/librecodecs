@@ -87,6 +87,12 @@ def compare_registry(results, before, after):
     return lines, restless
 
 
+def changed_file_types(lines):
+    """Additions to free slots are allowed, replacing or losing a prior entry is not."""
+    protected = re.compile(r"\\KindMap  \[\.|\\\.[^\\ ]+  \[(Content Type|PerceivedType)\]", re.I)
+    return [line for line in lines if line.startswith(("-", "~")) and protected.search(line)]
+
+
 def read_associations(results, stage, bits=64):
     text = (results / stage / f"associations-{bits}.json").read_text("utf-8-sig")
     return {entry["Extension"].lower(): entry for entry in json.loads(text)}

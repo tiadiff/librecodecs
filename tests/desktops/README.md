@@ -52,3 +52,7 @@ installations use a single candidate, reports the medians and fails if the new p
 individual times, including timeouts and activation failures, are in the artifacts. These checks do not include
 commercial discs or encrypted streams. Third-party backups of file associations remain the property of that program;
 the test checks both the saved references and the actual providers after removal.
+
+The comparison also checks existing MIME types, perceived types and both views of Explorer's KindMap, including
+updates from 0.15.0. In each guest the WIC probe records the decoder and dimensions chosen for two camera originals
+and two synthetic files. A WIC result is not the same as a shell thumbnail or proof of how Photos displays a file.

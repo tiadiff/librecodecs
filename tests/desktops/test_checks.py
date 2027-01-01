@@ -25,6 +25,14 @@ class Comparisons(unittest.TestCase):
         entry.update(fields)
         (folder / "associations-64.json").write_text(json.dumps([entry]), encoding="utf-8")
 
+    def test_prior_metadata_in_both_views_is_not_expendable(self):
+        removed = r"- HKLM\SOFTWARE\Classes\.vst  [Content Type]  application/vnd.visio"
+        changed = r"~ HKLM\SOFTWARE\WOW6432Node\Explorer\KindMap  [.qoi]  Picture  =>  Video"
+        user = r"- HKCU\Software\Classes\.svg  [PerceivedType]  image"
+        extra = r"+ HKLM\SOFTWARE\Classes\.foo  [Content Type]  video/foo"
+        default = r"~ HKLM\SOFTWARE\Classes\.foo  [(default)]  one  =>  two"
+        self.assertEqual(checks.changed_file_types([removed, changed, user, extra, default]), [removed, changed, user])
+
     def test_update_must_not_take_a_photo_from_photos(self):
         self.put("before", App="Microsoft.Windows.Photos_test!App", Kind="AppX")
         self.put("after", Kind=checks.VIEWER)
