@@ -597,31 +597,63 @@ Start-Sleep 1
     run.check(all(entry["exit"] not in (None, 124) for entry in observations), "all double-click observations returned")
 
 
-def inspect_opus(run, phase):
+def inspect_opus(run, phase, mode):
     """Compare the Windows source's type with the actual Ogg identification header, not a guessed channel map."""
     digest = hashlib.sha256((run.share / 'opus_type.exe').read_bytes()).hexdigest()
     output = must(run.machine.run('user', r"""
 Get-Shared 'opus_type.exe' 'C:\Check\opus_type.exe'
 if ((Get-FileHash 'C:\Check\opus_type.exe').Hash -ne 'CHECKSUM') { throw 'Wrong observer' }
-& 'C:\Check\opus_type.exe' 'C:\Check\new\librecodecs.dll' 'C:\Check\sounds'
+& 'C:\Check\opus_type.exe' 'C:\Check\new\librecodecs.dll' 'C:\Check\sounds' 'MODE'
 if ($LASTEXITCODE -ne 0) { throw "Observer failed: $LASTEXITCODE" }
-""".replace('CHECKSUM', digest), 130))
-    print(output)
-    (run.results / f'formats-{phase}.txt').write_text(output, 'utf-8')
+""".replace('CHECKSUM', digest).replace('MODE', mode), 130))
+    print(mode, output)
+    (run.results / f'formats-{phase}-{mode}.txt').write_text(output, 'utf-8')
     run.check(output.count('  native:') == 6, 'inspected all six generated inputs')
     run.check('original header: SetInputType=0x00000000 output=6 channels' in output,
               'decoder receives an original six-channel Opus header')
-    import tones
-    tones.probe(run, phase)
+    if mode == 'control':
+        import tones
+        tones.probe(run, phase)
 
 
 def before_installation(run):
-    inspect_opus(run, 'none')
+    inspect_opus(run, 'none', 'control')
+    inspect_opus(run, 'none', 'store')
 
 
 def after_installation(run):
     install_by_user(run, 'new', NEW)
-    inspect_opus(run, 'installed')
+    inspect_opus(run, 'installed', 'control')
+    inspect_opus(run, 'installed', 'store')
+
+
+def trace_removal(run):
+    """Keep the normal uninstall command. Log which stage is waiting, independent of the second account."""
+    check = run.machine.begin('admin', r"""
+'Checking the registered program'
+$entry = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\LibreCodecs'
+"Command: $($entry.UninstallString)"
+cmd.exe /d /c "$($entry.UninstallString)"
+$code = $LASTEXITCODE
+"Exit: $code"
+$exists = Test-Path 'C:\Program Files\LibreCodecs'
+"Directory present: $exists"
+$tasks = @(Get-ScheduledTask -TaskPath '\LibreCodecs\' -ErrorAction Ignore).Count
+"RESULT $code $exists $tasks"
+""", timeout=260)
+    for attempt in range(11):
+        if check.finished.wait(15):
+            break
+        print('removal pending', attempt, check.output.decode('utf-8', 'replace')[-350:])
+        print(run.machine.run('user', r"""
+Get-Process lcctl,cmd,powershell,consent -ErrorAction Ignore |
+    Select-Object Name, Id, CPU, Responding, StartTime | Format-Table | Out-String
+""", 15))
+    if not check.finished.wait(80):
+        raise TimeoutError('no response to the removal command')
+    text = must((check.code, check.output.decode('utf-8', 'replace')))
+    print(text.strip())
+    run.check('RESULT 0 False 0' in text, 'removed, with its folder and its tasks')
 
 
 # --- The steps

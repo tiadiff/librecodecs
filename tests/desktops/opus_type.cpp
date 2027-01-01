@@ -6,6 +6,7 @@
 #include <mfidl.h>
 #include <mfreadwrite.h>
 #include <mftransform.h>
+#include <wincodec.h>
 #include <wrl/client.h>
 
 #include <algorithm>
@@ -146,11 +147,42 @@ void TryDecoder(IClassFactory* factory, IMFMediaType* type, const std::vector<Co
     std::printf("\n");
 }
 
-void Inspect(IClassFactory* factory, const wchar_t* path, const std::vector<BYTE>& reference)
+ComPtr<IMFSourceReader> Open(const wchar_t* path, bool store)
+{
+    ComPtr<IMFSourceReader> reader;
+    ComPtr<IMFAttributes> attributes;
+    Check(MFCreateAttributes(&attributes, 1));
+    if (store)
+    {
+        ComPtr<IMFSourceResolver> resolver;
+        Check(MFCreateSourceResolver(&resolver));
+        ComPtr<IUnknown> object;
+        MF_OBJECT_TYPE kind{};
+        const DWORD flags =
+            MF_RESOLUTION_MEDIASOURCE | MF_RESOLUTION_ENABLE_STORE_PLUGINS | MF_RESOLUTION_DISABLE_LOCAL_PLUGINS;
+        Check(resolver->CreateObjectFromURL(path, flags, nullptr, &kind, &object));
+        ComPtr<IMFMediaSource> source;
+        Check(object.As(&source));
+        Check(MFCreateSourceReaderFromMediaSource(source.Get(), attributes.Get(), &reader));
+    }
+    else
+    {
+        // lcctl asks WIC first and supplies a real attribute store even in --cpu mode.
+        ComPtr<IWICImagingFactory> wic;
+        Check(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&wic)));
+        ComPtr<IWICBitmapDecoder> picture;
+        wic->CreateDecoderFromFilename(path, nullptr, GENERIC_READ, WICDecodeMetadataCacheOnDemand, &picture);
+        picture.Reset();
+        wic.Reset();
+        Check(MFCreateSourceReaderFromURL(path, attributes.Get(), &reader));
+    }
+    return reader;
+}
+
+void Inspect(IClassFactory* factory, const wchar_t* path, const std::vector<BYTE>& reference, bool store)
 {
     std::printf("\nFile %ls\n", std::filesystem::path(path).filename().c_str());
-    ComPtr<IMFSourceReader> reader;
-    Check(MFCreateSourceReaderFromURL(path, nullptr, &reader));
+    auto reader = Open(path, store);
     constexpr DWORD stream = static_cast<DWORD>(MF_SOURCE_READER_FIRST_AUDIO_STREAM);
     ComPtr<IMFMediaType> type;
     Check(reader->GetNativeMediaType(stream, 0, &type));
@@ -214,7 +246,7 @@ void Inspect(IClassFactory* factory, const wchar_t* path, const std::vector<BYTE
 
 int wmain(int argc, wchar_t** argv)
 {
-    if (argc != 3)
+    if (argc != 4)
     {
         return 2;
     }
@@ -235,6 +267,7 @@ int wmain(int argc, wchar_t** argv)
         }
         ComPtr<IClassFactory> factory;
         Check(get(kAudioDecoder, IID_PPV_ARGS(&factory)));
+        const bool store = wcscmp(argv[3], L"store") == 0;
         const std::filesystem::path samples(argv[2]);
         for (auto name : {L"six.opus", L"around.opus", L"stereo.opus", L"six.ogg", L"six.mka", L"six.mkv"})
         {
@@ -242,7 +275,7 @@ int wmain(int argc, wchar_t** argv)
             {
                 const auto file = samples / name;
                 const auto header = Header(file.extension() == L".opus" ? file : samples / L"six.opus");
-                Inspect(factory.Get(), file.c_str(), header);
+                Inspect(factory.Get(), file.c_str(), header, store);
             }
             catch (HRESULT failure)
             {

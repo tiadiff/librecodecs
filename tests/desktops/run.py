@@ -366,7 +366,7 @@ def main():
         steps = [function for cases, function in scenario.STEPS if run.case in cases]
         if run.case == "opus":
             steps = [scenario.share, scenario.system, scenario.package, scenario.before_installation,
-                     scenario.after_installation, scenario.remove]
+                     scenario.after_installation, scenario.trace_removal]
         for function in steps:
             if function is scenario.system and not run.perform(boot):
                 return 1
