@@ -330,26 +330,8 @@ TEST_F(RegistrationTest, FindsAProgramForRarePictures)
     ASSERT_HRESULT_SUCCEEDED(
         wil::ExpandEnvironmentStringsW(L"%ProgramFiles%\\Windows Photo Viewer\\PhotoViewer.dll", viewer));
     const bool hasViewer = GetFileAttributesW(viewer.get()) != INVALID_FILE_ATTRIBUTES;
-    // HEIC pictures belong to the Photos app, for example, but a server does not have it.
-    const auto hasApp = [](const std::wstring& extension) {
-        wil::unique_hkey programs;
-        if (RegOpenKeyExW(HKEY_CLASSES_ROOT, (extension + L"\\OpenWithProgids").c_str(), 0, KEY_READ, &programs) != 0)
-        {
-            return false;
-        }
-        for (const auto& program :
-             wil::make_range(wil::reg::value_iterator(programs.get()), wil::reg::value_iterator()))
-        {
-            if (program.name.starts_with(L"AppX"))
-            {
-                return true;
-            }
-        }
-        return false;
-    };
 
     lc::Register(lc::Scope::CurrentUser, Everything());
-    int ours = 0;
     for (const lc::ImagingClass& type : lc::ImagingClasses())
     {
         for (const lc::PictureFormat& format : type.formats)
@@ -359,16 +341,13 @@ TEST_F(RegistrationTest, FindsAProgramForRarePictures)
                 const std::string name = std::filesystem::path(extension).string();
                 const bool isKnown = !readClass(HKEY_CLASSES_ROOT, extension, L"PerceivedType").empty();
                 EXPECT_EQ(readClass(HKEY_CURRENT_USER, extension, L"PerceivedType"), isKnown ? L"" : L"image") << name;
-                const std::wstring program = readClass(HKEY_CURRENT_USER, extension);
-                EXPECT_TRUE(program.empty() || (program == L"LibreCodecs.Picture" && !hasApp(extension))) << name;
-                ours += program.empty() ? 0 : 1;
+                EXPECT_EQ(readClass(HKEY_CURRENT_USER, extension), L"") << name << " is only offered later";
             }
         }
     }
     const auto command = wil::reg::try_get_value_expanded_string(
         HKEY_CURRENT_USER, L"Software\\Classes\\LibreCodecs.Picture\\shell\\open\\command", nullptr);
     EXPECT_EQ(command && command->find(viewer.get()) != command->npos, hasViewer);
-    EXPECT_EQ(ours > 0, hasViewer);
     // Explorer does not look for this where a user can change it.
     EXPECT_FALSE(wil::reg::try_get_value_string(
         HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\PropertySystem\\PropertyHandlers\\.qoi",
@@ -563,6 +542,69 @@ TEST_F(SharedRegistrationTest, ReadsPropertiesWhenNobodyElseDoes)
     }
 }
 
+// What opens a picture is different for every user. Updates are installed by Windows itself, which does not see the
+// apps that somebody has from the Store. In a trial, one took HEIC and raw photos away from Photos.
+TEST_F(SharedRegistrationTest, OffersTheViewerForWhatNobodyOpens)
+{
+    constexpr wchar_t kViewer[] = L"LibreCodecs.Picture";
+    const std::wstring classes = L"Software\\Classes\\";
+    const auto write = [&](const std::wstring& type, const wchar_t* name, const wchar_t* value) {
+        wil::reg::set_value_string(HKEY_CURRENT_USER, (classes + type).c_str(), name, value);
+    };
+    const auto kindOf = [&](const std::wstring& extension) { return Read(classes + extension); };
+    const auto offerFor = [&](const std::wstring& extension) {
+        return Read(classes + extension + L"\\OpenWithProgids", kViewer);
+    };
+    write(L"AppXphotos\\shell\\open\\command", nullptr, L"photos");
+    write(L".heic\\OpenWithProgids", L"AppXphotos", L"");
+    write(L".heic", nullptr, kViewer); // entered for everybody, as version 0.15.0 does
+    write(L".heic\\OpenWithProgids", kViewer, L"");
+    write(L".dds", nullptr, L"ddsfile"); // a name that says nothing about programs
+    write(L"ddsfile\\DefaultIcon", nullptr, L"icon");
+    write(L".psd", nullptr, L"Gone.psd"); // of a program that has been removed
+    wil::reg::set_value_string(HKEY_CURRENT_USER,
+                               L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts\\.tga\\UserChoice",
+                               L"ProgId", L"Other.tga");
+    wil::unique_hkey key;
+    ASSERT_EQ(RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Classes", 0, KEY_ALL_ACCESS, &key), ERROR_SUCCESS);
+    ASSERT_EQ(RegOverridePredefKey(HKEY_CLASSES_ROOT, key.get()), ERROR_SUCCESS);
+    const auto restore = wil::scope_exit([] { RegOverridePredefKey(HKEY_CLASSES_ROOT, nullptr); });
+
+    lc::Register(lc::Scope::AllUsers, Everything());
+    for (const wchar_t* extension : {L".heic", L".qoi"})
+    {
+        EXPECT_EQ(kindOf(extension), L"-") << std::filesystem::path(extension).string();
+        EXPECT_EQ(offerFor(extension), L"-") << std::filesystem::path(extension).string();
+    }
+    EXPECT_EQ(kindOf(L".dds"), L"ddsfile");
+
+    write(std::wstring(kViewer) + L"\\shell\\open\\command", nullptr, L"viewer"); // which a server does not have
+    for (int round = 0; round < 2; ++round)
+    {
+        lc::Approve(lc::Scope::AllUsers, {});
+        EXPECT_EQ(offerFor(L".qoi"), L"LibreCodecs");
+        EXPECT_EQ(kindOf(L".qoi"), L"-") << "a program that is installed later can still enter itself";
+        EXPECT_EQ(offerFor(L".psd"), L"LibreCodecs");
+        EXPECT_EQ(kindOf(L".psd"), L"Gone.psd");
+        EXPECT_EQ(offerFor(L".dds"), L"LibreCodecs");
+        EXPECT_EQ(kindOf(L".dds"), kViewer) << "otherwise Windows does not look at the offers";
+        EXPECT_EQ(offerFor(L".heic"), L"-") << "an app opens it";
+        EXPECT_EQ(kindOf(L".heic"), L"-");
+        EXPECT_EQ(offerFor(L".tga"), L"-") << "the user has chosen something else";
+    }
+    lc::WithdrawApproval();
+    EXPECT_EQ(kindOf(L".dds"), L"ddsfile");
+    EXPECT_EQ(kindOf(L".psd"), L"Gone.psd");
+    for (const wchar_t* extension : {L".qoi", L".psd", L".dds"})
+    {
+        EXPECT_EQ(offerFor(extension), L"-") << std::filesystem::path(extension).string();
+    }
+    lc::Unregister(lc::Scope::AllUsers);
+    const auto after = Dump(root.get());
+    EXPECT_FALSE(after.contains(L"\\Software\\Classes\\.qoi\\"));
+    EXPECT_FALSE(after.contains(L"\\Software\\LibreCodecs\\"));
+}
+
 // An older version that replaces a newer one deletes the lists of what has to be removed.
 TEST_F(SharedRegistrationTest, RemovesWhatIsOnNoList)
 {
@@ -593,6 +635,66 @@ TEST_F(SharedRegistrationTest, RemovesWhatIsOnNoList)
         }
         EXPECT_EQ(Read(L"Software\\Classes\\.qoi\\OpenWithProgids", L"LibreCodecs.Picture"), L"-");
         EXPECT_EQ(Read(kKinds, L".flv"), L"-");
+    }
+}
+
+// Store apps read both lists whenever they open a file, and twice as many names take four times as long. With a name
+// for each of our formats, every song began five seconds late.
+TEST_F(SharedRegistrationTest, KeepsTheListsForStoreAppsShort)
+{
+    constexpr wchar_t kDecoders[] = L"Software\\Classes\\MediaFoundation\\Transforms\\Preferred";
+    constexpr wchar_t kSources[] = L"Software\\Classes\\MediaFoundation\\MediaSources\\Preferred";
+    // Somebody else has registered a decoder for AV1, and a source for Flash films.
+    const std::wstring transforms = L"Software\\Classes\\MediaFoundation\\Transforms\\";
+    const std::wstring other = L"22222222-2222-2222-2222-222222222222";
+    const std::wstring category = NameOf(MFT_CATEGORY_VIDEO_DECODER).substr(1, 36);
+    wil::reg::set_value_string(HKEY_LOCAL_MACHINE, (transforms + L"Categories\\" + category + L"\\" + other).c_str(),
+                               nullptr, L"");
+    wil::unique_hkey key;
+    ASSERT_EQ(RegCreateKeyExW(HKEY_LOCAL_MACHINE, (transforms + other).c_str(), 0, nullptr, 0, KEY_WRITE, nullptr, &key,
+                              nullptr),
+              ERROR_SUCCESS);
+    const MFT_REGISTER_TYPE_INFO type{MFMediaType_Video, MFVideoFormat_AV1};
+    ASSERT_EQ(
+        RegSetValueExW(key.get(), L"InputTypes", 0, REG_BINARY, reinterpret_cast<const BYTE*>(&type), sizeof(type)),
+        ERROR_SUCCESS);
+    wil::reg::set_value_string(HKEY_LOCAL_MACHINE,
+                               L"Software\\Microsoft\\Windows Media Foundation\\ByteStreamHandlers\\.flv",
+                               L"{22222222-2222-2222-2222-222222222222}", L"other");
+    // Here it matters what belongs to the user and what to the computer.
+    wil::unique_hkey user;
+    ASSERT_EQ(RegCreateKeyExW(HKEY_LOCAL_MACHINE, L"User", 0, nullptr, 0, KEY_ALL_ACCESS, nullptr, &user, nullptr),
+              ERROR_SUCCESS);
+    ASSERT_EQ(RegOverridePredefKey(HKEY_CURRENT_USER, user.get()), ERROR_SUCCESS);
+    const auto before = Dump(root.get());
+
+    lc::Register(lc::Scope::AllUsers, Everything());
+    lc::Approve(lc::Scope::AllUsers, Everything().subtypes);
+    const auto componentFor = [](const wchar_t* list, const std::wstring& name) {
+        return wil::reg::try_get_value_string(HKEY_CURRENT_USER, list, name.c_str()).value_or(L"-");
+    };
+    EXPECT_EQ(componentFor(kDecoders, NameOf(MFVideoFormat_AV1)), NameOf(lc::CLSID_VideoDecoder));
+    EXPECT_EQ(componentFor(kDecoders, NameOf(MFVideoFormat_HEVC)), L"-") << "nobody else is there";
+    EXPECT_EQ(componentFor(kSources, L".flv"), NameOf(lc::CLSID_ByteStreamHandler));
+    EXPECT_EQ(componentFor(kSources, L".rmvb"), L"-");
+    for (const auto& [list, most] : {std::pair{kDecoders, 5u}, std::pair{kSources, 60u}})
+    {
+        wil::unique_hkey names;
+        DWORD count = 0;
+        ASSERT_EQ(RegOpenKeyExW(HKEY_CURRENT_USER, list, 0, KEY_READ, &names), ERROR_SUCCESS);
+        ASSERT_EQ(RegQueryInfoKeyW(names.get(), nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &count, nullptr,
+                                   nullptr, nullptr, nullptr),
+                  ERROR_SUCCESS);
+        EXPECT_LE(count, most) << std::filesystem::path(list).string();
+    }
+
+    lc::WithdrawApproval();
+    lc::Unregister(lc::Scope::AllUsers);
+    for (const auto& [name, value] : Dump(root.get()))
+    {
+        const bool isEmptyKey = value == L"(key)" && name.find(L'.') == std::wstring::npos;
+        const bool isCounter = name.ends_with(L"\\GlobalAssocChangedCounter"); // of Explorer
+        EXPECT_TRUE(isEmptyKey || isCounter || before.contains(name)) << std::filesystem::path(name).string();
     }
 }
 
@@ -641,14 +743,14 @@ TEST_F(RegistrationTest, SetsUpStoreAppsForTheUser)
         std::ranges::copy(lc::SubtypesOf(*lc::FindCodec(codec)), std::back_inserter(subtypes));
     }
     lc::Approve(lc::Scope::AllUsers, subtypes);
-    EXPECT_EQ(decoderFor(MFVideoFormat_HEVC), nameOf(lc::CLSID_VideoDecoder));
-    EXPECT_EQ(decoderFor(MFVideoFormat_AV1), nameOf(lc::CLSID_VideoDecoder));
+    // One name is enough for everything that they are registered for,
+    EXPECT_EQ(decoderFor(lc::CLSID_VideoDecoder), nameOf(lc::CLSID_VideoDecoder));
+    EXPECT_EQ(decoderFor(lc::CLSID_AudioDecoder), nameOf(lc::CLSID_AudioDecoder));
+    EXPECT_EQ(preferred(kSources, L"LibreCodecs"), nameOf(lc::CLSID_ByteStreamHandler));
+    // unless Windows would ask somebody else before.
     EXPECT_EQ(decoderFor(MFVideoFormat_MP4V), nameOf(lc::CLSID_VideoDecoder)) << "Windows spoils many of these";
-    EXPECT_EQ(decoderFor(MFAudioFormat_DTS), nameOf(lc::CLSID_AudioDecoder));
     EXPECT_EQ(decoderFor(MFAudioFormat_AAC), L"") << "Windows can do this itself";
     EXPECT_EQ(decoderFor(MFAudioFormat_Opus), nameOf(lc::CLSID_AudioDecoder)) << "Windows only knows stereo";
-    EXPECT_EQ(preferred(kSources, L".flv"), nameOf(lc::CLSID_ByteStreamHandler));
-    EXPECT_EQ(preferred(kSources, L"video/x-flv"), nameOf(lc::CLSID_ByteStreamHandler));
     EXPECT_EQ(preferred(kSources, L".mp3"), L"") << "Windows opens this itself";
     // These too, but it cannot play all of them. For that we have to be named in a second place, where sandboxed
     // processes do not reach what is not meant for them.
@@ -669,7 +771,7 @@ TEST_F(RegistrationTest, SetsUpStoreAppsForTheUser)
 
     // Store apps cannot load what is registered for one user, so they must keep what Windows has.
     lc::Approve(lc::Scope::CurrentUser, subtypes);
-    EXPECT_EQ(decoderFor(MFVideoFormat_HEVC), nameOf(lc::CLSID_VideoDecoder));
+    EXPECT_EQ(decoderFor(lc::CLSID_VideoDecoder), nameOf(lc::CLSID_VideoDecoder));
     EXPECT_EQ(decoderFor(MFAudioFormat_Opus), L"");
     EXPECT_EQ(preferred(kSources, L".flv"), L"");
     EXPECT_EQ(preferred(kSources, L".mkv"), L"");
@@ -679,11 +781,11 @@ TEST_F(RegistrationTest, SetsUpStoreAppsForTheUser)
     wil::reg::set_value_string(HKEY_CURRENT_USER, kDecoders, nameOf(MFVideoFormat_AV1).c_str(), kOther);
     wil::reg::set_value_string(HKEY_CURRENT_USER, kSources, L".flv", kOther);
     lc::Approve(lc::Scope::AllUsers, subtypes);
-    EXPECT_EQ(decoderFor(MFVideoFormat_HEVC), nameOf(lc::CLSID_VideoDecoder));
+    EXPECT_EQ(decoderFor(lc::CLSID_VideoDecoder), nameOf(lc::CLSID_VideoDecoder));
     EXPECT_EQ(decoderFor(MFVideoFormat_AV1), kOther);
     EXPECT_EQ(preferred(kSources, L".flv"), kOther);
     lc::WithdrawApproval();
-    EXPECT_EQ(decoderFor(MFVideoFormat_HEVC), L"");
+    EXPECT_EQ(decoderFor(lc::CLSID_VideoDecoder), L"");
     EXPECT_EQ(decoderFor(MFVideoFormat_AV1), kOther);
     EXPECT_EQ(preferred(kSources, L".flv"), kOther);
 }

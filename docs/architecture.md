@@ -1001,6 +1001,16 @@ Windows starts it right away. The choices of the user and other programs come fi
 to open Flash and RealMedia, but it is an editor. The text beside the name says that it comes from us, so that the
 removal takes away nothing else.
 
+`OfferViewer` does the same with the photo viewer and pictures. Both are a part of the user setup, because only the user
+knows who opens a file: apps from the Store are entered for everybody separately, and updates are installed by Windows
+itself, which has no apps. Version 0.15.0 still entered the viewer for the whole computer. In a trial with Windows 10,
+the update from it found nobody who opens HEIC and raw photos, and moved ten types from Photos to the old viewer.
+
+An offer is not always enough. In Windows 10, the type `.dds` has a name (`ddsfile`), but no program belongs to it. Then
+Windows says that there is none, whatever is offered. For such types the viewer takes the place of the name, only for
+this user, and the name comes back when LibreCodec is removed. All others keep an empty place, so that a program that is
+installed later can enter itself.
+
 ## Updates
 
 An installation for all users has two tasks in the folder `LibreCodecs` of the Task Scheduler. `lcctl install` creates them
@@ -1094,6 +1104,14 @@ nothing breaks after another user has removed LibreCodec.
 decoder, the one of Windows loses its approval, unless it has another name. So LibreCodec only takes the names of
 formats Windows cannot decode, and gives whatever was there a second name that nobody asks for. The lists do not tell
 video from sound either: RLE with 16 colours and Microsoft ADPCM share the identifier `{00000002-…}`.
+
+**Long lists make every start slow.** Before a Store app plays anything, even a song that Windows decodes itself, Media
+Foundation reads both lists from the beginning to the end, through `HKEY_CLASSES_ROOT`. That key shows two others as one,
+and puts them together again for every single value. So twice as many names take four times as long: 700 names take three
+seconds there, and a hundredth of one in the key of the user. Up to version 0.15.0, every extension, every content type
+and every identifier of a format had a name, 1269 in all, and everything began five seconds late. But a component is
+approved for all that it is registered for as soon as a single name leads to it. So `PreferDecoders` and `PreferSources`
+write one name for each component, and others only where somebody else would be asked before it: about 80 in all.
 
 **The enumeration has degrees of trust.** `MFTEnumEx` sorts decoders from the Store first when it is asked to sort.
 With `MFT_ENUM_FLAG_SORTANDFILTER_APPROVED_ONLY` it applies the rules for Store apps in every process. The stricter

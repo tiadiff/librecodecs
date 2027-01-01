@@ -250,6 +250,15 @@ such pictures, they stay. Some files have none, because it can be switched off, 
   was of the newer kind.
 - Sound from websites (`.weba`) opens with a double click.
 
+### Fixed
+
+- **Films and music start at once in the media player**, and in all other apps from the Store. Each of them began about
+  five seconds late, even an MP3 file that Windows plays itself
+  ([#8](https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/issues/8)). Before such an app plays something,
+  Windows reads the list of all that LibreCodec opens, and twice as many names take four times as long. There were more
+  than 1200, and now there are about 80. On our test computers, a song starts after half a second in Windows 10 and after
+  1.3 seconds in Windows 11, nearly as soon as without LibreCodec.
+
 ## [0.15.0] - 2026-12-29
 
 **From this version on, LibreCodec updates itself.** Install it once more over the version you have, and you get every
