@@ -1,0 +1,13 @@
+exit code 0, 2.1 s
+F0-none HKCU MediaSources 0
+F0-none HKLM MediaSources 111
+F0-none HKCU Transforms 0
+F0-none HKLM Transforms 62
+F1-0.15.0 HKCU MediaSources 564
+F1-0.15.0 HKLM MediaSources 111
+F1-0.15.0 HKCU Transforms 705
+F1-0.15.0 HKLM Transforms 62
+F2-fixed HKCU MediaSources 56
+F2-fixed HKLM MediaSources 111
+F2-fixed HKCU Transforms 20
+F2-fixed HKLM Transforms 62
