@@ -275,6 +275,31 @@ TEST(Drill, MakesHoles)
     EXPECT_FALSE(isDrill(";"));
 }
 
+TEST(Drill, ReadsAllegroAndRepeatedHoles)
+{
+    constexpr uint32_t kHole = 0x303030;
+    const std::string note =
+        ";LEADER: 12\r\n;T01 Holesize 1. = 20.000000 Tolerance = +0/-0 PLATED MILS Quantity = 6\r\n";
+    const std::string file =
+        note + "%\r\nG90\r\nT01\r\nX000000Y000000\r\nR02X001000\r\nY001000\r\nR02X-001000\r\nM30\r\n";
+    const Shown holes(file, 5.588f, 3.048f);
+    for (const float x : {0.254f, 2.794f, 5.334f})
+    {
+        EXPECT_EQ(holes.At(x, 0.254f), kHole);
+        EXPECT_EQ(holes.At(x, 2.794f), kHole);
+        EXPECT_EQ(holes.At(x, 1.524f), kWhite) << "no line from one hole to the next";
+    }
+    const std::string metric = "M48\nMETRIC,TZ\nT1C2.0\n%\nT1\nX0.0Y0.0\nR2Y10.0\nX10.0\nR2Y-10.0\n";
+    const Shown conventional(metric, 12, 22);
+    EXPECT_EQ(conventional.At(1, 11), kHole);
+    EXPECT_EQ(conventional.At(11, 11), kHole);
+    EXPECT_EQ(conventional.At(11, 1), kHole);
+    EXPECT_EQ(conventional.At(6, 11), kWhite);
+    EXPECT_ANY_THROW(Shown(metric + "R99999999X0.1\n", 12, 22));
+    const std::string milling = ";LEADER: 12\n;T01 ordinary remark\n%\nG90\nT01\nG01X1Y1\n";
+    EXPECT_FALSE(lc::IsDrillFile({reinterpret_cast<const uint8_t*>(milling.data()), milling.size()}));
+}
+
 TEST(Board, FilesMayBeDamaged)
 {
     const std::string kicad = MakeKicadBoard(R"((footprint "a" (at 105 55 90) (pad "1" smd rect (at 0 0) (size 2 1)
