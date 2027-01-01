@@ -1,0 +1,33 @@
+exit code 0, 50.3 s
+0 LibreCodec: 
+212 files, 34 with a thumbnail one by one, slowest 1322 ms
+round 1 : window 1273 ms, all 17686 ms; pages 27, median 50, slowest 10000 ms
+   page from posteffects.3dm: missing ProtectAndUnprotect.vsd
+round 2 : window 887 ms, all 18056 ms; pages 27, median 51, slowest 10000 ms
+   page from posteffects.3dm: missing ProtectAndUnprotect.vsd
+
+Name           Id Handles PrivateMiB PeakMiB  Ours Command                                                                           
+----           -- ------- ---------- -------  ---- -------                                                                           
+explorer.exe 2520    2527       59.7    63.9 False C:\Windows\Explorer.EXE                                                           
+dllhost.exe  5604     248        6.5     9.4 False {3EB3C877-1F16-487C-9050-104DBCD66683}                                            
+dllhost.exe   136     203        3.2     3.4 False                                                                                   
+explorer.exe 6892    1015       51.6   119.6 False C:\Windows\explorer.exe /factory,{75dff2b7-6936-4c06-a8bb-676a7b00b24b} -Embedding
+explorer.exe 1780    1073      113.7   118.9 False C:\Windows\explorer.exe /factory,{75dff2b7-6936-4c06-a8bb-676a7b00b24b} -Embedding
+dllhost.exe  5708     191        2.6     2.6 False {AB8902B4-09CA-4BB6-B78D-A8F59079A8D5}                                            
+
+
+
+Crashes:
+=> ic12 
+=> ic07 
+=> ic13 
+=> ic08 
+=> ic04 
+=> ic14 
+=> ic09 
+=> ic05 
+=> ic10 
+=> ic11 
+=> info 
+GSCheck gsdll32.dll  
+
