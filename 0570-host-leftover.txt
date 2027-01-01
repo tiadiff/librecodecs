@@ -1,0 +1,8 @@
+exit code 0, 9.8 s
+lcctl.exe 8952 01/01/2027 00:09:56 "C:\Check\0.16.0\lcctl.exe"  install --all-users
+consent.exe 6912 01/01/2027 00:09:56 consent.exe 4880 450 0000018C221515B0
+Update Ready last 01/01/2027 01:02:03 result 0x00000000
+User setup Ready last 01/01/2027 01:02:08 result 0x00000000
+Version: 0.16.0
+Left: 0
+
