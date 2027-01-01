@@ -71,56 +71,58 @@ function Get-ShellProcesses {
     }
 }
 
-# Looks into the memory of Explorer for the thumbnail of every expected file, without asking for one to be made. As
-# soon as those that can be seen are there, it goes on to the next rows, like somebody who looks through the folder.
-# Besides the time since the folder was opened, it notes how long a file has been in sight without a picture.
-function Measure-Folder([string]$path, [string[]]$expected, [int]$size = 256, [int]$quiet = 20000) {
+# What the shell can draw one file at a time, in a different directory. Never request extraction in the timed loop.
+function Get-Expected([string]$place) {
+    $expected = @{}
+    foreach ($file in Get-ChildItem $place -File) {
+        if ([Look]::Thumbnail($file.FullName, 256, 8, $null) -eq 0) { $expected[$file.Name] = $true }
+    }
+    $expected
+}
+
+# Scroll to the last file of every group and ask the cache for the files in view. Include the wait for the very first
+# page. A slow or missing thumbnail must not keep the rest of the folder out of the measurements.
+function Measure-Pages([string]$place, $expected, [int]$page = 8, [int]$limit = 10000) {
     $watch = [Diagnostics.Stopwatch]::StartNew()
-    $window = Open-Folder $path $size
+    $window = Open-Folder $place 256
     $handle = [IntPtr]$window.HWND
     $opened = $watch.ElapsedMilliseconds
-    $pending = New-Object Collections.Generic.List[string] (, [string[]]$expected)
-    $times = [ordered]@{}
-    $delays = [ordered]@{}
-    $answers = New-Object Collections.Generic.List[double]
+    $names = @(Get-ChildItem $place -File | Sort-Object Name | ForEach-Object Name)
     $hung = 0
-    $steps = 0
-    $first = $null
-    $last = $watch.ElapsedMilliseconds
-    $moved = $opened
-    while ($pending.Count -gt 0 -and $watch.ElapsedMilliseconds - $last -lt $quiet) {
-        $answer = [Look]::Ping($handle, 5000)
-        if ($answer -lt 0) { ++$hung } else { $answers.Add($answer) }
-        foreach ($name in @($pending)) {
-            if ([Look]::Thumbnail("$path\$name", $size, 0x18, $null) -eq 0) {
-                $last = $watch.ElapsedMilliseconds
-                $times[$name] = $last
-                $delays[$name] = $last - $moved
-                $pending.Remove($name) | Out-Null
+    $answer = 0.0
+    $pages = for ($first = 0; $first -lt $names.Count; $first += $page) {
+        $group = @($names[$first..([math]::Min($first + $page, $names.Count) - 1)])
+        $pending = New-Object Collections.Generic.List[string]
+        foreach ($name in $group) {
+            if ($expected.ContainsKey($name)) { $pending.Add($name) }
+        }
+        $begin = $watch.ElapsedMilliseconds
+        $item = $window.Document.Folder.ParseName($group[-1])
+        if ($item) { $window.Document.SelectItem($item, 0x8 + 0x10) }
+        $moved = $begin
+        do {
+            $ping = [Look]::Ping($handle, 5000)
+            if ($ping -lt 0) { ++$hung } else { $answer = [math]::Max($answer, [double]$ping) }
+            foreach ($name in @($pending)) {
+                if ([Look]::Thumbnail("$place\$name", 256, 0x18, $null) -eq 0) {
+                    $pending.Remove($name) | Out-Null
+                }
             }
-        }
-        $now = $watch.ElapsedMilliseconds
-        if ($pending.Count -gt 0 -and $now - $last -gt 250 -and $now - $moved -gt 300) {
-            if ($null -eq $first) { $first = $last }
-            $item = $window.Document.Folder.ParseName($pending[[math]::Min(7, $pending.Count - 1)])
-            if ($item) { $window.Document.SelectItem($item, 0x8 + 0x10) }
-            $moved = $watch.ElapsedMilliseconds
-            ++$steps
-        }
+            if ($pending.Count -and $watch.ElapsedMilliseconds - $moved -gt 500) {
+                # Names sorted by the shell (including numbers) need not be in the order PowerShell puts them in.
+                $item = $window.Document.Folder.ParseName($pending[0])
+                if ($item) { $window.Document.SelectItem($item, 0x8 + 0x10) }
+                $moved = $watch.ElapsedMilliseconds
+            }
+        } while ($pending.Count -and $watch.ElapsedMilliseconds - $begin -lt $limit)
+        [pscustomobject]@{ First = $group[0]; Time = $watch.ElapsedMilliseconds - $begin; Missing = @($pending) }
     }
-    $ordered = @($answers | Sort-Object)
     [pscustomobject]@{
         Opened = $opened
-        First = if ($null -eq $first) { $last } else { $first }
-        Total = $last
-        Steps = $steps
-        Shown = $times.Count
-        Missing = @($pending)
-        Times = $times
-        Delays = $delays
+        Total = $watch.ElapsedMilliseconds
+        Pages = @($pages)
         Hung = $hung
-        AnswerMedian = if ($ordered.Count) { [math]::Round($ordered[[int][math]::Floor($ordered.Count / 2)], 1) } else { $null }
-        AnswerMax = if ($ordered.Count) { [math]::Round($ordered[-1], 1) } else { $null }
+        Answer = [math]::Round($answer, 1)
     }
 }
 

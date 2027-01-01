@@ -1,0 +1,577 @@
+[
+  {
+    "name": "sample.docx",
+    "address": "https://raw.githubusercontent.com/groupdocs-annotation/GroupDocs.Annotation-for-.NET/HEAD/Demos/ASP.NET%20Web%20Forms/src/DocumentSamples/Annotation/sample.docx",
+    "sha256": "05da549f7b1a55f410732b719c76425720765fcda8ee00af68d7e77583c66537"
+  },
+  {
+    "name": "51998.xlsx",
+    "address": "https://raw.githubusercontent.com/nissl-lab/npoi/HEAD/testcases/test-data/spreadsheet/51998.xlsx",
+    "sha256": "00415a5a936afc87016835893f6a7fa3fefec2632766730dc65a352c1acd2ab7"
+  },
+  {
+    "name": "output.pptx",
+    "address": "https://raw.githubusercontent.com/jgm/pandoc/HEAD/test/pptx/footer/fixed-date/output.pptx",
+    "sha256": "cd91286348bde42bee29e542e886dc9342174e5be8b8711c3861917c1b204ecc"
+  },
+  {
+    "name": "NoHeadFoot.doc",
+    "address": "https://raw.githubusercontent.com/nissl-lab/npoi/HEAD/testcases/test-data/document/NoHeadFoot.doc",
+    "sha256": "45e5df073f34314da6f39d2dad119fb2ef23470878fd2df67f632864cd92ea48"
+  },
+  {
+    "name": "WithTwoCharts.xls",
+    "address": "https://raw.githubusercontent.com/nissl-lab/npoi/HEAD/testcases/test-data/spreadsheet/WithTwoCharts.xls",
+    "sha256": "1de9f7be0d5dbda7ca49eb68c4572163a7fe798c1141c6557e95f3aae5216d15"
+  },
+  {
+    "name": "bug53192.ppt",
+    "address": "https://raw.githubusercontent.com/apache/poi/HEAD/test-data/slideshow/bug53192.ppt",
+    "sha256": "8403a35f5ac8f527845f81a2d51252f4ed7781b5d76bd9fddc655ff066b10f45"
+  },
+  {
+    "name": "flowchart.vsdx",
+    "address": "https://raw.githubusercontent.com/groupdocs-viewer/GroupDocs.Viewer-for-.NET/HEAD/Demos/ASP.NET%20MVC/src/Storage/Files/flowchart.vsdx",
+    "sha256": "4ebff6efae75184f9cdcc5ec8d649536c711c1efc897b84bdccb64d76959b452"
+  },
+  {
+    "name": "ProtectAndUnprotect.vsd",
+    "address": "https://raw.githubusercontent.com/aspose-diagram/Aspose.Diagram-for-Java/HEAD/Examples/src/main/resources/Protection/ProtectAndUnprotect.vsd",
+    "sha256": "d08b138b55dfb706ea728fef4a831afac0594decb132648136458480b1aea0d4"
+  },
+  {
+    "name": "testODTStyles2.odt",
+    "address": "https://raw.githubusercontent.com/apache/tika/HEAD/tika-parsers/tika-parsers-standard/tika-parsers-standard-modules/tika-parser-miscoffice-module/src/test/resources/test-documents/testODTStyles2.odt",
+    "sha256": "eaa2f7d3fa686751699227a06b24e9e2b587da9db15d838ff93af8c5b14fabb8"
+  },
+  {
+    "name": "test.ods",
+    "address": "https://raw.githubusercontent.com/OSGeo/gdal/HEAD/autotest/ogr/data/ods/test.ods",
+    "sha256": "6a28d5d08695518468e9989855f4ba26adba63ac051e908deca4e6ee97af12f8"
+  },
+  {
+    "name": "cols.odp",
+    "address": "https://raw.githubusercontent.com/eea/odfpy/HEAD/tests/examples/cols.odp",
+    "sha256": "9cf8f1c679164c0adecaf95844cf3be8b87f5841f0b4f80f81481f248de87cb2"
+  },
+  {
+    "name": "with_missing_font.odg",
+    "address": "https://raw.githubusercontent.com/groupdocs-viewer/GroupDocs.Viewer-for-Java/HEAD/Examples/Resources/SampleFiles/viewer/with_missing_font.odg",
+    "sha256": "da8dbb8a1b14130a75f3d7ece9da04a82e605f8235e064e7cd2fa7889dd3dba1"
+  },
+  {
+    "name": "message.rtf",
+    "address": "https://raw.githubusercontent.com/apache/poi/HEAD/test-data/hmef/quick-contents/message.rtf",
+    "sha256": "81f0340e47351ec2472303af15d31381169b0d9caad489d4b24383eb727671a0"
+  },
+  {
+    "name": "README.md",
+    "address": "https://raw.githubusercontent.com/aspose-cells/Aspose.Cells-for-.NET/HEAD/Plugins/Aspose.UmbracoMemberExportToExcel/README.md",
+    "sha256": "c9bf94b0d73418a80543a0ee38e78e940fec8fbaac83b6fb29b547bcfa328155"
+  },
+  {
+    "name": "rgbd_integration.ipynb",
+    "address": "https://raw.githubusercontent.com/isl-org/Open3D/HEAD/docs/jupyter/pipelines/rgbd_integration.ipynb",
+    "sha256": "991e32addb4f5646e6a194db555b81b59aec440928180662925dbdd7909c9dae"
+  },
+  {
+    "name": "IssueSample.eml",
+    "address": "https://raw.githubusercontent.com/Sicos1977/MSGReader/HEAD/MsgReaderTests/SampleFiles/IssueSample.eml",
+    "sha256": "2ea2c107c18ac93f4375fecc3a16fba482336ef2f471383305d4b0e068496dba"
+  },
+  {
+    "name": "strangeDate.msg",
+    "address": "https://raw.githubusercontent.com/TeamMsgExtractor/msg-extractor/HEAD/example-msg-files/strangeDate.msg",
+    "sha256": "9676ca02b32c15bf47bcf4295131d807a2729c2d1cddc53c4d40b57aa6c6d32b"
+  },
+  {
+    "name": "outlook-2003.vcf",
+    "address": "https://raw.githubusercontent.com/mangstadt/ez-vcard/HEAD/src/test/resources/ezvcard/io/text/outlook-2003.vcf",
+    "sha256": "f4e9036f572a59defa8d770dda48532c9c296851839b8e17c2bf8c05842f1149"
+  },
+  {
+    "name": "daily_recur.ics",
+    "address": "https://raw.githubusercontent.com/kewisch/ical.js/HEAD/samples/daily_recur.ics",
+    "sha256": "f701b2df8523e43f1d63ffaa851d858f90075273b341ba1bb02dfc68ecdde97a"
+  },
+  {
+    "name": "uml-interaction-overview-habit-tracker.drawio",
+    "address": "https://raw.githubusercontent.com/jgraph/drawio-diagrams/HEAD/blog/uml-interaction-overview-habit-tracker.drawio",
+    "sha256": "61201b40076203f860d129480930e29ae758287aad51d6f3729b290e591ae3ca"
+  },
+  {
+    "name": "test030C.djvu",
+    "address": "https://raw.githubusercontent.com/DjvuNet/artifacts/HEAD/test030C.djvu",
+    "sha256": "260fd96558ec45f1fbda1ad5c361404d3f96160116880d051ec5eac67b5e162b"
+  },
+  {
+    "name": "fra.epub",
+    "address": "https://raw.githubusercontent.com/kovidgoyal/calibre/HEAD/resources/quick_start/fra.epub",
+    "sha256": "c1d958c6529ee0b42b4800d2281a6922917562770a37c8e0e3a31f4814f761ae"
+  },
+  {
+    "name": "images.fb2",
+    "address": "https://raw.githubusercontent.com/jgm/pandoc/HEAD/test/fb2/images.fb2",
+    "sha256": "96e30327541762c5b289de65d4eae45e3c35eb68a282d8c3383baaccf23d251b"
+  },
+  {
+    "name": "testMOBI_huffcdic_broken.mobi",
+    "address": "https://raw.githubusercontent.com/apache/tika/HEAD/tika-parsers/tika-parsers-standard/tika-parsers-standard-modules/tika-parser-miscoffice-module/src/test/resources/test-documents/testMOBI_huffcdic_broken.mobi",
+    "sha256": "310505bfe75d23f98c9daf25789b5f5a03796281763a8b9aa8e1d7d48d712154"
+  },
+  {
+    "name": "Azw3_document.azw3",
+    "address": "https://raw.githubusercontent.com/aspose-words/Aspose.Words-for-.NET/HEAD/Examples/Data/Azw3%20document.azw3",
+    "sha256": "e025ac6644a5b0c038812321d8388666ba79f9d6ffe44d07d81cda9683c83158"
+  },
+  {
+    "name": "with_layers_and_layouts.dwg",
+    "address": "https://raw.githubusercontent.com/groupdocs-viewer/GroupDocs.Viewer-for-.NET/HEAD/Examples/GroupDocs.Viewer.Examples.CSharp/Resources/SampleFiles/with_layers_and_layouts.dwg",
+    "sha256": "bf8d132c0fa5bd4639a6901a32fd3e203a43a960792e3b70863125d119ba62e5"
+  },
+  {
+    "name": "Omega-R2010.dxf",
+    "address": "https://raw.githubusercontent.com/Embroidermodder/embroidermodder/HEAD/data/samples/Omega-R2010.dxf",
+    "sha256": "bc6ef2aa945e57aab7ab65909d6410843e16331274f5f3ea804faa43d52bd67e"
+  },
+  {
+    "name": "testDWF2010.dwf",
+    "address": "https://raw.githubusercontent.com/apache/tika/HEAD/tika-parsers/tika-parsers-standard/tika-parsers-standard-integration-tests/src/test/resources/test-documents/testDWF2010.dwf",
+    "sha256": "f74eb5c4a5d1cd6f0f3dd6e7e95e9475ff63680981d5a0ce390e8fd283ef771b"
+  },
+  {
+    "name": "Rectangular_hollow_section_250x150x16_EN10219_S235JRH.step",
+    "address": "https://raw.githubusercontent.com/FreeCAD/FreeCAD-library/HEAD/Mechanical%20Parts/Profiles%20EN/EN10219%20Rectangular%20Hollow%20Sections/Rectangular%20hollow%20section%20250x150x16%20EN10219%20S235JRH.step",
+    "sha256": "0e5da22d65efb30656d0f2c41f7aa0266eed9eac1a577b2f3f76511084fdeab1"
+  },
+  {
+    "name": "endstop.stp",
+    "address": "https://raw.githubusercontent.com/FreeCAD/FreeCAD-library/HEAD/Electrical%20Parts/Endstop/endstop.stp",
+    "sha256": "7526d54b5e46a9a28ad0d14849e8f71c2da4521874e6a13ec5fd779320c10bbf"
+  },
+  {
+    "name": "451--wall--segfault--1--augmented.ifc",
+    "address": "https://raw.githubusercontent.com/IfcOpenShell/files/HEAD/451--wall--segfault--1--augmented.ifc",
+    "sha256": "d10fb189c467b632762c101a5c4bf0c111f370268dfa7ce4347b2d68e850e5d8"
+  },
+  {
+    "name": "mini_bed.stl",
+    "address": "https://raw.githubusercontent.com/prusa3d/PrusaSlicer/HEAD/resources/presets/prusa-research-fff/PrusaResearch/assets/mini_bed.stl",
+    "sha256": "47d56b20d9b1616586678d0488b9e2642f3654e8bbb59b471d9012f7c9828a81"
+  },
+  {
+    "name": "truck.obj",
+    "address": "https://raw.githubusercontent.com/libigl/libigl-tutorial-data/HEAD/truck.obj",
+    "sha256": "c3aeca508490cbb8a0d58131619685b6cee82eb51c0af4ded984dac5ee9f3c11"
+  },
+  {
+    "name": "stanford_bunny_reduced.ply",
+    "address": "https://raw.githubusercontent.com/potree/potree/HEAD/resources/models/stanford_bunny_reduced.ply",
+    "sha256": "45f154d3768e6f15402e78863a4957488d491e7911887a605c94a3c18c765daa"
+  },
+  {
+    "name": "godrays_demo.glb",
+    "address": "https://raw.githubusercontent.com/mrdoob/three.js/HEAD/examples/models/gltf/godrays_demo.glb",
+    "sha256": "d257de1a31199c86e1ffec20f7d0de691a8fa3d05813e77f969a7bc68ed6653b"
+  },
+  {
+    "name": "box-with-ao.gltf",
+    "address": "https://raw.githubusercontent.com/mapbox/mapbox-gl-js/HEAD/test/integration/models/box-with-ao.gltf",
+    "sha256": "a535a8012048b5823e368207ab63ebd31b199859285df6e5f4c2fd61f5706262"
+  },
+  {
+    "name": "monkey.fbx",
+    "address": "https://raw.githubusercontent.com/mrdoob/three.js/HEAD/examples/models/fbx/monkey.fbx",
+    "sha256": "e233cfc62c7a20f2e639abac8754158af036cdc3ca753488447bba37b45e9232"
+  },
+  {
+    "name": "variable_voronoi.3mf",
+    "address": "https://raw.githubusercontent.com/mrdoob/three.js/HEAD/examples/models/3mf/variable%20voronoi.3mf",
+    "sha256": "45bd479e36a05ab0624c1d41fa355d6f4619514101d235172469a83c1d722a43"
+  },
+  {
+    "name": "f175.amf",
+    "address": "https://raw.githubusercontent.com/supermerill/SuperSlicer/HEAD/resources/calibration/bridge_flow/f175.amf",
+    "sha256": "a6cd1815369ee5648807cec6bc1e2c0b2e5a137c4600fc44e3e6f0401c601e35"
+  },
+  {
+    "name": "inspired_mesh_quads_Conjugate.off",
+    "address": "https://raw.githubusercontent.com/libigl/libigl-tutorial-data/HEAD/inspired_mesh_quads_Conjugate.off",
+    "sha256": "1ef89805916a18b27d6e2df17fa5dded82927c74821071863cd118442b41b285"
+  },
+  {
+    "name": "CameraRollAnimWithChildObject.3ds",
+    "address": "https://raw.githubusercontent.com/assimp/assimp/HEAD/test/models/3DS/CameraRollAnimWithChildObject.3ds",
+    "sha256": "470896dbcb5e0449e5e52e16855b0bcd849bffabee46101cd28e76967c8cc621"
+  },
+  {
+    "name": "Cinema4D.dae",
+    "address": "https://raw.githubusercontent.com/assimp/assimp/HEAD/test/models/Collada/Cinema4D.dae",
+    "sha256": "377672d32f3887bff17a27b3309dcdd0ac087c339ce05e310a1adad02752df4c"
+  },
+  {
+    "name": "Jack.wrl",
+    "address": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/HEAD/demos/kit-dev-coldfire-xilinx_5213/prj.3dshapes/Jack.wrl",
+    "sha256": "dae730d8cf3e47cc9a9fb788d7f71d5ee60a34f278879b34fc9b667d3f9fc33a"
+  },
+  {
+    "name": "ComputerKeyboard.x3d",
+    "address": "https://raw.githubusercontent.com/assimp/assimp/HEAD/test/models/X3D/ComputerKeyboard.x3d",
+    "sha256": "cb80529f99bfa25a9cbd3c3456ddfab9eb9e7e86cbcf10c159ef00527e5757b1"
+  },
+  {
+    "name": "RoughnessTest.usdz",
+    "address": "https://raw.githubusercontent.com/usd-wg/assets/HEAD/test_assets/RoughnessTest/RoughnessTest.usdz",
+    "sha256": "f6ac0114409e6acf8be94d481c5399a8f674fb05baa0faf241770d4fb00ffacf"
+  },
+  {
+    "name": "suzanne.usdc",
+    "address": "https://raw.githubusercontent.com/assimp/assimp/HEAD/test/models-nonbsd/USD/usdc/suzanne.usdc",
+    "sha256": "42764ccf3ad9b702748f5cf5bf44f5358fba4ab4652364d766da0dd2a46f5cac"
+  },
+  {
+    "name": "horse.vox",
+    "address": "https://raw.githubusercontent.com/ephtracy/voxel-model/HEAD/vox/anim/horse.vox",
+    "sha256": "78d085b61aeffa1ae92be28f05725c90ad68a3520b2d5ebce4d1397bd172093c"
+  },
+  {
+    "name": "09_tex_transform_from_vector.blend",
+    "address": "https://raw.githubusercontent.com/KhronosGroup/glTF-Blender-IO/HEAD/tests/scenes/09_tex_transform_from_vector.blend",
+    "sha256": "3fba45b04cc1d6c9a79a73587557ae8317e5407ccbbfb5b9c5aa08ba53bb6caa"
+  },
+  {
+    "name": "posteffects.3dm",
+    "address": "https://raw.githubusercontent.com/mcneel/rhino3dm/HEAD/tests/models/posteffects.3dm",
+    "sha256": "2eb1f85a41b700864829a00e6315cf880c6bfc6be0edd3d05c19a6cfbdb70fde"
+  },
+  {
+    "name": "surgical_mask_strap.skp",
+    "address": "https://raw.githubusercontent.com/FreeCAD/FreeCAD-library/HEAD/Medical%20Parts/Surgical%20mask%20strap/files/surgical_mask_strap.skp",
+    "sha256": "4dbd25f2ea8bc7377b65ed5540fa1f4fdb684e6689692d3aead3873ccca1cadc"
+  },
+  {
+    "name": "VALVULA._5-2_VIAS_PNEU._SIMPLES_SOLEN._1-2_12VDC__V53D517A-A212J_.sldprt",
+    "address": "https://raw.githubusercontent.com/FreeCAD/FreeCAD-library/HEAD/Electro-pneumatic/Manifolds/FESTO/VALVULA.%205-2%20VIAS%20PNEU.%20SIMPLES%20SOLEN.%201-2%2012VDC%20%28V53D517A-A212J%29.sldprt",
+    "sha256": "b3771ecf634d7f87ef05898aed0dac4e6b7d6fee4e2c54c5bfa956e0233a4477"
+  },
+  {
+    "name": "raspberrypi-gpio.kicad_pcb",
+    "address": "https://raw.githubusercontent.com/KiCad/kicad-templates/HEAD/Projects/raspberrypi-gpio/raspberrypi-gpio.kicad_pcb",
+    "sha256": "e1933663165f7297908bd55f1171292fe81dd629a47911070859de29bcc262c3"
+  },
+  {
+    "name": "issue25065.kicad_sch",
+    "address": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/HEAD/qa/data/pcbnew/issue25065/issue25065.kicad_sch",
+    "sha256": "f0145355c87d39d11d7b7e7c9f1a665268eb334fe6679e813f56c8ef2ba5cf42"
+  },
+  {
+    "name": "OpenLog.brd",
+    "address": "https://raw.githubusercontent.com/sparkfun/OpenLog/HEAD/hardware/OpenLog.brd",
+    "sha256": "ba5821b42f633c255d0b6d4cfe7b4d8b0d477664aff0063dff59ae38f8ba480d"
+  },
+  {
+    "name": "OpenLog.sch",
+    "address": "https://raw.githubusercontent.com/sparkfun/OpenLog/HEAD/hardware/OpenLog.sch",
+    "sha256": "90ccf5ff9d85716630046bcee349a3426bda1693b5fb6e08c7bab3ea79f1c790"
+  },
+  {
+    "name": "tinytapeout-demo-F_Paste.gbr",
+    "address": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/HEAD/demos/tiny_tapeout/pcba/gerber/v0p9p4/tinytapeout-demo-F_Paste.gbr",
+    "sha256": "33e2add6e31f261320e942a10b0eab3f25185543b7cca3d5ec5a09c2f9e2e4af"
+  },
+  {
+    "name": "top_copper.GTL",
+    "address": "https://raw.githubusercontent.com/jaseg/gerbonara/HEAD/tests/resources/top_copper.GTL",
+    "sha256": "4924d18d6a11bced130af863dea1959e258ada4b43133dbe36ba304218fbe9ea"
+  },
+  {
+    "name": "clockblock.drl",
+    "address": "https://raw.githubusercontent.com/tracespace/tracespace/HEAD/packages/fixtures/boards/clockblock/clockblock.drl",
+    "sha256": "363484cd0bed23dc033ffe83026191513d1a2e2fea5bfb87f0e818f5119e975f"
+  },
+  {
+    "name": "jsdc.gcode",
+    "address": "https://raw.githubusercontent.com/cncjs/cncjs/HEAD/src/server/lib/__tests__/__fixtures__/jsdc.gcode",
+    "sha256": "7256e886ccc22d0b06653e0a4a3bc1d1391a74b16f7156ac4ff8dd2ea5578749"
+  },
+  {
+    "name": "G18_G3_one_arc.stream_output.nc",
+    "address": "https://raw.githubusercontent.com/winder/Universal-G-Code-Sender/HEAD/ugs-core/test/resources/gcode/fixtures/arc/outArcMesh/G18_G3_one_arc.stream_output.nc",
+    "sha256": "a4801964d1836e53053cf9105a18ee336a42aaa56dd14e8d0869794230417f65"
+  },
+  {
+    "name": "test_colors.bgcode",
+    "address": "https://raw.githubusercontent.com/prusa3d/PrusaSlicer/HEAD/resources/test_data/test_colors.bgcode",
+    "sha256": "e45b3858058d42cfb2cad9f62bf81f675cf82e9b618e32a700345b391b7f55c3"
+  },
+  {
+    "name": "Star.DST",
+    "address": "https://raw.githubusercontent.com/Embroidermodder/embroidermodder/HEAD/test/Star.DST",
+    "sha256": "2a25d008514fa47b2fe435deacb3c8baee2ea021a3115a112cee6d7ccb912421"
+  },
+  {
+    "name": "metadata-v6.pes",
+    "address": "https://raw.githubusercontent.com/frno7/libpes/HEAD/samples/metadata-v6.pes",
+    "sha256": "5b0c4484394ee7d2802683211078b6c1dbcb9179a1ab69cedda3636215fe7d6d"
+  },
+  {
+    "name": "Star.JEF",
+    "address": "https://raw.githubusercontent.com/Embroidermodder/embroidermodder/HEAD/test/Star.JEF",
+    "sha256": "b92574cb20a0a7af817e8b03c72ede9d71c5626f155483dd0fef40d2ab786b49"
+  },
+  {
+    "name": "Embroidermodder.EXP",
+    "address": "https://raw.githubusercontent.com/Embroidermodder/embroidermodder/HEAD/test/Embroidermodder.EXP",
+    "sha256": "903cc289c52c0e12408ffd12fa0e2949f7779daa3a1bef0b0b15e5f1515aa859"
+  },
+  {
+    "name": "Embroidermodder.XXX",
+    "address": "https://raw.githubusercontent.com/Embroidermodder/embroidermodder/HEAD/test/Embroidermodder.XXX",
+    "sha256": "7a861754bea3043d337cb6b44f08aec906a2872f13e4f2c0c5ac32dbd81985d4"
+  },
+  {
+    "name": "Embroidermodder.HUS",
+    "address": "https://raw.githubusercontent.com/Embroidermodder/embroidermodder/HEAD/test/Embroidermodder.HUS",
+    "sha256": "3fae3e1a356135235bfd0c912f5b4262d2e48f7a92b137150dda1d6ae9e3c8c8"
+  },
+  {
+    "name": "feature.geojson",
+    "address": "https://raw.githubusercontent.com/mapbox/mapbox-gl-js/HEAD/test/integration/data/feature.geojson",
+    "sha256": "3dea5112f62bc6870e688af408ebf46d668083e94bb5e0488071facabb230fa2"
+  },
+  {
+    "name": "multitrack.kml",
+    "address": "https://raw.githubusercontent.com/mapbox/togeojson/HEAD/test/data/multitrack.kml",
+    "sha256": "71fa7194268d5f91281d88423f4ddc6d3c976abd60f166e4d188e06c6285ef0c"
+  },
+  {
+    "name": "testKMZ.kmz",
+    "address": "https://raw.githubusercontent.com/apache/tika/HEAD/tika-parsers/tika-parsers-standard/tika-parsers-standard-modules/tika-parser-zip-commons/src/test/resources/test-documents/testKMZ.kmz",
+    "sha256": "9c187cf902808f7df086702a3ed964de7aa018a5e7c01a3ddf0016186297c8b0"
+  },
+  {
+    "name": "Mojstrovka.gpx",
+    "address": "https://raw.githubusercontent.com/tkrajina/gpxpy/HEAD/test_files/Mojstrovka.gpx",
+    "sha256": "ed9fe789e69b47349fda26001a68f5eddec878cd0d48b3c241811c2bfa2c7f7d"
+  },
+  {
+    "name": "landuse.shp",
+    "address": "https://raw.githubusercontent.com/potree/potree/HEAD/examples/morro_bay_shp/shape/landuse.shp",
+    "sha256": "a3183de51cde98086e85cc6fd5d9b20c1bd5ddf5452f640b7f51a757b8d37a42"
+  },
+  {
+    "name": "no_hr.tcx",
+    "address": "https://raw.githubusercontent.com/vkurup/python-tcxparser/HEAD/tests/files/no_hr.tcx",
+    "sha256": "61e4a570ce7dc460563a17a53c12abe935a19d20e0cb722168cd06427edd169a"
+  },
+  {
+    "name": "strava-android-app-201.10-b1218918.fit",
+    "address": "https://raw.githubusercontent.com/dtcooper/python-fitparse/HEAD/tests/files/strava-android-app-201.10-b1218918.fit",
+    "sha256": "87020eec113d654ff8a0ddd00518d50918b24a7b8025055bab9421e9d199a45a"
+  },
+  {
+    "name": "0148.igc",
+    "address": "https://raw.githubusercontent.com/twpayne/go-igc/HEAD/testdata/0148.igc",
+    "sha256": "a534a8ec9d080c41b86dbc996ea242589ec47ad126aa4e8e06054c0ba93d8f22"
+  },
+  {
+    "name": "sample.topojson",
+    "address": "https://raw.githubusercontent.com/aspose-gis/Aspose.GIS-for-.NET/HEAD/Examples/Data/sample.topojson",
+    "sha256": "0cc5ec15defde23dd199c477ffff74fae3cb8750c622ebfb1d374a3763e14333"
+  },
+  {
+    "name": "Al2O3.pdb",
+    "address": "https://raw.githubusercontent.com/mrdoob/three.js/HEAD/examples/models/pdb/Al2O3.pdb",
+    "sha256": "8e89ea9d163f0b1d9bb520a90787056211a15529d812063fe5af048a702244d3"
+  },
+  {
+    "name": "2100348-benzene.cif",
+    "address": "https://raw.githubusercontent.com/cod-developers/cod-tools/HEAD/tests/inputs/2100348-benzene.cif",
+    "sha256": "ee896345d0b6e4d04f95689f796e61373a3ff8774353602df551a7fbbe4ec822"
+  },
+  {
+    "name": "func_group_test.mol",
+    "address": "https://raw.githubusercontent.com/materialsproject/pymatgen/HEAD/test-files/analysis/functional_groups/func_group_test.mol",
+    "sha256": "ab791e0a61d7cdc2792e2f19c57b89370a5411633c017e1aae3517567d79b6f1"
+  },
+  {
+    "name": "Sotorasib_atrop1.mrv.nosan.expected.sdf",
+    "address": "https://raw.githubusercontent.com/rdkit/rdkit/HEAD/Code/GraphMol/MarvinParse/test_data/Sotorasib_atrop1.mrv.nosan.expected.sdf",
+    "sha256": "01961d8653123b3e8cc227e249c7d3b3d1ecb6d210472f85ab439b49122cd96c"
+  },
+  {
+    "name": "culgi_04.mol2",
+    "address": "https://raw.githubusercontent.com/openbabel/openbabel/HEAD/test/files/culgi_04.mol2",
+    "sha256": "6f7b4b11a6e7ccac3ba58af27a47ca53f76f09c67cfc4231d6838f0661a18764"
+  },
+  {
+    "name": "2000000-with-spaces.xyz",
+    "address": "https://raw.githubusercontent.com/cod-developers/cod-tools/HEAD/tests/inputs/xyz/2000000-with-spaces.xyz",
+    "sha256": "d74ade7313800219fff5c1ea4a0209cc19bda137b2dcf895b24709c27473455d"
+  },
+  {
+    "name": "Lite.litematic",
+    "address": "https://raw.githubusercontent.com/SmylerMC/litemapy/HEAD/tests/litematics/valid/Lite.litematic",
+    "sha256": "a1737f01102cd68adb4395b8602ac1d382268c9b5aeba71df1c4e79d09bd4b1b"
+  },
+  {
+    "name": "coral_drifter.bbmodel",
+    "address": "https://raw.githubusercontent.com/JannisX11/blockbench-plugins/HEAD/plugins/easy_model_entities/src/resources/examples/coral_drifter.bbmodel",
+    "sha256": "9e2db24c3d2b7d6b71b5476e0e4a1570997992d864b0abfe4c5b6987176e0353"
+  },
+  {
+    "name": "microbit-simple-project.sb3",
+    "address": "https://raw.githubusercontent.com/LLK/scratch-vm/HEAD/test/fixtures/load-extensions/confirm-load/microbit-simple-project.sb3",
+    "sha256": "de2eaf848b97aef78be0a45ff1acce1054616d39002135773dc4eb58da02e1b7"
+  },
+  {
+    "name": "data-reporter-contents-global.sb2",
+    "address": "https://raw.githubusercontent.com/TurboWarp/scratch-vm/HEAD/test/fixtures/execute/data-reporter-contents-global.sb2",
+    "sha256": "68139df65bf001c56cc5cb4df983bc6d5be2eb94120d62d6d50db5fafb723721"
+  },
+  {
+    "name": "unknown_compression.apk",
+    "address": "https://raw.githubusercontent.com/iBotPeaches/Apktool/HEAD/brut.apktool/apktool-lib/src/test/resources/unknown_compression/unknown_compression.apk",
+    "sha256": "5e9afe84a6b1dbecec02ed69ac2f7214bb428d849a97169d604d614a873ec0ab"
+  },
+  {
+    "name": "Pacifico.woff",
+    "address": "https://raw.githubusercontent.com/w3c/epub-tests/HEAD/tests/cnt-css-fonts_woff/EPUB/fonts/Pacifico.woff",
+    "sha256": "2ba40b1c0bce79ecd85512c16f8b13f5ef153c77f50a8eedb71d1344407527b0"
+  },
+  {
+    "name": "glyphicons-halflings-regular.woff2",
+    "address": "https://raw.githubusercontent.com/aspose-words/Aspose.Words-for-.NET/HEAD/Showcases/Document_Comparison_by_Aspose_Words_for_NET/DocumentComparison/fonts/glyphicons-halflings-regular.woff2",
+    "sha256": "fe185d11a49676890d47bb783312a0cda5a44c4039214094e7957b4c040ef11c"
+  },
+  {
+    "name": "AppIcon.icns",
+    "address": "https://raw.githubusercontent.com/isl-org/Open3D/HEAD/cpp/apps/Open3DViewer/AppIcon.icns",
+    "sha256": "e194cb836d6bd25f8102f29aae48421697703c70f24dc334b586251ebd8093ca"
+  },
+  {
+    "name": "MultiPage.cdr",
+    "address": "https://raw.githubusercontent.com/aspose-imaging/Aspose.Imaging-for-.NET/HEAD/Examples/Data/CDR/MultiPage.cdr",
+    "sha256": "dd2f71fb0a5cdf33f43c30e7c0f686db57f8afbf32110b2683da4fb918e32149"
+  },
+  {
+    "name": "sample.plt",
+    "address": "https://raw.githubusercontent.com/groupdocs-viewer/GroupDocs.Viewer-for-.NET/HEAD/Examples/GroupDocs.Viewer.Examples.CSharp/Resources/SampleFiles/sample.plt",
+    "sha256": "c31f3615a24a75484a4ae0cebec5cc1de0df9a2ab5e795c7c68eaca8a440c706"
+  },
+  {
+    "name": "input.hpgl",
+    "address": "https://raw.githubusercontent.com/ImageMagick/ImageMagick/HEAD/PerlMagick/t/hpgl/input.hpgl",
+    "sha256": "32637c7cdbab3115c351cae588327ded6b56dbf492741c6b4547334a74d58b6e"
+  },
+  {
+    "name": "photoshop.ase",
+    "address": "https://raw.githubusercontent.com/KDE/krita/HEAD/libs/pigment/tests/data/photoshop.ase",
+    "sha256": "a2afcd7e32cf2989d4303ca030a20f5db2e22d5a96d94d0c0b5934436941e7c5"
+  },
+  {
+    "name": "1empty3.aseprite",
+    "address": "https://raw.githubusercontent.com/aseprite/tests/HEAD/sprites/1empty3.aseprite",
+    "sha256": "daf8e979ea8fcd4c1fbb7fef01fe6b5f7d2d67bcaf865c66716ad11807822fcf"
+  },
+  {
+    "name": "web.gpl",
+    "address": "https://raw.githubusercontent.com/KDE/krita/HEAD/krita/data/palettes/web.gpl",
+    "sha256": "be0df9edeb30871ddbc84abd1946254ad3390ac441826db35366eb8fa05a9787"
+  },
+  {
+    "name": "light_solarized_template.mm",
+    "address": "https://raw.githubusercontent.com/freeplane/freeplane/HEAD/freeplane/src/external/resources/templates/light_solarized_template.mm",
+    "sha256": "877bdd2b96a2d7be6b79623a1dd11f536feb64cd69c7755f4346e1db5ce8fc73"
+  },
+  {
+    "name": "xmind_file_structure.xmind",
+    "address": "https://raw.githubusercontent.com/zhuifengshen/xmind/HEAD/docs/xmind_file_structure.xmind",
+    "sha256": "701fd715aa8e8caab0ddb6ca0cbda2c429e7b5794fc8d1a2b7f2c190df48e6fe"
+  },
+  {
+    "name": "harmony-18.mscz",
+    "address": "https://raw.githubusercontent.com/musescore/MuseScore/HEAD/vtest/scores/harmony-18.mscz",
+    "sha256": "3d824942fb70adc95cbc3c3f8ad79b6c06cf292dac4717a60d41cb4eb16837ed"
+  },
+  {
+    "name": "dxfpp.afdesign",
+    "address": "https://raw.githubusercontent.com/mozman/ezdxf/HEAD/docs/graphics/dxfpp.afdesign",
+    "sha256": "0bc55dc3b8327b8a0b437ab68d2a4c96bb8f57f8abdde58be2a5ebb0ab2a2bcf"
+  },
+  {
+    "name": "r075.las",
+    "address": "https://raw.githubusercontent.com/potree/potree/HEAD/pointclouds/lion_takanawa_las/data/r075.las",
+    "sha256": "02c102e7a2fe3241bb6c8ea94a2d6e1c27ecd7eff1ca1d41aa114d1c2a86bc57"
+  },
+  {
+    "name": "Sample.pub",
+    "address": "https://raw.githubusercontent.com/nissl-lab/npoi/HEAD/testcases/test-data/publisher/Sample.pub",
+    "sha256": "6fefdef46b87c767150878dc384549cb2d2ec2ac54de25f8ddb3a5628301107e"
+  },
+  {
+    "name": "sample.xps",
+    "address": "https://raw.githubusercontent.com/aspose-page/Aspose.Page-for-.NET/HEAD/Examples/Data/GettingStarted/sample.xps",
+    "sha256": "f109e493857a01d90361542e50e15ce7e779bb2ccbe784ac2b30e6ba310acd8b"
+  },
+  {
+    "name": "resume.oxps",
+    "address": "https://raw.githubusercontent.com/groupdocs-viewer/GroupDocs.Viewer-for-Java/HEAD/Examples/Resources/SampleFiles/viewer/resume.oxps",
+    "sha256": "5ef58a3229abb62bed92282dea50df338f438829037a333840c7a2df221148e1"
+  },
+  {
+    "name": "Pooh_group.eps",
+    "address": "https://raw.githubusercontent.com/aspose-imaging/Aspose.Imaging-for-.NET/HEAD/Examples/Data/Eps/Pooh%20group.eps",
+    "sha256": "21b89df68d2d29fa98f8a934d49a8f74b1a186328ada77109ee7d64eb9f69172"
+  },
+  {
+    "name": "IT02182030391_31.Base64.xml.p7m",
+    "address": "https://raw.githubusercontent.com/FatturaElettronica/FatturaElettronica.NET/HEAD/Test/Samples/IT02182030391_31.Base64.xml.p7m",
+    "sha256": "756a30e276ddec894c5894cb4fefe2dfedc9ed87f25912868b46602ac583a4e4"
+  },
+  {
+    "name": "giro.xml",
+    "address": "https://raw.githubusercontent.com/OpenPEPPOL/peppol-bis-invoice-3/HEAD/rules/snippets/giro.xml",
+    "sha256": "2b825104df4a78ece384c34dddac8a26f66967bd4b381dd82cef7b30635e83ae"
+  },
+  {
+    "name": "Star.10O",
+    "address": "https://raw.githubusercontent.com/Embroidermodder/embroidermodder/HEAD/test/Star.10O",
+    "sha256": "8c4ac98bc1f3ffa986aaa3e282a5dcb6c508fa6db5e1d9539b887cebb3e0fb0a"
+  },
+  {
+    "name": "ContentTypes_in_blockmap.appx",
+    "address": "https://raw.githubusercontent.com/microsoft/msix-packaging/HEAD/src/test/testData/unpack/BlockMap/ContentTypes_in_blockmap.appx",
+    "sha256": "094e8cfe80b26c866c122b17878ba1ca8c52afb5b50c1c3dea8e139872db267f"
+  },
+  {
+    "name": "SignedUntrustedCert-CERT_E_CHAINING.appxbundle",
+    "address": "https://raw.githubusercontent.com/microsoft/msix-packaging/HEAD/src/test/testData/unpack/bundles/SignedUntrustedCert-CERT_E_CHAINING.appxbundle",
+    "sha256": "e93dc46a715c6d71a922418075f61ed9f828c1d0c74a826aa17feb8589385ca3"
+  },
+  {
+    "name": "process.bpmn",
+    "address": "https://raw.githubusercontent.com/camunda/camunda-bpm-examples/HEAD/usertask/task-form-embedded-json-variables/src/main/resources/process.bpmn",
+    "sha256": "3ec868758e41be6d1602bc5d1a8de6e5658e7f99e003639a90eb41b44947e441"
+  },
+  {
+    "name": "testComicBook.cbt",
+    "address": "https://raw.githubusercontent.com/apache/tika/HEAD/tika-parsers/tika-parsers-standard/tika-parsers-standard-modules/tika-parser-pkg-module/src/test/resources/test-documents/testComicBook.cbt",
+    "sha256": "7414ac5b4f6e4979a1726d311d70cfd88282680247cd447c0a54d866fcf4dcc3"
+  },
+  {
+    "name": "controller.plated-drill.cnc",
+    "address": "https://raw.githubusercontent.com/jaseg/gerbonara/HEAD/tests/resources/geda/controller.plated-drill.cnc",
+    "sha256": "8f5189fb21f202784d1b441042c76be9e7574675430bf5a3c7cc523ab8b47dfe"
+  },
+  {
+    "name": "60158.docm",
+    "address": "https://raw.githubusercontent.com/apache/poi/HEAD/test-data/document/60158.docm",
+    "sha256": "51377b41d9843b9418ef27be036fdbe74fa13c1dfa2b2a501191b1a24ca586b0"
+  },
+  {
+    "name": "sample.dot",
+    "address": "https://raw.githubusercontent.com/groupdocs-conversion/GroupDocs.Conversion-for-.NET/HEAD/Examples/GroupDocs.Conversion.Examples.CSharp/Resources/SampleFiles/sample.dot",
+    "sha256": "8a763540b75fc2a5ad7ea921a4e39be439d93afa4f7d6463179a259572b24391"
+  }
+]

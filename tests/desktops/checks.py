@@ -108,3 +108,56 @@ def summary(values):
         return "none"
     return (f"{len(values)} values, median {statistics.median(values):.0f}, p95 {percentile(values, 0.95):.0f}, "
             f"max {max(values):.0f} ms")
+
+VIEWER = "LibreCodecs.Picture"
+# Windows' photo thumbnails and the providers that only read an optional, embedded picture. LibreCodec may take
+# their place until the next removal. Other thumbnail providers and the programs for opening files must stay.
+PHOTO = "{C7657C4A-9F68-40FA-A4DF-96BC08EB3551}"
+EMBEDDED = {
+    "{E64164EB-1AE0-4C50-BAEF-A413C2B3A4BC}",  # 3MF
+    "{355822FC-86F1-4BE8-B5F0-A33736789641}",  # Word
+    "{72B66649-3DBF-429F-BD6F-7774A9784B78}",  # Excel
+    "{35C5242B-7455-4F9C-962B-369EA43ED6F3}",  # PowerPoint
+    "{AFE9E2F0-5BBA-4169-A33B-EE3727AC3482}",  # Visio
+    "{506F4668-F13E-4AA1-BB04-B43203AB3CC0}",  # Visio Viewer
+}
+
+
+def is_ours(line):
+    upper = line.upper()
+    return "LIBRECODECS" in upper or any(clsid in upper for clsid in OUR_CLASSES)
+
+
+def wrong_programs(results, before, after, bits=64):
+    """A double click must still open the same program. An editor that only offers to edit is not a player.
+    UserChoice is checked separately, also for Clipchamp. Ignore changes to translated names alone.
+    """
+    old = read_associations(results, before, bits)
+    new = read_associations(results, after, bits)
+    for extension, earlier in old.items():
+        later = new.get(extension, {})
+        previous = earlier.get("App") or earlier.get("Program") or ""
+        current = later.get("App") or later.get("Program") or ""
+        if not previous or earlier.get("Kind") == VIEWER or previous.casefold() == current.casefold():
+            continue
+        if previous.startswith("Clipchamp.Clipchamp_") and (not current or current.startswith("Microsoft.Zune")):
+            continue
+        yield f"{extension} opened by {previous}, now {current or 'nobody'}"
+
+
+def wrong_thumbnails(results, before, after, bits=64):
+    """Also look for an older thumbnail interface hidden by a new one."""
+    old = read_associations(results, before, bits)
+    new = read_associations(results, after, bits)
+    for extension, earlier in old.items():
+        later = new.get(extension, {})
+        was = (earlier.get("Thumbnails") or "").upper()
+        now = (later.get("Thumbnails") or "").upper()
+        old_style = (earlier.get("OldThumbnails") or "").upper()
+        if was == now:
+            continue
+        if was in EMBEDDED | {PHOTO} and now == OURS:
+            continue
+        if was == OURS or not was and (not old_style or now != OURS):
+            continue
+        yield f"{extension} thumbnails by {was or old_style}, now {now or 'nobody'}"
