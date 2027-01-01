@@ -1,0 +1,11 @@
+exit code 0, 19.9 s
+What Settings would run: "C:\Program Files\LibreCodecs\lcctl.exe" uninstall --all-users
+HEVC, HEIC, & More LibreCodec has been removed for all users.
+Exit code: 0
+Folder left: False
+Tasks left: 0
+
+
+#### Q0-cad -> Q2-removed: 0 differences, 0 of them name LibreCodec; 7 left out
+  64 bits: 0 other associations []
+  32 bits: 0 other associations []
