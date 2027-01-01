@@ -261,6 +261,8 @@ such pictures, they stay. Some files have none, because it can be switched off, 
 - An automatic update leaves photos to the app that opens them for each user, even if Windows itself cannot see it.
 - Programs that make thumbnails of pictures in the older way, such as SageThumbs, keep doing so. So does Paint.NET
   for DDS when Windows finds it among the programs offered for these files.
+- Drill files from Allegro show holes, including repeated ones, rather than lines from one hole to the next. If the
+  file does not give the coordinate precision, the thumbnail can only estimate the relative sizes of the holes.
 - Removing LibreCodec leaves the file kinds entered by other programs in Explorer alone. It also gives readers a moment
   to let go of the library so it is not left behind.
 
