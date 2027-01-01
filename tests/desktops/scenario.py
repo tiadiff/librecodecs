@@ -92,6 +92,8 @@ def share(run):
     real = share / "real"
     real.mkdir(exist_ok=True)
     entries = json.loads((run.here / "files.json").read_text("utf-8"))
+    if run.case == "opus":
+        entries = [item for item in entries if item["name"].startswith(("z-canon-", "z-nikon-"))]
     with concurrent.futures.ThreadPoolExecutor(8) as pool:
         problems = list(pool.map(lambda entry: fetch(entry["address"], real / entry["name"], entry["sha256"]), entries))
     failed = [entry["name"] for entry, problem in zip(entries, problems) if problem]
@@ -100,6 +102,10 @@ def share(run):
     for name in ("media", "real"):
         shutil.make_archive(str(share / name), "zip", share / name)
     make_sounds(share / "sounds")
+    if run.case == "opus":
+        import tones
+        tones.generate(share / "sounds", run.results)
+        shutil.make_archive(str(share / "sounds"), "zip", share / "sounds")
 
 
 def make_sounds(folder):

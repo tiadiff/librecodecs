@@ -1,17 +1,16 @@
-name: Desktops
+name: Opus playback
 
-# Tries a candidate on Windows 10 and 11, with Explorer and other programs: tests/desktops/run.py installs them in a
-# virtual machine. Only on a branch of its own, because it takes hours. Nothing is published.
+# Compare the same generated tones across players and Windows versions in isolated test desktops. No publication.
 on:
   push:
-    branches: ['test/desktops*']
+    branches: ['test/opus-*']
 
 permissions:
   contents: read
   actions: read
 
 concurrency:
-  group: desktops-${{ github.ref }}
+  group: opus-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -25,10 +24,10 @@ jobs:
       fail-fast: false
       matrix:
         system: [win10, win11]
-        case: [a, b]
+        case: [opus]
     name: ${{ matrix.system }}-${{ matrix.case }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 350
+    timeout-minutes: 125
     steps:
       - uses: actions/checkout@v7
         with:
@@ -92,20 +91,3 @@ jobs:
           path: ${{ env.DESKTOP_WORK }}/results
           retention-days: 14
           if-no-files-found: warn
-
-  playback:
-    name: First sound (#8)
-    needs: desktop
-    if: ${{ !cancelled() }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@v8
-        with:
-          pattern: desktop-*
-          path: observations
-      - name: Compare three launches on each desktop
-        run: python3 -B tests/desktops/playback.py observations

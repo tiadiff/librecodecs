@@ -1,3 +1,20 @@
+# Targeted comparison of Opus playback
+
+This diagnostic branch runs the `opus` case only. The full four-desktop gate stays on `test/desktops-7`.
+Neither operation changes the release branch. Use the pinned candidate and public 0.15.0 as explained below.
+
+A new Windows 10 or 11 guest runs the tests without LibreCodec, with 0.15.0 and after updating to the candidate.
+A mono sine encoded into six channels mostly exercises the centre. Keep that control, add stereo and give each
+of six channels a distinct tone. Copy the Opus packets unchanged into audio-only Matroska and a film with H.264;
+check the packet digests and also try the Ogg audio file with just its extension changed. Check each input's hash
+inside the VM. Run the same `lcctl probe --cpu` on each version of Windows, independently of the player.
+
+The Windows peak meter detects any sound. To tell playback from a notification, `tones.py` also checks the virtual
+USB card's stereo output in QEMU for the source frequencies in four consecutive 100 ms intervals. Only measurements
+are kept, not the WAV. A downmix need not include the low-frequency effects channel and is **not** proof of discrete
+surround playback. App activation, silence and reading an uncompressed track are different outcomes. The job checks
+its controls and direct decoding separately from player-specific observations; read the three `output-*` reports.
+
 # LibreCodec on the desktop
 
 This branch only. The `Desktops` workflow boots a disposable Windows Enterprise evaluation image under QEMU/KVM,

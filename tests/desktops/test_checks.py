@@ -226,6 +226,40 @@ class Comparisons(unittest.TestCase):
         save("after")
         self.assertFalse(list(checks.saved_by_sagethumbs(self.folder, "prior", "after")))
 
+    def test_tones_distinguish_audio_from_a_click_and_noise(self):
+        from array import array
+        import math
+        import random
+        import tones
+
+        for rate in (44100, 48000):
+            rnd = random.Random(55)
+            pcm = array("h")
+            for n in range(rate // 2):
+                pcm.append(int(4000 * math.sin(2 * math.pi * 440 * n / rate)))
+                pcm.append(int(5500 * math.sin(2 * math.pi * 220 * n / rate)))
+            self.assertEqual(tones.analyze(pcm.tobytes(), rate)["tones"], [220, 440])
+            self.assertFalse(tones.analyze(pcm[:rate // 3].tobytes(), rate)["tones"])
+            self.assertFalse(tones.analyze(bytes(2 * rate), rate)["tones"])
+            noise = array("h", (rnd.randrange(-1500, 1500) for n in range(rate)))
+            self.assertFalse(tones.analyze(noise.tobytes(), rate)["tones"])
+
+    def test_virtual_output_ignores_earlier_playback(self):
+        from array import array
+        import math
+        import tones
+        import wave
+
+        path = self.folder / "virtual.wav"
+        rate = 48000
+        samples = array("h", (int(5000 * math.sin(2 * math.pi * 660 * (n // 2) / rate)) for n in range(rate)))
+        with wave.open(str(path), "wb") as audio:
+            audio.setparams((2, 2, rate, 0, "NONE", "not compressed"))
+            audio.writeframes(samples.tobytes())
+            audio.writeframes(bytes(2 * rate))
+        self.assertEqual(tones.endpoint(path, 0)["tones"], [660])
+        self.assertFalse(tones.endpoint(path, 44 + 2 * rate)["tones"])
+
     def test_a_refusal_or_an_incomplete_measurement_is_not_a_fast_launch(self):
         self.assertFalse(playback.result(600, -1))
         self.assertFalse(playback.result(600, -2))

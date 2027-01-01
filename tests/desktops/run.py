@@ -75,6 +75,7 @@ class Machine:
         self.reader = None
         self.lock = threading.Lock()
         self.process = None
+        self.wave = None
 
     # --- The virtual computer
 
@@ -112,6 +113,8 @@ class Machine:
             "-nic", "user,model=e1000e", "-rtc", "base=localtime", "-display", "none",
             "-qmp", f"unix:{WORK / 'monitor'},server=on,wait=off",
         ]
+        if self.wave:
+            command.extend(["-audiodev", f"wav,id=output,path={self.wave},out.frequency=48000,out.channels=2,out.format=s16"])
         self.process = subprocess.Popen(command, stdout=(WORK / "qemu.log").open("w"), stderr=subprocess.STDOUT)
         for _ in range(60):
             time.sleep(0.5)
@@ -328,7 +331,8 @@ def boot(run):
         ready = machine.wait_for_agents(90)
         machine.photograph("boot/latest")
         if ready:
-            machine.ask("device_add", driver="usb-audio", id="sound")
+            output = {"audiodev": "output"} if machine.wave else {}
+            machine.ask("device_add", driver="usb-audio", id="sound", **output)
             time.sleep(12)
             return
         # Before any test runs, the firmware can occasionally stop at the logo. Only retry a stalled boot once,
@@ -349,7 +353,7 @@ def boot(run):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("system", choices=SYSTEMS)
-    parser.add_argument("case", choices=("a", "b"), help="a: upgrade 0.15.0, b: install 0.16.0 first")
+    parser.add_argument("case", choices=("a", "b", "opus"), help="a: upgrade, b: install, opus: audio comparison")
     options = parser.parse_args()
     for folder in (SHARE, RESULTS):
         folder.mkdir(parents=True, exist_ok=True)
@@ -359,9 +363,13 @@ def main():
     server.daemon_threads = True
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
-        for cases, function in scenario.STEPS:
-            if run.case not in cases:
-                continue
+        steps = [function for cases, function in scenario.STEPS if run.case in cases]
+        if run.case == "opus":
+            import tones
+            machine.wave = WORK / "test-output.wav"
+            steps = [scenario.share, scenario.system, scenario.package, tones.without_codec,
+                     scenario.old_version, tones.stable, scenario.update, tones.candidate, scenario.remove]
+        for function in steps:
             if function is scenario.system and not run.perform(boot):
                 return 1
             finished = run.perform(function)
