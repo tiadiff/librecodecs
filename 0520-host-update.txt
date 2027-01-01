@@ -1,0 +1,20 @@
+exit code 1, 909.1 s
+Traceback (most recent call last):
+  File "/home/runner/work/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/tests/desktops/run.py", line 331, in perform
+    exec(compile(content, file, "exec"), scope)
+  File "0520-host-update.py", line 3, in <module>
+  File "/home/runner/work/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/tests/desktops/checks.py", line 22, in must
+    raise RuntimeError(f"exit code {code}\n{output[-3000:]}")
+RuntimeError: exit code 1
+Before: 0.15.0
+HEVC, HEIC, & More LibreCodec 0.16.0 is available. This computer has 0.15.0.
+To install it, run: lcctl update
+The update does not end.
+At C:\Check\support\update_test.ps1:104 char:38
++ ...       if ((Get-Date) -gt $limit) { throw 'The update does not end.' }
++                                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : OperationStopped: (The update does not end.:String) [], RuntimeException
+    + FullyQualifiedErrorId : The update does not end.
+ 
+
+
