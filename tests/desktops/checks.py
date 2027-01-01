@@ -7,9 +7,18 @@ import re
 import statistics
 
 OURS = "{BC2ADA92-E683-4E61-A4C1-84D25B4B6587}"
-# Everything that LibreCodec writes has one of these in its name or in its value.
+# Classes registered for playback, thumbnails, properties, pictures and the scheduled user setup.
 OUR_CLASSES = (
+    "29D35099-5A65-49F6-9738-E77AF7BE962F",
+    "750FE6E8-4890-4938-A174-C70D6592B669",
+    "5327220B-9EAD-47D9-B6F0-39DB17A4DBE1",
+    "C1E0161C-8C69-4457-9E08-E3B5732333FE",
+    "A8FA16FE-6F4D-42D6-A8B7-5187007A5065",
+    "518FB1A3-770D-403A-9A2D-7530330C73C7",
+    "4B001C78-B0FF-4B00-B5B3-4E3BF564E48D",
+    "0878399D-E9CF-4EEE-8962-E02AC240A2EE",
     "BC2ADA92-E683-4E61-A4C1-84D25B4B6587",
+    "FA5E3311-6A34-45C9-8744-598FE4EB9715",
     "8865A1CD-102F-44DF-BB87-EB1FCB1BD362",
     "5108C288-9CE2-443C-A2A3-A792325D36C1",
 )
@@ -114,6 +123,7 @@ VIEWER = "LibreCodecs.Picture"
 # their place until the next removal. Other thumbnail providers and the programs for opening files must stay.
 PHOTO = "{C7657C4A-9F68-40FA-A4DF-96BC08EB3551}"
 EMBEDDED = {
+    "{9DBD2C50-62AD-11D0-B806-00C04FD706EC}",  # compound documents of Windows
     "{E64164EB-1AE0-4C50-BAEF-A413C2B3A4BC}",  # 3MF
     "{355822FC-86F1-4BE8-B5F0-A33736789641}",  # Word
     "{72B66649-3DBF-429F-BD6F-7774A9784B78}",  # Excel
@@ -128,15 +138,20 @@ def is_ours(line):
     return "LIBRECODECS" in upper or any(clsid in upper for clsid in OUR_CLASSES)
 
 
-def wrong_programs(results, before, after, bits=64):
+def wrong_programs(results, before, after, bits=64, installed_after=None):
     """A double click must still open the same program. An editor that only offers to edit is not a player.
     UserChoice is checked separately, also for Clipchamp. Ignore changes to translated names alone.
     """
     old = read_associations(results, before, bits)
     new = read_associations(results, after, bits)
+    baseline = read_associations(results, installed_after, bits) if installed_after else {}
     for extension, earlier in old.items():
         later = new.get(extension, {})
         previous = earlier.get("App") or earlier.get("Program") or ""
+        if installed_after:
+            original = baseline.get(extension, {})
+            if previous == (original.get("App") or original.get("Program") or ""):
+                continue  # only look at the programs that have come after LibreCodec
         current = later.get("App") or later.get("Program") or ""
         if not previous or earlier.get("Kind") == VIEWER or previous.casefold() == current.casefold():
             continue
@@ -156,7 +171,7 @@ def wrong_thumbnails(results, before, after, bits=64):
         old_style = (earlier.get("OldThumbnails") or "").upper()
         if was == now:
             continue
-        if was in EMBEDDED | {PHOTO} and now == OURS:
+        if now == OURS and (was or old_style) in EMBEDDED | {PHOTO, "{3F30C968-480A-4C6C-862D-EFC0897BB84B}"}:
             continue
         if was == OURS or not was and (not old_style or now != OURS):
             continue

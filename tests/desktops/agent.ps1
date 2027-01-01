@@ -41,7 +41,10 @@ while ($true) {
     $start.UseShellExecute = $false
     $start.CreateNoWindow = $true
     $process = [Diagnostics.Process]::Start($start)
+    # One unresponsive shell extension must not keep all later tests waiting for the same agent.
+    $elapsed = [Diagnostics.Stopwatch]::StartNew()
     $sent = 0
+    $code = 124
     do {
         $ended = $process.WaitForExit(700)
         if (Test-Path -LiteralPath $log) {
@@ -59,6 +62,12 @@ while ($true) {
                 $stream.Dispose()
             }
         }
+        if ($ended) {
+            $code = $process.ExitCode
+        } elseif ($elapsed.Elapsed.TotalSeconds -ge ($job.limit - 5)) {
+            taskkill.exe /t /f /pid $process.Id | Out-Null
+            break
+        }
     } until ($ended)
-    Send "done?id=$($job.id)&code=$($process.ExitCode)" (New-Object byte[] 0)
+    Send "done?id=$($job.id)&code=$code" (New-Object byte[] 0)
 }

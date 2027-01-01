@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: desktops-${{ github.ref }}
@@ -15,26 +16,23 @@ concurrency:
 
 env:
   # The run of the release workflow that has built the candidate.
-  CANDIDATE: '53035018156'
+  CANDIDATE: '53069949099'
+  REVISION: '15672348681a7ac4dea7972c5396f95abce5230b'
 
 jobs:
   desktop:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { system: win11, name: win11a, folders: all }
-          - { system: win10, name: win10b, folders: b }
-          - { system: win11, name: win11b, folders: b }
-    name: ${{ matrix.name }}
+        system: [win10, win11]
+        case: [a, b]
+    name: ${{ matrix.system }}-${{ matrix.case }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 355
-    permissions:
-      # For the branches with the steps and their results, while they are being written.
-      contents: write
-      actions: read
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Make room for Windows
         run: |
@@ -51,24 +49,46 @@ jobs:
       - name: Install QEMU
         run: |
           sudo apt-get update -q
-          sudo apt-get install -q -y --no-install-recommends qemu-system-x86 qemu-utils ovmf genisoimage
+          sudo apt-get install -q -y --no-install-recommends qemu-system-x86 qemu-utils ovmf genisoimage ffmpeg
           sudo chmod 666 /dev/kvm
           qemu-system-x86_64 --version
 
-      - name: Fetch the candidate
+      - name: Test the comparisons
+        run: python3 -B -m unittest discover -s tests/desktops
+
+      # Install Windows and take the baseline while the release build finishes. Only this step reads Actions.
+      - name: Run on Windows
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh run download "$CANDIDATE" --name release --dir "$DESKTOP_WORK/share/release"
-
-      - name: Install Windows and work with it
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: python3 tests/desktops/run.py ${{ matrix.system }} --mail ${{ matrix.name }}:${{ matrix.folders }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$DESKTOP_WORK/share"
+          env -u GH_TOKEN python3 -Bu tests/desktops/run.py '${{ matrix.system }}' '${{ matrix.case }}' &
+          trial=$!
+          until [ -e "$DESKTOP_WORK/share/release" ]; do
+            if ! kill -0 "$trial" 2>/dev/null; then wait "$trial"; exit 1; fi
+            if ! run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CANDIDATE"); then
+              sleep 30
+              continue
+            fi
+            jq -e --arg revision "$REVISION" '
+              .head_sha == $revision and .name == "Release" and .event == "workflow_dispatch"
+            ' <<<"$run" >/dev/null
+            if [[ $(jq -r .status <<<"$run") == completed ]]; then
+              jq -e '.conclusion == "success"' <<<"$run" >/dev/null
+              gh run download "$CANDIDATE" --name release --dir "$DESKTOP_WORK/package" --repo "$GITHUB_REPOSITORY"
+              mv "$DESKTOP_WORK/package" "$DESKTOP_WORK/share/release"
+            else
+              sleep 60
+            fi
+          done
+          wait "$trial"
 
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: desktop-${{ matrix.name }}
+          name: desktop-${{ matrix.system }}-${{ matrix.case }}
           path: ${{ env.DESKTOP_WORK }}/results
-          retention-days: 30
+          retention-days: 14
           if-no-files-found: warn

@@ -7,6 +7,7 @@ say. Everything is gone together with the computer. It is not meant for a comput
 """
 
 import argparse
+import contextlib
 import hashlib
 import http.server
 import json
@@ -21,6 +22,8 @@ import threading
 import time
 import traceback
 import urllib.parse
+
+import scenario
 
 HERE = pathlib.Path(__file__).resolve().parent
 WORK = pathlib.Path(os.environ.get("DESKTOP_WORK", "/mnt/desktop"))
@@ -51,11 +54,12 @@ def say(*words):
 class Job:
     """A script for one of the two agents in Windows."""
 
-    def __init__(self, number, role, script, bits):
+    def __init__(self, number, role, script, bits, timeout):
         self.number = number
         self.role = role
         self.script = script
         self.bits = bits
+        self.timeout = timeout
         self.output = bytearray()
         self.code = None
         self.finished = threading.Event()
@@ -147,7 +151,7 @@ class Machine:
         for letter in text:
             key = names.get(letter, letter.lower())
             self.press(*(["shift", key] if letter.isupper() else [key]))
-            time.sleep(0.05)
+            time.sleep(0.2)
 
     def point(self, x, y, width=1280, height=800):
         self.ask("input-send-event", events=[
@@ -170,15 +174,15 @@ class Machine:
 
     # --- The agents in Windows
 
-    def begin(self, role, script, bits=64):
-        job = Job(len(self.jobs) + 1, role, (HERE / "common.ps1").read_text("utf-8") + "\n" + script, bits)
+    def begin(self, role, script, bits=64, timeout=420):
+        job = Job(len(self.jobs) + 1, role, (HERE / "common.ps1").read_text("utf-8") + "\n" + script, bits, timeout)
         self.jobs[job.number] = job
         self.queues[role].put(job)
         return job
 
     def run(self, role, script, limit=900, bits=64):
         """Returns the exit code and what the script has written."""
-        job = self.begin(role, script, bits)
+        job = self.begin(role, script, bits, limit)
         if not job.finished.wait(limit):
             return None, job.output.decode("utf-8", "replace") + f"\n[no end after {limit} s]"
         return job.code, job.output.decode("utf-8", "replace")
@@ -200,7 +204,7 @@ class Machine:
         return self.wait_for_agents(limit, before + 1)
 
     def answer(self, job):
-        return json.dumps({"id": job.number, "bits": job.bits, "script": job.script}).encode()
+        return json.dumps({"id": job.number, "bits": job.bits, "script": job.script, "limit": job.timeout}).encode()
 
 
 def make_handler(machine):
@@ -264,152 +268,105 @@ def make_handler(machine):
     return Handler
 
 
-class Mail:
-    """For writing the steps: takes them from one branch of the repository, and puts what they say into another one."""
+class Run:
+    """One fresh desktop, a named scenario and a record of every assertion, including failures."""
 
-    def __init__(self, name, folders):
-        self.folders = folders
-        self.address = f"https://x-access-token:{os.environ['GITHUB_TOKEN']}@github.com/{os.environ['GITHUB_REPOSITORY']}.git"
-        self.inbox = WORK / "inbox"
-        self.outbox = WORK / "outbox"
-        self.branch = f"desktops/out-{name}"
-        self.head = None
-        self.done = set()
-        for folder in (self.inbox, self.outbox):
-            shutil.rmtree(folder, ignore_errors=True)
-            folder.mkdir(parents=True)
-            self.git(folder, "init", "-q", "-b", "work")
-            self.git(folder, "config", "user.name", "github-actions[bot]")
-            self.git(folder, "config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com")
+    def __init__(self, machine, case):
+        self.machine = machine
+        self.system = machine.system
+        self.case = case
+        self.here = HERE
+        self.share = SHARE
+        self.results = RESULTS
+        self.state = {}
+        self.steps = []
+        self.name = ""
+        self.report = {"os": self.system, "case": case, "steps": self.steps, "complete": False}
 
-    @staticmethod
-    def git(folder, *arguments):
-        done = subprocess.run(["git", *arguments], cwd=folder, capture_output=True, text=True, timeout=180)
-        if done.returncode:
-            raise RuntimeError(f"git {arguments[0]}: {done.stderr[-300:].replace(os.environ['GITHUB_TOKEN'], '***')}")
-        return done.stdout
+    def save(self):
+        (self.results / "checks.json").write_text(json.dumps(self.report, indent=2), encoding="utf-8")
 
-    def new_steps(self):
-        listed = self.git(self.inbox, "ls-remote", self.address, "refs/heads/desktops/in").split()
-        if not listed or listed[0] == self.head:
-            return []
-        self.git(self.inbox, "fetch", "-q", "--depth", "1", self.address, "desktops/in")
-        names = self.git(self.inbox, "ls-tree", "-r", "--name-only", "FETCH_HEAD").splitlines()
-        steps = []
-        for name in sorted(names, key=lambda path: path.rsplit("/", 1)[-1]):
-            folder, _, file = name.rpartition("/")
-            if folder in self.folders and name not in self.done:
-                self.done.add(name)
-                steps.append((file, self.git(self.inbox, "show", f"FETCH_HEAD:{name}")))
-        self.head = listed[0]
-        return steps
+    def check(self, passed, message):
+        self.steps[-1]["checks"].append({"ok": bool(passed), "message": message})
+        print("  OK" if passed else "  FAILED", message)
 
-    def send(self, note):
-        """What is large only goes into the archive at the end."""
-        for file in RESULTS.rglob("*"):
-            if file.is_file() and file.stat().st_size < 3_000_000:
-                target = self.outbox / file.relative_to(RESULTS)
-                if not target.exists() or target.stat().st_mtime < file.stat().st_mtime:
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copy2(file, target)
-        self.git(self.outbox, "add", "-A")
-        if self.git(self.outbox, "status", "--porcelain"):
-            self.git(self.outbox, "commit", "-q", "-m", note)
-            self.git(self.outbox, "push", "-q", "--force", self.address, f"HEAD:refs/heads/{self.branch}")
+    def perform(self, function):
+        self.name = function.__name__
+        stage = {"name": self.name, "checks": []}
+        self.steps.append(stage)
+        say("Starting", self.name)
+        start = time.monotonic()
+        log = self.results / f"{len(self.steps):02}-{self.name}.txt"
+        with log.open("w", encoding="utf-8") as stream, contextlib.redirect_stdout(stream):
+            try:
+                function(self)
+            except Exception as problem:
+                self.check(False, f"{type(problem).__name__}: {str(problem)[:1000]}")
+                traceback.print_exc(file=stream)
+                stage["exception"] = True
+            if self.machine.monitor is not None:
+                try:
+                    self.machine.photograph(f"{self.name}/end")
+                except Exception as problem:
+                    print("No photograph:", problem)
+        stage["seconds"] = round(time.monotonic() - start, 1)
+        stage["passed"] = all(check["ok"] for check in stage["checks"])
+        self.save()
+        print(log.read_text("utf-8").strip(), flush=True)
+        say(self.name, "passed" if stage["passed"] else "failed", "after", stage["seconds"], "s")
+        return not stage.get("exception", False)
 
 
-def perform(machine, file, content):
-    """A step for Windows is called like 0100-user-look.ps1, one for this computer like 0110-look.py."""
-    name = file.rsplit(".", 1)[0]
-    say("Step", file)
-    start = time.monotonic()
-    if file.endswith(".py"):
-        lines = []
-        scope = {"machine": machine, "WORK": WORK, "SHARE": SHARE, "RESULTS": RESULTS, "HERE": HERE, "name": name,
-                 "print": lambda *words: lines.append(" ".join(map(str, words)))}
-        try:
-            exec(compile(content, file, "exec"), scope)
-            code = 0
-        except Exception:
-            lines.append(traceback.format_exc())
-            code = 1
-        output = "\n".join(lines)
-    else:
-        role = name.split("-")[1]
-        first = content.splitlines()[0] if content else ""
-        limit = int(first.split("limit:")[1].split()[0]) if "limit:" in first else 900
-        code, output = machine.run(role.removesuffix("32"), content, limit, 32 if role.endswith("32") else 64)
-    seconds = time.monotonic() - start
-    RESULTS.mkdir(parents=True, exist_ok=True)
-    (RESULTS / f"{name}.txt").write_text(f"exit code {code}, {seconds:.1f} s\n{output}\n", "utf-8")
-    try:
-        machine.photograph(name)
-    except Exception as problem:
-        say("No picture of the screen:", problem)
-    say("Step", file, "has ended with", code, f"after {seconds:.0f} s")
-    return code
+def boot(run):
+    machine = run.machine
+    machine.start()
+    say("Installing Windows")
+    end = time.monotonic() + 3600
+    while time.monotonic() < end:
+        ready = machine.wait_for_agents(90)
+        machine.photograph("boot/latest")
+        if ready:
+            machine.ask("device_add", driver="usb-audio", id="sound")
+            time.sleep(12)
+            return
+    raise TimeoutError("Windows installation did not finish")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("system", choices=SYSTEMS)
-    parser.add_argument("--mail", metavar="NAME:FOLDERS",
-                        help="wait for steps in these folders of the branch desktops/in, and answer in desktops/out-NAME")
-    parser.add_argument("--hours", type=float, default=5.4)
+    parser.add_argument("case", choices=("a", "b"), help="a: upgrade 0.15.0, b: install 0.16.0 first")
     options = parser.parse_args()
-    end = time.monotonic() + options.hours * 3600
     for folder in (SHARE, RESULTS):
         folder.mkdir(parents=True, exist_ok=True)
     machine = Machine(options.system)
+    run = Run(machine, options.case)
     server = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), make_handler(machine))
     server.daemon_threads = True
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    mail = None
-    if options.mail:
-        name, _, folders = options.mail.partition(":")
-        mail = Mail(name, folders.split(","))
-    failures = []
     try:
-        machine.start()
-        say("Installing Windows")
-        begin = time.monotonic()
-        ready = False
-        while not ready and time.monotonic() - begin < 5400:
-            ready = machine.wait_for_agents(90)
-            machine.photograph("installation/latest")
-            say(f"{(time.monotonic() - begin) / 60:.0f} min", "ready" if ready else "")
-            if mail:
-                mail.send("Installation")
-        if not ready:
-            raise RuntimeError("Windows has not been installed")
-        for step in sorted((HERE / "steps").glob("*.*")):
-            if perform(machine, step.name, step.read_text("utf-8")) != 0:
-                failures.append(step.name)
-            if mail:
-                mail.send(step.name)
-        while mail and time.monotonic() < end:
-            for file, content in mail.new_steps():
-                if file == "stop.txt":
-                    return 0
-                perform(machine, file, content)
-                mail.send(file)
-            time.sleep(3)
-    except Exception:
-        (RESULTS / "failure.txt").write_text(traceback.format_exc(), "utf-8")
-        traceback.print_exc()
-        failures.append("the virtual machine")
-        try:
-            machine.photograph("failure")
-        except Exception:
-            pass
-        if mail:
-            mail.send("Failure")
+        for cases, function in scenario.STEPS:
+            if run.case not in cases:
+                continue
+            if function is scenario.system and not run.perform(boot):
+                return 1
+            finished = run.perform(function)
+            # Other observations are still useful after a failed assertion. Do not run on an unprepared desktop.
+            if not finished and function in (scenario.share, scenario.system, scenario.package):
+                return 1
+            if machine.process and machine.process.poll() is not None:
+                return 1
+        run.report["complete"] = True
+        run.save()
+        failed = [stage["name"] for stage in run.steps if not stage["passed"]]
+        say("Failed steps:", failed or "none")
+        return int(bool(failed))
     finally:
         if machine.process:
             machine.process.kill()
-    if failures:
-        say("Failed:", ", ".join(failures))
-    return 1 if failures else 0
+            machine.process.wait()
+        server.shutdown()
+        server.server_close()
 
 
 if __name__ == "__main__":
