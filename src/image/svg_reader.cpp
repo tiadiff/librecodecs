@@ -1,6 +1,7 @@
 #include "pch.h"
 
 #include "image/svg_reader.h"
+#include "common/unpack.h"
 
 #include <cmath>
 #include <map>
@@ -8,7 +9,6 @@
 
 #include <lunasvg/lunasvg.h>
 #include <wincodec.h>
-#include <zlib.h>
 
 namespace lc
 {
@@ -91,63 +91,15 @@ std::unique_lock<std::mutex> WaitForLibrary()
     return std::unique_lock(mutex);
 }
 
-bool IsCompressed(std::span<const uint8_t> file) noexcept
-{
-    return file.size() > 2 && file[0] == 0x1f && file[1] == 0x8b;
-}
-
-std::string Decompress(std::span<const uint8_t> file)
-{
-    z_stream stream{};
-    THROW_HR_IF(E_OUTOFMEMORY, inflateInit2(&stream, 16 + MAX_WBITS) != Z_OK);
-    const auto end = wil::scope_exit([&] { inflateEnd(&stream); });
-    stream.next_in = const_cast<uint8_t*>(file.data());
-    stream.avail_in = static_cast<uInt>(file.size());
-    std::string text(std::min(4 * file.size(), kLongestText), '\0');
-    size_t length = 0;
-    for (int result = Z_OK; result != Z_STREAM_END;)
-    {
-        if (length == text.size())
-        {
-            THROW_HR_IF(WINCODEC_ERR_BADIMAGE, length == kLongestText);
-            text.resize(std::min(2 * length, kLongestText));
-        }
-        const size_t space = text.size() - length;
-        stream.next_out = reinterpret_cast<uint8_t*>(text.data() + length);
-        stream.avail_out = static_cast<uInt>(space);
-        result = inflate(&stream, Z_NO_FLUSH);
-        THROW_HR_IF(WINCODEC_ERR_BADIMAGE, result != Z_OK && result != Z_STREAM_END);
-        length += space - stream.avail_out;
-    }
-    text.resize(length);
-    return text;
-}
-
 } // namespace
-
-bool IsCompressedText(std::span<const uint8_t> beginning) noexcept
-{
-    z_stream stream{};
-    if (!IsCompressed(beginning) || inflateInit2(&stream, 16 + MAX_WBITS) != Z_OK)
-    {
-        return false;
-    }
-    std::array<uint8_t, 4> text{};
-    stream.next_in = const_cast<uint8_t*>(beginning.data());
-    stream.avail_in = static_cast<uInt>(beginning.size());
-    stream.next_out = text.data();
-    stream.avail_out = static_cast<uInt>(text.size());
-    inflate(&stream, Z_SYNC_FLUSH);
-    inflateEnd(&stream);
-    constexpr uint8_t kByteOrder = 0xef;
-    return text[0] == '<' || (text[0] == kByteOrder && text[3] == '<');
-}
 
 SvgReader::SvgReader(std::unique_ptr<InputStream> input)
 {
     const PacketPtr file = ReadWhole(*input);
     const std::span<const uint8_t> data(file->data, static_cast<size_t>(file->size));
-    std::string text = IsCompressed(data) ? Decompress(data) : std::string(data.begin(), data.end());
+    const std::vector<uint8_t> unpacked = Unpack(data, kLongestText);
+    const std::span<const uint8_t> content = IsPacked(data) ? std::span<const uint8_t>(unpacked) : data;
+    std::string text(content.begin(), content.end());
     constexpr std::string_view kByteOrder = "\xef\xbb\xbf";
     if (text.starts_with(kByteOrder))
     {

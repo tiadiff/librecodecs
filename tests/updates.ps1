@@ -22,28 +22,8 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $dist = (Resolve-Path $Folder).Path
-$programFolder = Join-Path $env:ProgramFiles 'LibreCodecs'
-$tool = Join-Path $programFolder 'lcctl.exe'
-$listEntry = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\LibreCodecs'
-$productKey = 'HKLM:\SOFTWARE\LibreCodecs'
-$userKey = 'HKCU:\Software\LibreCodecs'
 $version = (Get-Content (Join-Path $PSScriptRoot '..\vcpkg.json') -Raw | ConvertFrom-Json).version
-$archivePrefix = 'HEVC-HEIC-and-More-LibreCodec-'
-$tasks = @{ TaskPath = '\LibreCodecs\' }
-$updateTask = $tasks + @{ TaskName = 'Update' }
-$work = Join-Path ([IO.Path]::GetTempPath()) "librecodec-updates-$PID"
-$port = 8917
-
-function Assert-Success([string]$step) {
-    if ($LASTEXITCODE -ne 0) { throw "$step failed with exit code $LASTEXITCODE." }
-}
-
-function Assert-Equal($actual, $expected, [string]$what) {
-    if ("$actual" -cne "$expected") { throw "$what is '$actual' instead of '$expected'." }
-    Write-Host "$what`: $actual"
-}
-
-function Get-InstalledVersion { (Get-ItemProperty $productKey).Version }
+. (Join-Path $PSScriptRoot 'support\update_test.ps1')
 
 # Writes another version into the programs. It must not be longer; the rest is filled with zeros, which end a text.
 function New-Release([string]$newVersion) {
@@ -66,70 +46,9 @@ function New-Release([string]$newVersion) {
     [IO.File]::WriteAllText((Join-Path $target 'SHA256SUMS.txt'), "$sum  $archivePrefix$newVersion.zip`n")
 }
 
-# Answers like GitHub: the latest release and the files are redirections.
-function Start-Server([string]$latest) {
-    Start-Job -ArgumentList $latest, $work, $port {
-        param($latest, $work, $port)
-        $listener = New-Object Net.HttpListener
-        $listener.Prefixes.Add("http://localhost:$port/")
-        $listener.Start()
-        while ($true) {
-            $context = $listener.GetContext()
-            $path = $context.Request.Url.AbsolutePath
-            $response = $context.Response
-            Write-Output "$($context.Request.HttpMethod) $path"
-            $content = $null
-            if ($path -eq '/releases/latest') {
-                $response.Redirect("http://localhost:$port/releases/tag/v$latest")
-            } elseif ($path -like '/releases/tag/*') {
-                $content = [Text.Encoding]::ASCII.GetBytes('A page')
-            } elseif ($path -match '^/releases/download/v(.+)$') {
-                $response.Redirect("http://localhost:$port/files/$($Matches[1])")
-            } elseif ($path -match '^/files/([^/]+)/([^/]+)$' -and (Test-Path "$work\$($Matches[1])\$($Matches[2])")) {
-                $content = [IO.File]::ReadAllBytes("$work\$($Matches[1])\$($Matches[2])")
-            } else {
-                $response.StatusCode = 404
-            }
-            if ($content) {
-                $response.ContentLength64 = $content.Length
-                if ($context.Request.HttpMethod -ne 'HEAD') {
-                    $response.OutputStream.Write($content, 0, $content.Length)
-                }
-            }
-            $response.Close()
-        }
-    }
-}
-
-# Starts the task as Windows does it every day, and waits for its end. Returns the exit code, if Windows still knows
-# it: a new version replaces the task.
-function Invoke-Update([string]$address) {
-    if ($address) {
-        $action = New-ScheduledTaskAction -Execute $tool -Argument "update --scheduled --from $address"
-        Set-ScheduledTask @updateTask -Action $action | Out-Null
-    }
-    Start-ScheduledTask @updateTask
-    $limit = (Get-Date).AddMinutes(15)
-    do {
-        Start-Sleep 2
-        if ((Get-Date) -gt $limit) { throw 'The update does not end.' }
-    } while ((Get-ScheduledTask @updateTask).State -eq 'Running' -or (Get-Process lcctl -ErrorAction Ignore))
-    '0x{0:X8}' -f (Get-ScheduledTaskInfo @updateTask).LastTaskResult
-}
-
-function Assert-Tasks {
-    $update = Get-ScheduledTask @updateTask
-    Assert-Equal $update.Principal.UserId 'SYSTEM' 'The user of the update'
-    Assert-Equal $update.Actions[0].Execute $tool 'The program of the update'
-    Assert-Equal $update.Actions[0].Arguments 'update --scheduled' 'Its arguments'
-    Assert-Equal $update.State 'Ready' 'Its state'
-    $setup = Get-ScheduledTask @tasks -TaskName 'User setup'
-    Assert-Equal $setup.Actions[0].ClassId '{5108C288-9CE2-443C-A2A3-A792325D36C1}' 'The class for the users'
-    Assert-Equal $setup.Principal.RunLevel 'Limited' 'Its rights'
-}
-
 New-Item -ItemType Directory $work | Out-Null
 $server = $null
+$failure = $null
 try {
     & (Join-Path $dist 'lcctl.exe') install --all-users
     Assert-Success 'The installation'
@@ -140,7 +59,6 @@ try {
     $newVersion = '9' + ($version -replace '^\d+' -replace '-.*$')
     New-Release $newVersion
     $server = Start-Server $newVersion
-    $address = "http://localhost:$port/releases/latest"
     & $tool update --check --from $address | Tee-Object -Variable check
     Assert-Success 'lcctl update --check'
     if ("$check" -notlike "*$newVersion is available*") { throw 'It does not find the newer version.' }
@@ -177,6 +95,8 @@ try {
     Rename-Item (Join-Path $work "$newestVersion\$archivePrefix$newVersion.zip") "$archivePrefix$newestVersion.zip"
     [IO.File]::WriteAllText("$work\$newestVersion\SHA256SUMS.txt", "$('0' * 64)  $archivePrefix$newestVersion.zip`n")
     Stop-Job $server
+    Remove-Job $server -Force
+    $server = $null
     $server = Start-Server $newestVersion
     Assert-Equal (Invoke-Update $address) '0x80070017' 'The result with a wrong checksum'
     Assert-Equal (Get-InstalledVersion) $newVersion 'The version after a damaged download'
@@ -214,22 +134,12 @@ try {
         if (-not $sums) { throw 'The release has no checksums.' }
     }
 } catch {
-    if ($server) { Receive-Job $server -ErrorAction Continue }
-    Get-ScheduledTask @tasks -ErrorAction Ignore | Get-ScheduledTaskInfo | Format-List
-    throw
+    $failure = $_
+    Show-UpdateFailure $failure
+    throw $failure
 } finally {
-    if ($server) {
-        Stop-Job $server
-        Remove-Job $server -Force
-    }
     # An older version from GitHub would not remove the tasks.
-    & (Join-Path $dist 'lcctl.exe') uninstall --all-users
-    Remove-Item $work -Recurse -Force -ErrorAction Ignore
+    Stop-UpdateTest $failure $true
 }
-$left = @(
-    Get-Item $programFolder, $listEntry, $productKey, $userKey -ErrorAction Ignore
-    Get-ScheduledTask @tasks -ErrorAction Ignore
-    Get-Item "$env:SystemRoot\System32\Tasks\LibreCodecs" -ErrorAction Ignore
-)
-if ($left) { throw "Still there: $($left -join ', ')" }
+Assert-Removed
 Write-Host 'LibreCodecs keeps itself up to date, and nothing is left.'

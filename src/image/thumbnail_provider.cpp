@@ -2,9 +2,17 @@
 
 #include "image/thumbnail_provider.h"
 #include "codecs/video_decoder.h"
+#include "common/signed_file.h"
+#include "common/text.h"
+#include "image/color_profile.h"
+#include "image/embedded_picture_reader.h"
 #include "image/open_picture.h"
+#include "image/previews.h"
+#include "office/metafile.h"
+#include "office/plain_text.h"
 #include "source/demuxer.h"
 
+#include <shlwapi.h>
 #include <wincodec.h>
 
 namespace lc
@@ -17,30 +25,6 @@ constexpr int64_t kPositionDivisor = 10;
 
 // Gives up on files whose streams do not start with a key frame for a long time.
 constexpr int kMaxFrames = 600;
-
-// Explorer does not know about colour profiles, and takes everything for sRGB. Photos of phones have more colours.
-void ConvertToSrgb(Picture& picture, const std::vector<uint8_t>& profile)
-{
-    const auto factory = wil::CoCreateInstance<IWICImagingFactory>(CLSID_WICImagingFactory);
-    wil::com_ptr<IWICColorContext> source;
-    THROW_IF_FAILED(factory->CreateColorContext(&source));
-    THROW_IF_FAILED(source->InitializeFromMemory(profile.data(), static_cast<UINT>(profile.size())));
-    wil::com_ptr<IWICColorContext> target;
-    THROW_IF_FAILED(factory->CreateColorContext(&target));
-    constexpr UINT kSrgb = 1;
-    THROW_IF_FAILED(target->InitializeFromExifColorSpace(kSrgb));
-
-    const GUID& format = picture.hasAlpha ? GUID_WICPixelFormat32bppBGRA : GUID_WICPixelFormat32bppBGR;
-    const UINT stride = 4 * static_cast<UINT>(picture.width);
-    const auto size = static_cast<UINT>(picture.pixels.size());
-    wil::com_ptr<IWICBitmap> bitmap; // a copy, so that the result can go to where the picture is now
-    THROW_IF_FAILED(factory->CreateBitmapFromMemory(static_cast<UINT>(picture.width), static_cast<UINT>(picture.height),
-                                                    format, stride, size, picture.pixels.data(), &bitmap));
-    wil::com_ptr<IWICColorTransform> transform;
-    THROW_IF_FAILED(factory->CreateColorTransformer(&transform));
-    THROW_IF_FAILED(transform->Initialize(bitmap.get(), source.get(), target.get(), format));
-    THROW_IF_FAILED(transform->CopyPixels(nullptr, stride, size, picture.pixels.data()));
-}
 
 // The picture that comes with a sound: the first one is the front of the cover.
 std::span<const uint8_t> FindCover(const AVFormatContext& file) noexcept
@@ -86,6 +70,21 @@ Picture DecodeCover(std::span<const uint8_t> file, int size)
     THROW_IF_FAILED(
         converted->CopyPixels(nullptr, stride, static_cast<UINT>(picture.pixels.size()), picture.pixels.data()));
     return picture;
+}
+
+// Cameras have had formats for a long time in which nothing points to the photo, or there is none. Windows can make
+// photos of them itself when it has its decoder for them, and this is who would have been asked instead of us.
+HRESULT AskWindows(IStream* stream, UINT size, HBITMAP* bitmap, WTS_ALPHATYPE* alphaType) noexcept
+{
+    // {C7657C4A-9F68-40FA-A4DF-96BC08EB3551}
+    constexpr GUID kPhotoThumbnails = {0xc7657c4a, 0x9f68, 0x40fa, {0xa4, 0xdf, 0x96, 0xbc, 0x08, 0xeb, 0x35, 0x51}};
+    wil::com_ptr_nothrow<IInitializeWithStream> photo;
+    RETURN_IF_FAILED(CoCreateInstance(kPhotoThumbnails, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&photo)));
+    RETURN_IF_FAILED(stream->Seek({}, STREAM_SEEK_SET, nullptr));
+    RETURN_IF_FAILED(photo->Initialize(stream, STGM_READ));
+    wil::com_ptr_nothrow<IThumbnailProvider> provider;
+    RETURN_IF_FAILED(photo.query_to(&provider));
+    return provider->GetThumbnail(size, bitmap, alphaType);
 }
 
 // Drawings usually have nothing behind them. Most are black, and in the dark design of Windows nobody would see them.
@@ -139,12 +138,48 @@ void Premultiply(std::span<uint8_t> pixels) noexcept
 
 } // namespace
 
+static bool IsSignedFile(InputStream& input)
+{
+    std::array<uint8_t, 120> beginning{};
+    avio_seek(input.Context(), 0, SEEK_SET);
+    const int read = avio_read(input.Context(), beginning.data(), static_cast<int>(beginning.size()));
+    avio_seek(input.Context(), 0, SEEK_SET);
+    return IsSignedFile(std::span(beginning).first(static_cast<size_t>(std::max(read, 0))));
+}
+
+// Whatever somebody has signed, without the signature
+static Picture CreateThumbnailOfSigned(InputStream& input, const wchar_t* name, int size)
+{
+    const PacketPtr file = ReadWhole(input);
+    const std::vector<uint8_t> content = OpenSignedFile({file->data, static_cast<size_t>(file->size)});
+    if (EmbeddedPictureReader::Knows(content))
+    {
+        return OpenPicture(content)->Decode(size);
+    }
+    const std::wstring own = NameWithoutSignature(name ? name : L"");
+    if (own.ends_with(L".txt"))
+    {
+        const auto page = OpenPlainText(ToWide(std::string(content.begin(), content.end()).c_str()));
+        THROW_HR_IF_NULL(WTS_E_FAILEDEXTRACTION, page);
+        return page->Decode(size);
+    }
+    wil::com_ptr<IStream> stream;
+    stream.attach(SHCreateMemStream(content.data(), static_cast<UINT>(content.size())));
+    THROW_IF_NULL_ALLOC(stream);
+    return CreateThumbnail(stream.get(), own.c_str(), size);
+}
+
 Picture CreateThumbnail(IStream* stream, const wchar_t* name, int size)
 {
     auto input = InputStream::Create(stream);
-    if (const PictureFormat* format = FindPictureFormat(*input))
+    if (IsSignedFile(*input))
     {
-        const auto reader = OpenPicture(*format, std::move(input));
+        return CreateThumbnailOfSigned(*input, name, size);
+    }
+    const MetafileSession session; // A document can have many of them.
+    const PictureFormat* const format = FindPictureFormat(*input);
+    if (const auto reader = format ? OpenPicture(*format, std::move(input), size) : OpenPreview(*input, name, size))
+    {
         Picture picture = reader->Decode(size);
         if (!reader->IccProfile().empty())
         {
@@ -154,7 +189,7 @@ Picture CreateThumbnail(IStream* stream, const wchar_t* name, int size)
             }
             CATCH_LOG(); // slightly wrong colours are better than none
         }
-        if (format->codec == AV_CODEC_ID_SVG)
+        if (format && (format->codec == AV_CODEC_ID_SVG || format->kind == PictureKind::Metafile))
         {
             PutOnBackground(picture);
         }
@@ -178,8 +213,8 @@ Picture CreateThumbnail(IStream* stream, const wchar_t* name, int size)
         CATCH_LOG(); // the beginning will do
     }
 
-    const StreamFormat format = ReadStreamFormat(track->type.get());
-    VideoDecoder decoder(format);
+    const StreamFormat video = ReadStreamFormat(track->type.get());
+    VideoDecoder decoder(video);
     decoder.SetOptions({.lowLatency = true});
     for (int i = 0; i < kMaxFrames && !decoder.Front(); ++i)
     {
@@ -194,11 +229,11 @@ Picture CreateThumbnail(IStream* stream, const wchar_t* name, int size)
     const AVFrame* frame = decoder.Front();
     THROW_HR_IF_NULL(WTS_E_FAILEDEXTRACTION, frame);
 
-    const bool containerKnowsAspect = format.pixelAspect.num > 0 && av_cmp_q(format.pixelAspect, {1, 1}) != 0;
+    const bool containerKnowsAspect = video.pixelAspect.num > 0 && av_cmp_q(video.pixelAspect, {1, 1}) != 0;
     return RenderPicture(*frame,
                          {
-                             .orientation = Orientation::FromVideoRotation(format.rotation),
-                             .pixelAspect = containerKnowsAspect ? format.pixelAspect : frame->sample_aspect_ratio,
+                             .orientation = Orientation::FromVideoRotation(video.rotation),
+                             .pixelAspect = containerKnowsAspect ? video.pixelAspect : frame->sample_aspect_ratio,
                              .maxSize = size,
                          });
 }
@@ -228,7 +263,19 @@ try
     {
         name.reset(status.pwcsName);
     }
-    const Picture picture = CreateThumbnail(m_stream.get(), name.get(), static_cast<int>(size));
+    Picture picture;
+    try
+    {
+        picture = CreateThumbnail(m_stream.get(), name.get(), static_cast<int>(size));
+    }
+    catch (...)
+    {
+        // Many files are not what they are called: that of a JPEG file often ends with .heic.
+        const HRESULT result = LOG_CAUGHT_EXCEPTION();
+        const PictureFormat* format = FindPictureFormat(*InputStream::Create(m_stream.get()));
+        const bool isForWindows = !format || format->kind == PictureKind::RawPhoto;
+        return isForWindows ? AskWindows(m_stream.get(), size, bitmap, alphaType) : result;
+    }
 
     BITMAPINFO info{};
     info.bmiHeader.biSize = sizeof(info.bmiHeader);

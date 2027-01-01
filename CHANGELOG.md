@@ -3,6 +3,275 @@
 The format follows [Keep a Changelog](https://keepachangelog.com), the versions
 [Semantic Versioning](https://semver.org).
 
+## [0.16.0] - 2026-12-31
+
+### Raw photos of cameras and phones
+
+- **Raw photos can open in Photos and other programs and have thumbnails in Explorer**: those of Canon (`.cr2`, `.cr3`,
+  `.crw`), Nikon (`.nef`, `.nrw`), Sony (`.arw`, `.sr2`, `.srf`), Fujifilm (`.raf`), Panasonic and Leica (`.rw2`,
+  `.rwl`), Olympus and OM System (`.orf`), Pentax (`.pef`), Samsung (`.srw`), GoPro (`.gpr`), Sigma (`.x3f`), Minolta
+  (`.mrw`), and the professional ones of Hasselblad, Leaf and Mamiya. Windows 11 leaves all of them to an extension from
+  the Store, which many computers do not have.
+- **This includes ProRAW photos from newer iPhones and many `.dng` files that Windows refuses.** It knows version 1.4 of
+  this format. iPhones have asked for version 1.7 since they store such photos as JPEG XL, and so do the programs of
+  Adobe.
+- What is shown is the finished photo that the camera has put into the file, upright and in the right colours. That is
+  as fast as with a JPEG file. Explorer also tells when a photo was taken, and with which camera.
+- **If that one is small, you still see every pixel.** Panasonic and many cameras of Sony only store 2 megapixels, and
+  Hasselblad, Leaf and Minolta even less. LibreCodec then makes a photo of what the sensor has seen, in about a second.
+  **It looks like the one of the camera**, because both are compared: how bright everything becomes, which colours the
+  maker likes, what was white, and how lines that the lens has bent and dark corners are corrected. Colours can still
+  differ, especially with DNG files. Grain of photos that were taken in the dark becomes less.
+- **GoPros, many Android phones, and some apps for iPhones only store what the sensor has seen.** These photos are
+  developed the way the file says. So are those with 48 megapixels of an iPhone, because the finished photo in such a
+  file only has 12.
+- The decoder reports upright pixels in the EXIF information of rotated TIFF-based photos. Different versions of
+  Photos can still show different results. With Microsoft's Raw Image Extension, some CRW and NEF files open in
+  Photos but have no thumbnail in Explorer.
+- Of 272 raw photos from about 190 cameras and phones, taken between 1996 and 2025, 259 open. The others are not
+  complete, were made with unofficial software for the camera, or come from the first two cameras of Sigma.
+- **Some that Windows opens itself are no longer small.** Of the `.dng` files of many cameras and drones, Windows 11
+  takes a preview. That has 960 by 720 pixels with a drone by DJI, and even less with a Leica T or a Ricoh GR. Now all
+  12 or 16 megapixels are there.
+- Where Microsoft's *Raw Image Extension* is installed, programs go on using that one for what it knows.
+
+### Drawings, paintings and other pictures
+
+All of these have thumbnails in Explorer now, and a double click shows them in *Windows Photo Viewer* if no other
+program is responsible for them.
+
+- **Drawings of Adobe Illustrator** (`.ai`), so nobody has to ask for a logo again because it does not open. White ones
+  get a dark background, on which they can be seen. All 69 files that we have found on the web open, made with versions
+  from CS4 to 2024.
+- **GIMP** (`.xcf`), **Krita** (`.kra`) and **OpenRaster** (`.ora`). GIMP does not store the finished picture, so
+  LibreCodec puts the layers together, with groups, masks and all of its ways to mix colours. Only the filters of GIMP 3
+  are left out.
+- **Pictures of medical devices** (`.dcm`): what hospitals and dentists give their patients on a disc, from X-rays to
+  ultrasound, in every kind of compression that is in use. If there are several, the one in the middle is shown. This is
+  for looking at them, not for a diagnosis: a screen shows fewer shades of grey than the files have.
+- **Textures of games** (`.dds`). Windows opens three kinds of them, and now all others open as well, up to the newest
+  ones, those with high dynamic range, and cubes, which are unfolded.
+- **Drawings that Windows itself has recorded** (`.wmf`, `.emf`, `.wmz`, `.emz`), like the clip art of old collections
+  and the diagrams of many programs. Windows 11 shows the same icon for all of them. They are sharp in every size.
+- **Photos under names that Windows does not know**: those for two eyes (`.mpo`, `.jps`) and of Insta360 (`.insp`), the
+  small ones that cameras put beside a film (`.thm`), and what browsers make of a name, like `.jif` and `.jpg_large`.
+  Pictures that have got the wrong name on their way, like a JPEG that is called `.heic`, have a thumbnail as well.
+- **Films of DJI**: the small versions of the newer drones and cameras (`.lrf`) and those for all directions (`.osv`).
+
+### Explorer shows what is in documents and in the files of other programs
+
+**PDF documents look like their first page.** Windows 11 shows the same icon for all of them, unless some program for
+documents changes that, and Edge does not.
+
+**So do documents of Word, Excel and PowerPoint, on computers without Office as well** (`.docx`, `.xlsx`, `.xlsb`,
+`.pptx`): with their fonts, colours, pictures, tables and diagrams. Those of Office 97 to 2003 (`.doc`, `.xls`, `.ppt`)
+and texts in the Rich Text Format (`.rtf`) are shown, too. If Office is installed, Explorer only shows documents into
+which somebody has asked to store a picture. Hardly anybody does that, so there is more to see on these computers as
+well. Of 1372 documents that others have put on the web, 1296 are shown, and most of the others have a password or are
+damaged. They look nearly the same as in the programs of Microsoft: this was compared with PDF files that those have
+made of the same documents, and with the small pictures of PowerPoint.
+
+**Those of LibreOffice and OpenOffice are sharp in every size** (`.odt`, `.ods`, `.odp`, `.odg`). They have a picture of
+their first page in them, but Explorer only shows it if one of these programs is installed, it is small, and other
+programs that write the same formats leave it out. Now LibreCodec draws the page itself, with its tables, diagrams and
+shapes, and it looks nearly the same. Of 404 documents from the web, 387 are shown, and the others have a password or
+are damaged. Files of OpenOffice.org 1 (`.sxw`, `.sxc`, `.sxi`) and those that are a single text (`.fodt`) are there as
+well.
+
+**What else is in offices is there without its program**: drawings of Visio (`.vsdx`, `.vsd`), everything that somebody
+has printed into a file (`.xps`, `.oxps`), documents of WPS Office (`.wps`, `.et`, `.dps`) and of Hancom Office from
+Korea (`.hwp`, `.hwpx`), and the plans and models that Autodesk makes for others (`.dwf`, `.dwfx`).
+
+**What comes in the mail can be seen without opening it:**
+
+- **Letters that somebody has stored as a file** (`.eml`, and `.msg` of Outlook): who has written them, to whom and
+  when, the text with its colours, tables and pictures, and the names of the files that came with them. Pictures on
+  websites are never fetched, because that tells the sender that somebody has looked at the letter.
+- **Electronic invoices** (`.xml`) are written for computers, and people only see brackets. Now they look like an
+  invoice, with the seller, the customer, every position, the taxes and the sum: those of Italy (*FatturaPA*), and those
+  of all of Europe in both of its formats (*UBL*, which Peppol uses, and *CII*, which is in ZUGFeRD and Factur-X). 149
+  of 150 real ones and examples of authorities are shown. For all other `.xml` files, nothing changes.
+- **What was signed** (`.p7m`), as authorities, lawyers and banks in Italy send it: one sees what is inside, for example
+  the first page of the contract, also if several people have signed. Whether a signature is right is another question,
+  and a thumbnail has no answer to it.
+- **Contacts and dates** (`.vcf`, `.ics`) become a business card, with the photo or the first letters of the name, and
+  the sheet of a calendar, with what happens on that day. If there are several in a file, they are a list.
+- **Websites that somebody has kept** in a single file (`.mht`, `.mhtml`) look like a page, with the pictures that are
+  in the file.
+
+**Scanned books and old magazines look like their first page** (`.djvu`, `.djv`). Libraries and archives have stored
+millions of them in this format, for which Windows has no program at all. All pages open that are complete in one file.
+
+**Notes and calculations of programmers are written on paper** (`.md`, `.ipynb`): titles, lists, tables, code in
+colours, and the pictures that Python has drawn. Those on websites are not fetched.
+
+**What somebody has drawn to explain something can be seen:** the diagrams of diagrams.net, which was called draw.io
+before (`.drawio`), sketches of Excalidraw (`.excalidraw`), how work goes on in a company (`.bpmn`), graphs of yEd
+(`.graphml`), and maps of thoughts (`.xmind`, `.mm`, `.mmap`, `.opml`). Of 731 diagrams from the web, 690 are shown, and
+there is nothing to draw in the others. Only the pictures from the libraries of these programs are missing, because they
+are not in the files.
+
+**Parts and machines that were constructed with any program are shown without it**, if they are in the format STEP
+(`.step`, `.stp`), which all of these programs exchange: with their colours, and every part in its place. Of 303 files
+from SolidWorks, Inventor, Fusion, Creo, NX, Solid Edge, Onshape, FreeCAD, KiCad and others, 302 are shown, and the last
+one only has lines. A circuit board with all of its parts, whose file has 57 megabytes, takes two seconds. The older
+format IGES (`.igs`, `.iges`), which suppliers still use, is shown as well.
+
+**So are drawings in the format DXF** (`.dxf`), which every program for drawings knows, and with which laser cutters and
+milling machines work: on white paper, in their colours, with dimensions, areas and the parts that are used several
+times. Of 265 files from 35 years, 262 open. Those that AutoCAD has written without a text open, too.
+
+**Buildings stand there as they were planned** (`.ifc`, `.ifczip`), with walls, windows, roofs, pipes and furniture in
+their colours: this is the format in which architects, engineers and authorities all over the world exchange them, from
+Revit, ArchiCAD, Allplan and others. Windows and doors are cut out of the walls, a valley around a house is only seen
+close to it, and marks for surveyors are left out. All 109 files from the web are shown that have something to see in
+them. A school, whose file has 57 megabytes, takes two seconds. Until now, one had to start one of these large programs
+for that.
+
+**Circuit boards look as if they had just been made**, green and with golden contacts, and circuits as on paper: those
+of KiCad (`.kicad_pcb`, `.kicad_sch`) and of EAGLE (`.brd`, `.sch`), and what factories get, for every layer and for the
+holes (`.gtl`, `.gbr`, `.drl` and others). Of 2021 files, 1931 are shown, and nearly all others are empty.
+
+**Embroidery looks as if it was finished**, with threads that shine and in their colours: the files of Brother (`.pes`),
+Tajima (`.dst`), Janome (`.jef`, `.sew`), Husqvarna Viking and Pfaff (`.vp3`, `.hus`, `.vip`), Melco and Bernina
+(`.exp`), Singer (`.xxx`), and of the large machines in factories. Windows shows the same white sheet for all of them.
+Of 1876 files in 17 formats, 1846 are shown, and there is hardly a stitch in the others. Some only say when another
+thread comes, but not which one. These get colours that are easy to tell apart.
+
+**What a 3D printer makes is shown even if the slicer has left out the picture** (`.gcode`): the finished print, in the
+colours of the filaments, with grey supports, and without the line around it. If there is a picture, it is shown as
+before, now also with the packed files of Prusa's newer printers (`.bgcode`), those for UltiMaker and MakerBot, and
+those for printers with resin (`.ctb`, `.photon`, `.pwmx`, `.goo`, `.sl1` and others).
+
+**So is what a mill, a laser, a lathe or a plotter does** (`.nc`, `.ngc`, `.tap`, `.cnc`, `.plt`, `.hpgl`): lines on
+paper, which are the darker the deeper they go. A photo for a laser looks like that photo. The jobs of most lasers from
+China (`.rd`) are drawn in the same way, and projects of LightBurn (`.lbrn2`), xTool (`.xcs`), VCarve (`.crv`) and of
+cutters by Silhouette and Brother (`.studio3`, `.fcm`) have their picture. Of 144 files for plotters from instruments
+and programs for construction, 142 are shown.
+
+**Ways that somebody has gone are drawn as on a map**, with a green dot where they begin: those of watches, phones, and
+programs for maps (`.gpx`, `.kml`, `.kmz`, `.tcx`, `.fit`), and flights of gliders (`.igc`).
+
+**So are borders, roads and places** (`.geojson`, `.topojson`, `.shp`): neighbours have different colours, and large
+maps have a sea. Authorities give away the whole world in these formats, but nobody could see which file is which
+country. Of 205 maps, 199 are shown, and the others are empty or damaged.
+
+**Molecules turn their best side to you.** Flat ones (`.mol`, `.sdf`, `.mol2`) are drawn as in a book, with letters only
+for what is not carbon. Others have balls and sticks, proteins and DNA from the Protein Data Bank (`.pdb`, `.cif`) are
+ribbons in the colours of the rainbow, and salts, metals and stones (`.cif`) fill one cell of their crystal.
+Large ball-and-stick models need less memory, especially when a 32-bit program asks for many thumbnails in a row.
+
+**Models look like what they are**: those for 3D printers (`.stl`, `.3mf`), those of scanners (`.ply`), and those for
+the screen (`.obj`, `.glb`, `.fbx`), which many websites give away and most programs for models exchange. They are seen
+from the front, from the right and from above, with their colours, the pictures on their surfaces, and what is behind
+glass. Of 271 models from the collections of three projects for such programs, all are shown that have something in
+them, except for two whose parts are in other files. Every fifth `.glb` file from the web is packed, with Draco or
+meshoptimizer, and these are shown as well. Another collection has models for games in every version of their format,
+and all 656 that have a surface are shown. One with 5 million triangles takes less than a second. Windows itself only
+shows `.3mf` files into which somebody has put a picture. Figures for virtual worlds (`.vrm`) look at whoever sees them,
+and have let their arms down. **What iPhones show in a room is there, too** (`.usdz`): things that somebody has scanned,
+and furniture from the websites of shops, as well as the formats of Pixar that are in these files (`.usdc`, `.usda`).
+Figures stand as their film begins. Older formats are there as well, from 3D Studio (`.3ds`), COLLADA (`.dae`) and the
+first models for the web (`.wrl`, `.x3d`) to those of MagicaVoxel (`.vox`), which consist of cubes, `.amf` and `.off`.
+
+**Scans that look like a photo from every side look like one in Explorer.** Apps for phones make them from a film of
+something, and they are known as Gaussian splats (`.splat`, `.spz`, `.ksplat`, `.sog`, and many `.ply` files). Until
+now, one had to open a website to see what is in such a file. The street around a thing that was scanned is left out.
+Laser scanners, drones and cars only see points (`.las`, `.pcd`, `.pts`, `.xyz`). These become hills, trees and houses.
+
+**Figures for games keep their sharp pixels** (`.aseprite`), and fonts for websites show their letters (`.woff`,
+`.woff2`), as Windows does with others.
+
+**Apps for phones show their icon** (`.apk`, `.xapk`, `.apkm`, `.apks`, and `.ipa` for iPhones), as a phone puts it
+together and rounds it. So do programs from the Microsoft Store (`.msix`, `.appx` and bundles of them), extensions for
+browsers and for Visual Studio Code (`.crx`, `.xpi`, `.vsix`), what programmers use in their programs (`.nupkg`),
+programs for a Mac (`.icns`), games for the Nintendo DS (`.nds`), and everything for Minecraft: mods, packs and worlds
+(`.jar`, `.mcpack`, `.mcaddon`, `.mcworld`). **Whoever makes games** sees what is in packages for Unity
+(`.unitypackage`), and the things of the Unreal Engine that have a picture (`.uasset`), without starting one of these
+large programs. **Games that children make with Scratch** (`.sb3`, `.sb2`) show the stage as they begin, with everybody
+at their place, and so does what teachers draw with GeoGebra (`.ggb`).
+
+**What somebody has built in Minecraft stands there** (`.litematic`, `.schem`, `.schematic`, `.nbt`, `.mcstructure`):
+houses, castles and machines, block by block, instead of the same sheet for all of them. Models that were made for it in
+Blockbench (`.bbmodel`) have their pictures on them, with sharp pixels.
+
+**Other things for games and consoles have a picture as well:** textures of Half-Life, Warcraft and Arma (`.vtf`,
+`.blp`, `.paa`), and programs for the PlayStation Portable and Vita, the Nintendo 3DS and Switch (`.pbp`, `.vpk`,
+`.cia`, `.3dsx`, `.nro`).
+
+**Brushes, patterns and colours can be told apart** without the program for painting: those of Photoshop (`.abr`,
+`.pat`, `.aco`, `.act`), GIMP (`.gbr`, `.gih`, `.gpl`), Procreate (`.brush`, `.brushset`, `.swatches`) and Krita
+(`.kpp`).
+
+**Many programs put a small picture of what is inside into their files. But Explorer only shows it on computers that
+have the program**, and everybody else sees white sheets. Now it does so for more than 70 kinds of files:
+
+- **Construction and models:** AutoCAD (`.dwg`), SolidWorks (`.sldprt`, `.sldasm`), Inventor (`.ipt`, `.iam`), CATIA
+  (`.CATPart`, `.CATProduct`, `.CATDrawing`), NX (`.prt`), Creo (`.prt`, `.asm`), Solid Edge (`.par`, `.psm`, `.asm`,
+  `.dft`), Fusion (`.f3d`), Revit (`.rvt`), Rhino (`.3dm`), SketchUp (`.skp`), 3ds Max (`.max`), Blender (`.blend`),
+  FreeCAD (`.FCStd`), and the instructions for 3D printers (`.gcode`).
+- **Design and painting:** CorelDRAW (`.cdr`), InDesign (`.indd`), PostScript (`.eps`), Affinity, Sketch, Adobe XD,
+  Procreate, Clip Studio Paint, paint.net and PaintShop Pro.
+- **Books and comics:** the covers of `.epub`, `.fb2`, and of books for the Kindle (`.mobi`, `.azw3`), and the first
+  page of comics, whichever program has packed them (`.cbz`, `.cbr`, `.cb7`).
+- **Documents:** what comes from a Mac (`.pages`, `.numbers`, `.key`), Publisher, and music from MuseScore.
+
+Nothing else changes for these files: a double click opens the same program as before. Where the program itself makes
+such pictures, they stay. Some files have none, because it can be switched off, and in FreeCAD it has to be switched on.
+
+### Films in AV2
+
+- **Films in AV2, the successor of AV1, play in the media player of Windows 11**: in `.mp4`, `.mkv`, `.webm` and `.ivf`
+  files, and without a container (`.obu`, `.av2`). The format was finished this year, and the first programs that make
+  such films have just come out. They have thumbnails and a length in Explorer, like all others.
+- The pictures are the right ones to the last bit, and each comes at the right time. That is not a matter of course:
+  half of them are not in the file one after the other, but come together with others and wait for their turn. This was
+  tried with 88 films of the Alliance for Open Media, with 75 from the developers of the decoder, and with new ones.
+- Films for two eyes show what the left one sees.
+- No graphics card decodes AV2 yet. A processor from the last years manages Full HD, but with 10 bits not much more than
+  30 pictures per second. The decoder, [dav2d](https://code.videolan.org/videolan/dav2d), is becoming faster from month
+  to month.
+
+### Music from MIDI files
+
+- **MIDI files play in the media player of Windows 11** (`.mid`, `.midi`, `.rmi`), with the instruments that every
+  Windows has. That player does not open them by itself, and the old one that does is not on new computers any more.
+- **Karaoke files** (`.kar`), and all other MIDI files with words, become a karaoke film. The words are on the screen in
+  large letters and turn yellow while they are sung, as long as the notes of the singer. The next lines are below, three
+  dots count down the seconds before a verse, and the title is there while nobody sings.
+- Everything else works as with other music. It is possible to jump to any place at once, and Explorer shows the title,
+  the artist and the length.
+- They sound like in the old player of Windows, only better: high tones are clear, nothing is distorted when many
+  instruments play at the same time, and all of them are in the same room.
+- Many of these files are thirty years old and have been damaged on their way through the network. LibreCodec plays what
+  is left of them. Of 17,256 songs from a [public collection](https://colinraffel.com/projects/lmd/), seven do not play,
+  and those are no MIDI files.
+
+### Voices from phones
+
+- **Recordings in the better format of phones play** (`.amr`). There are two kinds of these files. Windows only knows
+  the older one, but accepts both, and then fails at once. Of the real ones that we have found on the web, one in eight
+  was of the newer kind.
+- Sound from websites (`.weba`) opens with a double click.
+
+### Fixed
+
+- **Films and music start at once in the media player**, and in all other apps from the Store. Each of them began about
+  five seconds late, even an MP3 file that Windows plays itself
+  ([#8](https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/issues/8)). Before such an app plays something,
+  Windows reads the list of all that LibreCodec opens, and twice as many names take four times as long. There were more
+  than 1200, and now there are about 80. On our test computers, a song starts after half a second in Windows 10 and after
+  1.3 seconds in Windows 11, nearly as soon as without LibreCodec.
+- An automatic update leaves photos to the app that opens them for each user, even if Windows itself cannot see it.
+- Programs that make thumbnails of pictures in the older way, such as SageThumbs, keep doing so. So does Paint.NET
+  for DDS when Windows finds it among the programs offered for these files.
+- Drill files from Allegro show holes, including repeated ones, rather than lines from one hole to the next. If the
+  file does not give the coordinate precision, the thumbnail can only estimate the relative sizes of the holes.
+- Removing LibreCodec leaves the file kinds entered by other programs in Explorer alone. It also gives readers a moment
+  to let go of the library so it is not left behind.
+- Updating from 0.15.0 keeps the SVG type registered by Windows and recognises the older Visio template type even
+  though it shares an extension with Targa. Setup does not try to reconstruct an unknown file association.
+
 ## [0.15.0] - 2026-12-29
 
 **From this version on, LibreCodec updates itself.** Install it once more over the version you have, and you get every
@@ -525,6 +794,7 @@ The first version.
 - A package that offers the decoders to Store apps.
 - `lcctl` to install and remove all of this, and to find out who decodes what.
 
+[0.16.0]: https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/releases/tag/v0.16.0
 [0.15.0]: https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/releases/tag/v0.15.0
 [0.14.0]: https://github.com/tiadiff/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/releases/tag/v0.14.0
 [0.13.0]: https://github.com/tiadiff/librecodecs/releases/tag/v0.13.0

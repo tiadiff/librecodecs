@@ -24,6 +24,10 @@ struct LightOptions
     int maxSize = 0; // shrink the longer side to this length; 0 keeps the size
 };
 
+// The numbers that a screen expects for light between 0 and 1, for this many steps.
+inline constexpr size_t kScreenSteps = 1 << 16;
+const std::vector<uint8_t>& ScreenNumbers();
+
 // What is not brighter than paper looks as it is meant to. The rest is compressed as far as necessary, the way film
 // does it. The exposure is only corrected when there would be nothing to see.
 Picture RenderLight(const AVFrame& frame, const LightOptions& options);

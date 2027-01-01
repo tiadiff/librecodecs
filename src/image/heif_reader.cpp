@@ -141,20 +141,7 @@ private:
 
     static void Complete(AVFrame& frame, AVCodecID codec, const ColorDescription& color)
     {
-        // These formats are the same as others, except that they say something about the range.
-        constexpr std::pair<AVPixelFormat, AVPixelFormat> kFullRange[] = {
-            {AV_PIX_FMT_YUVJ420P, AV_PIX_FMT_YUV420P},
-            {AV_PIX_FMT_YUVJ422P, AV_PIX_FMT_YUV422P},
-            {AV_PIX_FMT_YUVJ444P, AV_PIX_FMT_YUV444P},
-        };
-        for (const auto& [full, plain] : kFullRange)
-        {
-            if (frame.format == full)
-            {
-                frame.format = plain;
-                frame.color_range = AVCOL_RANGE_JPEG;
-            }
-        }
+        UseCommonFormat(frame);
         // The codecs for films put the colours to the left of the pixels if nothing else is said. Nobody who makes
         // photos thinks of that. They are between the pixels, as in JPEG, and old iPhones even say so.
         if (frame.chroma_location == AVCHROMA_LOC_LEFT && codec != AV_CODEC_ID_AV1)
@@ -198,14 +185,7 @@ std::vector<FramePtr> DecodeAll(std::span<const CodedPicture> pictures)
             failure = wil::ResultFromCaughtException();
         }
     };
-    {
-        std::vector<std::jthread> threads;
-        for (size_t i = 1; i < workers; ++i)
-        {
-            threads.emplace_back(work);
-        }
-        work();
-    }
+    WorkOnParts(static_cast<int>(workers), [&](int) { work(); });
     if (std::ranges::none_of(frames, [](const FramePtr& frame) { return frame != nullptr; }))
     {
         THROW_IF_FAILED(failure.load());

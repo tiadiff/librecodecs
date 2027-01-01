@@ -53,6 +53,10 @@ jobs:
           path: .vcpkg-cache
           key: ${{ steps.dependencies.outputs.cache-primary-key }}
 
+      - name: Rehearse the upgrade from 0.15.0
+        if: startsWith(github.head_ref, 'release/') || startsWith(github.ref, 'refs/heads/release/')
+        run: .\tests\upgrade.ps1 -Folder dist
+
       - name: Install, decode, uninstall
         run: .\tests\installation.ps1 dist
 

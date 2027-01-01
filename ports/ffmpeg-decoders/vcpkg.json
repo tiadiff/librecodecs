@@ -1,13 +1,14 @@
 {
   "name": "ffmpeg-decoders",
   "version": "9.1",
-  "port-version": 3,
+  "port-version": 4,
   "description": "Decode-only build of FFmpeg for LibreCodecs: no encoders, muxers, filters, protocols or programs.",
   "homepage": "https://ffmpeg.org",
   "license": "LGPL-2.1-or-later",
   "supports": "windows & static & (x64 | x86)",
   "dependencies": [
     "dav1d",
+    "dav2d",
     "libgme",
     "libopenmpt",
     {

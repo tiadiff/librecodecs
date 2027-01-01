@@ -61,24 +61,39 @@ fs::path ToolPath()
 // folder for temporary files.
 void DeleteOrMoveAway(const fs::path& file)
 {
-    std::error_code error;
-    if (fs::remove(file, error) || !fs::exists(file))
-    {
-        return;
-    }
     static int counter = 0;
-    const std::wstring name =
-        L"librecodecs-" + std::to_wstring(GetCurrentProcessId()) + L"-" + std::to_wstring(counter++) + L".old";
-    const fs::path away = fs::temp_directory_path() / name;
-    if (!MoveFileExW(file.c_str(), away.c_str(), 0))
+    DWORD reason = 0;
+    // A reader can also have the file open without FILE_SHARE_DELETE for a moment. Then neither operation works.
+    for (const DWORD delay : {0u, 25u, 50u, 100u, 200u, 400u, 800u})
     {
-        // On another drive, for example. It stays until the next time.
-        fwprintf(stderr, L"%ls is in use and could not be deleted.\n", file.c_str());
-        return;
+        if (delay != 0)
+        {
+            Sleep(delay);
+        }
+        std::error_code error;
+        fs::remove(file, error);
+        if (!error) // also if the file was not there
+        {
+            return;
+        }
+        const std::wstring name =
+            L"librecodecs-" + std::to_wstring(GetCurrentProcessId()) + L"-" + std::to_wstring(counter++) + L".old";
+        const fs::path away = fs::temp_directory_path() / name;
+        if (MoveFileExW(file.c_str(), away.c_str(), 0))
+        {
+            // Windows deletes it at the next start if an administrator asks for that. The files of a normal user can be
+            // deleted by that user, and are when Windows cleans up.
+            MoveFileExW(away.c_str(), nullptr, MOVEFILE_DELAY_UNTIL_REBOOT);
+            return;
+        }
+        reason = GetLastError();
+        if (reason != ERROR_SHARING_VIOLATION && reason != ERROR_ACCESS_DENIED && reason != ERROR_LOCK_VIOLATION &&
+            reason != ERROR_ALREADY_EXISTS && reason != ERROR_FILE_EXISTS)
+        {
+            break; // on another drive, for example
+        }
     }
-    // Windows deletes it at the next start if an administrator asks for that. The files of a normal user can be
-    // deleted by that user, and are when Windows cleans up.
-    MoveFileExW(away.c_str(), nullptr, MOVEFILE_DELAY_UNTIL_REBOOT);
+    fwprintf(stderr, L"%ls could not be deleted or moved (Windows error %lu).\n", file.c_str(), reason);
 }
 
 void DeleteFolderIfEmpty(const fs::path& folder)
@@ -186,11 +201,12 @@ void EndHelpers(const fs::path& library)
         {
             continue;
         }
-        constexpr DWORD kRights = PROCESS_QUERY_INFORMATION | PROCESS_VM_READ | PROCESS_TERMINATE;
+        constexpr DWORD kRights = PROCESS_QUERY_INFORMATION | PROCESS_VM_READ | PROCESS_TERMINATE | SYNCHRONIZE;
         const wil::unique_process_handle process(OpenProcess(kRights, FALSE, entry.th32ProcessID));
-        if (process && HasLoaded(process.get(), library))
+        if (process && HasLoaded(process.get(), library) && TerminateProcess(process.get(), 0))
         {
-            TerminateProcess(process.get(), 0);
+            // TerminateProcess only asks. Give Windows time to release the library before trying to remove it.
+            WaitForSingleObject(process.get(), 2000);
         }
     }
 }

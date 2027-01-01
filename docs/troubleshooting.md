@@ -72,6 +72,15 @@ then LibreCodec opens these files.
 **A Photoshop file is white, with a note.** Whoever saved it has switched *Maximize Compatibility* off. Then only
 Photoshop can put the layers together. The thumbnail in Explorer comes from a small preview in the file.
 
+**An Illustrator file only shows a text about PDF content.** Whoever saved it has switched *Create PDF Compatible File*
+off. Then only Illustrator knows what is in it. Files of version 8 and older do not open at all.
+
+**A raw photo takes a second to open, or is not sharp.** Some cameras only put a small finished photo into the file.
+Then LibreCodec makes a large one of what the sensor has seen. If the result does not look like the small one, or when
+there was hardly any light, the small one is shown in the size of the large one. Whoever wants to get more out of such a
+photo needs a program for that, or the free *Raw Image Extension* from the Microsoft Store. Programs use it as soon as
+it is installed.
+
 **A file opens in a program that cannot show it.** Windows remembers what somebody has chosen for a file type, or used
 last. With a right click, *Open with > Choose another app* also offers the media player of Windows 11 for the films and
 the music that had no program before, and *Windows Photo Viewer* for the pictures. *Always* keeps the choice.
@@ -86,6 +95,10 @@ about any file, and so do the properties of films in most other formats.
 
 **Explorer shows no thumbnail for a file it tried before.** It remembers failures. Clear the thumbnails with *Disk
 Cleanup*, or rename the file.
+
+**A PDF document has no thumbnail.** Those with a password never have one, and neither have those with more than 256 MB.
+If Adobe Acrobat is installed, it decides: *Edit > Preferences > General > Enable PDF thumbnail previews in Windows
+Explorer*.
 
 **Playback stutters.** Compare `lcctl probe` with and without `--cpu`. If both take the same time and the frames are
 *delivered in system memory*, the graphics card is not used. The list at the end of `lcctl status` shows what it

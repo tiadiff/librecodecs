@@ -308,7 +308,8 @@ rarely more than six. [Another patch](../ports/ffmpeg-decoders/hevc-surfaces.pat
 **Choosing CPU workers.** The automatic caps are four up to 720p, eight up to 1920 by 1088 and sixteen above
 that, never more than the reported number of logical processors. CineForm allocates a large working set per frame,
 so cap it at four workers. JPEG 2000 above 1920 by 1088 gets twelve: with sixteen, nothing is left for the conversion
-of the pictures. In 32-bit programs it gets six, because a film of the cinema in 4K needs up to 140 MB for each. An
+of the pictures. In 32-bit programs it gets six, because a film of the cinema in 4K needs up to 140 MB for each. AV2 gets
+sixteen above 720p, since every one of them counts as long as dav2d has little assembly for 10 bits. An
 explicit positive worker count supplied by the application is not subject to these automatic caps. This does not
 change the number of threads of GPU decoders.
 
@@ -319,6 +320,26 @@ and leaves the others to the code that was there. It keeps the state of four sam
 word, puts the picture together row by row, and holds in memory only the tile that a thread is working on. The
 pictures are the same bit by bit. That was compared for 647 files with all 64 styles of code-blocks, for 3000 damaged
 ones, and with the checksums that FFmpeg has for the conformance streams of ISO/IEC 15444-4.
+
+**AV2** is decoded by [dav2d](https://code.videolan.org/videolan/dav2d), which is made by the people who have made dav1d.
+FFmpeg does not have it yet, so [a patch](../ports/ffmpeg-decoders/av2.patch) of ours connects the two and teaches
+FFmpeg to find AV2 in files. When FFmpeg has something like it, that takes its place.
+
+- **Half of the pictures have no packet.** Encoders send some pictures long before they are shown, because others refer
+  to them. In AV1 there is a tiny packet later that says when it is their turn. In AV2 they just wait until all before
+  them have been shown, and nothing in the file says when that is. But each has a number, and these count in the order in
+  which the pictures are shown. So the time of one without a packet follows from the last two that had one. In 88 films
+  of the Alliance for Open Media, all 19,343 pictures came out exactly when they should.
+- A stream without a container has no times at all, and ours are those at which the pictures are decoded. The source says
+  so with `MT_HAS_DECODING_TIMES`, and then `PictureTimes` hands them out in the order in which the pictures come.
+- The number of pictures in an `.ivf` file is of no use: some programs count the pictures and others the packets.
+- A film may consist of layers: one for each eye, or one that says what can be seen through. Only the lowest is shown.
+- A border that is not meant to be seen is up to the patch, because dav2d leaves that to others.
+- The names in MP4 files (`av02` with `av2C`, `au02` with `au2C`) are those of a
+  [draft](https://aomediacodec.github.io/av2-isobmff) from December 2026. Windows knows none of them, so
+  `RescueHandler` takes all files with AV2.
+
+The pictures of 163 films and streams have the same checksums as those of the reference decoder.
 
 **A second card helps.** If the player's device refuses large 4:2:2 pictures or HEVC Main 12 pictures in 4:2:0,
 `VideoDecoder` may find another card in the same computer. This is for pictures larger than 1920 by 1088 pixels
@@ -462,6 +483,44 @@ Then the next one starts at once. There is no way to jump in such a file but to 
 is why the sound chip of the Sega Genesis is not the most exact one that the library has, but the one that is 30 times
 as fast.
 
+**MIDI files only have the notes**, and nothing that sounds. [`ReadMidi`](../src/midi/midi_file.cpp) finds out which keys
+are pressed when, and [`Synthesizer`](../src/midi/synthesizer.cpp) plays them with the instruments in
+`C:\Windows\System32\drivers\gm.dls`. Roland made these in 1996, and they are still in Windows, where Store apps can read
+them as well. LibreCodec only reads them there and does not contain any. If an administrator has named another file for
+DirectMusic in the registry, it takes that one.
+
+The synthesizer of DirectMusic is still in Windows, in `dmsynth.dll`. Nobody has said what it does with these
+instruments, so we let it play into memory and measured it, first with an instrument that has nothing but a constant
+sound, and then with all of the real ones. Ours does the same, with four differences that can be heard. It finds what is
+between two samples with eight of them instead of two, so high tones are not dull and low ones not out of tune. It has a
+room with an echo, as the standard asks for. The pedal is only down from half of its way on, also as the standard says,
+while a touch is enough for the one of Windows. And if many instruments play at the same time, everything gets quieter
+for a moment
+([`Performer`](../src/midi/performer.cpp)). The one of Windows cuts off the peaks, which are more than two percent of all
+samples in some songs. In 160 songs from the [Lakh MIDI Dataset](https://colinraffel.com/projects/lmd/), we compared how
+loud eight octaves are in every quarter of a second: usually, the difference is less than one decibel.
+
+What comes out of this looks like a Matroska file ([`Performance`](../src/midi/performance.cpp)), with the sound without
+compression. A second of it comes into being when somebody reads it, which takes about a hundredth of a second. So
+nothing else has to know anything about MIDI. To jump, the synthesizer goes through all that is before the place, but
+calculates no sound, and takes large steps where nothing changes. For a whole song, that is a few hundredths of a
+second. It only plays the last two seconds, because of the echo.
+
+**If somebody sings, this file has pictures too.** The words were subtitles at first, but the media player of Windows 11
+does not show any with music: the button for them is grey. Now [`SongScreen`](../src/midi/song_screen.cpp) draws 30
+pictures per second in Full HD, with the fonts of Windows. They are not compressed, because then the size of every one
+is known before it is drawn, and with that the place of everything in the file. Drawing one takes about a millisecond,
+since every line is only drawn once and then put into the picture in its colours.
+
+The files say when a syllable begins, but not when it ends. That can be seen from the notes: in most of them one part
+plays what is to be sung, with a note for every syllable. [`ReadLines`](../src/midi/words.cpp) looks for that part and
+takes the lengths from it. It finds one in 2,834 of 3,355 songs with words from the collection below. In the others, a
+syllable takes until the next one begins, but not more than a second.
+
+Most of these files are old. Some were sent as a text, so that every line feed became two bytes; that can be undone. Others
+have lost bytes, and a track does not begin where the one before it ends. In some, nothing happens for hours. All of these
+play. Seven of the 17,256 files in that collection do not, and they are no MIDI files at all.
+
 ### Photos
 
 HEIC and AVIF are the same kind of file, HEIF, which consists of boxes like an MP4 file.
@@ -483,6 +542,12 @@ they are in the middle, as in JPEG, and nobody says the opposite, so that is whe
 Phones also store a small version of every photo. For a thumbnail it is enough if it has the same shape and orientation
 and is one and a half times as large as needed. A photo with 200 megapixels then takes 14 ms instead of 580. Explorer
 takes the colours of a thumbnail for sRGB, so they are converted if the photo has a profile.
+
+Explorer lets several thumbnails be made at the same time in one process, often while something else needs the
+processor. If every picture began threads of its own, most of them would only wait for their turn: a notebook with small
+pictures in it took up to 20 seconds that way, and now a tenth of one. So [`WorkOnParts()`](../src/image/picture.cpp)
+asks the threads that Windows keeps for everybody, and whoever has asked does everything that nobody else has begun yet.
+Small pictures are not divided at all.
 
 Pictures without colour need care, also in films. `swscale` takes them for full range whatever they say, and black would
 become grey. `WithGreyChroma()` gives them the colour grey, and then they are treated like all others.
@@ -521,10 +586,68 @@ picture can also be missing. Then there is only a note about that, and a small p
 for the one the profile describes, because the decoder fails with the profile itself if its curve has no name. All others
 keep their numbers and their profile.
 
-Photos opens JPEG XL as soon as there is a decoder, because Windows knows the format. For most of the others Windows has
-no program. But the photo viewer of Windows 7 is still there, only registered for TIFF, and shows whatever WIC can
-decode. So Explorer opens them with it, unless another program is responsible. Their size is read by the property handler
-that Windows has for photos.
+**Raw photos** hold what the sensor of a camera has seen, before anything was made of it. Every maker has a format of his
+own, and what it means is mostly a secret. But nearly all of them put the finished photo into the file as well, as a JPEG
+that the camera would have saved otherwise. [`RawPhotoFile`](../src/image/raw_photo_file.cpp) finds it. Most of these files
+are TIFF files, whose [directories](../src/image/tiff_file.cpp) say where it is. The newest ones of Canon are films with one
+picture, and the old ones consist of heaps. If only the notes of the maker know the place, or there are none, everything is
+searched that does not come from the sensor. For a thumbnail, a smaller version of the photo is taken if there is one.
+
+- WIC asks us about every TIFF file that Windows cannot open itself, so ordinary ones have to be refused. A raw photo is one
+  in which a directory describes a mosaic of colours, or numbers with 9 to 15 bits, which only sensors have.
+- The format of Adobe (DNG) says how the photo has to be developed, so [`Negative`](../src/image/negative.cpp) can do that
+  when there is no finished one. It follows chapter 6 of the specification from the colours of the camera to those of the
+  eye, and applies the maps that make up for dark corners and brighten the shadows. With the ProRAW photos of iPhones, the
+  result differs from Apple's own by 1 to 2 percent. GoPros compress such files [their own way](../src/image/vc5.cpp).
+- In all other formats, [LibRaw](https://www.libraw.org) reads what the sensor has seen
+  ([`SensorPhoto`](../src/image/sensor_photo.cpp)), but only when the finished photo is smaller. It knows more than
+  a thousand cameras, but not what they do with their photos, and what other programs make of the same numbers always
+  looks different. So [`FindLook()`](../src/image/camera_look.cpp) compares the small finished photo with an equally
+  small one of the sensor. First it looks for how lines are bent, then in turns for how dark the corners are, what was
+  white and how bright everything becomes, and in the end for a matrix that makes the colours the same. If both are
+  still not alike, the finished photo is shown after all.
+- What is known about the curve contradicts itself, because cameras do not treat all colours in the same way. It must
+  not have steps for that reason: in a sky, there is a bit of noise, and everybody would see it.
+- Every pixel of a sensor only sees one colour. The others are guessed from its neighbours, along edges and not across
+  them. Cameras of Fujifilm have a pattern of their own.
+- Cameras remove the grain that photos have when there is little light, so [`ReduceNoise()`](../src/image/noise.cpp)
+  does the same. How much there is, it measures where the photo is smoothest.
+- Windows also takes photos out of DNG files, but only up to version 1.4, and it is content with the first one it finds.
+  That can be a preview with 960 by 720 pixels. Its decoders for TIFF and DNG are asked after ours, because ours has no
+  number in the registry (`ArbitrationPriority`). The one for raw photos from the Store is always asked last, whatever
+  the numbers say. So [`ImageDecoder`](../src/image/image_decoder.cpp) asks all of them itself, and steps back when they
+  show at least four of five pixels.
+
+**DICOM** is what medical devices store. [`DicomFile`](../src/image/dicom_file.cpp) reads the elements, in both byte
+orders and with or without their types, and [`DicomReader`](../src/image/dicom_reader.cpp) makes a picture of them. Most
+have 12 or 16 bits for something that is measured, like how much of an X-ray gets through. The file says which part of
+that becomes the range from black to white (the *window*), and if it does not, the darkest and the brightest pixel do.
+Most compressed ones are JPEG in one of its variants, JPEG 2000 or JPEG-LS, and FFmpeg decodes them. The results were
+compared with those of `pydicom`: the 177 pictures among its test files are the same, except for how they are rounded.
+
+**GIMP** leaves out the finished picture. [`XcfFile`](../src/image/xcf_file.cpp) reads the layers in every depth from 8
+bits to floating-point numbers, and [`XcfReader`](../src/image/xcf_reader.cpp) puts them together from the bottom to the
+top. There are two sets of ways to mix colours: those before version 2.10, which work with the numbers for the screen,
+and the new ones, which work with light ([`blend.cpp`](../src/image/blend.cpp)). A picture of 100 megapixels with 20
+layers would not fit into memory, so it is done in horizontal bands. **Krita and OpenRaster** put a finished picture
+beside the layers. The files are archives, like those of [many other programs](#previews-of-other-programs).
+
+**DDS** files contain textures the way graphics cards want them, mostly compressed in blocks of 16 pixels.
+[`DdsReader`](../src/image/dds_reader.cpp) leaves these to [bcdec](https://github.com/iOrange/bcdec). A texture is there
+in several sizes, which is good for thumbnails. Many games use the opacity for something else, like how much something
+shines. If it is zero everywhere, it is ignored, because then nothing could be seen. Windows opens BC1 to BC3 itself,
+but only [if nobody is asked before](#what-we-had-to-find-out-about-windows). So the patterns in the registry leave
+these out, except for cubes, of which Windows only shows one side.
+
+Photos opens JPEG XL as soon as there is a decoder, because Windows knows the format. The same goes for raw photos. For
+most of the others Windows has no program. But the photo viewer of Windows 7 is still there, only registered for TIFF,
+and shows whatever WIC can decode. So Explorer opens them with it, unless another program is responsible. Their size is
+read by the property handler that Windows has for photos.
+
+Many names stand for pictures that Windows can decode, but does not know under this name, such as `.mpo` for two photos
+in one file. [A second table](../src/image/picture_formats.cpp) has those. There, only the names are registered,
+together with the thumbnails and properties of Windows. Files with the wrong name come to our thumbnails as well,
+because Explorer believes the name. If none of our readers knows them, the thumbnails of Windows are asked.
 
 ### Drawings
 
@@ -545,6 +668,307 @@ of that:
 - A line can have millions of dashes, or lead to a place that is not even a number. The library would divide it into
   shorter ones until there is no memory left. So what is a million pixels away is moved closer, where nobody sees it
   either, and a line with too many dashes has none.
+
+**Adobe Illustrator** stores its files as PDF documents with more inside, and Windows has a component that draws those,
+`Windows.Data.Pdf`. [`IllustratorReader`](../src/image/illustrator_reader.cpp) lets it draw into the memory of a
+processor instead of a graphics card, which takes about 50 ms, a thumbnail even less. WIC would now ask us about every
+PDF document, if a program takes one for a picture. So only those are opened that name Illustrator in their first 16
+KiB. Without paper, one can see what is on a page. If that is nothing, the next page is shown, and if nearly everything
+is white, the paper becomes dark.
+
+Thumbnails are different: there, everybody wants to see the first page of any document. It is drawn with 1024 pixels and
+made smaller afterwards, because Windows leaves out parts of very small letters. Whether a page is empty is seen in the
+same picture, so Windows only has to draw it once. This was tried with 1133 documents that the developers of Firefox
+have collected because something was wrong with them, and 1085 have a thumbnail. Two keep Windows busy forever. Nobody
+can stop it then, so the work is done on a thread of its own, and after eight seconds we go on without it. One makes the
+component crash, which only ends the process in which Explorer lets thumbnails be made.
+
+### Previews of other programs
+
+Nobody but AutoCAD can show a drawing of AutoCAD, but it puts a small picture into every file, and so do most programs.
+[`OpenPreview()`](../src/image/previews.cpp) knows where. It is only asked for thumbnails. WIC and players do not hear
+of these files, because a viewer for photos is no good place for a drawing or a letter.
+
+Many of them are archives, and only the name of the picture in them is different
+([`ZipFile`](../src/image/zip_file.cpp)). A comic has none, so the first page has to do. It may also be packed by WinRAR
+or 7-Zip, whatever its name says, and [libarchive](https://www.libarchive.org) knows how
+([`ReadFirstPage()`](../src/image/comic_file.cpp)). A book says in its description which picture is the cover, those for
+the Kindle in a list with a number for everything. The others have formats of their own, of which most is unknown. But
+the picture is easy to find, because it is a PNG file or a bitmap:
+
+- Since 2015, SolidWorks writes pieces that look like those of an archive. The two halves of every letter of their names
+  are exchanged, and there are also pieces that only look like one. So a picture has to begin and end like one.
+- Older versions of it, Inventor, Revit, 3ds Max and Publisher use the storage of old Office documents, which Windows
+  can read. 3ds Max has a drawing of Windows there, with a bitmap inside.
+- InDesign, Illustrator and EPS describe their files in a language of Adobe (XMP), and one of the descriptions is a
+  picture. In a file of InDesign, it is behind the pages, and the first two pages say how many there are.
+- Clip Studio Paint and older versions of Sketch store a database. The picture is spread over many pages of it, and each
+  one names the next. That is all we read of SQLite.
+- Blender and Rhino store the pixels without any format. Most files of Rhino have them packed.
+- CATIA, NX and Creo put a JPEG file somewhere into their own formats, which only they know. The first one is right,
+  except for the name of the maker of NX, which is much wider than high. In drawings of CATIA it is the last one, behind
+  the pictures that somebody has inserted.
+
+This was tried with 459 files of 35 programs that others have put on GitHub: 366 have such a picture, and it is shown.
+Of 248 parts, machines and drawings by CATIA, NX, Creo and Solid Edge, 243 have one. If the program is installed, its
+own thumbnails stay.
+
+### Documents
+
+Nothing in Windows knows what is in a document of Office, but everybody who has written one knows how it looks. In a
+thumbnail, it does not have to be the same to the last letter. What matters is that one recognises it: by the title, the
+logo, the colours of a table, and by where everything is. [`src/office`](../src/office) does that in two steps.
+
+**Reading.** Since 2007, documents are archives with texts in XML, and each of them has a list of the others that it
+uses ([`Part`](../src/office/package.cpp)). There is one reader for each program: [Word](../src/office/word_file.cpp),
+[Excel](../src/office/workbook.cpp), [PowerPoint](../src/office/slides.cpp) and [Visio](../src/office/diagram.cpp).
+Before that, every program had a format of its own, which only consists of numbers
+([Word](../src/office/old_word_file.cpp), [Excel](../src/office/old_workbook.cpp),
+[PowerPoint](../src/office/old_slides.cpp)), but their [drawings](../src/office/old_drawing.cpp) were already the same.
+Excel can still store the cells of a new document in such a way, because that opens faster (`.xlsb`,
+[`binary_workbook.cpp`](../src/office/binary_workbook.cpp)). The [Rich Text Format](../src/office/rich_text.cpp) knows
+what Word knew at that time, and says it with words between the letters. All of these formats have been published by
+Microsoft.
+
+- Hardly anything is said where it is needed. A title in PowerPoint can get its colour from the slide, its layout, its
+  master or the theme, and a paragraph in Word from a style that is based on another one, or from the table around it.
+- What a cell of Excel shows depends on its format, such as `#,##0.00;[Red]-#,##0.00`
+  ([`number_format.cpp`](../src/office/number_format.cpp)). The results of all formulas are in the file, so nothing has
+  to be calculated.
+- There are more than 200 shapes with names, from an arrow to a gear, and the same ones in all programs
+  ([`outlines.cpp`](../src/office/outlines.cpp)).
+- Office can store a picture of the first page, which is better than ours. But other programs that change a document
+  keep the old one. So it only counts if everything in the archive has the date that Office writes. The thumbnails that
+  Office itself registers do nothing else than show that picture. So ours take their place, and give it back when
+  LibreCodec is removed.
+
+**Drawing.** [`PrintedPage`](../src/office/page.cpp) is a sheet of paper. It remembers all letters, lines, areas and
+pictures, and Direct2D draws them in any size. [`Typesetter`](../src/office/letters.cpp) puts letters into lines. Office
+brings fonts that Windows does not have. Others take their place, with a size and a space between the words that let
+lines end where they should. [`Flow`](../src/office/flow.cpp) puts paragraphs and tables one below the other, around the
+pictures, until the page is full.
+
+This was compared with PDF files that Office has made of 118 of these documents, and with the pictures that PowerPoint
+stores in older presentations.
+
+**OpenDocument** (`.odt`, `.ods`, `.odp`), the format of LibreOffice, is the same for texts, tables and slides, and each
+of them can be in the others. So [`OdfPainter`](../src/office/odf_painter.h) draws whatever it finds, and
+[`OpenOdfFile()`](../src/office/odf_file.cpp) only knows what a page is in each of them. Shapes bring formulas that say
+where their corners are, so none of them has to be known. In every document, there is a picture of its first page with
+256 pixels. Nothing can be more exact, so it is taken if it is large enough, and from the same second as the text.
+
+**Pictures recorded by Windows** (`.wmf`, `.emf`) are in many documents, and Windows draws them again
+([`metafile.cpp`](../src/office/metafile.cpp)). They say nothing about opacity. So they are drawn on white and on black
+paper, and what looks the same is there. Old ones do not know how large they are, only the header in front of them does,
+so that becomes their first order. Many have a second version for GDI+, which has soft edges and is drawn much faster.
+But GDI+ has a thread of its own, and waiting for its end after every picture took most of the time in a drawing of
+Visio. So it stays until the document is finished (`MetafileSession`).
+
+**What was printed into a file** (`.xps`) is a description of paper as well, and Windows has a component that draws it
+([`printed_file.cpp`](../src/office/printed_file.cpp)). Hancom Office stores a picture of every document. If another
+program has left it out, the first words of the text are beside it, and these are shown.
+
+### Letters, invoices and what is signed
+
+These use the same paper, but nobody has designed them, so [`simple_page.cpp`](../src/office/simple_page.cpp) says what
+their letters look like, and how people are shown.
+
+**Letters** consist of parts that can have parts again, and each one says how it was made safe for its journey
+([`mail.cpp`](../src/office/mail.cpp)). Outlook stores the same things in the format of old Office documents. Most texts
+were written for a browser. [`ReadWebPage()`](../src/office/web_page.cpp) makes the same paragraphs and tables out of
+them that a document of Word has. It only knows what programs for mail understand, and that is little: tables, colours,
+pictures, and looks that have a name at the beginning. Pictures have to be in the letter. There is no code that could
+get one from a website, and that is on purpose: whoever has sent the letter would see that somebody has it on the
+screen.
+
+**Invoices** exist in three formats, and [`invoice.cpp`](../src/office/invoice.cpp) has a reader for each and one sheet
+of paper for all. The words beside the numbers are in the language of the seller. The name of these files ends with
+`.xml`, and so does that of many others. So the first element has to say that it is an invoice, and Explorer keeps the
+usual icon for the rest.
+
+**People and dates** ([`cards.cpp`](../src/office/cards.cpp)) are lists of names and values. A calendar also tells the
+rules of its time zone, which are left out: the times are shown as somebody has written them.
+
+**What is signed** is in an envelope with the signatures ([`signed_file.cpp`](../src/common/signed_file.cpp)), sometimes
+in several, and any file can be inside. So the thumbnail provider takes it out before it does anything else, and goes on
+as if somebody had asked for that one. Nothing is said about whether the signature is right, because that needs a
+connection to those who have given it.
+
+### Models
+
+Models have no picture, but they can be drawn. [`ReadModel()`](../src/image/model_file.cpp) makes a list of triangles
+from what is in `.stl`, `.obj`, `.ply` and `.3mf` files, and [`ReadGltf()`](../src/image/gltf_file.cpp) does so with
+`.glb` files, whose surfaces also have pictures and may be glass. For the many versions of `.fbx` files, there is
+[ufbx](https://github.com/ufbx/ufbx). [`ModelReader`](../src/image/model_reader.cpp) draws all of them without the
+graphics card, which takes some hundredths of a second for most, and gives the same result everywhere.
+Every spot of a canvas that is three times as fine as the thumbnail remembers what is closest there. In the end, edges
+become darker, as in a drawing.
+
+**STEP** files have no triangles. They describe parts like the programs for construction do: with planes, cylinders,
+cones, spheres, rings, splines, and what a curve leaves behind when something moves or turns it. Every face is a piece
+of such a surface, and other curves say where it ends. [`ReadStep()`](../src/image/step_file.cpp) looks for these curves
+on the surface, where two numbers describe every place. So each face becomes a flat drawing. That is cut into strips
+from one corner to the next, and these are put back onto the surface. Neighbours do not have to fit together exactly in
+a thumbnail, so this does not need one of the large libraries for construction. A face that nobody can draw is missing,
+which is better than nothing. How the parts are put together is described by a chain of five other things, and some
+programs write down the two ends of it the other way round.
+
+**IGES** is older than STEP, and its files look like punched cards. But everything in them has a counterpart, so
+[`ReadIges()`](../src/image/iges_file.cpp) writes a STEP file in memory and has that read. Only surfaces without edges
+are drawn right away.
+
+**Buildings** (`.ifc`) are written in the same kind of text as STEP files
+([`step_text.cpp`](../src/image/step_text.cpp)), but they consist of walls, windows and pipes, each with a place and a
+body. Most bodies are an area that was pulled through the room ([`ReadProfile()`](../src/image/ifc_curves.cpp)), and
+others are cut out of them: a window out of a wall, and everything above the roof. So a body is not only a surface, but
+also knows of which blocks it consists, none of which goes inwards ([`Solid`](../src/image/solid.h)). A block cut by a
+plane is always two blocks again, and where the tool ends inside of one, there is a new side: that is why one can see
+how thick a wall is. Round faces, which only newer files have, are written as a STEP file, and `ReadStep()` does the
+rest. [`ReadIfc()`](../src/image/ifc_file.cpp) also has to decide what belongs into the picture. The holes and the air
+in the rooms are products as well. The ground can be a whole valley, of which only a part around the building stays, and
+small things that are far away from all others are marks for surveyors. Hundreds of beams can have the same body, which
+is only read once, no matter whether they say so in a list of shapes or just name it.
+
+Models for the screen in older formats have a scene, in which the same thing can be at several places:
+[COLLADA](../src/image/collada_file.cpp) and [X3D](../src/image/vrml_file.cpp) are written in
+[XML](../src/common/xml.h), and VRML says the same with brackets. [Others](../src/image/simple_models.cpp) only are
+lists. Where a format says which edges are sharp, [`AddSurface()`](../src/image/model_builder.cpp) makes the others
+round. Faces with many corners can go inwards, which `FaceSplitter` takes care of.
+
+**USDZ** files are archives with pictures and a scene in one of the formats of Pixar.
+[`UsdLayer`](../src/image/usd_layer.h) reads both of them, the text and the one with numbers, whose parts are
+compressed. In the second one, everything is in one list, and other lists say where in the tree it belongs.
+[`ReadUsd()`](../src/image/usd_file.cpp) goes through the tree: things can refer to others, also in another file of the
+archive, have several variants, and be moved by a skeleton. If there is a film, only its beginning counts. Colours are
+stored as light and not as eyes see them.
+
+**DXF** files consist of lines, circles and splines with the numbers of a palette as colours.
+[`OpenDxf()`](../src/image/dxf_reader.cpp) puts them on white paper. What is white there becomes black, because the
+programs have a black background. Parts that are used several times are only written down once, also in each other.
+Letters are too small to be read in a thumbnail, so there are bars instead of them.
+
+- STL and OBJ do not say what they are. A binary STL file is one if its length fits the number of triangles, and an OBJ
+  file if its first lines begin with the right words. Compilers call their files `.obj` as well.
+- For printers, the third axis goes up, and for the screen, mostly the second one. PLY files have both, and nothing in
+  them says which. But something that only stands on a flat bottom when it is turned probably has to be turned.
+- Figures for virtual worlds (`.vrm`) are `.glb` files that say what each of their bones is. They look away from us and
+  hold their arms out, so that others can move them. [`ReadGltf()`](../src/image/gltf_file.cpp) turns them around and
+  lets the arms down.
+- [Scans](../src/image/cloud_file.cpp) often consist of points without any surface. They become dots, which are the
+  larger the fewer there are, and their neighbours tell how the light falls on them.
+- What is half transparent covers only some of the spots of a pixel, so nothing has to be sorted.
+- One of five `.glb` files from the web is packed, mostly with [Draco](https://github.com/google/draco) and otherwise
+  with [meshoptimizer](https://github.com/zeux/meshoptimizer). Both unpack them for us. But `.gltf` files that leave
+  everything to other files stay closed: whoever makes a thumbnail only gets this one.
+
+### Scans that look like photos
+
+A Gaussian splat is a small cloud with a colour, a size along three axes, and a direction. Millions of them look like
+the photos from which a computer has learned them. [`ReadSplats()`](../src/image/splat_file.cpp) knows six formats,
+which all store the same numbers with more or fewer bits. [`SplatReader`](../src/image/splat_reader.cpp) sorts them by
+how far away they are. Seen from one side, every one is an ellipse, and it covers what is behind it a little. What is
+smaller than a pixel becomes fainter instead, so nothing flickers when the picture is small.
+
+Whoever scans something also scans what is around it, though with few splats. So only those count that are not much
+farther away from the middle than most others. A small picture is drawn first, which tells how large the real one has to
+be. Rooms are seen from outside, because nobody knows where the camera was.
+
+### Diagrams, circuits and maps
+
+All of these say where something is, and every program has its own words for the same things.
+
+**Boxes and lines** ([`src/diagrams`](../src/diagrams)) are drawn on a [`Canvas`](../src/diagrams/canvas.h). That is a
+sheet of paper which becomes as large as what is on it, and it keeps lines thick enough for a small picture.
+[diagrams.net](../src/diagrams/graph_model.cpp) gives every cell a style of up to fifty words, and only writes down
+where a line goes if somebody has moved it. Otherwise, it leaves a box where the other one is, and turns in the middle.
+Shapes that belong to one diagram are described in it, packed into a word. Those of the large libraries are not. In
+[BPMN](../src/diagrams/process_map.cpp), one part of the file says what there is, and another one where it is. Without
+that, nothing can be drawn. [yEd](../src/diagrams/graphml_file.cpp) brings the pictures of its symbols along.
+
+**Circuits** ([`src/electronics`](../src/electronics)) use the same paper with another scale
+([`Plan`](../src/electronics/plan.h)). KiCad writes brackets in brackets, EAGLE uses XML, and factories get one Gerber
+file for every layer, whose lines are drawn with tools. A [`Board`](../src/electronics/board.h) has the colours of a
+real one, and the parts have the outlines that are printed on it.
+
+**Maps** ([`atlas_file.cpp`](../src/image/atlas_file.cpp)) are lists of corners. If they are degrees, they are put onto
+a flat map as on the web, unless most of the world is there. The map begins where nothing is for the longest way, so
+that countries on both sides of the Pacific stay together.
+
+**Molecules** ([`src/chemistry`](../src/chemistry)) are the other way round: the files say where the atoms are, and
+their best side has to be found. [`View`](../src/chemistry/molecule.cpp) looks for the three directions in which they
+are spread most and least. Most files do not say which atoms are connected, but their distance does. The chain of a
+protein is a ribbon through one atom of each part, and it is as wide as the direction of another atom says. If a drawing
+is flat, [`DrawFormula()`](../src/chemistry/formula.cpp) draws it as chemists do, and adds the hydrogen that nobody
+writes down.
+
+**Scanned books** (`.djvu`) have three layers in every page: a sharp one that says where ink is, and two blurred ones
+with the colours of the ink and of the paper. [`djvu_layers.cpp`](../src/image/djvu_layers.cpp) unpacks them as the
+published description says, and letters that are on several pages are only stored once.
+
+### What machines get
+
+[`DrawingReader`](../src/image/drawing.cpp) draws lines and areas for everything that is flat. Who asks it says what
+they mean, and whether they are ink or threads.
+
+**Embroidery.** Every maker of machines has a format of its own, and none of them has ever been published. What is known
+about them comes from [pyembroidery](https://github.com/EmbroidePy/pyembroidery) and
+[libembroidery](https://github.com/Embroidermodder/libembroidery). In 1787 of 1811 files,
+[`OpenEmbroidery()`](../src/image/embroidery_reader.cpp) finds the same stitches as the first of them, and in most of
+the others, the same embroidery in another format shows that ours are right. Most formats only say how far the needle
+goes next, in tenths of a millimetre, and when to change the thread. Some have the number of the thread in the shop.
+Half of the formats do not say what they are, so the name of the file has to: Explorer hands it over. Others use the
+same names, and any text would become a tangle. So stitches need to have small numbers, the header has to look like that
+of all 1876 files, and everything has to end where it should. A thread shines more in some directions than in others,
+and has dark edges, which makes the parts of a picture look different even in one colour.
+
+**Instructions.** [`OpenToolPath()`](../src/image/toolpath_reader.cpp) follows the machine through a text with orders
+such as `G1 X10 Y20 E3`. If plastic comes out of a nozzle, every line becomes a box, and a model consists of them. Only
+the top and the side in front are there, because nobody sees the others. The nozzle is cleaned before a print, and a
+line goes around it. Newer programs say so in remarks. Otherwise, it is a line on which nothing stands, and which has
+nothing beside it. If nothing comes out, the lines are drawn as they are seen from above. If they were so close to each
+other that all would be black, they are as wide as their distance. So a photo for a laser looks like a photo, and a
+relief like one with a light on it. Variables and loops, which some machines know, are not calculated.
+
+**Plotters** ([`OpenPlot()`](../src/image/plotter_reader.cpp)) have pens instead, and orders with two letters such as
+`PD100,200`. Printers for large plans understand the same ones between others that are only for them, and those are left
+out. A file can choose how long a step is, and does so again whenever something has a scale of its own, like the curve
+of an instrument in its frame. What it says about how the paper lies is only for the plotter: whoever looks at the
+drawing wants to read it. Letters are left out, because every plotter has its own, and so is everything behind the first
+sheet.
+
+**Ways.** [`OpenTrack()`](../src/image/track_reader.cpp) reads what watches and phones write down, and puts it on a map
+without anything else on it. It is stretched like all maps on the web, so that every angle is right.
+
+### Apps and games
+
+An app for Android is an archive, but the text that says which picture is its icon only has a number for it. Another
+file says what the number stands for on every kind of screen, and both are in formats of their own, which
+[`OpenAppIcon()`](../src/image/app_file.cpp) reads. If there is a finished picture that is large enough, it is the one.
+Otherwise, the icon consists of a background and something in front of it, and phones only show the middle and cut the
+corners off. Drawings describe their shapes as SVG does, so they become one. Some stores put several apps into another
+archive, and the first of them has the icon.
+
+Extensions of [browsers](../src/image/previews.cpp) and mods for Minecraft are easier: they have a list with the name of
+the picture. Every loader of mods wants its own list, so there are five. Apps for iPhones and those from the Microsoft
+Store name their icon as well ([`package_icon.cpp`](../src/image/package_icon.cpp)), but there are several of it in
+different sizes, whose names only begin like that. The PNG files of Apple have their colours the other way round and
+lack a part, so they are repaired first.
+
+Packages for Unity contain a small picture of everything in them, and up to four of these are shown together. A file of
+the Unreal Engine is one thing, and its picture is behind a list that says where
+([`game_file.cpp`](../src/image/game_file.cpp)).
+
+A game made with Scratch says who is on the stage, and where. [`OpenStage()`](../src/image/scratch_file.cpp) draws
+everybody as large as they are and in their direction, those in front last. [`Collage`](../src/image/collage.cpp) puts
+pictures on top of each other for both, the games and the icons.
+
+**Minecraft.** What somebody has built is a long list of numbers, each of which stands for a block
+([`block_build.cpp`](../src/image/block_build.cpp)). The pictures of the blocks belong to the game, so
+[`LookOfBlock()`](../src/image/block_looks.cpp) finds out from the name which colour a block has and how much space it
+fills. That also works for blocks that somebody else has invented. Only sides next to air are drawn. The largest files
+have 260 million blocks, most of which are air, so they stay packed and whole words of zeros are skipped. Models of
+[Blockbench](../src/image/blockbench_file.cpp) bring their own pictures. They are so small that they are enlarged first,
+because one should see their pixels.
 
 ## File properties
 
@@ -576,6 +1000,16 @@ the extensions of our formats, where programs say what they can open (`OpenWithP
 Windows starts it right away. The choices of the user and other programs come first. Clipchamp does not count: it offers
 to open Flash and RealMedia, but it is an editor. The text beside the name says that it comes from us, so that the
 removal takes away nothing else.
+
+`OfferViewer` does the same with the photo viewer and pictures. Both are a part of the user setup, because only the user
+knows who opens a file: apps from the Store are entered for everybody separately, and updates are installed by Windows
+itself, which has no apps. Version 0.15.0 still entered the viewer for the whole computer. In a trial with Windows 10,
+the update from it found nobody who opens HEIC and raw photos, and moved ten types from Photos to the old viewer.
+
+An offer is not always enough. In Windows 10, the type `.dds` has a name (`ddsfile`), but no program belongs to it. Then
+Windows says that there is none, whatever is offered. For such types the viewer takes the place of the name, only for
+this user, and the name comes back when LibreCodec is removed. All others keep an empty place, so that a program that is
+installed later can enter itself.
 
 ## Updates
 
@@ -671,6 +1105,14 @@ decoder, the one of Windows loses its approval, unless it has another name. So L
 formats Windows cannot decode, and gives whatever was there a second name that nobody asks for. The lists do not tell
 video from sound either: RLE with 16 colours and Microsoft ADPCM share the identifier `{00000002-…}`.
 
+**Long lists make every start slow.** Before a Store app plays anything, even a song that Windows decodes itself, Media
+Foundation reads both lists from the beginning to the end, through `HKEY_CLASSES_ROOT`. That key shows two others as one,
+and puts them together again for every single value. So twice as many names take four times as long: 700 names take three
+seconds there, and a hundredth of one in the key of the user. Up to version 0.15.0, every extension, every content type
+and every identifier of a format had a name, 1269 in all, and everything began five seconds late. But a component is
+approved for all that it is registered for as soon as a single name leads to it. So `PreferDecoders` and `PreferSources`
+write one name for each component, and others only where somebody else would be asked before it: about 80 in all.
+
 **The enumeration has degrees of trust.** `MFTEnumEx` sorts decoders from the Store first when it is asked to sort.
 With `MFT_ENUM_FLAG_SORTANDFILTER_APPROVED_ONLY` it applies the rules for Store apps in every process. The stricter
 `MFT_ENUM_FLAG_SORTANDFILTER_WEB_ONLY`, for the content of web pages, still leaves our decoders out.
@@ -679,6 +1121,13 @@ With `MFT_ENUM_FLAG_SORTANDFILTER_APPROVED_ONLY` it applies the rules for Store 
 AVIF file, whatever `ArbitrationPriority` or the patterns of other decoders say, and only accept approved decoders for
 what is inside. That is why `lcctl install` puts ours on the list of the user. Without the extensions WIC uses our image
 decoder. Removing them for good is not possible: Paint, for one, installs them again as soon as it opens such a picture.
+
+**A decoder that says no can break the one of Windows.** WIC asks every decoder whose patterns fit whether it knows a
+file, and then opens it with the same object. The decoders of Windows for DDS and PNG do not expect that, and answer
+`WINCODEC_ERR_WRONGSTATE`. As long as they are the only ones that fit, they are not asked and everything works. So a
+pattern that fits too much makes files fail that have always opened, although our decoder has done nothing but refuse
+them. The one for TIFF can cope with it. We have tried our patterns with 36,000 icons, photos and pictures of other
+programs, and none fits.
 
 **The HEIF extensions want every photo in the right format.** They take the first one that a decoder offers, and decide
 about colours and transparency themselves. The latter they ignore. In NV12 they use the matrix of BT.709 whenever the
@@ -881,8 +1330,25 @@ The library parses files from anywhere inside the processes of others. Therefore
   with which a damaged file could end the whole program, and others in the libraries for drawings and for the music of
   consoles. The newest version of the latter had just corrected most of them. That is why the ports of these libraries
   are our own.
-- So are the tags and covers of films and music, since Explorer shows them. They are read in
-  [processes of their own](#file-properties), and were tried with 64 000 damaged files.
+- dav2d is young, so AV2 got the same treatment in version 0.16.0: 68 000 damaged streams and files, some of which were
+  put together from several. Nothing was found.
+- So did the readers for medical devices, GIMP, Krita and the textures of games, with 320 000 damaged files, the one for
+  [previews of other programs](#previews-of-other-programs) with 300 000, and the
+  words of karaoke files with 10 000. The drawings of Illustrator are read by a component of Windows, which gets its
+  corrections from Microsoft.
+- Documents of Office, old and new, those of Visio and pictures recorded by Windows were tried with 25 000 damaged
+  files. In archives, only the texts were damaged, because nobody would get any farther otherwise. Printed files and the
+  recorded pictures themselves are drawn by components of Windows.
+- Everything that Explorer draws was tried once more before version 0.16.0 was finished: 4489 files of 230 kinds and
+  1872 pictures that others have put on the web, and 210 000 damaged copies of them. In many of these, numbers were
+  replaced by some that are none, infinite, or far too large. With eight mistakes that this has found, such a file could
+  end the process in which Explorer lets thumbnails be made, or keep it busy forever.
+- Every comparison with something that is no number is false. `std::clamp()` leaves it as it is, and a whole number made
+  of it can be anything. So what comes from a file only becomes a place in a list or a count after somebody has asked
+  whether it is above the least one, as `CountOf()` in [`step_geometry.h`](../src/image/step_geometry.h) does. What is
+  nowhere is left out before anything is drawn.
+- The tags and covers of films and music were tried as well, since Explorer shows them. They are read in
+  [processes of their own](#file-properties), and there were 64 000 damaged files.
 - Everything is compiled with Control Flow Guard and marked as compatible with shadow stacks. Imported libraries are
   only loaded from `System32`.
 - Exceptions never leave a COM method. Damaged data leads to missing frames or an error, not to the end of the
@@ -895,6 +1361,6 @@ The library parses files from anywhere inside the processes of others. Therefore
 
 ## Dependencies
 
-FFmpeg, dav1d, libjxl, Little CMS and the libraries for music and drawings are linked statically, with the static C
-runtime. A program that brings its own FFmpeg does not notice, and there is nothing to go missing. The versions are
-pinned by the baseline in `vcpkg-configuration.json` and by our own `ports`.
+FFmpeg, dav1d, dav2d, libjxl, Little CMS, bcdec, libarchive, ufbx, Draco, meshoptimizer, Zstandard and the libraries for
+music and drawings are linked statically, with the static C runtime. A program that brings its own FFmpeg does not
+notice, and there is nothing to go missing. The versions are pinned by the baseline in `vcpkg-configuration.json` and by our own `ports`.

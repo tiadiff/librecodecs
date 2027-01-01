@@ -238,6 +238,10 @@ wil::com_ptr<IPropertyStore> DescribeFile(const Demuxer& demuxer)
     THROW_IF_FAILED(InitPropVariantFromBoolean(FALSE, value.reset_and_addressof()));
     properties.Add(PKEY_DRM_IsProtected, value); // or it would not have been possible to open it
 
+    if (demuxer.HasOnlyNotes())
+    {
+        return properties.Store();
+    }
     const auto& streams = demuxer.Streams();
     const int64_t total = BitRateOf(demuxer);
     if (const auto film = std::ranges::find(streams, MediaKind::Video, &Demuxer::Stream::kind); film != streams.end())

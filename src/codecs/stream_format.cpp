@@ -339,6 +339,7 @@ StreamFormat ReadStreamFormat(IMFMediaType* type)
         format.pixelAspect = ReadRatio(type, MF_MT_PIXEL_ASPECT_RATIO);
         format.rotation = MFGetAttributeUINT32(type, MF_MT_VIDEO_ROTATION, 0);
         format.videoDelay = static_cast<int>(std::min(MFGetAttributeUINT32(type, MT_VIDEO_DELAY, 0), kMaxVideoDelay));
+        format.hasDecodingTimes = MFGetAttributeUINT32(type, MT_HAS_DECODING_TIMES, FALSE) != FALSE;
         format.profile = MFGetAttributeUINT32(type, MF_MT_VIDEO_PROFILE, 0);
         format.color = ReadColor(type);
         format.hasDolbyVisionColors = ReadDolbyVisionColors(type);

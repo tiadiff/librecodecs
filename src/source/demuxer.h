@@ -50,6 +50,7 @@ public:
     const std::vector<SubtitleTrack>& Subtitles() const noexcept { return m_subtitles; }
     int64_t Duration() const noexcept { return m_duration; } // 0 when unknown
     bool CanSeek() const noexcept;
+    bool HasOnlyNotes() const noexcept; // and no sound, as in MIDI files. What can be heard was made for them.
     const char* FormatName() const noexcept;
 
     // What FFmpeg knows about the file, and about one of the streams.

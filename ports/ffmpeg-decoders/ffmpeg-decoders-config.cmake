@@ -9,7 +9,8 @@ if(NOT TARGET FFmpeg::decoders)
     set_target_properties(FFmpeg::decoders PROPERTIES INTERFACE_INCLUDE_DIRECTORIES "${_ffd_root}/include")
 
     # Order matters for static linking: users before the libraries they use.
-    foreach(_ffd_name IN ITEMS avformat avcodec swresample swscale avutil dav1d gme openmpt vorbisfile vorbis ogg mpg123)
+    foreach(_ffd_name IN ITEMS avformat avcodec swresample swscale avutil dav1d dav2d gme openmpt vorbisfile vorbis ogg
+            mpg123)
         find_library(FFD_${_ffd_name}_LIBRARY NAMES ${_ffd_name} PATHS "${_ffd_root}/lib" NO_DEFAULT_PATH REQUIRED)
         mark_as_advanced(FFD_${_ffd_name}_LIBRARY)
         target_link_libraries(FFmpeg::decoders INTERFACE "${FFD_${_ffd_name}_LIBRARY}")

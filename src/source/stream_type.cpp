@@ -129,6 +129,13 @@ GUID VideoSubtype(const AVCodecParameters& parameters, bool isConverted)
     return CanOthersDecode(parameters, isConverted) ? PreferredSubtype(*codec) : SubtypesOf(*codec).back().guid;
 }
 
+// Whether a file only has pictures that follow each other. With other formats, the decoder tells which of them are
+// shown later than others that come after them.
+bool LacksPresentationTimes(const AVFormatContext& context) noexcept
+{
+    return (context.iformat->flags & AVFMT_NOTIMESTAMPS) != 0 || std::string_view(context.iformat->name) == "avi";
+}
+
 wil::com_ptr<IMFMediaType> CreateVideoType(AVFormatContext& context, AVStream& stream,
                                            const AVCodecParameters& parameters, bool isConverted)
 {
@@ -200,6 +207,10 @@ wil::com_ptr<IMFMediaType> CreateVideoType(AVFormatContext& context, AVStream& s
     if (parameters.video_delay > 0)
     {
         THROW_IF_FAILED(type->SetUINT32(MT_VIDEO_DELAY, parameters.video_delay));
+    }
+    if (parameters.codec_id == AV_CODEC_ID_AV2 && LacksPresentationTimes(context))
+    {
+        THROW_IF_FAILED(type->SetUINT32(MT_HAS_DECODING_TIMES, TRUE));
     }
     // Otherwise the decoder would only notice with the first picture that there are 10 bits, for example.
     if (const char* format = av_get_pix_fmt_name(static_cast<AVPixelFormat>(parameters.format)))

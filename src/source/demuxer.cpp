@@ -4,6 +4,7 @@
 #include "codecs/dolby_vision.h"
 #include "common/log.h"
 #include "common/text.h"
+#include "midi/performance.h"
 #include "source/language.h"
 #include "source/program_map.h"
 #include "source/stream_type.h"
@@ -277,9 +278,11 @@ void CorrectDuration(AVFormatContext& context)
     if (std::string_view(context.iformat->name) == "ivf")
     {
         // It counts the pictures, and FFmpeg takes that for units of time. Often they are the same, but not always. If
-        // nobody has written the number, it is far too large.
+        // nobody has written the number, it is far too large. With AV2 there can be several pictures in a packet, and
+        // some programs count these and others those.
         constexpr int64_t kFrameHeader = 12;
-        const bool isCounted = stream.nb_frames > 0 && stream.nb_frames < size / kFrameHeader;
+        const bool isCounted = stream.nb_frames > 0 && stream.nb_frames < size / kFrameHeader &&
+                               stream.codecpar->codec_id != AV_CODEC_ID_AV2;
         const bool isMeasured = stream.avg_frame_rate.num > 0 && stream.avg_frame_rate.den > 0;
         const AVRational rate = isMeasured ? stream.avg_frame_rate : av_guess_frame_rate(&context, &stream, nullptr);
         const bool isKnown = isCounted && rate.num > 0 && rate.den > 0;
@@ -393,7 +396,7 @@ constexpr auto kPatience = std::chrono::milliseconds(50); // the player is waiti
 } // namespace
 
 Demuxer::Demuxer(std::unique_ptr<InputStream> input, const wchar_t* url, Purpose purpose)
-    : m_purpose(purpose), m_input(std::move(input)), m_url(url ? url : L""),
+    : m_purpose(purpose), m_input(PerformNotes(std::move(input), purpose == Purpose::Playback)), m_url(url ? url : L""),
       m_context(Open(*m_input, m_url.c_str(), purpose))
 {
     THROW_HR_IF_MSG(MF_E_UNSUPPORTED_BYTESTREAM_TYPE, IsLocked(*m_context), "the file is protected");
@@ -734,6 +737,11 @@ void Demuxer::AddSubtitles(AVStream& stream)
         track.subtitles = std::move(language.converter);
         m_tracks.push_back(std::move(track));
     }
+}
+
+bool Demuxer::HasOnlyNotes() const noexcept
+{
+    return IsPerformance(*m_input);
 }
 
 const char* Demuxer::FormatName() const noexcept

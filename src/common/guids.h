@@ -32,6 +32,9 @@ inline constexpr GUID CLSID_JpegXlDecoder = {0x518fb1a3, 0x770d, 0x403a, 0x9a, 0
 // {4B001C78-B0FF-4B00-B5B3-4E3BF564E48D}
 inline constexpr GUID CLSID_PictureDecoder = {0x4b001c78, 0xb0ff, 0x4b00, 0xb5, 0xb3, 0x4e, 0x3b, 0xf5, 0x64, 0xe4, 0x8d};
 
+// {0878399D-E9CF-4EEE-8962-E02AC240A2EE}
+inline constexpr GUID CLSID_RawPhotoDecoder = {0x0878399d, 0xe9cf, 0x4eee, 0x89, 0x62, 0xe0, 0x2a, 0xc2, 0x40, 0xa2, 0xee};
+
 // {BC2ADA92-E683-4E61-A4C1-84D25B4B6587}
 inline constexpr GUID CLSID_ThumbnailProvider = {0xbc2ada92, 0xe683, 0x4e61, 0xa4, 0xc1, 0x84, 0xd2, 0x5b, 0x4b, 0x65, 0x87};
 
@@ -46,9 +49,12 @@ inline constexpr GUID CLSID_PropertyReader = {0x8865a1cd, 0x102f, 0x44df, 0xbb, 
 // {5108C288-9CE2-443C-A2A3-A792325D36C1}
 inline constexpr GUID CLSID_UserSetup = {0x5108c288, 0x9ce2, 0x443c, 0xa2, 0xa3, 0xa7, 0x92, 0x32, 0x5d, 0x36, 0xc1};
 
-// The kinds of pictures. The one for JPEG XL comes from Microsoft, but older versions of the SDK do not have it.
+// The kinds of pictures. Those for JPEG XL and raw photos come from Microsoft, but older versions of the SDK do not
+// have them.
 // {FEC14E3F-427A-4736-AAE6-27ED84F69322}
 inline constexpr GUID CONTAINER_JpegXl = {0xfec14e3f, 0x427a, 0x4736, 0xaa, 0xe6, 0x27, 0xed, 0x84, 0xf6, 0x93, 0x22};
+// {FE99CE60-F19C-433C-A3AE-00ACEFA9CA21}
+inline constexpr GUID CONTAINER_RawPhoto = {0xfe99ce60, 0xf19c, 0x433c, 0xa3, 0xae, 0x00, 0xac, 0xef, 0xa9, 0xca, 0x21};
 // {9E01593A-2D81-434E-988C-3D1410C48749}
 inline constexpr GUID CONTAINER_Picture = {0x9e01593a, 0x2d81, 0x434e, 0x98, 0x8c, 0x3d, 0x14, 0x10, 0xc4, 0x87, 0x49};
 
@@ -75,6 +81,10 @@ inline constexpr GUID MT_PIXEL_FORMAT = {0xaccecf3d, 0x7b81, 0x422b, 0x95, 0x1a,
 // UINT32 media type attribute: AVCodecParameters::video_delay, how many pictures have to wait for others to be sorted.
 // {27B0E4C5-59E3-4EF0-9F9D-4B8C22A9D0E6}
 inline constexpr GUID MT_VIDEO_DELAY = {0x27b0e4c5, 0x59e3, 0x4ef0, 0x9f, 0x9d, 0x4b, 0x8c, 0x22, 0xa9, 0xd0, 0xe6};
+
+// UINT32 media type attribute: whether the times of the samples only say in which order they are decoded.
+// {A6FCC863-BF16-4A74-88D9-4B028B57CFA6}
+inline constexpr GUID MT_HAS_DECODING_TIMES = {0xa6fcc863, 0xbf16, 0x4a74, 0x88, 0xd9, 0x4b, 0x02, 0x8b, 0x57, 0xcf, 0xa6};
 
 // Blob sample attribute: what FFmpeg says about a packet besides its data. Every part of it begins with a number of
 // AVPacketSideDataType and its size, both with 32 bits.

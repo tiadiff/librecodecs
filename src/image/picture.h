@@ -46,14 +46,34 @@ struct RenderOptions
     bool isPremultiplied = false;   // the colours are stored multiplied by it
     AVRational pixelAspect{1, 1};
     int maxSize = 0;           // shrink the longer side to this length; 0 keeps the size
+    int width = 0;             // make it exactly as large as this, before turning; 0 means as it is
+    int height = 0;            //
     bool isStillImage = false; // decides what unspecified colours mean
     bool hasProfile = false;   // the colours are described by a profile that goes along with the picture
 };
 
 Picture RenderPicture(const AVFrame& frame, const RenderOptions& options);
 
+// FFmpeg has formats of its own for what comes from JPEG files. They are the same as others, except that they say
+// something about the range, and are not liked any more.
+void UseCommonFormat(AVFrame& frame) noexcept;
+
+// Makes one pixel out of several ones, as many as this in each direction. Colours that are not opaque have to be
+// multiplied by their opacity.
+Picture Shrink(const Picture& picture, int scale);
+
+// Turns and mirrors a finished picture.
+Picture Turn(Picture picture, const Orientation& orientation);
+
+// How many threads are worth it for so many pixels. For a small picture that is one, because the others would need
+// longer to begin than it takes to finish without them.
+int ThreadsFor(int64_t pixels) noexcept;
+
 // Shares the rows of a picture among several threads. Each is given the first one of a part, and the one after the
-// last. The work must not throw.
-void WorkOnRows(int rows, const std::function<void(int first, int last)>& work);
+// last. Fewer rows than `fewest` are not worth another thread.
+void WorkOnRows(int rows, const std::function<void(int first, int last)>& work, int fewest = 32);
+
+// The same for a few things that take long, one by one. What the work throws gets here when nobody works any more.
+void WorkOnParts(int parts, const std::function<void(int part)>& work);
 
 } // namespace lc

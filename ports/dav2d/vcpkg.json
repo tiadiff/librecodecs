@@ -1,0 +1,14 @@
+{
+  "name": "dav2d",
+  "version-date": "2026-12-22",
+  "description": "AV2 decoder by VideoLAN.",
+  "homepage": "https://code.videolan.org/videolan/dav2d",
+  "license": "BSD-2-Clause AND ISC",
+  "supports": "windows & static & (x64 | x86)",
+  "dependencies": [
+    {
+      "name": "vcpkg-tool-meson",
+      "host": true
+    }
+  ]
+}

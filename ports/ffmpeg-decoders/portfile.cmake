@@ -32,6 +32,8 @@ vcpkg_from_github(
         # a chunk for every stream, which films in MP4 files have a lock, the length of EA CDATA and Shorten files, films of
         # the PlayStation at their own speed, and no end of the program because of damaged ADX files and recordings of FTR.
         own-formats.patch
+        # Our own, until FFmpeg has something like it: AV2 with dav2d.
+        av2.patch
 )
 
 if(SOURCE_PATH MATCHES " ")
@@ -82,6 +84,7 @@ set(OPTIONS
     --enable-d3d11va
     --enable-zlib
     --enable-libdav1d
+    --enable-libdav2d
     --enable-libopenmpt
     --enable-libgme
     # zconf.h would include unistd.h otherwise.

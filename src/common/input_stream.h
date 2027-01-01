@@ -51,6 +51,9 @@ private:
     bool m_beyondEnd = false;
 };
 
+// A part of a file. It is shorter if the file ends before, and empty if it would begin behind the end.
+std::vector<uint8_t> ReadPart(AVIOContext* file, int64_t place, int64_t length);
+
 // The first bytes of a file, or everything if it is not longer than decoders allow.
 PacketPtr ReadBeginning(InputStream& stream, int64_t most);
 PacketPtr ReadWhole(InputStream& stream);

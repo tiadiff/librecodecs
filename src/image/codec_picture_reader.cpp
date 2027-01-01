@@ -4,8 +4,7 @@
 #include "image/color_profile.h"
 #include "image/heif_file.h"
 #include "image/light.h"
-
-#include <thread>
+#include "image/portable_map.h"
 
 #include <wincodec.h>
 
@@ -13,8 +12,6 @@ namespace lc
 {
 namespace
 {
-
-constexpr unsigned kMaxThreads = 8;
 
 const AVPixFmtDescriptor& Describe(int format)
 {
@@ -100,6 +97,14 @@ void CodecPictureReader::ReadRest()
     {
         m_file = ReadWhole(*m_input);
         m_input.reset();
+        const std::span<const uint8_t> file(m_file->data, static_cast<size_t>(m_file->size));
+        if (IsPortableText(file))
+        {
+            const std::vector<uint8_t> packed = PackPortableText(file);
+            m_file = AllocatePacket();
+            ThrowIfAvFailed(av_new_packet(m_file.get(), static_cast<int>(packed.size())));
+            memcpy(m_file->data, packed.data(), packed.size());
+        }
     }
 }
 
@@ -234,7 +239,7 @@ CodecContextPtr CodecPictureReader::Open(int reduction, AVDiscard skipped) const
     THROW_HR_IF_NULL(WINCODEC_ERR_UNSUPPORTEDOPERATION, codec);
     CodecContextPtr context(avcodec_alloc_context3(codec));
     THROW_IF_NULL_ALLOC(context.get());
-    context->thread_count = static_cast<int>(std::clamp(std::thread::hardware_concurrency(), 1u, kMaxThreads));
+    context->thread_count = ThreadsFor(int64_t{m_width} * m_height);
     context->thread_type = FF_THREAD_SLICE;
     context->skip_frame = skipped;
     context->lowres = reduction;

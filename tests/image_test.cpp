@@ -3,6 +3,7 @@
 #include "pch.h"
 
 #include "common/guids.h"
+#include "image/blend.h"
 #include "image/exr_header.h"
 #include "image/light.h"
 #include "image/open_picture.h"
@@ -15,6 +16,7 @@
 #include <wincodec.h>
 #include <wincodecsdk.h>
 
+#include <atomic>
 #include <filesystem>
 #include <limits>
 #include <set>
@@ -71,10 +73,17 @@ Bitmap ReadOriginal(const std::string& name)
 
 const GUID& DecoderFor(const std::filesystem::path& file)
 {
-    const std::wstring extension = file.extension().wstring();
-    return extension == L".heic" || extension == L".avif" ? lc::CLSID_ImageDecoder
-           : extension == L".jxl"                         ? lc::CLSID_JpegXlDecoder
-                                                          : lc::CLSID_PictureDecoder;
+    for (const lc::ImagingClass& type : lc::ImagingClasses())
+    {
+        for (const lc::PictureFormat& format : type.formats)
+        {
+            if (std::ranges::any_of(format.extensions, [&](const wchar_t* each) { return file.extension() == each; }))
+            {
+                return type.clsid;
+            }
+        }
+    }
+    return lc::CLSID_PictureDecoder;
 }
 
 wil::com_ptr<IWICBitmapFrameDecode> OpenPicture(const std::string& name)
@@ -179,7 +188,42 @@ const PictureCase kPictures[] = {
     {"picture-half.sgi", false, false, false, 99},
     {"picture-half.ras", false, false, false, 99},
     {"picture-half.dpx", false, false, false, 45},
+    {"picture-phone.dng", false, true, true, 38},
+    {"picture-half-linear.dng", false, false, true, 45}, // the rest was not developed by anybody yet
+    {"picture-half-mosaic.dng", false, false, true, 27},
+    {"picture-mosaic.dng", false, false, true, 30},
+    {"picture.gpr", false, false, true, 32},
+    {"picture.nef", false, true, true, 38},
+    {"picture.orf", false, false, true, 38},
+    {"picture.mrw", false, false, true, 38},
+    {"picture-half.mef", false, false, true, 99},
+    {"picture.raf", false, false, true, 38},
+    {"picture.cr3", false, false, true, 38},
+    {"picture.crw", false, false, true, 38},
+    {"picture-half-grey-scan.dcm", false, false, false, 60},
+    {"picture-half-grey-negative.dcm", false, false, false, 60},
+    {"picture-half-slices.dcm", false, false, false}, // its palette has 256 colours
+    {"picture-half-runs.dcm", false, false, false, 99},
+    {"picture-half-film.dcm", false, false, false, 36},
+    {"picture-half-swapped.dcm", false, false, false, 99},
+    {"picture-alpha.xcf", true, false, false, 99},
+    {"picture-half-groups.xcf", false, false, false, 99},
+    {"picture-half-light.xcf", false, false, false, 99},
+    {"picture-half-palette.xcf", false, false, false},
+    {"picture.kra", false, false, false, 99},
+    {"picture-alpha.ora", true, false, false, 99},
+    {"picture-alpha.dds", true, false, false, 38},
+    {"picture-half-blocks.dds", false, false, false, 45},
+    {"picture-half-dull.dds", false, false, false, 38},
+    {"picture-half-light.dds", false, false, false, 44},
+    {"picture-half-grey.dds", false, false, false, 50},
+    {"picture-half-masks.dds", false, false, false, 39},
 };
+
+bool IsGrey(std::string_view file) noexcept
+{
+    return file.ends_with(".pfm") || file.find("grey") != file.npos;
+}
 
 // What a sample looks like.
 Bitmap ReadOriginalOf(const PictureCase& test)
@@ -188,7 +232,7 @@ Bitmap ReadOriginalOf(const PictureCase& test)
     const Bitmap original = ReadOriginal(test.hasAlpha                    ? "picture-alpha.png"
                                          : file.find("half") != file.npos ? "picture-half.png"
                                                                           : "picture.png");
-    return file.ends_with(".pfm") ? WithoutColors(original) : LayOnPaper(original);
+    return IsGrey(file) ? WithoutColors(original) : LayOnPaper(original);
 }
 
 std::string CaseName(const ::testing::TestParamInfo<PictureCase>& info)
@@ -348,6 +392,165 @@ TEST(ImageDecoder, RefusesOtherFiles)
     }
 }
 
+// --- Raw photos --------------------------------------------------------------------------------------------------
+
+TEST(RawPhoto, SaysHowItWasTaken)
+{
+    for (const PictureCase& test : kPictures)
+    {
+        if (DecoderFor(test.file) != lc::CLSID_RawPhotoDecoder)
+        {
+            continue;
+        }
+        const auto frame = OpenPicture(test.file);
+        wil::com_ptr<IWICMetadataQueryReader> metadata;
+        ASSERT_HRESULT_SUCCEEDED(frame->GetMetadataQueryReader(&metadata)) << test.file;
+        for (const wchar_t* name : {L"/ifd/{ushort=272}", L"/ifd/exif/{ushort=36867}", L"System.Photo.DateTaken"})
+        {
+            wil::unique_prop_variant value;
+            EXPECT_HRESULT_SUCCEEDED(metadata->GetMetadataByName(name, &value))
+                << test.file << ' ' << std::filesystem::path(name).string();
+        }
+        // Only the programs of the maker understand this, and it can be long.
+        wil::unique_prop_variant notes;
+        EXPECT_HRESULT_FAILED(metadata->GetMetadataByName(L"/ifd/exif/{ushort=37500}", &notes)) << test.file;
+    }
+}
+
+// What the sensor has seen in this one is twice as wide as the finished photo.
+Bitmap Halve(const Bitmap& large)
+{
+    Bitmap half{.width = large.width / 2, .height = large.height / 2};
+    const size_t stride = size_t{4} * large.width;
+    for (size_t y = 0; y < half.height; ++y)
+    {
+        for (size_t x = 0; x < size_t{4} * half.width; ++x)
+        {
+            const uint8_t* place = large.pixels.data() + 2 * y * stride + x / 4 * 8 + x % 4;
+            const int sum = place[0] + place[4] + place[stride] + place[stride + 4];
+            half.pixels.push_back(static_cast<uint8_t>((sum + 2) / 4));
+        }
+    }
+    return half;
+}
+
+// The TIFF directories in the NEF and DNG have opposite byte orders and turn their photos in opposite directions.
+// Report the direction of the decoded pixels, not that of the sensor, even to viewers that look for the tag.
+TEST(RawPhoto, TellsTheViewerItHasAlreadyTurnedThePixels)
+{
+    for (const char* name : {"picture.nef", "picture-phone.dng"})
+    {
+        SCOPED_TRACE(name);
+        const auto frame = OpenPicture(name);
+        const Bitmap photo = ReadPixels(frame.get());
+        EXPECT_EQ(photo.width, 320u);
+        EXPECT_EQ(photo.height, 240u);
+        wil::com_ptr<IWICMetadataQueryReader> metadata;
+        ASSERT_HRESULT_SUCCEEDED(frame->GetMetadataQueryReader(&metadata));
+        wil::unique_prop_variant orientation;
+        ASSERT_HRESULT_SUCCEEDED(metadata->GetMetadataByName(L"/ifd/{ushort=274}", &orientation));
+        ASSERT_EQ(orientation.vt, VT_UI2);
+        EXPECT_EQ(orientation.uiVal, 1);
+    }
+}
+
+TEST(RawPhoto, IsDevelopedInFullSize)
+{
+    const Bitmap photo = ReadPixels(OpenPicture("picture-phone-large.dng").get());
+    ASSERT_EQ(photo.width, 640u);
+    ASSERT_EQ(photo.height, 480u);
+    EXPECT_GE(Psnr(Halve(photo).pixels, ReadOriginal("picture.png").pixels), 34.0);
+}
+
+TEST(RawPhoto, IsShownWhenItsEndIsMissing)
+{
+    std::vector<uint8_t> data = ReadFile(MediaPath("picture-phone-large.dng"));
+    data.resize(data.size() * 3 / 4);
+    wil::com_ptr<IStream> stream;
+    stream.attach(SHCreateMemStream(data.data(), static_cast<UINT>(data.size())));
+    const auto decoder = CreateComponent<IWICBitmapDecoder>(lc::CLSID_RawPhotoDecoder);
+    ASSERT_HRESULT_SUCCEEDED(decoder->Initialize(stream.get(), WICDecodeMetadataCacheOnDemand));
+    wil::com_ptr<IWICBitmapFrameDecode> frame;
+    ASSERT_HRESULT_SUCCEEDED(decoder->GetFrame(0, &frame));
+    const Bitmap photo = ReadPixels(frame.get());
+    ASSERT_EQ(photo.width, 640u);
+    ASSERT_EQ(photo.height, 480u);
+    EXPECT_GE(Psnr(Halve(photo).pixels, ReadOriginal("picture.png").pixels), 34.0);
+}
+
+wil::com_ptr<IStream> WriteTiffFile()
+{
+    wil::com_ptr<IStream> stream;
+    stream.attach(SHCreateMemStream(nullptr, 0));
+    wil::com_ptr<IWICBitmapEncoder> encoder;
+    THROW_IF_FAILED(ImagingFactory()->CreateEncoder(GUID_ContainerFormatTiff, nullptr, &encoder));
+    THROW_IF_FAILED(encoder->Initialize(stream.get(), WICBitmapEncoderNoCache));
+    wil::com_ptr<IWICBitmapFrameEncode> frame;
+    THROW_IF_FAILED(encoder->CreateNewFrame(&frame, nullptr));
+    THROW_IF_FAILED(frame->Initialize(nullptr));
+    THROW_IF_FAILED(frame->WriteSource(OpenPicture("picture.heic").get(), nullptr));
+    THROW_IF_FAILED(frame->Commit());
+    THROW_IF_FAILED(encoder->Commit());
+    return stream;
+}
+
+// Windows asks us first, although it also knows these files, as long as they are not too new. It shows the finished
+// photo in them, but does not mind if that is a small one.
+TEST(RawPhoto, StaysWithWindowsIfThatShowsAsMuch)
+{
+    const auto isOurs = [](const char* name, bool isOlder) {
+        std::vector<uint8_t> file = ReadFile(MediaPath(name));
+        if (isOlder)
+        {
+            // The version that a program has to know is 1.7, and becomes 1.4.
+            constexpr std::array<uint8_t, 9> kVersion = {0xc6, 0x13, 0, 1, 0, 0, 0, 4, 1};
+            constexpr std::array<uint8_t, 9> kLittleEndianVersion = {0x13, 0xc6, 1, 0, 4, 0, 0, 0, 1};
+            const auto rest = std::ranges::search(file, file[0] == 'I' ? kLittleEndianVersion : kVersion).end();
+            THROW_HR_IF(E_UNEXPECTED, rest == file.end());
+            *rest = 4;
+        }
+        wil::com_ptr<IStream> stream;
+        stream.attach(SHCreateMemStream(file.data(), static_cast<UINT>(file.size())));
+        DWORD capability = 0;
+        const auto decoder = CreateComponent<IWICBitmapDecoder>(lc::CLSID_RawPhotoDecoder);
+        return SUCCEEDED(decoder->QueryCapability(stream.get(), &capability));
+    };
+    EXPECT_TRUE(isOurs("picture-phone.dng", false));
+    EXPECT_FALSE(isOurs("picture-phone.dng", true));
+    EXPECT_TRUE(isOurs("picture-phone-large.dng", true)) << "the finished photo has half of the size";
+    EXPECT_TRUE(isOurs("picture-half.mef", false)) << "a very small one comes first";
+}
+
+// Windows opens these itself.
+TEST(RawPhoto, IsNoOrdinaryTiffFile)
+{
+    const auto stream = WriteTiffFile();
+    const auto decoder = CreateComponent<IWICBitmapDecoder>(lc::CLSID_RawPhotoDecoder);
+    DWORD capability = 0;
+    EXPECT_EQ(decoder->QueryCapability(stream.get(), &capability), WINCODEC_ERR_UNKNOWNIMAGEFORMAT);
+    EXPECT_EQ(capability, 0u);
+    EXPECT_EQ(decoder->Initialize(stream.get(), WICDecodeMetadataCacheOnDemand), WINCODEC_ERR_UNKNOWNIMAGEFORMAT);
+}
+
+// Explorer asks us for the thumbnails of all raw photos. Those that we do not know must not lose what they had.
+TEST(RawPhoto, HasTheThumbnailOfWindowsIfWeHaveNone)
+{
+    const auto provider = CreateComponent<IThumbnailProvider>(lc::CLSID_ThumbnailProvider);
+    ASSERT_HRESULT_SUCCEEDED(provider.query<IInitializeWithStream>()->Initialize(WriteTiffFile().get(), STGM_READ));
+    wil::unique_hbitmap thumbnail;
+    WTS_ALPHATYPE type = WTSAT_UNKNOWN;
+    const HRESULT result = provider->GetThumbnail(128, &thumbnail, &type);
+    if (result == REGDB_E_CLASSNOTREG)
+    {
+        GTEST_SKIP() << "This Windows makes no thumbnails";
+    }
+    ASSERT_HRESULT_SUCCEEDED(result);
+    BITMAP bitmap{};
+    ASSERT_NE(GetObjectW(thumbnail.get(), sizeof(bitmap), &bitmap), 0);
+    EXPECT_EQ(bitmap.bmWidth, 128);
+    EXPECT_EQ(std::abs(bitmap.bmHeight), 96);
+}
+
 TEST(ImageDecoder, WorksOnSeveralThreads)
 {
     const auto frame = OpenPicture("picture-grid.heic");
@@ -386,19 +589,69 @@ TEST(PictureFormats, AreWellFormed)
                 EXPECT_TRUE(extensions.insert(extension).second);
             }
             EXPECT_EQ(format.mimeTypes.empty(), format.extensions.empty());
-            EXPECT_TRUE(format.mimeTypes.empty() || std::wstring_view(format.mimeTypes.front()).starts_with(L"image/"));
-            ASSERT_FALSE(format.patterns.empty());
-            for (const lc::FilePattern& pattern : format.patterns)
+            for (const std::wstring_view mimeType : format.mimeTypes)
             {
-                EXPECT_FALSE(pattern.bytes.empty());
-                ASSERT_EQ(pattern.bytes.size(), pattern.mask.size());
-                for (size_t i = 0; i < pattern.bytes.size(); ++i)
+                EXPECT_TRUE(mimeType.starts_with(L"image/") || mimeType.starts_with(L"application/"));
+            }
+            ASSERT_FALSE(format.patterns.empty());
+            for (const std::vector<lc::FilePattern>& patterns : {format.patterns, format.unknownToWindows})
+            {
+                for (const lc::FilePattern& pattern : patterns)
                 {
-                    EXPECT_EQ(pattern.bytes[i] & ~pattern.mask[i], 0) << "a bit that does not matter is set";
+                    EXPECT_FALSE(pattern.bytes.empty());
+                    ASSERT_EQ(pattern.bytes.size(), pattern.mask.size());
+                    for (size_t i = 0; i < pattern.bytes.size(); ++i)
+                    {
+                        EXPECT_EQ(pattern.bytes[i] & ~pattern.mask[i], 0) << "a bit that does not matter is set";
+                    }
                 }
             }
         }
     }
+    for (const lc::OtherName& name : lc::OtherNames())
+    {
+        EXPECT_TRUE(extensions.insert(name.extension).second);
+        EXPECT_TRUE(std::wstring_view(name.mimeType).starts_with(L"image/"));
+    }
+}
+
+// Several threads share the work. Nothing may be left out, and nothing done twice.
+TEST(Work, IsDoneOnce)
+{
+    for (const int count : {0, 1, 2, 7, 1000})
+    {
+        std::vector<std::atomic<int>> parts(static_cast<size_t>(count));
+        lc::WorkOnParts(count, [&](int part) { ++parts[static_cast<size_t>(part)]; });
+        EXPECT_TRUE(std::ranges::all_of(parts, [](const auto& times) { return times == 1; })) << count;
+
+        std::vector<std::atomic<int>> rows(static_cast<size_t>(count));
+        lc::WorkOnRows(count, [&](int first, int last) {
+            for (int row = first; row < last; ++row)
+            {
+                ++rows[static_cast<size_t>(row)];
+            }
+        });
+        EXPECT_TRUE(std::ranges::all_of(rows, [](const auto& times) { return times == 1; })) << count;
+    }
+    EXPECT_EQ(lc::ThreadsFor(0), 1);
+    EXPECT_EQ(lc::ThreadsFor(512 * 512), 1) << "The others would only have to be waited for.";
+}
+
+// A thread that throws ends the program, which is not ours. So that happens where somebody can do something about it.
+TEST(Work, PassesProblemsOn)
+{
+    std::atomic<int> active{0};
+    const auto work = [&](int part) {
+        ++active;
+        const auto done = wil::scope_exit([&] { --active; });
+        Sleep(1);
+        THROW_HR_IF(E_OUTOFMEMORY, part % 5 == 3);
+    };
+    EXPECT_THROW(lc::WorkOnParts(100, work), wil::ResultException);
+    EXPECT_EQ(active, 0) << "Somebody still works with what is not there any more.";
+    EXPECT_NO_THROW(lc::WorkOnParts(3, work));
+    EXPECT_THROW(lc::WorkOnParts(4, [&](int) { lc::WorkOnParts(8, work); }), wil::ResultException)
+        << "within another one";
 }
 
 // Explorer asks us about films as well, and some of these formats hardly have anything to recognise them by.
@@ -407,6 +660,11 @@ TEST(PictureFormats, AreToldByTheFirstBytes)
     int pictures = 0;
     for (const auto& entry : std::filesystem::directory_iterator(MediaPath("")))
     {
+        // The samples for the thumbnail provider have their own subdirectory.
+        if (!entry.is_regular_file())
+        {
+            continue;
+        }
         const std::string name = entry.path().filename().string();
         const auto input = lc::InputStream::Create(OpenStream(name).get());
         const lc::PictureFormat* format = lc::FindPictureFormat(*input);
@@ -423,6 +681,56 @@ TEST(PictureFormats, AreToldByTheFirstBytes)
     EXPECT_GT(pictures, 30);
 }
 
+// Archives say what they are in their first file, which looks a bit different with every program.
+TEST(PictureFormats, KnowTheArchivesOfPaintingPrograms)
+{
+    using namespace std::string_literals;
+    const std::string kind = "application/x-krita";
+    const std::string bits = "\x01\x13\0\xec\xff"s;                    // that nothing is compressed in what follows
+    const std::string space = "\x01\0\x10\0"s + std::string(16, '\5'); // for the length of large files
+    for (const std::string& text : {kind, bits + kind, space + kind, space + bits + kind})
+    {
+        const std::string file = "PK\3\4"s + std::string(26, '\7') + "mimetype" + text + "PK\3\4";
+        wil::com_ptr<IStream> stream;
+        stream.attach(SHCreateMemStream(reinterpret_cast<const BYTE*>(file.data()), static_cast<UINT>(file.size())));
+        const lc::PictureFormat* format = lc::FindPictureFormat(*lc::InputStream::Create(stream.get()));
+        ASSERT_NE(format, nullptr);
+        EXPECT_STREQ(format->extensions.front(), L".kra");
+    }
+}
+
+lc::Picture DecodeFile(std::string_view file)
+{
+    wil::com_ptr<IStream> stream;
+    stream.attach(SHCreateMemStream(reinterpret_cast<const BYTE*>(file.data()), static_cast<UINT>(file.size())));
+    auto input = lc::InputStream::Create(stream.get());
+    const lc::PictureFormat* format = lc::FindPictureFormat(*input);
+    THROW_HR_IF_NULL(E_UNEXPECTED, format);
+    return lc::OpenPicture(*format, std::move(input))->Decode();
+}
+
+// Many a first program that calculates a picture writes it like this, and with numbers that cannot be.
+TEST(PortableText, MayBeALittleWrong)
+{
+    const auto show = [](std::string_view file) {
+        const lc::Picture picture = DecodeFile(file);
+        std::vector<int> numbers = {picture.width, picture.height};
+        for (size_t i = 0; i < picture.pixels.size(); i += 4)
+        {
+            numbers.insert(numbers.end(), {picture.pixels[i + 2], picture.pixels[i + 1], picture.pixels[i]});
+        }
+        return numbers;
+    };
+    using Numbers = std::vector<int>;
+    EXPECT_EQ(show("P3\n2 1\n255\n256 -5 nan\n1 2 3\n"), (Numbers{2, 1, 255, 0, 0, 1, 2, 3}));
+    EXPECT_EQ(show("P3 # colours\n# two\n2 1 255 9 8 7 # one\n6 5 4"), (Numbers{2, 1, 9, 8, 7, 6, 5, 4}));
+    EXPECT_EQ(show("P3\n1 2\n255\n9 8 7\n6"), (Numbers{1, 2, 9, 8, 7, 6, 0, 0})) << "the end is missing";
+    EXPECT_EQ(show("P2\n2 1\n1000\n1000 0"), (Numbers{2, 1, 255, 255, 255, 0, 0, 0}));
+    EXPECT_EQ(show("P1\n3 2\n101 0\n1 0"), (Numbers{3,   2,   0,   0, 0, 255, 255, 255, 0,  0, 0, //
+                                                    255, 255, 255, 0, 0, 0,   255, 255, 255}));
+    EXPECT_THROW(show("P3\n60000 60000\n255\n1 2 3"), wil::ResultException);
+}
+
 // A renderer has stored the distances first, and one of the lamps next to the finished picture.
 TEST(PictureFormats, FindTheFinishedPictureOfARenderer)
 {
@@ -436,6 +744,54 @@ TEST(PictureFormats, FindTheFinishedPictureOfARenderer)
     EXPECT_EQ(film.layer, "");
     ASSERT_TRUE(film.chromaticities);
     EXPECT_FLOAT_EQ((*film.chromaticities)[0], 0.708f);
+}
+
+// Medical files write some of their numbers as a text, and pictures can consist of fractions. In a damaged file, both
+// can be something that is no number.
+TEST(MedicalPicture, NumbersMayBeNone)
+{
+    using namespace std::string_literals;
+    const auto draw = [](const char* name, const std::vector<std::pair<std::string, std::string>>& changes,
+                         const std::vector<float>& numbers = {}) {
+        const std::vector<uint8_t> bytes = ReadFile(MediaPath(name));
+        std::string file(bytes.begin(), bytes.end());
+        for (const auto& [from, to] : changes)
+        {
+            const size_t place = file.rfind(from); // The first one can belong to a small picture for lists.
+            THROW_HR_IF(E_UNEXPECTED, place == file.npos);
+            file.replace(place, to.size(), to);
+        }
+        memcpy(file.data() + (numbers.empty() ? 0 : file.rfind("\xe0\x7f\x08\0"s) + 8), numbers.data(),
+               numbers.size() * sizeof(float));
+        return DecodeFile(file);
+    };
+    const char* const scan = "picture-half-grey-scan.dcm";
+    EXPECT_EQ(draw(scan, {{"520.5", "nan  "}}).pixels, draw(scan, {{"520.5", "none "}}).pixels);
+    const lc::Picture usual = draw(scan, {});
+    const std::string darkness = "\x28\0\x50\x10"
+                                 "DS\x08\0"
+                                 "520.5\\0 "s;
+    const lc::Picture endless = draw(scan, {{darkness, "\x28\0\x30\0"
+                                                       "DS\x08\0"
+                                                       "inf\\inf "s}}); // is how large the pixels are
+    EXPECT_EQ(endless.width, usual.width);
+    EXPECT_EQ(endless.height, usual.height);
+
+    // A palette says what colour a number has.
+    const auto show = [&](const std::vector<float>& numbers) {
+        return draw("picture-half-slices.dcm",
+                    {{"\x28\0\0\1\2\0\0\0\x08\0"s, "\x28\0\0\1\2\0\0\0\x20\0"s},
+                     {"\x28\0\1\1\2\0\0\0\x08\0"s, "\x28\0\1\1\2\0\0\0\x20\0"s},
+                     {"\x28\0\x08\0\2\0\0\0"
+                      "3 "s,
+                      "\x28\0\x08\0\2\0\0\0"
+                      "1 "s},
+                     {"\xe0\x7f\x10\0"s, "\xe0\x7f\x08\0"s}},
+                    numbers)
+            .pixels;
+    };
+    constexpr float kEndless = std::numeric_limits<float>::infinity();
+    EXPECT_EQ(show({std::numeric_limits<float>::quiet_NaN(), kEndless, -kEndless, 1e30f}), show({0, 255, 0, 255}));
 }
 
 // --- Light -------------------------------------------------------------------------------------------------------
@@ -528,6 +884,84 @@ TEST(Light, KnowsOtherPrimaries)
     EXPECT_FALSE(lc::MatrixFromPrimaries({{0, 0, 0, 0, 0, 0, 0, 0}}));
 }
 
+// --- Layers ------------------------------------------------------------------------------------------------------
+
+lc::BlendPixel Put(const lc::BlendPixel& above, const lc::BlendPixel& below, const lc::BlendRule& rule)
+{
+    std::array pixels = {below};
+    const std::array source = {above};
+    lc::Blend(pixels, source, rule);
+    return pixels.front();
+}
+
+void ExpectNear(const lc::BlendPixel& actual, const lc::BlendPixel& expected)
+{
+    EXPECT_NEAR(actual.red, expected.red, 0.001);
+    EXPECT_NEAR(actual.green, expected.green, 0.001);
+    EXPECT_NEAR(actual.blue, expected.blue, 0.001);
+    EXPECT_NEAR(actual.opacity, expected.opacity, 0.001);
+}
+
+// Where the colours are mixed makes a difference: half of the light is more than half of what a screen gets.
+TEST(Blend, MixesColorsOrLight)
+{
+    const lc::BlendPixel white{1, 1, 1, 0.5f};
+    const lc::BlendPixel black{0, 0, 0, 1};
+    constexpr int kOldNormal = 0;
+    constexpr int kNormal = 28;
+    ExpectNear(Put(white, black, lc::BlendRule::Create(kOldNormal, 0, 0, 0)), {0.5f, 0.5f, 0.5f, 1});
+    ExpectNear(Put(white, black, lc::BlendRule::Create(kNormal, 0, 0, 0)), {0.735f, 0.735f, 0.735f, 1});
+    ExpectNear(Put(white, black, lc::BlendRule::Create(kNormal, 0, 2, 0)), {0.5f, 0.5f, 0.5f, 1});
+    // On something that is half transparent itself, a third of the colour is from there.
+    ExpectNear(Put(white, {0, 0, 0, 0.5f}, lc::BlendRule::Create(kOldNormal, 0, 0, 0)),
+               {2 / 3.0f, 2 / 3.0f, 2 / 3.0f, 0.75f});
+}
+
+TEST(Blend, KnowsTheModesOfGimp)
+{
+    const lc::BlendPixel above{0.8f, 0.4f, 0.2f, 1};
+    const lc::BlendPixel below{0.5f, 0.6f, 0.9f, 1};
+    const std::pair<int, lc::BlendPixel> kModes[] = {
+        {3, {0.4f, 0.24f, 0.18f, 1}},      // multiply
+        {4, {0.9f, 0.76f, 0.92f, 1}},      // screen
+        {6, {0.3f, 0.2f, 0.7f, 1}},        // difference
+        {7, {1, 1, 1, 1}},                 // addition, which was limited in older versions
+        {8, {0, 0.2f, 0.7f, 1}},           // subtract
+        {9, {0.5f, 0.4f, 0.2f, 1}},        // darken
+        {10, {0.8f, 0.6f, 0.9f, 1}},       // lighten
+        {23, {0.8f, 0.52f, 0.84f, 1}},     // overlay
+        {37, {0.9f, 0.6333f, 0.5f, 1}},    // hue
+        {38, {0.225f, 0.39375f, 0.9f, 1}}, // saturation
+        {40, {0.4444f, 0.5333f, 0.8f, 1}}, // value
+        {44, {0.8f, 0.48f, 0.36f, 1}},     // hard light
+        {46, {0.2f, 0.7f, 1.2f, 1}},       // grain extract
+        {52, {0.5f, 0.52f, 0.74f, 1}},     // exclusion
+    };
+    for (const auto& [mode, expected] : kModes)
+    {
+        SCOPED_TRACE(mode);
+        ExpectNear(Put(above, below, lc::BlendRule::Create(mode, 2, 2, 0)), expected);
+    }
+    // By tone, the brightness is that of the layer, and grey stays grey.
+    const lc::BlendPixel grey =
+        Put({0.25f, 0.25f, 0.25f, 1}, {0.75f, 0.75f, 0.75f, 1}, lc::BlendRule::Create(27, 3, 2, 0));
+    ExpectNear(grey, {0.25f, 0.25f, 0.25f, 1});
+}
+
+// Most modes leave the shape of what is below as it is.
+TEST(Blend, KnowsWhatIsVisible)
+{
+    const lc::BlendPixel above{1, 0, 0, 0.5f};
+    const lc::BlendPixel nothing{};
+    constexpr int kNormal = 28;
+    constexpr int kMultiply = 30;
+    EXPECT_EQ(Put(above, nothing, lc::BlendRule::Create(kNormal, 2, 2, 0)).opacity, 0.5f);
+    EXPECT_EQ(Put(above, nothing, lc::BlendRule::Create(kMultiply, 2, 2, 0)).opacity, 0.0f);
+    EXPECT_EQ(Put(above, {0, 0, 1, 1}, lc::BlendRule::Create(kNormal, 2, 2, 3)).opacity, 0.5f)
+        << "clipped to the layer";
+    EXPECT_EQ(Put(nothing, {0, 0, 1, 1}, lc::BlendRule::Create(kNormal, 2, 2, 4)).opacity, 0.0f) << "only both";
+}
+
 // --- Thumbnails --------------------------------------------------------------------------------------------------
 
 Bitmap MakeThumbnail(const std::string& name, UINT size, WTS_ALPHATYPE* alphaType = nullptr)
@@ -570,7 +1004,7 @@ TEST(Thumbnail, ShowsThePicture)
             const Bitmap actual = MakeThumbnail(test.file, 128);
             ASSERT_EQ(actual.width, 128u) << test.file;
             ASSERT_EQ(actual.height, 96u) << test.file;
-            const Bitmap expected = std::string_view(test.file).ends_with(".pfm") ? WithoutColors(original) : original;
+            const Bitmap expected = IsGrey(test.file) ? WithoutColors(original) : original;
             EXPECT_GE(Psnr(actual.pixels, expected.pixels), std::min(test.similarity, 28.0)) << test.file;
         }
     }
@@ -602,8 +1036,8 @@ TEST(Thumbnail, KeepsTransparency)
 
 TEST(Thumbnail, WorksForVideo)
 {
-    for (const char* name :
-         {"sorenson.flv", "dnxhr-hq.mxf", "mpeg2-422.mxf", "hevc-main.hevc", "av1-main.ivf", "rv20.rm", "theora.ogv"})
+    for (const char* name : {"sorenson.flv", "dnxhr-hq.mxf", "mpeg2-422.mxf", "hevc-main.hevc", "av1-main.ivf",
+                             "av2-main10.mp4", "av2-main.ivf", "rv20.rm", "theora.ogv"})
     {
         const Bitmap bitmap = MakeThumbnail(name, 160);
         EXPECT_EQ(std::max(bitmap.width, bitmap.height), 160u) << name;
@@ -632,17 +1066,23 @@ TEST(Thumbnail, ShowsTheCoverOfMusic)
     EXPECT_GE(Psnr(cover.pixels, ReadPixels(scaler.get()).pixels), 25.0);
 }
 
-TEST(Thumbnail, FailsForOtherFiles)
+// Such files come from programs that have converted a photo and kept its name. Explorer asks us because of that.
+TEST(Thumbnail, DoesNotDependOnTheName)
 {
-    for (const char* name : {"picture.png", "ac3-51.ac3"})
-    {
-        const auto provider = CreateComponent<IThumbnailProvider>(lc::CLSID_ThumbnailProvider);
-        ASSERT_HRESULT_SUCCEEDED(
-            provider.query<IInitializeWithStream>()->Initialize(OpenStream(name).get(), STGM_READ));
-        wil::unique_hbitmap handle;
-        WTS_ALPHATYPE type = WTSAT_UNKNOWN;
-        EXPECT_HRESULT_FAILED(provider->GetThumbnail(96, &handle, &type)) << name;
-    }
+    const Bitmap actual = MakeThumbnail("picture.png", 128);
+    ASSERT_EQ(actual.width, 128u);
+    ASSERT_EQ(actual.height, 96u);
+    EXPECT_GE(Psnr(actual.pixels, SmallOriginal().pixels), 28.0);
+}
+
+TEST(Thumbnail, FailsWithoutPictures)
+{
+    const auto provider = CreateComponent<IThumbnailProvider>(lc::CLSID_ThumbnailProvider);
+    ASSERT_HRESULT_SUCCEEDED(
+        provider.query<IInitializeWithStream>()->Initialize(OpenStream("ac3-51.ac3").get(), STGM_READ));
+    wil::unique_hbitmap handle;
+    WTS_ALPHATYPE type = WTSAT_UNKNOWN;
+    EXPECT_HRESULT_FAILED(provider->GetThumbnail(96, &handle, &type));
 }
 
 } // namespace

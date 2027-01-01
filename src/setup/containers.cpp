@@ -36,8 +36,9 @@ constexpr Container kContainers[] = {
     {L".vvc", L"video/vvc", L"VVC stream", true},
     {L".h266", L"video/h266", L"VVC stream", true},
     {L".266", L"video/h266", L"VVC stream", true},
-    {L".obu", L"video/av1", L"AV1 stream", true},
+    {L".obu", L"video/av1", L"AV1 or AV2 stream", true},
     {L".av1", L"video/av1", L"AV1 stream", true},
+    {L".av2", L"video/av2", L"AV2 stream", true},
     {L".m2v", L"video/mpeg2", L"MPEG-2 stream", true},
     {L".m1v", L"video/mpeg", L"MPEG-1 stream", true},
     {L".mpv", L"video/mpeg", L"MPEG stream", true},
@@ -62,6 +63,8 @@ constexpr Container kContainers[] = {
     {L".insv", L"video/x-insv", L"Insta360 video", true},
     {L".lrv", L"video/x-lrv", L"GoPro preview", true},
     {L".360", L"video/x-gopro-360", L"GoPro 360 video", true},
+    {L".lrf", L"video/x-lrf", L"DJI preview", true},
+    {L".osv", L"video/x-osv", L"DJI 360 video", true},
     {L".ismv", L"video/x-ismv", L"Smooth Streaming video", true},
     {L".cmfv", L"video/x-cmfv", L"CMAF video", true},
     {L".mj2", L"video/mj2", L"Motion JPEG 2000", true},
@@ -189,6 +192,7 @@ constexpr Container kContainers[] = {
     {L".gsm", L"audio/x-gsm", L"GSM", false},
     {L".qcp", L"audio/qcelp", L"PureVoice", false},
     {L".mka", L"audio/x-matroska", L"Matroska audio", false},
+    {L".weba", L"audio/webm", L"WebM audio", false}, // Windows plays it, but no program says that it does
     // Files that Windows would open if they had another name
     {L".m4b", L"audio/x-m4b", L"Audiobook", false},
     {L".m4r", L"audio/x-m4r", L"Ringtone", false},
@@ -264,6 +268,11 @@ constexpr Container kContainers[] = {
     {L".aud", L"audio/x-westwood", L"Westwood audio", false, true},
     {L".xa", L"audio/x-maxis-xa", L"Maxis audio", false, true},
     {L".acm", L"audio/x-interplay-acm", L"Interplay audio", false, true},
+    // Music that only consists of notes. The sounds for them are in Windows.
+    {L".mid", L"audio/mid", L"MIDI music", false},
+    {L".midi", L"audio/midi", L"MIDI music", false},
+    {L".rmi", L"audio/mid", L"MIDI music", false},
+    {L".kar", L"audio/x-karaoke", L"Karaoke music", false},
     // Music that consists of notes and of the sounds for them. The first kind, .mod, is in the list below: Windows
     // takes it for the video of a camcorder.
     {L".xm", L"audio/x-xm", L"FastTracker music", false},
@@ -318,7 +327,7 @@ constexpr const wchar_t* kRescuedTypes[] = {
     L".webm", L"video/webm",
     L".ts", L".m2ts", L".mts", L".m2t", L".tod", L"video/vnd.dlna.mpeg-tts",
     L".mpg", L".mpeg", L".vob", L".mod", L"video/mpeg",
-    L".aac", L".adts", L"audio/aac", L"audio/vnd.dlna.adts",
+    L".aac", L".adts", L"audio/aac", L"audio/vnd.dlna.adts", L".amr",
     L".flac", L"audio/x-flac",
     L".wav", L"audio/wav",
     L".wtv", L"video/x-ms-wtv", L".dvr-ms", L"video/x-ms-dvr",

@@ -41,7 +41,11 @@ jobs:
           Expand-Archive -DestinationPath build\package
 
       - name: Ask Microsoft Defender
+        id: initial_scan
         run: .\tests\defender.ps1 build\release, build\package
+
+      - name: Rehearse the upgrade from 0.15.0
+        run: .\tests\upgrade.ps1 -Folder build\package -Release build\release
 
       # From the archive, as users do it.
       - name: Install, decode, uninstall
@@ -54,7 +58,10 @@ jobs:
 
       # By now it has seen the programs at work, and Microsoft has had the time to look at them.
       - name: Ask Microsoft Defender again
-        run: .\tests\defender.ps1 build\release, build\package -Minutes 5
+        if: ${{ !cancelled() && steps.initial_scan.outcome == 'success' }}
+        run: |
+          Write-Host '7/7 Check the release and extracted files again after use'
+          .\tests\defender.ps1 build\release, build\package -Minutes 5
 
       - uses: actions/upload-artifact@v7
         with:

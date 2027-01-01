@@ -1,0 +1,14 @@
+{
+  "name": "libraw",
+  "version-date": "2026-12-29",
+  "description": "Reads the raw photos of more than a thousand cameras.",
+  "homepage": "https://www.libraw.org",
+  "license": "(LGPL-2.1-only OR CDDL-1.0) AND BSD-3-Clause",
+  "supports": "windows & static",
+  "dependencies": [
+    {
+      "name": "vcpkg-cmake",
+      "host": true
+    }
+  ]
+}

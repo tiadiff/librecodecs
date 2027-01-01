@@ -13,9 +13,6 @@ class Document;
 namespace lc
 {
 
-// Drawings are often compressed, but so are many other things.
-bool IsCompressedText(std::span<const uint8_t> beginning) noexcept;
-
 class SvgReader final : public PictureReader
 {
 public:

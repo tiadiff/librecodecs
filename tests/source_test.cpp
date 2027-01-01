@@ -151,6 +151,9 @@ const ContainerCase kContainers[] = {
     {"huffyuv.avi", 1, 0.13, true},
     {"mpeg2.mpg", 1, 1.0, true},
     {"av1-main.ivf", 1, 1.0, true},
+    {"av2-main.ivf", 1, 1.0, true},
+    {"av2-main10.mp4", 1, 1.0, true},
+    {"av2-stereo.obu", 1, 1.2, true}, // it does not say how fast it is
     {"hevc-main.hevc", 1, 1.0, true},
     {"dts-51.dts", 1, 1.0, true},
     {"vorbis.ogg", 1, 1.0, true},
@@ -361,9 +364,9 @@ TEST(MediaSource, StartsAgainAfterStop)
 
 TEST(MediaSource, SeekingGivesTheSamePictures)
 {
-    for (const char* name :
-         {"hevc-main.mkv", "hevc-main.ts", "av1-main.mkv", "vp9-profile0.webm", "sorenson.flv", "mpeg2.ts", "mpeg2.mpg",
-          "movie-mpeg2-ac3.ts", "av1-main.ivf", "hevc-main.hevc", "recording.webm", "recording.mp4"})
+    for (const char* name : {"hevc-main.mkv", "hevc-main.ts", "av1-main.mkv", "vp9-profile0.webm", "sorenson.flv",
+                             "mpeg2.ts", "mpeg2.mpg", "movie-mpeg2-ac3.ts", "av1-main.ivf", "av2-main.ivf",
+                             "av2-stereo.obu", "hevc-main.hevc", "recording.webm", "recording.mp4"})
     {
         const auto path = MediaPath(name);
         const Video whole = DecodeVideo(OpenReader(path, {.ourSource = true}).get(), MFVideoFormat_NV12);
@@ -429,6 +432,9 @@ TEST(MediaSource, JumpsToTheBeginningAndToTheEnd)
                              "rv20.rm",
                              "huffyuv.avi",
                              "av1-main.ivf",
+                             "av2-main.ivf",
+                             "av2-main10.mp4",
+                             "av2-stereo.obu",
                              "dts-51.dts",
                              "wavpack.wv",
                              "flac-32.flac",
@@ -675,6 +681,7 @@ TEST(RescueHandler, TakesWhatWindowsCannotPlay)
         {"mp3.mp4", false},
         {"hevc-main10-hdr.mp4", false},
         {"av1-main10.mp4", false},
+        {"av2-main10.mp4", true},
         {"eac3-51.mp4", false},
         {"alac.m4a", false},
         {"alac.mp4", true}, // says more about its sound than Windows understands
@@ -1391,6 +1398,24 @@ TEST(RescueHandler, TakesUnusualCompression)
     EXPECT_TRUE(IsTaken(file, L"sound.mkv"));
 }
 
+// Phones write two kinds of recordings with the same name. Windows only knows the older one, in which everybody
+// sounds as if he was calling.
+TEST(RescueHandler, TakesTheBetterRecordingsOfPhones)
+{
+    const auto record = [](std::string_view name, uint8_t kind, size_t size) {
+        constexpr int kFrames = 50; // in a second
+        std::vector<uint8_t> file(name.begin(), name.end());
+        for (int i = 0; i < kFrames; ++i)
+        {
+            file.push_back(kind);
+            file.resize(file.size() + size, uint8_t{0x55});
+        }
+        return file;
+    };
+    EXPECT_TRUE(IsTaken(record("#!AMR-WB\n", 0x14, 32), L"voice.amr"));
+    EXPECT_FALSE(IsTaken(record("#!AMR\n", 0x3c, 31), L"voice.amr"));
+}
+
 // The first bits of its header say which kind of AAC it is.
 TEST(RescueHandler, KnowsWhichAacIsUnusual)
 {
@@ -1725,7 +1750,8 @@ INSTANTIATE_TEST_SUITE_P(
                       "jpegls.avi", "flashsv.flv", "speedhq.mov", "roq.roq", "adx.adx", "sbc.sbc", "mlp.mlp",
                       "s302m.ts", "recording.webm", "recording.mp4", "locked.mp4", "music.mod", "music.nsf",
                       "music.vgz", "hevc-main.hevc", "msrle-palettes.avi", "movie.swf", "movie.wtv", "gif.mov",
-                      "targa.mov", "movie.avi", "movie.rm", "movie.wmv", "late.mkv", "pcm.mov", "dvd-pcm.mpg"),
+                      "targa.mov", "movie.avi", "movie.rm", "movie.wmv", "late.mkv", "pcm.mov", "dvd-pcm.mpg",
+                      "av2-main.ivf", "av2-main10.mp4", "av2-stereo.obu"),
     [](const auto& info) {
         std::string name = info.param;
         std::ranges::replace_if(name, [](char c) { return !isalnum(static_cast<unsigned char>(c)); }, '_');

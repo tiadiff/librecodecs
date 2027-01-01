@@ -2,6 +2,7 @@
 
 #include "image/picture.h"
 
+#include <atomic>
 #include <thread>
 
 namespace lc
@@ -27,7 +28,7 @@ FramePtr Scale(const AVFrame& frame, AVPixelFormat format, int width, int height
     ScalerPtr scaler(sws_alloc_context());
     THROW_IF_NULL_ALLOC(scaler.get());
     scaler->flags = SWS_BICUBIC | SWS_ACCURATE_RND | SWS_FULL_CHR_H_INT | SWS_FULL_CHR_H_INP;
-    scaler->threads = 0;
+    scaler->threads = ThreadsFor(std::max(int64_t{frame.width} * frame.height, int64_t{width} * height));
 
     FramePtr source(av_frame_clone(&frame));
     THROW_IF_NULL_ALLOC(source.get());
@@ -81,6 +82,26 @@ void CompleteColor(AVFrame& frame, bool isStillImage)
 int Sign(int32_t value) noexcept
 {
     return value > 0 ? 1 : value < 0 ? -1 : 0;
+}
+
+// Where the first stored pixel goes, and how far apart its neighbours end up.
+struct Placement
+{
+    ptrdiff_t first = 0;
+    ptrdiff_t stepX = 1;
+    ptrdiff_t stepY = 0;
+};
+
+// The size is the one after turning.
+Placement PlacePixels(const Orientation& turn, int width, int height) noexcept
+{
+    const ptrdiff_t firstX = turn.xx < 0 || turn.xy < 0 ? width - 1 : 0;
+    const ptrdiff_t firstY = turn.yy < 0 || turn.yx < 0 ? height - 1 : 0;
+    return {
+        .first = firstY * width + firstX,
+        .stepX = turn.xx + ptrdiff_t{turn.yx} * width,
+        .stepY = turn.xy + ptrdiff_t{turn.yy} * width,
+    };
 }
 
 // The colours of a pixel before they were multiplied by its opacity.
@@ -145,10 +166,26 @@ Orientation Orientation::Then(const Orientation& next) const noexcept
     };
 }
 
+void UseCommonFormat(AVFrame& frame) noexcept
+{
+    constexpr std::pair<AVPixelFormat, AVPixelFormat> kFormats[] = {
+        {AV_PIX_FMT_YUVJ420P, AV_PIX_FMT_YUV420P}, {AV_PIX_FMT_YUVJ422P, AV_PIX_FMT_YUV422P},
+        {AV_PIX_FMT_YUVJ444P, AV_PIX_FMT_YUV444P}, {AV_PIX_FMT_YUVJ440P, AV_PIX_FMT_YUV440P},
+        {AV_PIX_FMT_YUVJ411P, AV_PIX_FMT_YUV411P},
+    };
+    const auto found = std::ranges::find(kFormats, frame.format, &std::pair<AVPixelFormat, AVPixelFormat>::first);
+    if (found != std::end(kFormats))
+    {
+        frame.format = found->second;
+        frame.color_range = AVCOL_RANGE_JPEG;
+    }
+}
+
 Picture RenderPicture(const AVFrame& frame, const RenderOptions& options)
 {
     FramePtr source(av_frame_clone(&frame));
     THROW_IF_NULL_ALLOC(source.get());
+    UseCommonFormat(*source);
     CompleteColor(*source, options.isStillImage);
     if (FramePtr grey = WithGreyChroma(*source))
     {
@@ -156,8 +193,8 @@ Picture RenderPicture(const AVFrame& frame, const RenderOptions& options)
     }
 
     // The size before turning.
-    double width = source->width;
-    double height = source->height;
+    double width = options.width > 0 ? options.width : source->width;
+    double height = options.height > 0 ? options.height : source->height;
     if (options.pixelAspect.num > 0 && options.pixelAspect.den > 0)
     {
         const double aspect = av_q2d(options.pixelAspect);
@@ -196,47 +233,162 @@ Picture RenderPicture(const AVFrame& frame, const RenderOptions& options)
     };
     picture.pixels.resize(size_t{4} * picture.width * picture.height);
 
-    // Where the first stored pixel goes, and how far apart its neighbours end up.
-    const ptrdiff_t firstX = turn.xx < 0 || turn.xy < 0 ? picture.width - 1 : 0;
-    const ptrdiff_t firstY = turn.yy < 0 || turn.yx < 0 ? picture.height - 1 : 0;
-    const ptrdiff_t stepX = turn.xx + ptrdiff_t{turn.yx} * picture.width;
-    const ptrdiff_t stepY = turn.xy + ptrdiff_t{turn.yy} * picture.width;
-    auto* const target = reinterpret_cast<uint32_t*>(picture.pixels.data()) + firstY * picture.width + firstX;
-    for (int y = 0; y < storedHeight; ++y)
-    {
-        const auto* row = reinterpret_cast<const uint32_t*>(color->data[0] + ptrdiff_t{color->linesize[0]} * y);
-        const uint8_t* opacity = alpha ? alpha->data[0] + ptrdiff_t{alpha->linesize[0]} * y : nullptr;
-        for (int x = 0; x < storedWidth; ++x)
+    const Placement place = PlacePixels(turn, picture.width, picture.height);
+    auto* const target = reinterpret_cast<uint32_t*>(picture.pixels.data()) + place.first;
+    constexpr int kFewestPixels = 1 << 18; // They are only copied.
+    const auto copyRows = [&](int begin, int end) noexcept {
+        for (int y = begin; y < end; ++y)
         {
-            uint32_t pixel = row[x];
-            if (opacity)
+            const auto* row = reinterpret_cast<const uint32_t*>(color->data[0] + ptrdiff_t{color->linesize[0]} * y);
+            const uint8_t* opacity = alpha ? alpha->data[0] + ptrdiff_t{alpha->linesize[0]} * y : nullptr;
+            for (int x = 0; x < storedWidth; ++x)
             {
-                pixel = options.isPremultiplied ? Divide(pixel, opacity[x]) : pixel;
-                pixel = (pixel & 0x00ffffff) | uint32_t{opacity[x]} << 24;
+                uint32_t pixel = row[x];
+                if (opacity)
+                {
+                    pixel = options.isPremultiplied ? Divide(pixel, opacity[x]) : pixel;
+                    pixel = (pixel & 0x00ffffff) | uint32_t{opacity[x]} << 24;
+                }
+                else if (!ownAlpha)
+                {
+                    pixel |= 0xff000000;
+                }
+                target[y * place.stepY + x * place.stepX] = pixel;
             }
-            else if (!ownAlpha)
-            {
-                pixel |= 0xff000000;
-            }
-            target[y * stepY + x * stepX] = pixel;
         }
-    }
+    };
+    WorkOnRows(storedHeight, copyRows, std::max(1, kFewestPixels / storedWidth));
     return picture;
 }
 
-void WorkOnRows(int rows, const std::function<void(int first, int last)>& work)
+Picture Shrink(const Picture& picture, int scale)
 {
-    constexpr int kMostThreads = 8;
-    constexpr int kFewestRows = 32; // for less, a thread is not worth it
-    const int processors = static_cast<int>(std::max(1u, std::thread::hardware_concurrency()));
-    const int parts = std::clamp(rows / kFewestRows, 1, std::min(kMostThreads, processors));
-    const auto beginning = [&](int part) { return static_cast<int>(int64_t{rows} * part / parts); };
-    std::vector<std::jthread> threads;
-    for (int part = 1; part < parts; ++part)
+    if (scale <= 1)
     {
-        threads.emplace_back(work, beginning(part), beginning(part + 1));
+        return picture;
     }
-    work(0, beginning(1));
+    Picture result{.width = picture.width / scale, .height = picture.height / scale, .hasAlpha = picture.hasAlpha};
+    result.pixels.reserve(size_t{4} * result.width * result.height);
+    for (int y = 0; y < result.height; ++y)
+    {
+        for (int x = 0; x < result.width; ++x)
+        {
+            std::array<int, 4> sums{};
+            for (int row = y * scale; row < (y + 1) * scale; ++row)
+            {
+                const uint8_t* const first = &picture.pixels[size_t{4} * (size_t{1} * row * picture.width + x * scale)];
+                for (int i = 0; i < 4 * scale; ++i)
+                {
+                    sums[static_cast<size_t>(i % 4)] += first[i];
+                }
+            }
+            std::ranges::transform(sums, std::back_inserter(result.pixels), [&](int sum) {
+                return static_cast<uint8_t>((sum + scale * scale / 2) / (scale * scale));
+            });
+        }
+    }
+    return result;
+}
+
+Picture Turn(Picture picture, const Orientation& orientation)
+{
+    if (orientation == Orientation{})
+    {
+        return picture;
+    }
+    Picture turned{
+        .width = orientation.SwapsSides() ? picture.height : picture.width,
+        .height = orientation.SwapsSides() ? picture.width : picture.height,
+        .hasAlpha = picture.hasAlpha,
+    };
+    turned.pixels.resize(picture.pixels.size());
+    const auto [first, stepX, stepY] = PlacePixels(orientation, turned.width, turned.height);
+    const auto* source = reinterpret_cast<const uint32_t*>(picture.pixels.data());
+    auto* const target = reinterpret_cast<uint32_t*>(turned.pixels.data()) + first;
+    for (int y = 0; y < picture.height; ++y)
+    {
+        for (int x = 0; x < picture.width; ++x)
+        {
+            target[y * stepY + x * stepX] = *source++;
+        }
+    }
+    return turned;
+}
+
+namespace
+{
+
+int MostThreads() noexcept
+{
+    constexpr int kEnough = 8;
+    return std::clamp(static_cast<int>(std::thread::hardware_concurrency()), 1, kEnough);
+}
+
+// Whoever has time takes the next part. The one who has asked does everything that nobody else has begun, so it never
+// has to wait for a thread to have its turn. While other programs use the whole processor, that can take a second.
+struct SharedWork
+{
+    const std::function<void(int part)>& work;
+    const int parts;
+    std::atomic<int> next{0};
+    std::atomic<bool> hasProblem{false};
+    std::exception_ptr problem;
+
+    void DoRest() noexcept
+    {
+        for (int part = next++; part < parts && !hasProblem; part = next++)
+        {
+            try
+            {
+                work(part);
+            }
+            catch (...)
+            {
+                if (!hasProblem.exchange(true))
+                {
+                    problem = std::current_exception();
+                }
+            }
+        }
+    }
+};
+
+void CALLBACK Help(PTP_CALLBACK_INSTANCE, void* shared, PTP_WORK) noexcept
+{
+    static_cast<SharedWork*>(shared)->DoRest();
+}
+
+} // namespace
+
+int ThreadsFor(int64_t pixels) noexcept
+{
+    constexpr int64_t kForOne = 1 << 19;
+    return static_cast<int>(std::clamp<int64_t>(pixels / kForOne, 1, MostThreads()));
+}
+
+void WorkOnRows(int rows, const std::function<void(int first, int last)>& work, int fewest)
+{
+    const int parts = std::clamp(rows / fewest, 1, MostThreads());
+    const auto beginning = [&](int part) { return static_cast<int>(int64_t{rows} * part / parts); };
+    WorkOnParts(parts, [&](int part) { work(beginning(part), beginning(part + 1)); });
+}
+
+void WorkOnParts(int parts, const std::function<void(int part)>& work)
+{
+    SharedWork shared{work, parts};
+    const int helpers = std::min(parts, MostThreads()) - 1;
+    // Without help, it only takes longer.
+    wil::unique_threadpool_work help(helpers > 0 ? CreateThreadpoolWork(&Help, &shared, nullptr) : nullptr);
+    for (int i = 0; help && i < helpers; ++i)
+    {
+        SubmitThreadpoolWork(help.get());
+    }
+    shared.DoRest();
+    help.reset(); // calls off everybody who has not begun, and waits for the others
+    if (shared.problem)
+    {
+        std::rethrow_exception(shared.problem);
+    }
 }
 
 } // namespace lc

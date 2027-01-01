@@ -35,9 +35,20 @@ constexpr wchar_t kRefused[] = L"no";
 
 // IThumbnailProvider, the kind of shell extension that makes thumbnails.
 constexpr wchar_t kThumbnailInterface[] = L"{E357FCCD-A995-4576-B01F-234630154E96}";
+constexpr wchar_t kOldThumbnailInterface[] = L"{BB2E617C-0920-11D1-9A0B-00C04FC2D6C1}";
 
 // The one of Windows for photos. It takes all colours for sRGB, and always decodes the whole picture.
 constexpr wchar_t kPhotoThumbnails[] = L"{C7657C4A-9F68-40FA-A4DF-96BC08EB3551}";
+constexpr wchar_t kOldPhotoThumbnails[] = L"{3F30C968-480A-4C6C-862D-EFC0897BB84B}";
+// These only show files into which somebody has put a picture. So do we, and all others as well.
+constexpr const wchar_t* kEmbeddedThumbnails[] = {
+    L"{E64164EB-1AE0-4C50-BAEF-A413C2B3A4BC}", // of Windows, for .3mf
+    L"{355822FC-86F1-4BE8-B5F0-A33736789641}", // Word
+    L"{72B66649-3DBF-429F-BD6F-7774A9784B78}", // Excel
+    L"{35C5242B-7455-4F9C-962B-369EA43ED6F3}", // PowerPoint
+    L"{AFE9E2F0-5BBA-4169-A33B-EE3727AC3482}", // Visio
+    L"{506F4668-F13E-4AA1-BB04-B43203AB3CC0}", // and its viewer
+};
 
 // What tells Explorer how large a photo is, and when it was taken. It comes with Windows and asks our decoders.
 constexpr wchar_t kPhotoProperties[] = L"{A38B883C-1682-497E-97B0-0A3A9E801682}";
@@ -360,7 +371,7 @@ void RegisterImageDecoder(const View& view, const ImagingClass& type)
     DWORD index = 0;
     for (const PictureFormat& format : type.formats)
     {
-        for (const FilePattern& pattern : format.patterns)
+        for (const FilePattern& pattern : format.unknownToWindows.empty() ? format.patterns : format.unknownToWindows)
         {
             const wil::unique_hkey patternKey = view.Create(Join({path, L"Patterns", std::to_wstring(index++)}));
             wil::reg::set_value_dword(patternKey.get(), L"Position", pattern.position);
@@ -407,6 +418,12 @@ const Role& Thumbnails()
         [](const std::wstring& extension) { return Join({kClassesKey, extension, L"ShellEx", kThumbnailInterface}); },
         ToText(kThumbnailProvider.clsid, true),
     };
+    return role;
+}
+
+const Role& PhotoThumbnails()
+{
+    static const Role role{L"PhotoThumbnails", Thumbnails().place, kPhotoThumbnails};
     return role;
 }
 
@@ -466,11 +483,10 @@ void GiveBack(const View& view, const Role& role, const View& lists)
     }
 }
 
-// The extensions of all files that we open.
-std::vector<const wchar_t*> Extensions()
+// The extensions of all pictures that a viewer can show.
+std::vector<const wchar_t*> PictureExtensions()
 {
     std::vector<const wchar_t*> extensions;
-    std::ranges::transform(Containers(), std::back_inserter(extensions), &Container::extension);
     for (const ImagingClass& type : ImagingClasses())
     {
         for (const PictureFormat& format : type.formats)
@@ -478,6 +494,16 @@ std::vector<const wchar_t*> Extensions()
             extensions.insert(extensions.end(), format.extensions.begin(), format.extensions.end());
         }
     }
+    std::ranges::transform(OtherNames(), std::back_inserter(extensions), &OtherName::extension);
+    return extensions;
+}
+
+// The extensions of all files that we open.
+std::vector<const wchar_t*> Extensions()
+{
+    std::vector<const wchar_t*> extensions = PictureExtensions();
+    std::ranges::transform(Containers(), std::back_inserter(extensions), &Container::extension);
+    std::ranges::copy(PreviewExtensions(), std::back_inserter(extensions));
     return extensions;
 }
 
@@ -510,13 +536,44 @@ std::wstring TextOfClass(const std::wstring& path, const wchar_t* name = nullptr
     return key ? wil::reg::try_get_value_string(key.get(), name).value_or(L"") : L"";
 }
 
+bool HasOtherThumbnailsAt(const std::wstring& place, const wchar_t* interfaceId)
+{
+    const std::wstring provider = TextOfClass(Join({place, L"ShellEx", interfaceId}));
+    const auto isProvider = [&](const wchar_t* other) { return IsSame(provider, other); };
+    return !provider.empty() && !IsSame(provider, ToText(kThumbnailProvider.clsid, true)) &&
+           !isProvider(kPhotoThumbnails) && !isProvider(kOldPhotoThumbnails) &&
+           std::ranges::none_of(kEmbeddedThumbnails, isProvider);
+}
+
 // Whether Windows or another program makes the thumbnails of a file type, and does it better than we could.
 bool HasOtherThumbnails(const wchar_t* extension)
 {
-    return std::ranges::any_of(std::array{L"", L"SystemFileAssociations\\"}, [&](const wchar_t* place) {
-        const std::wstring provider = TextOfClass(place + Join({extension, L"ShellEx", kThumbnailInterface}));
-        return !provider.empty() && !IsSame(provider, ToText(kThumbnailProvider.clsid, true)) &&
-               !IsSame(provider, kPhotoThumbnails);
+    return HasOtherThumbnailsAt(extension, kThumbnailInterface) ||
+           HasOtherThumbnailsAt(Join({L"SystemFileAssociations", extension}), kThumbnailInterface);
+}
+
+// Programs that know their files best often use an older way, or name the program instead of the extension.
+bool HasThumbnailsOfItsProgram(const wchar_t* extension)
+{
+    const auto hasProvider = [](const std::wstring& type) {
+        return !type.empty() &&
+               (HasOtherThumbnailsAt(type, kThumbnailInterface) || HasOtherThumbnailsAt(type, kOldThumbnailInterface));
+    };
+    const std::wstring program = TextOfClass(extension);
+    if (HasOtherThumbnails(extension) || HasOtherThumbnailsAt(extension, kOldThumbnailInterface) ||
+        hasProvider(program))
+    {
+        return true;
+    }
+    // A name can lead nowhere (ddsfile, for example). Windows then finds Paint.NET in OpenWithProgids. Conversely,
+    // an alternative must not prevent us from helping the actual program when it has no provider of its own.
+    if (!program.empty() && program != kPictureClass && OpenClass(Join({program, L"shell"})))
+    {
+        return false;
+    }
+    const Values offers = ValuesOf(OpenClass(Join({extension, kProgramsKey})).get());
+    return std::ranges::any_of(offers, [&](const auto& offer) {
+        return offer.second != kOurMark && hasProvider(offer.first) && OpenClass(Join({offer.first, L"shell"}));
     });
 }
 
@@ -526,7 +583,9 @@ std::wstring AppOf(const std::wstring& type)
     return TextOfClass(Join({type, L"Application"}), L"AppUserModelID");
 }
 
-// Whether a program opens files of a type, or has offered to.
+// Whether a program opens files of a type, or has offered to. Apps from the Store are entered for every user
+// separately, so this only holds for the user of this process. An update is installed by Windows itself, which has no
+// apps.
 bool HasProgram(const wchar_t* extension)
 {
     const auto isUsable = [](const std::wstring& type) {
@@ -540,30 +599,83 @@ bool HasProgram(const wchar_t* extension)
            });
 }
 
+// The old extension of Visio templates is also one of Targa. Do not decide from the extension alone, or from the
+// registering user's choice of a program when updating the whole machine.
+constexpr wchar_t kVisioType[] = L"application/vnd.visio";
+
+bool IsVisioTemplate(const View& view, const std::wstring& extension)
+{
+    return IsSame(extension, L".vst") && IsSame(view.Text(Join({kClassesKey, extension})), L"Visio.Template.11") &&
+           IsSame(view.Text(Join({kClassesKey, L".vsd"})), L"Visio.Drawing.11") &&
+           IsSame(view.Text(Join({kClassesKey, L".vsd"}), L"Content Type"), kVisioType);
+}
+
 // Lets Explorer treat a file type Windows does not know as "video", "audio" or "image".
 void RegisterFileType(const View& view, const wchar_t* extension, const wchar_t* mimeType, const wchar_t* kind)
 {
-    if (!TextOfClass(extension, L"PerceivedType").empty())
+    const std::wstring key = Join({kClassesKey, extension});
+    if (!TextOfClass(extension, L"PerceivedType").empty() || view.FindText(key, L"PerceivedType") ||
+        IsVisioTemplate(view, extension))
     {
         return;
     }
-    const std::wstring key = Join({kClassesKey, extension});
+    // A program can replace either value independently of the other. Record only what we enter.
+    view.SetText(Join({kProductKey, L"FileTypes"}), extension, kind);
     view.SetText(key, L"PerceivedType", kind);
-    view.SetText(key, L"Content Type", mimeType);
-    // Remembered for the removal: the type may be changed by another program later.
-    view.SetText(Join({kProductKey, L"FileTypes"}), extension, mimeType);
+    if (TextOfClass(extension, L"Content Type").empty() && !view.FindText(key, L"Content Type"))
+    {
+        view.SetText(Join({kProductKey, L"ContentTypes"}), extension, mimeType);
+        view.SetText(key, L"Content Type", mimeType);
+    }
+}
+
+// Before the two values were recorded separately, the list only had the MIME type when we entered both.
+const wchar_t* OldFileKind(const std::wstring& extension)
+{
+    for (const Container& container : Containers())
+    {
+        if (!container.isShared && IsSame(extension, container.extension))
+        {
+            return container.isVideo ? L"video" : L"audio";
+        }
+    }
+    return L"image";
 }
 
 void UnregisterFileTypes(const View& view)
 {
-    for (const auto& [extension, mimeType] : ValuesOf(view, Join({kProductKey, L"FileTypes"})))
+    const bool from015 = view.Text(kProductKey, kVersion) == L"0.15.0";
+    const std::wstring names = Join({kProductKey, L"ContentTypes"});
+    for (const auto& [extension, ours] : ValuesOf(view, Join({kProductKey, L"FileTypes"})))
     {
         const std::wstring path = Join({kClassesKey, extension});
-        if (const wil::unique_hkey key = view.Open(path, KEY_READ | KEY_WRITE);
-            key && wil::reg::try_get_value_string(key.get(), L"Content Type") == mimeType)
+        const auto key = view.Open(path, KEY_READ | KEY_WRITE);
+        if (!key)
         {
-            RegDeleteValueW(key.get(), L"Content Type");
+            continue;
+        }
+        const bool old = ours.find(L'/') != std::wstring::npos;
+        const std::wstring name = old ? ours : view.Text(names, extension.c_str());
+        const std::wstring kind = old ? OldFileKind(extension) : ours;
+        const bool hasName = !name.empty() && view.Text(path, L"Content Type") == name;
+        if ((!old || hasName) && !kind.empty() && view.Text(path, L"PerceivedType") == kind)
+        {
             RegDeleteValueW(key.get(), L"PerceivedType");
+        }
+        if (hasName)
+        {
+            // 0.15.0 also wrote over existing names. Windows knows SVG in both directions; Visio still identifies
+            // its templates and supplies their MIME type through its drawings. Do not infer a name in other cases.
+            if (from015 && name == L"image/x-tga" && IsVisioTemplate(view, extension))
+            {
+                wil::reg::set_value_string(key.get(), L"Content Type", kVisioType);
+            }
+            else if (!from015 ||
+                     !IsSame(view.Text(Join({kClassesKey, L"MIME\\Database\\Content Type", name}), L"Extension"),
+                             extension))
+            {
+                RegDeleteValueW(key.get(), L"Content Type");
+            }
         }
         view.DeleteIfEmpty(path);
     }
@@ -594,23 +706,32 @@ void RegisterPictures(const View& view)
     {
         RegisterViewer(view);
     }
+    const auto registerPicture = [&](const wchar_t* extension, const wchar_t* mimeType, const Role& thumbnails) {
+        RegisterFileType(view, extension, mimeType, L"image");
+        if (!HasThumbnailsOfItsProgram(extension))
+        {
+            Take(view, thumbnails, extension);
+        }
+    };
     for (const ImagingClass& type : ImagingClasses())
     {
         for (const PictureFormat& format : type.formats)
         {
             for (const wchar_t* extension : format.extensions)
             {
-                RegisterFileType(view, extension, format.mimeTypes.front(), L"image");
-                if (!HasOtherThumbnails(extension))
-                {
-                    Take(view, Thumbnails(), extension);
-                }
-                if (hasViewer && !HasProgram(extension))
-                {
-                    Take(view, Program(), extension);
-                    view.SetText(Join({kClassesKey, extension, kProgramsKey}), kPictureClass, L"");
-                }
+                registerPicture(extension, format.mimeTypes.front(), Thumbnails());
             }
+        }
+    }
+    for (const OtherName& name : OtherNames())
+    {
+        registerPicture(name.extension, name.mimeType, PhotoThumbnails());
+    }
+    for (const wchar_t* extension : PreviewExtensions())
+    {
+        if (!HasThumbnailsOfItsProgram(extension))
+        {
+            Take(view, Thumbnails(), extension);
         }
     }
 }
@@ -627,6 +748,7 @@ void UnregisterPictures(const View& view)
         }
     }
     GiveBackEverywhere(view, Program());
+    GiveBack(view, PhotoThumbnails(), view); // of Windows, like the properties below
     view.DeleteTree(Join({kClassesKey, kPictureClass}));
 }
 
@@ -635,7 +757,6 @@ std::optional<std::wstring> FindText(HKEY key, const std::wstring& name)
     return key ? wil::reg::try_get_value_string(key, name.c_str()) : std::nullopt;
 }
 
-// Windows does not care about capital letters here, and uses none. That tells its entries from ours.
 constexpr wchar_t kFilm[] = L"Video";
 constexpr wchar_t kMusic[] = L"Music";
 constexpr wchar_t kPicture[] = L"Picture";
@@ -644,18 +765,48 @@ void RegisterKind(const View& view, const wchar_t* extension, const wchar_t* kin
 {
     if (!view.FindText(kKindsKey, extension))
     {
+        view.SetText(Join({kProductKey, L"Kinds"}), extension, kind);
         view.SetText(kKindsKey, extension, kind);
     }
 }
 
-void UnregisterKinds(const View& view)
+void UnregisterKinds(const View& view, const View& lists)
 {
-    for (const wchar_t* extension : Extensions())
+    const wil::unique_hkey kinds = view.Open(kKindsKey, KEY_READ | KEY_WRITE);
+    if (!kinds)
     {
-        const std::wstring kind = view.Text(kKindsKey, extension);
-        if (kind == kFilm || kind == kMusic || kind == kPicture)
+        return;
+    }
+    if (const wil::unique_hkey list = view.Open(Join({kProductKey, L"Kinds"})))
+    {
+        for (const auto& [extension, ours] : ValuesOf(list.get()))
         {
-            RegDeleteValueW(view.Open(kKindsKey, KEY_READ | KEY_WRITE).get(), extension);
+            if (FindText(kinds.get(), extension) == ours)
+            {
+                RegDeleteValueW(kinds.get(), extension.c_str());
+            }
+        }
+    }
+    else if (view.Open(Join({kClassesKey, L"CLSID", ToText(kPropertyHandler.clsid, true)})))
+    {
+        // 0.15.0 did not record the kinds. If it left a picture type to another program, do not claim that
+        // program's "Picture" entry either. The file type list is shared by the two views, even before sign-in.
+        const bool from015 = lists.Text(kProductKey, kVersion) == L"0.15.0";
+        const std::wstring types = Join({kProductKey, L"FileTypes"});
+        for (const wchar_t* extension : PictureExtensions())
+        {
+            if (view.Text(kKindsKey, extension) == kPicture && (!from015 || lists.FindText(types, extension)))
+            {
+                RegDeleteValueW(kinds.get(), extension);
+            }
+        }
+        for (const Container& container : Containers())
+        {
+            if (!container.isShared &&
+                view.Text(kKindsKey, container.extension) == (container.isVideo ? kFilm : kMusic))
+            {
+                RegDeleteValueW(kinds.get(), container.extension);
+            }
         }
     }
 }
@@ -700,6 +851,7 @@ void RegisterPropertyLists(const View& view, const Container& container)
 // which is protected even from administrators.
 void RegisterProperties(const View& view)
 {
+    view.Create(Join({kProductKey, L"Kinds"})); // even an empty list tells this version from an older one
     const auto takeIfFree = [&](const Role& role, const wchar_t* extension) {
         const bool isFree = !view.Open(role.place(extension));
         if (isFree)
@@ -708,17 +860,18 @@ void RegisterProperties(const View& view)
         }
         return isFree;
     };
+    const auto registerPicture = [&](const wchar_t* extension) {
+        takeIfFree(PhotoProperties(), extension);
+        RegisterKind(view, extension, kPicture);
+    };
     for (const ImagingClass& type : ImagingClasses())
     {
         for (const PictureFormat& format : type.formats)
         {
-            for (const wchar_t* extension : format.extensions)
-            {
-                takeIfFree(PhotoProperties(), extension);
-                RegisterKind(view, extension, kPicture);
-            }
+            std::ranges::for_each(format.extensions, registerPicture);
         }
     }
+    std::ranges::for_each(OtherNames(), registerPicture, &OtherName::extension);
     for (const Container& container : Containers())
     {
         if (container.isShared)
@@ -737,7 +890,6 @@ void UnregisterProperties(const View& view)
 {
     GiveBack(view, PhotoProperties(), view); // these name a handler of Windows, which others may want as well
     GiveBackEverywhere(view, MediaProperties());
-    UnregisterKinds(view);
     for (const auto& [extension, example] : ValuesOf(view, Join({kProductKey, L"PropertyLists"})))
     {
         const std::wstring place = Join({kClassesKey, kAssociations, extension});
@@ -779,10 +931,49 @@ std::wstring SpareName(const Codec& codec)
     return ToText(SubtypesOf(codec).back().guid, true);
 }
 
+// The formats for which somebody else has registered a decoder, whether it works or not.
+std::vector<GUID> SubtypesOfOthers(const View& windows)
+{
+    std::vector<GUID> subtypes;
+    for (const MediaKind kind : {MediaKind::Video, MediaKind::Audio})
+    {
+        const std::wstring category = Join({kTransformsKey, L"Categories", ToText(CategoryOf(kind), false)});
+        const wil::unique_hkey decoders = windows.Open(category);
+        if (!decoders)
+        {
+            continue;
+        }
+        for (const auto& decoder : wil::make_range(wil::reg::key_iterator(decoders.get()), wil::reg::key_iterator()))
+        {
+            const wil::unique_hkey key = windows.Open(Join({kTransformsKey, decoder.name}));
+            DWORD size = 0;
+            if (IsSame(decoder.name, ToText(CLSID_VideoDecoder, false)) ||
+                IsSame(decoder.name, ToText(CLSID_AudioDecoder, false)) || !key ||
+                RegGetValueW(key.get(), nullptr, L"InputTypes", RRF_RT_REG_BINARY, nullptr, nullptr, &size) !=
+                    ERROR_SUCCESS)
+            {
+                continue;
+            }
+            std::vector<MFT_REGISTER_TYPE_INFO> types(size / sizeof(MFT_REGISTER_TYPE_INFO));
+            size = static_cast<DWORD>(types.size() * sizeof(MFT_REGISTER_TYPE_INFO));
+            if (RegGetValueW(key.get(), nullptr, L"InputTypes", RRF_RT_REG_BINARY, nullptr, types.data(), &size) ==
+                ERROR_SUCCESS)
+            {
+                std::ranges::transform(types, std::back_inserter(subtypes), &MFT_REGISTER_TYPE_INFO::guidSubtype);
+            }
+        }
+    }
+    return subtypes;
+}
+
+// Store apps read the whole list whenever they open a file, and that takes four times as long for twice as many names.
+// With one for each of our formats, every song began five seconds late. A single name approves a decoder for all that
+// it is registered for. The others are only needed where somebody else would be asked before it.
 void PreferDecoders(const View& view, const View& windows, Scope scope, const std::vector<Subtype>& subtypes)
 {
     const wil::unique_hkey list = view.Create(kPreferredDecodersKey);
     const wil::unique_hkey listOfWindows = windows.Open(kPreferredDecodersKey);
+    const std::vector<GUID> others = SubtypesOfOthers(windows);
     for (const Subtype& subtype : subtypes)
     {
         const Codec& codec = *subtype.codec;
@@ -792,12 +983,22 @@ void PreferDecoders(const View& view, const View& windows, Scope scope, const st
             continue; // nobody else asks for it, or the decoder of Windows stays the first choice
         }
         const std::wstring name = ToText(subtype.guid, true);
+        const auto displaced = FindText(listOfWindows.get(), name);
+        if (!displaced && std::ranges::find(others, subtype.guid) == others.end())
+        {
+            continue;
+        }
         Prefer(list.get(), name,
                ToText(codec.kind == MediaKind::Video ? CLSID_VideoDecoder : CLSID_AudioDecoder, true));
-        if (const auto displaced = FindText(listOfWindows.get(), name))
+        if (displaced)
         {
             Prefer(list.get(), SpareName(codec), *displaced);
         }
+    }
+    for (const GUID& decoder : {CLSID_VideoDecoder, CLSID_AudioDecoder})
+    {
+        const std::wstring id = ToText(decoder, true);
+        Prefer(list.get(), id, id); // no format has this name
     }
 }
 
@@ -812,6 +1013,15 @@ bool IsRescued(const std::wstring& type)
     return std::ranges::any_of(RescuedTypes(), [&](const wchar_t* name) { return _wcsicmp(name, type.c_str()) == 0; });
 }
 
+// Whether somebody else is registered for a type of files too.
+bool HasOtherHandler(const View& windows, const wchar_t* type)
+{
+    return std::ranges::any_of(ValuesOf(windows, Join({kHandlersKey, type})), [](const auto& handler) {
+        return !IsSame(handler.first, ToText(CLSID_ByteStreamHandler, true));
+    });
+}
+
+// This list has to be short as well.
 void PreferSources(const View& view, const View& windows)
 {
     const wil::unique_hkey list = view.Create(kPreferredSourcesKey);
@@ -820,12 +1030,15 @@ void PreferSources(const View& view, const View& windows)
     {
         for (const wchar_t* name : {container.extension, container.mimeType})
         {
-            if (!FindText(listOfWindows.get(), name)) // otherwise Windows opens it itself
+            // What is on the list of Windows, it opens itself. The others only need a name where somebody else would be
+            // asked before.
+            if (!FindText(listOfWindows.get(), name) && (IsRescued(name) || HasOtherHandler(windows, name)))
             {
                 Prefer(list.get(), name, ToText(CLSID_ByteStreamHandler, true));
             }
         }
     }
+    Prefer(list.get(), kOurMark, ToText(CLSID_ByteStreamHandler, true)); // approves it for all other types
     const std::wstring handler = ToText(kRescueHandler.clsid, true);
     const Values sourcesOfWindows = ValuesOf(listOfWindows.get());
     for (const wchar_t* name : RescuedTypes())
@@ -863,6 +1076,12 @@ std::wstring FindPlayer(const wchar_t* knownExtension)
     return {};
 }
 
+// Whether no program opens a type, and the user has not chosen one either.
+bool IsFree(const View& view, const wchar_t* extension)
+{
+    return !view.Open(Join({kChoicesKey, extension, L"UserChoice"})) && !HasProgram(extension);
+}
+
 // No program is responsible for most of the files that only we can open. The media player plays them now, but does not
 // say so, because it only knows the formats of Windows. Somebody who has made a choice keeps it.
 void OfferPlayer(const View& view)
@@ -872,29 +1091,59 @@ void OfferPlayer(const View& view)
     for (const Container& container : Containers())
     {
         const std::wstring& player = container.isVideo ? films : music;
-        const bool hasChoice = view.Open(Join({kChoicesKey, container.extension, L"UserChoice"})) != nullptr;
-        if (!player.empty() && !hasChoice && !container.isShared && !HasProgram(container.extension))
+        if (!player.empty() && !container.isShared && IsFree(view, container.extension))
         {
             view.SetText(Join({kClassesKey, container.extension, kProgramsKey}), player.c_str(), kOurMark);
         }
     }
 }
 
-void WithdrawPlayer(const View& view)
+// The same for pictures. Photos opens many of them, which nobody but the user knows.
+void OfferViewer(const View& view)
 {
-    for (const Container& container : Containers())
+    if (!OpenClass(Join({kPictureClass, L"shell"})))
     {
-        const std::wstring type = Join({kClassesKey, container.extension});
+        return; // a server does not have the viewer
+    }
+    for (const wchar_t* extension : PictureExtensions())
+    {
+        if (!IsFree(view, extension))
+        {
+            continue;
+        }
+        view.SetText(Join({kClassesKey, extension, kProgramsKey}), kPictureClass, kOurMark);
+        // An offer is not enough if the type has a name already that leads to no program: then Windows says that there
+        // is none. In all other cases, a program that is installed later for everybody can still enter itself.
+        const std::wstring name = TextOfClass(extension);
+        if (!name.empty() && OpenClass(name))
+        {
+            Take(view, Program(), extension);
+        }
+    }
+}
+
+void WithdrawOffers(const View& view)
+{
+    GiveBack(view, Program(), view);
+    view.DeleteTree(Join({kProductKey, Program().list}));
+    for (const wchar_t* extension : Extensions())
+    {
+        const std::wstring type = Join({kClassesKey, extension});
         const std::wstring programs = Join({type, kProgramsKey});
+        bool isOurs = false;
         for (const auto& [program, mark] : ValuesOf(view, programs))
         {
             if (mark == kOurMark)
             {
                 RegDeleteValueW(view.Open(programs, KEY_READ | KEY_WRITE).get(), program.c_str());
+                isOurs = true;
             }
         }
-        view.DeleteIfEmpty(programs);
-        view.DeleteIfEmpty(type);
+        if (isOurs) // an empty key of somebody else stays
+        {
+            view.DeleteIfEmpty(programs);
+            view.DeleteIfEmpty(type);
+        }
     }
 }
 
@@ -992,6 +1241,10 @@ void Unregister(Scope scope)
     const auto views = ViewsOf(scope);
     UnregisterPictures(views[0]);
     GiveBackEverywhere(views[0], Thumbnails());
+    for (const View& view : views)
+    {
+        UnregisterKinds(view, views[0]);
+    }
     UnregisterFileTypes(views[0]);
     // Version 0.10.0 only wrote these for 64-bit programs, and deletes the list of the others when it replaces this
     // one.
@@ -1061,8 +1314,12 @@ void Approve(Scope scope, const std::vector<Subtype>& subtypes)
         if (scope == Scope::AllUsers)
         {
             PreferSources(view, windows);
-            OfferPlayer(view);
         }
+    }
+    OfferViewer(views[0]); // file types are the same for both
+    if (scope == Scope::AllUsers)
+    {
+        OfferPlayer(views[0]);
     }
     if (scope == Scope::AllUsers)
     {
@@ -1113,7 +1370,7 @@ void WithdrawApproval()
         }
         view.DeleteIfEmpty(kSourcesKey);
         DeleteTransformsIfEmpty(view);
-        WithdrawPlayer(view);
+        WithdrawOffers(view);
         for (const wchar_t* name : RescuedTypes())
         {
             DeleteHandler(view, name, CLSID_RescueHandler);
