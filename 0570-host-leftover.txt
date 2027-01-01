@@ -1,0 +1,6 @@
+exit code 0, 4.8 s
+Update Ready last 01/01/2027 01:00:00 result 0x00000000
+User setup Ready last 01/01/2027 01:00:00 result 0x00000000
+Version: 0.16.0
+Left: 0
+
