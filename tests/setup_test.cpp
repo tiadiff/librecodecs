@@ -490,6 +490,22 @@ protected:
     static inline const std::wstring kLists = L"Software\\Classes\\SystemFileAssociations\\";
 };
 
+// Other programs also use a capital letter. Remember what was ours, not just what looks like it.
+TEST_F(SharedRegistrationTest, LeavesTheFileKindsOfOtherProgramsAlone)
+{
+    wil::reg::set_value_string(HKEY_LOCAL_MACHINE, kKinds, L".qoi", L"Picture");
+    wil::reg::set_value_string(HKEY_LOCAL_MACHINE, kKinds, L".svg", L"Picture");
+    lc::Register(lc::Scope::AllUsers, Everything());
+    EXPECT_EQ(Read(kKinds, L".flv"), L"Video");
+    wil::reg::set_value_string(HKEY_LOCAL_MACHINE, kKinds, L".flv", L"Music");
+    lc::Register(lc::Scope::AllUsers, Everything());
+    lc::Unregister(lc::Scope::AllUsers);
+    EXPECT_EQ(Read(kKinds, L".qoi"), L"Picture");
+    EXPECT_EQ(Read(kKinds, L".svg"), L"Picture");
+    EXPECT_EQ(Read(kKinds, L".flv"), L"Music");
+    EXPECT_EQ(Read(kKinds, L".wv"), L"-");
+}
+
 TEST_F(SharedRegistrationTest, ReadsPropertiesWhenNobodyElseDoes)
 {
     constexpr wchar_t kOther[] = L"{11111111-1111-1111-1111-111111111111}";
