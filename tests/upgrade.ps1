@@ -80,6 +80,9 @@ function Test-Playback([string]$file) {
     if ($file -in $sounds -and "$report" -notmatch '(0\.9|1\.0)\d s of sound') {
         throw "Something is missing from $file."
     }
+    if ($file -like 'opus-51.*' -and "$report" -notmatch 'Opus, 48000 Hz, 6 channels') {
+        throw "Expected six channels of Opus in $file."
+    }
     if ($file -like 'picture-*' -or $file -like 'picture.*') {
         if ("$report" -notmatch 'LibreCodecs') { throw "$file was opened by somebody else." }
     }

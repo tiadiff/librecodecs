@@ -275,6 +275,9 @@ Store e le immagini HEIC, dopo un nuovo accesso: Windows lo gestisce separatamen
 
 ## Cosa non funziona
 
+- Su Windows 10 con Web Media Extensions 1.0.20875.0, l'Opus 5.1 in Ogg (`.opus`, `.ogg`) può non partire anche se
+  lo stereo funziona. Si può [copiare la traccia in Matroska](docs/troubleshooting.md#opus-surround-in-ogg) (`.mka`)
+  senza ricodificarla. Cambiare nome al file non basta.
 - I video che un lettore apre dal web restano a Windows, anche quando non riesce a riprodurli. Succede con l'H.264 a 10 bit o
   4:2:2, l'AAC con più di sei canali e l'MPEG-2 4:2:2 se è installata l'estensione MPEG-2 di Microsoft.
 - Il televideo in arabo e in ebraico non viene mostrato. I sottotitoli dei DVD hanno un numero al posto del nome e

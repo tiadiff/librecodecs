@@ -191,6 +191,18 @@ bool ProbeStream(IMFSourceReader* reader, DWORD stream, IMFMediaType* type, bool
     if (const HRESULT result = SelectDecoder(reader, stream, major, p010); FAILED(result))
     {
         wprintf(wantsP010 ? kNoP010 : L"  no decoder: 0x%08lX\n", result);
+        GUID subtype{};
+        if (major == MFMediaType_Audio && SUCCEEDED(type->GetGUID(MF_MT_SUBTYPE, &subtype)) &&
+            subtype == MFAudioFormat_Opus && MFGetAttributeUINT32(type, MF_MT_AUDIO_NUM_CHANNELS, 0) > 2)
+        {
+            UINT32 size = 0;
+            const HRESULT header = type->GetBlobSize(MF_MT_USER_DATA, &size);
+            if (header == MF_E_ATTRIBUTENOTFOUND || (SUCCEEDED(header) && size == 0))
+            {
+                wprintf(L"  The media source did not pass the OpusHead channel map to the decoder.\n"
+                        L"  For Ogg, try copying the audio to Matroska (.mka) without re-encoding it.\n");
+            }
+        }
         return false;
     }
     const bool measure = details && major == MFMediaType_Video;

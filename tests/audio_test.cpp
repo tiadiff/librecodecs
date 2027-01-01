@@ -178,6 +178,50 @@ TEST_P(SoundFile, HasTheRightToneOnEveryChannel)
 
 INSTANTIATE_TEST_SUITE_P(Media, SoundFile, ::testing::ValuesIn(kSounds), CaseName);
 
+// Web Media Extensions 1.0.20875.0 gives Windows 10 the media type below but not OpusHead. A speaker
+// mask is not a map from compressed streams to speakers. The same packets can have two different valid maps.
+TEST(AudioDecoder, UsesTheOpusChannelMapEvenWhenTheSpeakerMaskIsKnown)
+{
+    const auto reader = OpenReader(MediaPath("opus-51.opus"), {.ourSource = true});
+    const CompressedStream stream =
+        ReadCompressed(reader.get(), static_cast<DWORD>(MF_SOURCE_READER_FIRST_AUDIO_STREAM));
+    const auto type = MakeType(MFMediaType_Audio, MFAudioFormat_Opus);
+    ASSERT_HRESULT_SUCCEEDED(type->SetUINT32(MF_MT_AUDIO_NUM_CHANNELS, 6));
+    ASSERT_HRESULT_SUCCEEDED(type->SetUINT32(MF_MT_AUDIO_SAMPLES_PER_SECOND, 48000));
+    ASSERT_HRESULT_SUCCEEDED(type->SetUINT32(MF_MT_AUDIO_CHANNEL_MASK, kBack51));
+    const auto decoder = CreateComponent<IMFTransform>(lc::CLSID_AudioDecoder);
+    EXPECT_TRUE(FAILED(decoder->SetInputType(0, type.get(), 0)));
+
+    // RFC 7845 section 5.1.1: the table of family 1 starts at byte 21, with left, centre, right for 5.1.
+    UINT8 header[27]{};
+    UINT32 size = 0;
+    ASSERT_HRESULT_SUCCEEDED(stream.type->GetBlob(MF_MT_USER_DATA, header, sizeof(header), &size));
+    ASSERT_EQ(size, sizeof(header));
+    ASSERT_EQ(header[18], 1);
+    for (const bool swap : {false, true})
+    {
+        if (swap)
+        {
+            std::swap(header[21], header[23]);
+        }
+        ASSERT_HRESULT_SUCCEEDED(type->SetBlob(MF_MT_USER_DATA, header, size));
+        TransformRunner runner(CreateComponent<IMFTransform>(lc::CLSID_AudioDecoder), type.get(), MFAudioFormat_Float);
+        for (const auto& sample : stream.samples)
+        {
+            runner.Send(sample.get());
+        }
+        runner.Drain();
+        const auto samples = Join(runner.samples);
+        ASSERT_GT(samples.size(), 6u * 40000);
+        for (size_t channel = 0; channel < 2; ++channel)
+        {
+            const size_t tone = swap ? 1 - channel : channel;
+            EXPECT_NEAR(Amplitude(samples, channel, 6, kSurroundTones[tone], 48000), kSurroundAmplitude, 0.006);
+            EXPECT_LT(Amplitude(samples, channel, 6, kSurroundTones[1 - tone], 48000), 0.004);
+        }
+    }
+}
+
 // A computer with two speakers asks for two channels. What was in front left has to stay on the left.
 TEST(AudioDecoder, MixesForTwoSpeakers)
 {

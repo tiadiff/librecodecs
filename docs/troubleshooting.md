@@ -12,9 +12,10 @@ shows where LibreCodec is installed, whether Store apps can use it, and which de
 lcctl probe "C:\Videos\clip.mkv"
 ```
 
-opens a file the way a program does, decodes every stream and tells how fast that was. If this works and a program
-still does not play the file, the program does not use the decoders of Windows, or has been running since before
-the installation.
+asks Media Foundation to open a file and decode each stream, and reports how long that takes. A successful test does
+not mean a player has started. Close and reopen the player after installation. Check for a prompt: Windows Media
+Player Legacy can wait for confirmation because it does not recognise the file extension, even if Windows can decode
+the sound. Other players may use their own decoders or a different source for the same file.
 
 ## Typical cases
 
@@ -113,6 +114,24 @@ late* indicates a request, not how many pictures were actually skipped. The play
 Check whether the graphics card can decode this format as described above, or try playing the film under a lighter load.
 
 **Something is wrong and it might be LibreCodec.** `lcctl uninstall` removes everything it has added.
+
+### Opus surround in Ogg
+
+**Movies & TV or Groove Music shows 0x80070057 for an `.opus` or `.ogg` file, but stereo works.** On Windows 10
+22H2 with Web Media Extensions 1.0.20875.0, `lcctl probe` reports six channels, `no decoder: 0xC00D36B4` and a
+missing `OpusHead` channel map. The header can be in the file even when the Ogg source does not give it to the
+decoder. We did not see this problem on Windows 11 with Web Media Extensions 1.0.62931.0.
+
+Keep the original. With [FFmpeg](https://ffmpeg.org/), copy the first audio track into a **new** Matroska file:
+
+```powershell
+ffmpeg -n -i "recording.opus" -map 0:a:0 -c:a copy "recording.mka"
+lcctl probe "recording.mka"
+```
+
+This copies the compressed sound without re-encoding it. It does not copy other tracks or video. Renaming the
+original does not change the container. Test playback in the player as well as checking for six channels and the
+duration of the sound in the probe.
 
 ## Recording a trace
 

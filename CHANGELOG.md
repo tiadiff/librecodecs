@@ -256,6 +256,12 @@ such pictures, they stay. Some files have none, because it can be switched off, 
   was of the newer kind.
 - Sound from websites (`.weba`) opens with a double click.
 
+### Diagnosing sound problems
+
+- If a Windows media source omits the channel map for Opus surround and no decoder accepts it, `lcctl probe` now
+  explains what is missing. This is a diagnostic, not a change to the Windows Ogg source. With older Web Media
+  Extensions on Windows 10, the same audio plays when copied to Matroska without re-encoding.
+
 ### Fixed
 
 - **Films and music start at once in the media player**, and in all other apps from the Store. Each of them began about

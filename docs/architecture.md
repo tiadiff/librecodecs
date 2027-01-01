@@ -1073,6 +1073,13 @@ components from the Store get it before ours, whatever the registry says, and th
 recognises these files by their content, not by their names. A few videos with Theora fail there, like the trailer of
 Sintel, which plays when ours is asked.
 
+On Windows 10 22H2, Web Media Extensions 1.0.20875.0 handed us six Opus channels at 48 kHz and a speaker mask of
+`0x3f` but no `MF_MT_USER_DATA`. For the same packets in Matroska, Windows supplied all 27 bytes of `OpusHead`.
+Restoring those bytes alone made the decoder accept the Ogg packets. The mask says which speakers exist, not which
+coded channel goes to each one. Even two valid maps with left and right exchanged have the same mask. The header
+also carries the pre-skip and output gain. Rather than invent them, `lcctl probe` reports the missing map when the
+reader cannot select a decoder for multichannel Opus. See [RFC 7845, section 5.1](https://www.rfc-editor.org/rfc/rfc7845#section-5.1).
+
 **The source for broadcasts does not survive a new clock.** Where the clock in a `.ts` or `.m2ts` file goes back, the
 pictures end, also when the stream announces it as the standard asks for. In a `.vob` file some are missing, and others
 come in the wrong order. Nobody has to do anything wrong for that: the clock goes back every 26.5 hours, so it does in

@@ -228,6 +228,9 @@ Stream 0: video, HEVC (H.265), 3840x2160
 
 ## What does not work
 
+- On Windows 10 with Web Media Extensions 1.0.20875.0, Opus 5.1 in Ogg (`.opus`, `.ogg`) can fail even though stereo
+  plays. [Copying the sound to Matroska](docs/troubleshooting.md#opus-surround-in-ogg) (`.mka`) works without
+  re-encoding it. Renaming the file does not.
 - Videos that a player opens from the web are left to Windows, even if it fails with them. That concerns H.264 with 10
   bits or 4:2:2, AAC with more than six channels, and MPEG-2 with 4:2:2 if Microsoft's extension for MPEG-2 is installed.
 - Teletext in Arabic and Hebrew is not shown. The subtitles of DVDs have numbers instead of names, and their colours are
