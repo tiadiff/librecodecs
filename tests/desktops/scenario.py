@@ -597,6 +597,33 @@ Start-Sleep 1
     run.check(all(entry["exit"] not in (None, 124) for entry in observations), "all double-click observations returned")
 
 
+def inspect_opus(run, phase):
+    """Compare the Windows source's type with the actual Ogg identification header, not a guessed channel map."""
+    digest = hashlib.sha256((run.share / 'opus_type.exe').read_bytes()).hexdigest()
+    output = must(run.machine.run('user', r"""
+Get-Shared 'opus_type.exe' 'C:\Check\opus_type.exe'
+if ((Get-FileHash 'C:\Check\opus_type.exe').Hash -ne 'CHECKSUM') { throw 'Wrong observer' }
+& 'C:\Check\opus_type.exe' 'C:\Check\new\librecodecs.dll' 'C:\Check\sounds'
+if ($LASTEXITCODE -ne 0) { throw "Observer failed: $LASTEXITCODE" }
+""".replace('CHECKSUM', digest), 130))
+    print(output)
+    (run.results / f'formats-{phase}.txt').write_text(output, 'utf-8')
+    run.check(output.count('  native:') == 6, 'inspected all six generated inputs')
+    run.check('original header: SetInputType=0x00000000 output=6 channels' in output,
+              'decoder receives an original six-channel Opus header')
+    import tones
+    tones.probe(run, phase)
+
+
+def before_installation(run):
+    inspect_opus(run, 'none')
+
+
+def after_installation(run):
+    install_by_user(run, 'new', NEW)
+    inspect_opus(run, 'installed')
+
+
 # --- The steps
 
 CLEAN = {"other.xml", "picture-half.pfm"}  # no invoice, and a name that stands for fonts

@@ -1,9 +1,9 @@
-name: Opus playback
+name: Opus media types
 
-# Compare the same generated tones across players and Windows versions in isolated test desktops. No publication.
+# Read native media types for synthetic files on a disposable Windows 10 desktop. No publication.
 on:
   push:
-    branches: ['test/opus-*']
+    branches: ['test/opus-format-016']
 
 permissions:
   contents: read
@@ -19,15 +19,35 @@ env:
   REVISION: '2c4f29033f07b6c1b1db8ab925777f4bea1a812f'
 
 jobs:
+  observer:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build the Media Foundation observer
+        shell: cmd
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64
+          cl /std:c++20 /EHsc /MT /O2 /W4 /WX /nologo tests\desktops\opus_type.cpp mfplat.lib mfreadwrite.lib mfuuid.lib ole32.lib uuid.lib /Fe:opus_type.exe
+      - uses: actions/upload-artifact@v7
+        with:
+          name: observer
+          path: opus_type.exe
+          retention-days: 2
+          if-no-files-found: error
+
   desktop:
+    needs: observer
     strategy:
       fail-fast: false
       matrix:
-        system: [win10, win11]
+        system: [win10]
         case: [opus]
     name: ${{ matrix.system }}-${{ matrix.case }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 125
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@v7
         with:
@@ -44,6 +64,11 @@ jobs:
           df -h
           free -g
           lscpu | head -20
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: observer
+          path: ${{ env.DESKTOP_WORK }}/share
 
       - name: Install QEMU
         run: |

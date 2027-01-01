@@ -365,10 +365,8 @@ def main():
     try:
         steps = [function for cases, function in scenario.STEPS if run.case in cases]
         if run.case == "opus":
-            import tones
-            machine.wave = WORK / "test-output.wav"
-            steps = [scenario.share, scenario.system, scenario.package, tones.without_codec,
-                     scenario.old_version, tones.stable, scenario.update, tones.candidate, scenario.remove]
+            steps = [scenario.share, scenario.system, scenario.package, scenario.before_installation,
+                     scenario.after_installation, scenario.remove]
         for function in steps:
             if function is scenario.system and not run.perform(boot):
                 return 1
