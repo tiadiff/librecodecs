@@ -424,6 +424,48 @@ TEST_F(RegistrationTest, KeepsOlderThumbnailProvidersForPictures)
     EXPECT_EQ(read(L".heic" + older), kPhoto);
 }
 
+// Windows offers Paint.NET for .dds, whose own class (ddsfile) names no program. The offer has its own provider.
+TEST_F(RegistrationTest, KeepsThumbnailsOfAnOfferedProgram)
+{
+    const std::wstring classes = L"Software\\Classes\\";
+    const std::wstring newer = L"\\ShellEx\\{E357FCCD-A995-4576-B01F-234630154E96}";
+    const std::wstring older = L"\\ShellEx\\{BB2E617C-0920-11D1-9A0B-00C04FC2D6C1}";
+    constexpr wchar_t kOther[] = L"{11111111-1111-1111-1111-111111111111}";
+    const auto write = [&](const std::wstring& place, const wchar_t* name, const wchar_t* value) {
+        wil::reg::set_value_string(HKEY_CURRENT_USER, (classes + place).c_str(), name, value);
+    };
+    const auto get = [&](const std::wstring& place) {
+        return wil::reg::try_get_value_string(HKEY_CURRENT_USER, (classes + place).c_str(), nullptr).value_or(L"");
+    };
+    write(L".dds", nullptr, L"ddsfile");
+    write(L"ddsfile", nullptr, L"DDS Image");
+    write(L".psd", nullptr, L"DefaultEditor");
+    write(L"DefaultEditor\\shell\\open\\command", nullptr, L"editor.exe");
+    wil::unique_hkey testClasses;
+    ASSERT_EQ(RegOpenKeyExW(HKEY_CURRENT_USER, classes.c_str(), 0, KEY_ALL_ACCESS, &testClasses), ERROR_SUCCESS);
+    ASSERT_EQ(RegOverridePredefKey(HKEY_CLASSES_ROOT, testClasses.get()), ERROR_SUCCESS);
+    const auto restore = wil::scope_exit([] { RegOverridePredefKey(HKEY_CLASSES_ROOT, nullptr); });
+
+    lc::Register(lc::Scope::CurrentUser, Everything());
+    EXPECT_FALSE(get(L".dds" + newer).empty());
+    lc::Unregister(lc::Scope::CurrentUser);
+    write(L".dds\\OpenWithProgids", L"Paint.NET.1", L"");
+    write(L".psd\\OpenWithProgids", L"Paint.NET.1", L"");
+    write(L"Paint.NET.1\\shell\\open\\command", nullptr, L"paintdotnet.exe");
+    write(L"Paint.NET.1" + newer, nullptr, kOther);
+    write(L".qoi\\OpenWithProgids", L"OtherEditor", L"");
+    write(L"OtherEditor\\shell\\open\\command", nullptr, L"other.exe");
+    write(L"OtherEditor" + older, nullptr, kOther);
+    lc::Register(lc::Scope::CurrentUser, Everything());
+    EXPECT_TRUE(get(L".dds" + newer).empty());
+    EXPECT_TRUE(get(L".qoi" + newer).empty());
+    EXPECT_FALSE(get(L".psd" + newer).empty()) << "an alternative is not the current program";
+    lc::Unregister(lc::Scope::CurrentUser);
+    EXPECT_EQ(get(L".dds"), L"ddsfile");
+    EXPECT_EQ(get(L"Paint.NET.1" + newer), kOther);
+    EXPECT_EQ(get(L"OtherEditor" + older), kOther);
+}
+
 // Windows does so itself with models for 3D printers, but only if they have a picture. It gets them back in the end.
 TEST_F(RegistrationTest, ShowsMoreModelsThanWindows)
 {

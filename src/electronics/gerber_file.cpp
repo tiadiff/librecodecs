@@ -617,6 +617,40 @@ private:
     PlanPlaces m_repeated;
 };
 
+// Allegro sometimes puts the whole tool table in comments instead of an M48 header.
+struct DrillTool
+{
+    int number;
+    double diameter; // millimetres
+    bool metric;
+};
+
+std::optional<DrillTool> ToolFromNote(std::string_view line) noexcept
+{
+    if (!line.starts_with(";T"sv))
+    {
+        return std::nullopt;
+    }
+    int number = 0;
+    const auto [next, error] = std::from_chars(line.data() + 2, line.data() + line.size(), number);
+    if (error != std::errc() || number <= 0 || !line.substr(next - line.data()).starts_with(" Holesize "sv))
+    {
+        return std::nullopt;
+    }
+    const size_t equals = line.find(" = "sv);
+    const bool metric = line.find(" MM Quantity"sv) != line.npos;
+    if (equals == line.npos || (!metric && line.find(" MILS Quantity"sv) == line.npos))
+    {
+        return std::nullopt;
+    }
+    const double diameter = ToNumber(line.substr(equals + 3)) * (metric ? 1.0 : kInch / 1000);
+    if (!(diameter > 0) || !std::isfinite(diameter))
+    {
+        return std::nullopt;
+    }
+    return DrillTool{number, diameter, metric};
+}
+
 // Newer files say themselves what they are. Otherwise, the ending of the name is the only thing that tells it.
 uint32_t InkOf(std::string_view text, const wchar_t* name) noexcept
 {
@@ -671,9 +705,15 @@ bool IsDrillFile(std::span<const uint8_t> beginning) noexcept
     // Remarks can be in front, or that this is no milling.
     constexpr std::array kBefore = {";"sv, "%"sv, "\r"sv, "\n"sv, "G05"sv, "G90"sv};
     const auto isBefore = [&](std::string_view word) { return text.starts_with(word); };
+    const bool allegro = text.starts_with(";LEADER:"sv);
     while (std::ranges::any_of(kBefore, isBefore))
     {
-        text.remove_prefix(std::min(text.find('\n'), text.size() - 1) + 1);
+        const auto line = text.substr(0, text.find('\n'));
+        if (allegro && ToolFromNote(line))
+        {
+            return true;
+        }
+        text.remove_prefix(std::min(line.size() + 1, text.size()));
     }
     return text.starts_with("M48"sv);
 }
@@ -688,6 +728,11 @@ std::unique_ptr<PictureReader> OpenDrillFile(const std::vector<uint8_t>& file)
     double scale = kInch;
     bool isHead = true;
     bool isRouting = false;
+    bool hasHole = false;
+    bool hasUnits = false;
+    bool hasFormat = false;
+    bool allegro = false;
+    size_t repeatsLeft = 100'000;
     double width = 1;
     PlanPlace place;
     PlanPlaces way;
@@ -697,10 +742,30 @@ std::unique_ptr<PictureReader> OpenDrillFile(const std::vector<uint8_t>& file)
         text.remove_prefix(std::min(line.size() + 1, text.size()));
         if (line.starts_with(';'))
         {
+            if (isHead && line.starts_with(";LEADER:"sv))
+            {
+                allegro = true;
+            }
+            if (isHead && allegro)
+            {
+                if (const auto tool = ToolFromNote(line))
+                {
+                    tools.try_emplace(tool->number, tool->diameter);
+                    if (!hasUnits)
+                    {
+                        scale = tool->metric ? 1 : kInch;
+                        if (!hasFormat)
+                        {
+                            format.behind = tool->metric ? 3 : 4;
+                        }
+                    }
+                }
+            }
             // Altium says there how the numbers are written.
             const size_t own = line.find("FILE_FORMAT="sv);
             if (own != line.npos && own + 14 < line.size())
             {
+                hasFormat = true;
                 format.before = std::clamp(line[own + 12] - '0', 1, 6);
                 format.behind = std::clamp(line[own + 14] - '0', 1, 6);
             }
@@ -709,6 +774,7 @@ std::unique_ptr<PictureReader> OpenDrillFile(const std::vector<uint8_t>& file)
         if (line.starts_with("METRIC"sv) || line.starts_with("INCH"sv) || line.starts_with("M71"sv) ||
             line.starts_with("M72"sv))
         {
+            hasUnits = true;
             const bool isMetric = line.starts_with("METRIC"sv) || line.starts_with("M71"sv);
             scale = isMetric ? 1 : kInch;
             format = isMetric ? NumberFormat{.before = 3, .behind = 3} : NumberFormat{.before = 2, .behind = 4};
@@ -717,6 +783,7 @@ std::unique_ptr<PictureReader> OpenDrillFile(const std::vector<uint8_t>& file)
             const size_t point = digits == line.npos ? digits : line.find('.', digits);
             if (point != line.npos)
             {
+                hasFormat = true;
                 format.before = static_cast<int>(point - digits - 1);
                 format.behind = static_cast<int>(line.find_last_of('0') - point);
             }
@@ -739,9 +806,21 @@ std::unique_ptr<PictureReader> OpenDrillFile(const std::vector<uint8_t>& file)
             }
             if (!isHead || size == line.npos)
             {
+                hasHole = false;
                 width = tools[number] > 0 ? tools[number] : 1;
             }
             continue;
+        }
+        if (allegro && !isHead && !hasFormat && (line.starts_with('X') || line.starts_with('Y')))
+        {
+            // A visual estimate when there is no explicit point or format. The eight-digit samples use four decimal
+            // places in millimetres, five in inches. This is not enough information for machining.
+            const size_t first = line.find_first_not_of("+-", 1);
+            if (first != line.npos && std::min(line.find_first_not_of("0123456789", first), line.size()) - first == 8)
+            {
+                format.behind = scale == kInch ? 5 : 4;
+            }
+            hasFormat = true;
         }
         const auto valueOf = [&](std::string_view part, char mark) -> std::optional<double> {
             const size_t begin = part.find(mark);
@@ -752,6 +831,28 @@ std::unique_ptr<PictureReader> OpenDrillFile(const std::vector<uint8_t>& file)
             const std::string_view rest = part.substr(begin + 1);
             return format.Read(rest.substr(0, std::min(rest.find_first_not_of("+-.0123456789"), rest.size()))) * scale;
         };
+        if (line.starts_with('R'))
+        {
+            // R02X-000300 means two MORE holes, each offset from the last, even in absolute mode. It is not a move
+            // to X-000300. Bound the expansion over the whole drawing, not just one line.
+            size_t count = 0;
+            const char* const end = line.data() + line.size();
+            const auto [next, error] = std::from_chars(line.data() + 1, end, count);
+            if (!hasHole || isRouting || error != std::errc() || next == end || (*next != 'X' && *next != 'Y'))
+            {
+                continue;
+            }
+            THROW_HR_IF(WINCODEC_ERR_BADIMAGE, count > repeatsLeft);
+            repeatsLeft -= count;
+            const double dx = valueOf(line, 'X').value_or(0);
+            const double dy = valueOf(line, 'Y').value_or(0);
+            for (size_t i = 0; i < count; ++i)
+            {
+                place = {place.x + dx, place.y - dy};
+                drawing.AddLine({place}, kHole, width);
+            }
+            continue;
+        }
         isRouting = line.starts_with("G00"sv) || line.starts_with("G01"sv) ? true
                     : line.starts_with("G05"sv)                            ? false
                                                                            : isRouting;
@@ -768,6 +869,7 @@ std::unique_ptr<PictureReader> OpenDrillFile(const std::vector<uint8_t>& file)
         {
             continue;
         }
+        hasHole = !isRouting && slot == line.npos;
         const PlanPlace from = place;
         if (slot != line.npos)
         {

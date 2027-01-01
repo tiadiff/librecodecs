@@ -555,10 +555,26 @@ bool HasOtherThumbnails(const wchar_t* extension)
 // Programs that know their files best often use an older way, or name the program instead of the extension.
 bool HasThumbnailsOfItsProgram(const wchar_t* extension)
 {
+    const auto hasProvider = [](const std::wstring& type) {
+        return !type.empty() &&
+               (HasOtherThumbnailsAt(type, kThumbnailInterface) || HasOtherThumbnailsAt(type, kOldThumbnailInterface));
+    };
     const std::wstring program = TextOfClass(extension);
-    return HasOtherThumbnails(extension) || HasOtherThumbnailsAt(extension, kOldThumbnailInterface) ||
-           (!program.empty() && (HasOtherThumbnailsAt(program, kThumbnailInterface) ||
-                                 HasOtherThumbnailsAt(program, kOldThumbnailInterface)));
+    if (HasOtherThumbnails(extension) || HasOtherThumbnailsAt(extension, kOldThumbnailInterface) ||
+        hasProvider(program))
+    {
+        return true;
+    }
+    // A name can lead nowhere (ddsfile, for example). Windows then finds Paint.NET in OpenWithProgids. Conversely,
+    // an alternative must not prevent us from helping the actual program when it has no provider of its own.
+    if (!program.empty() && program != kPictureClass && OpenClass(Join({program, L"shell"})))
+    {
+        return false;
+    }
+    const Values offers = ValuesOf(OpenClass(Join({extension, kProgramsKey})).get());
+    return std::ranges::any_of(offers, [&](const auto& offer) {
+        return offer.second != kOurMark && hasProvider(offer.first) && OpenClass(Join({offer.first, L"shell"}));
+    });
 }
 
 // The app from the Store that opens a kind of file, if it is one.
