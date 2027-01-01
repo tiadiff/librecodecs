@@ -1,0 +1,20 @@
+exit code 0, 3889.8 s
+hevc-main.mp4          front=SearchHost title=[Search] new=smartscreen,wmplayer
+av1-main.mkv           front=SearchHost title=[Search] new=smartscreen,wmplayer
+flac.flac              front=SearchHost title=[Search] new=smartscreen,wmplayer
+movie-flv.flv          [no end after 120 s]
+dts-51.dts             [no end after 120 s]
+picture.heic           [no end after 120 s]
+picture.jxl            [no end after 120 s]
+picture.psd            [no end after 120 s]
+picture-phone.dng      [no end after 120 s]
+picture.nef            [no end after 120 s]
+picture.kra            [no end after 120 s]
+drawing.svg            [no end after 120 s]
+samples.xlsx           [no end after 120 s]
+paper.rtf              [no end after 120 s]
+notes.md               [no end after 120 s]
+invoice.xml            [no end after 120 s]
+board.kicad_pcb        [no end after 120 s]
+message.eml            [no end after 120 s]
+visit.ics              [no end after 120 s]
