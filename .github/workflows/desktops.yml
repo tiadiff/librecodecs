@@ -1,0 +1,112 @@
+name: Desktops
+
+# Tries a candidate on Windows 10 and 11, with Explorer and other programs: tests/desktops/run.py installs them in a
+# virtual machine. Only on a branch of its own, because it takes hours. Nothing is published.
+on:
+  push:
+    branches: ['test/desktops*']
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: desktops-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The run of the release workflow that has built the candidate.
+  CANDIDATE: '53172011780'
+  REVISION: 'a8058846cee691eceff8bed5a3193c124537c247'
+
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [win10, win11]
+        case: [a, b]
+    name: ${{ matrix.system }}-${{ matrix.case }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Make room for Windows
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          place=/mnt
+          if (( $(df --output=avail / | tail -1) > $(df --output=avail /mnt | tail -1) )); then place=/home/runner; fi
+          sudo mkdir -p "$place/desktop"
+          sudo chown "$USER" "$place/desktop"
+          echo "DESKTOP_WORK=$place/desktop" >> "$GITHUB_ENV"
+          df -h
+          free -g
+          lscpu | head -20
+
+      - name: Install QEMU
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -q -y --no-install-recommends qemu-system-x86 qemu-utils ovmf genisoimage ffmpeg
+          sudo chmod 666 /dev/kvm
+          qemu-system-x86_64 --version
+
+      - name: Test the comparisons
+        run: python3 -B -m unittest discover -s tests/desktops
+
+      # Install Windows and take the baseline while the release build finishes. Only this step reads Actions.
+      - name: Run on Windows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$DESKTOP_WORK/share"
+          env -u GH_TOKEN python3 -Bu tests/desktops/run.py '${{ matrix.system }}' '${{ matrix.case }}' &
+          trial=$!
+          until [ -e "$DESKTOP_WORK/share/release" ]; do
+            if ! kill -0 "$trial" 2>/dev/null; then wait "$trial"; exit 1; fi
+            if ! run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CANDIDATE"); then
+              sleep 30
+              continue
+            fi
+            jq -e --arg revision "$REVISION" '
+              .head_sha == $revision and .name == "Release" and .event == "workflow_dispatch" and
+              .head_branch == "release/0.16.0-audio-raw"
+            ' <<<"$run" >/dev/null
+            if [[ $(jq -r .status <<<"$run") == completed ]]; then
+              jq -e '.conclusion == "success"' <<<"$run" >/dev/null
+              gh run download "$CANDIDATE" --name release --dir "$DESKTOP_WORK/package" --repo "$GITHUB_REPOSITORY"
+              mv "$DESKTOP_WORK/package" "$DESKTOP_WORK/share/release"
+            else
+              sleep 60
+            fi
+          done
+          wait "$trial"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: desktop-${{ matrix.system }}-${{ matrix.case }}
+          path: ${{ env.DESKTOP_WORK }}/results
+          retention-days: 14
+          if-no-files-found: warn
+
+  playback:
+    name: First sound (#8)
+    needs: desktop
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: desktop-*
+          path: observations
+      - name: Compare three launches on each desktop
+        run: python3 -B tests/desktops/playback.py observations
