@@ -1,0 +1,54 @@
+exit code 0, 16.7 s
+
+Count Name            
+----- ----            
+   90 own, 0x00000000 
+    5 own, 0x8004B200 
+    2 own, 0x80004005 
+    1 own, 0x8007065E 
+  111 real, 0x00000000
+    4 real, 0x8004B200
+
+
+
+
+Set  Name                         Status     Size Milliseconds
+---  ----                         ------     ---- ------------
+own  layer.gbr                    0x8004B200                26
+own  other.xml                    0x8004B200                33
+own  picture-alpha.ora            0x80004005                31
+own  picture-alpha.xcf            0x8004B200                22
+own  picture-half-light.xcf       0x8004B200                15
+own  picture-half.pfm             0x8007065E                33
+own  picture-shapes.ai            0x8004B200                26
+own  picture.kra                  0x80004005                11
+real Al2O3.pdb                    0x8004B200                31
+real AppIcon.icns                 0x8004B200                20
+real jsdc.gcode                   0x8004B200               123
+real tinytapeout-demo-F_Paste.gbr 0x8004B200                30
+
+
+
+
+Name           Id Handles PrivateMiB PeakMiB  Ours Command                               
+----           -- ------- ---------- -------  ---- -------                               
+dllhost.exe  4580     201        3.4     3.6 False                                       
+explorer.exe  760    1987       43.2    47.2 False "C:\Windows\explorer.exe"             
+dllhost.exe  7708     317         23    52.8  True {AB8902B4-09CA-4BB6-B78D-A8F59079A8D5}
+
+
+
+Crashes:
+GSCheck gsdll32.dll  
+=> ic12 
+=> ic07 
+=> ic13 
+=> ic08 
+=> ic04 
+=> ic14 
+=> ic09 
+=> ic05 
+=> ic10 
+=> ic11 
+=> info 
+
