@@ -39,6 +39,7 @@ constexpr wchar_t kOldThumbnailInterface[] = L"{BB2E617C-0920-11D1-9A0B-00C04FC2
 
 // The one of Windows for photos. It takes all colours for sRGB, and always decodes the whole picture.
 constexpr wchar_t kPhotoThumbnails[] = L"{C7657C4A-9F68-40FA-A4DF-96BC08EB3551}";
+constexpr wchar_t kOldPhotoThumbnails[] = L"{3F30C968-480A-4C6C-862D-EFC0897BB84B}";
 // These only show files into which somebody has put a picture. So do we, and all others as well.
 constexpr const wchar_t* kEmbeddedThumbnails[] = {
     L"{E64164EB-1AE0-4C50-BAEF-A413C2B3A4BC}", // of Windows, for .3mf
@@ -540,7 +541,8 @@ bool HasOtherThumbnailsAt(const std::wstring& place, const wchar_t* interfaceId)
     const std::wstring provider = TextOfClass(Join({place, L"ShellEx", interfaceId}));
     const auto isProvider = [&](const wchar_t* other) { return IsSame(provider, other); };
     return !provider.empty() && !IsSame(provider, ToText(kThumbnailProvider.clsid, true)) &&
-           !isProvider(kPhotoThumbnails) && std::ranges::none_of(kEmbeddedThumbnails, isProvider);
+           !isProvider(kPhotoThumbnails) && !isProvider(kOldPhotoThumbnails) &&
+           std::ranges::none_of(kEmbeddedThumbnails, isProvider);
 }
 
 // Whether Windows or another program makes the thumbnails of a file type, and does it better than we could.
@@ -647,7 +649,7 @@ void RegisterPictures(const View& view)
     }
     const auto registerPicture = [&](const wchar_t* extension, const wchar_t* mimeType, const Role& thumbnails) {
         RegisterFileType(view, extension, mimeType, L"image");
-        if (!HasOtherThumbnails(extension))
+        if (!HasThumbnailsOfItsProgram(extension))
         {
             Take(view, thumbnails, extension);
         }
