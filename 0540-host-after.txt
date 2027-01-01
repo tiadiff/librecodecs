@@ -1,0 +1,40 @@
+exit code 0, 76.9 s
+0 MediaSources : 56 names
+   {5327220B-9EAD-47D9-B6F0-39DB17A4DBE1}: 3  video/x-ms-wtv video/x-ms-dvr LibreCodecs
+   {C1E0161C-8C69-4457-9E08-E3B5732333FE}: 50  .mp4 video/mp4 .m4v video/x-m4v .m4a audio/mp4 audio/x-m4a .mov video/quicktime .3gp video/3gpp .3g2 video/3gpp2 .mkv
+   {EFE6208A-0A2C-49FA-8A01-3768B559B6DA}: 1  LibreCodecs .amr
+   {65964407-A5D8-4060-85B0-1CCD63F768E2}: 2  LibreCodecs .wtv LibreCodecs .dvr-ms
+Transforms : 21 names
+   {29D35099-5A65-49F6-9738-E77AF7BE962F}: 6  {5634504D-0000-0010-8000-00AA00389B71} {7634706D-0000-0010-8000-00AA00389B71} {5334504D-0000-0010-8000-00AA00389B71} {3253344D-0000-0010-8000-00AA00389B71} {33363248-0000-0010-8000-00AA00389B71} {29D35099-5A65-49F6-9738-E77AF7BE962F}
+   {5686A0D9-FE39-409F-9DFF-3FDBC849F9F5}: 2  {5B87B5B8-DAB8-43ED-8DD2-836752AA3E65} {5B87B5B0-DAB8-43ED-8DD2-836752AA3E65}
+   {750FE6E8-4890-4938-A174-C70D6592B669}: 10  {E06D802C-DB46-11CF-B4D1-00805F6CBBEA} {00002000-0000-0010-8000-00AA00389B71} {A7FB87AF-2D02-42FB-A4D4-05CD93843BDD} {EB27CEC4-163E-4CA3-8B74-8E25F91B517E} {A2E58EB7-0FA9-48BB-A40C-FA0E156D0645} {E06D8033-DB46-11CF-B4D1-00805F6CBBEA} {C2FE6F0A-4E3C-4DF1-9B60-50863091E4B9} {00002001-0000-0010-8000-00AA00389B71} {0000704F-0000-0010-8000-00AA00389B71} {750FE6E8-4890-4938-A174-C70D6592B669}
+   {cf5eeedf-0e92-4b3b-a161-bd0ffe545e4b}: 1  {B4066E6F-278E-45D8-83C3-A74E2FE54395}
+   {d035e24c-c877-42d7-a795-2a8a339b472f}: 1  {B4066E47-278E-45D8-83C3-A74E2FE54395}
+   {63e17c10-2d43-4c42-8fe3-8d8b63e46a6a}: 1  {B4066E7F-278E-45D8-83C3-A74E2FE54395}
+.heic kind=[AppX43hnxtbyyps62jhe9sqpdzxn1790zetc] app=[Photos] all=[] user=[]
+.dng kind=[AppXvvwq6wxamf7qhxd0vn6wm1wwehyxrdd6] app=[Photos] all=[] user=[SageThumbsImage.dng]
+.nef kind=[AppX9rkaq77s0jzh1tyccadx9ghba15r6t3h] app=[Photos] all=[] user=[SageThumbsImage.nef]
+.3fr kind=[AppX9rkaq77s0jzh1tyccadx9ghba15r6t3h] app=[Photos] all=[] user=[SageThumbsImage.3fr]
+.psd kind=[] app=[] all=[SageThumbsImage.psd] user=[]
+.jxl kind=[] app=[] all=[] user=[]
+.dds kind=[Paint.NET.1] app=[] all=[SageThumbsImage.dds] user=[]
+.qoi kind=[LibreCodecs.Picture] app=[] all=[] user=[]
+.iiq kind=[AppX9rkaq77s0jzh1tyccadx9ghba15r6t3h] app=[Photos] all=[] user=[]
+.kra kind=[Krita.Document] app=[] all=[Krita.Document] user=[]
+.flv kind=[] app=[] all=[] user=[]
+tone.mp3     1703  1277
+tone.wav     1207*  1201*
+tone.m4a     1340*  1282*
+tone.flac    1344*  1434*
+film.mp4     1432*  1425*
+film.mkv     1381*  1483*
+flash.flv    1434*  1324*
+theora.ogv   1501  1497*
+hevc.mkv     1406*  1469*
+dvd.mpg      1512*  1405*
+prores.mov   1411*  1442*
+tone.wv      1339*  1319*
+tone.tta     1371*  1433*
+tone.dts     1463*  1403*
+around.opus  1654*  1617*
+
