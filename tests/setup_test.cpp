@@ -638,6 +638,66 @@ TEST_F(SharedRegistrationTest, RemovesWhatIsOnNoList)
     }
 }
 
+// Store apps read both lists whenever they open a file, and twice as many names take four times as long. With a name
+// for each of our formats, every song began five seconds late.
+TEST_F(SharedRegistrationTest, KeepsTheListsForStoreAppsShort)
+{
+    constexpr wchar_t kDecoders[] = L"Software\\Classes\\MediaFoundation\\Transforms\\Preferred";
+    constexpr wchar_t kSources[] = L"Software\\Classes\\MediaFoundation\\MediaSources\\Preferred";
+    // Somebody else has registered a decoder for AV1, and a source for Flash films.
+    const std::wstring transforms = L"Software\\Classes\\MediaFoundation\\Transforms\\";
+    const std::wstring other = L"22222222-2222-2222-2222-222222222222";
+    const std::wstring category = NameOf(MFT_CATEGORY_VIDEO_DECODER).substr(1, 36);
+    wil::reg::set_value_string(HKEY_LOCAL_MACHINE, (transforms + L"Categories\\" + category + L"\\" + other).c_str(),
+                               nullptr, L"");
+    wil::unique_hkey key;
+    ASSERT_EQ(RegCreateKeyExW(HKEY_LOCAL_MACHINE, (transforms + other).c_str(), 0, nullptr, 0, KEY_WRITE, nullptr, &key,
+                              nullptr),
+              ERROR_SUCCESS);
+    const MFT_REGISTER_TYPE_INFO type{MFMediaType_Video, MFVideoFormat_AV1};
+    ASSERT_EQ(
+        RegSetValueExW(key.get(), L"InputTypes", 0, REG_BINARY, reinterpret_cast<const BYTE*>(&type), sizeof(type)),
+        ERROR_SUCCESS);
+    wil::reg::set_value_string(HKEY_LOCAL_MACHINE,
+                               L"Software\\Microsoft\\Windows Media Foundation\\ByteStreamHandlers\\.flv",
+                               L"{22222222-2222-2222-2222-222222222222}", L"other");
+    // Here it matters what belongs to the user and what to the computer.
+    wil::unique_hkey user;
+    ASSERT_EQ(RegCreateKeyExW(HKEY_LOCAL_MACHINE, L"User", 0, nullptr, 0, KEY_ALL_ACCESS, nullptr, &user, nullptr),
+              ERROR_SUCCESS);
+    ASSERT_EQ(RegOverridePredefKey(HKEY_CURRENT_USER, user.get()), ERROR_SUCCESS);
+    const auto before = Dump(root.get());
+
+    lc::Register(lc::Scope::AllUsers, Everything());
+    lc::Approve(lc::Scope::AllUsers, Everything().subtypes);
+    const auto componentFor = [](const wchar_t* list, const std::wstring& name) {
+        return wil::reg::try_get_value_string(HKEY_CURRENT_USER, list, name.c_str()).value_or(L"-");
+    };
+    EXPECT_EQ(componentFor(kDecoders, NameOf(MFVideoFormat_AV1)), NameOf(lc::CLSID_VideoDecoder));
+    EXPECT_EQ(componentFor(kDecoders, NameOf(MFVideoFormat_HEVC)), L"-") << "nobody else is there";
+    EXPECT_EQ(componentFor(kSources, L".flv"), NameOf(lc::CLSID_ByteStreamHandler));
+    EXPECT_EQ(componentFor(kSources, L".rmvb"), L"-");
+    for (const auto& [list, most] : {std::pair{kDecoders, 5u}, std::pair{kSources, 60u}})
+    {
+        wil::unique_hkey names;
+        DWORD count = 0;
+        ASSERT_EQ(RegOpenKeyExW(HKEY_CURRENT_USER, list, 0, KEY_READ, &names), ERROR_SUCCESS);
+        ASSERT_EQ(RegQueryInfoKeyW(names.get(), nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &count, nullptr,
+                                   nullptr, nullptr, nullptr),
+                  ERROR_SUCCESS);
+        EXPECT_LE(count, most) << std::filesystem::path(list).string();
+    }
+
+    lc::WithdrawApproval();
+    lc::Unregister(lc::Scope::AllUsers);
+    for (const auto& [name, value] : Dump(root.get()))
+    {
+        const bool isEmptyKey = value == L"(key)" && name.find(L'.') == std::wstring::npos;
+        const bool isCounter = name.ends_with(L"\\GlobalAssocChangedCounter"); // of Explorer
+        EXPECT_TRUE(isEmptyKey || isCounter || before.contains(name)) << std::filesystem::path(name).string();
+    }
+}
+
 TEST_F(SharedRegistrationTest, ShowsTheSamePropertiesAsWindows)
 {
     const auto listOf = [](const wchar_t* extension) {
@@ -683,14 +743,14 @@ TEST_F(RegistrationTest, SetsUpStoreAppsForTheUser)
         std::ranges::copy(lc::SubtypesOf(*lc::FindCodec(codec)), std::back_inserter(subtypes));
     }
     lc::Approve(lc::Scope::AllUsers, subtypes);
-    EXPECT_EQ(decoderFor(MFVideoFormat_HEVC), nameOf(lc::CLSID_VideoDecoder));
-    EXPECT_EQ(decoderFor(MFVideoFormat_AV1), nameOf(lc::CLSID_VideoDecoder));
+    // One name is enough for everything that they are registered for,
+    EXPECT_EQ(decoderFor(lc::CLSID_VideoDecoder), nameOf(lc::CLSID_VideoDecoder));
+    EXPECT_EQ(decoderFor(lc::CLSID_AudioDecoder), nameOf(lc::CLSID_AudioDecoder));
+    EXPECT_EQ(preferred(kSources, L"LibreCodecs"), nameOf(lc::CLSID_ByteStreamHandler));
+    // unless Windows would ask somebody else before.
     EXPECT_EQ(decoderFor(MFVideoFormat_MP4V), nameOf(lc::CLSID_VideoDecoder)) << "Windows spoils many of these";
-    EXPECT_EQ(decoderFor(MFAudioFormat_DTS), nameOf(lc::CLSID_AudioDecoder));
     EXPECT_EQ(decoderFor(MFAudioFormat_AAC), L"") << "Windows can do this itself";
     EXPECT_EQ(decoderFor(MFAudioFormat_Opus), nameOf(lc::CLSID_AudioDecoder)) << "Windows only knows stereo";
-    EXPECT_EQ(preferred(kSources, L".flv"), nameOf(lc::CLSID_ByteStreamHandler));
-    EXPECT_EQ(preferred(kSources, L"video/x-flv"), nameOf(lc::CLSID_ByteStreamHandler));
     EXPECT_EQ(preferred(kSources, L".mp3"), L"") << "Windows opens this itself";
     // These too, but it cannot play all of them. For that we have to be named in a second place, where sandboxed
     // processes do not reach what is not meant for them.
@@ -711,7 +771,7 @@ TEST_F(RegistrationTest, SetsUpStoreAppsForTheUser)
 
     // Store apps cannot load what is registered for one user, so they must keep what Windows has.
     lc::Approve(lc::Scope::CurrentUser, subtypes);
-    EXPECT_EQ(decoderFor(MFVideoFormat_HEVC), nameOf(lc::CLSID_VideoDecoder));
+    EXPECT_EQ(decoderFor(lc::CLSID_VideoDecoder), nameOf(lc::CLSID_VideoDecoder));
     EXPECT_EQ(decoderFor(MFAudioFormat_Opus), L"");
     EXPECT_EQ(preferred(kSources, L".flv"), L"");
     EXPECT_EQ(preferred(kSources, L".mkv"), L"");
@@ -721,11 +781,11 @@ TEST_F(RegistrationTest, SetsUpStoreAppsForTheUser)
     wil::reg::set_value_string(HKEY_CURRENT_USER, kDecoders, nameOf(MFVideoFormat_AV1).c_str(), kOther);
     wil::reg::set_value_string(HKEY_CURRENT_USER, kSources, L".flv", kOther);
     lc::Approve(lc::Scope::AllUsers, subtypes);
-    EXPECT_EQ(decoderFor(MFVideoFormat_HEVC), nameOf(lc::CLSID_VideoDecoder));
+    EXPECT_EQ(decoderFor(lc::CLSID_VideoDecoder), nameOf(lc::CLSID_VideoDecoder));
     EXPECT_EQ(decoderFor(MFVideoFormat_AV1), kOther);
     EXPECT_EQ(preferred(kSources, L".flv"), kOther);
     lc::WithdrawApproval();
-    EXPECT_EQ(decoderFor(MFVideoFormat_HEVC), L"");
+    EXPECT_EQ(decoderFor(lc::CLSID_VideoDecoder), L"");
     EXPECT_EQ(decoderFor(MFVideoFormat_AV1), kOther);
     EXPECT_EQ(preferred(kSources, L".flv"), kOther);
 }

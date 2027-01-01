@@ -1105,6 +1105,14 @@ decoder, the one of Windows loses its approval, unless it has another name. So L
 formats Windows cannot decode, and gives whatever was there a second name that nobody asks for. The lists do not tell
 video from sound either: RLE with 16 colours and Microsoft ADPCM share the identifier `{00000002-…}`.
 
+**Long lists make every start slow.** Before a Store app plays anything, even a song that Windows decodes itself, Media
+Foundation reads both lists from the beginning to the end, through `HKEY_CLASSES_ROOT`. That key shows two others as one,
+and puts them together again for every single value. So twice as many names take four times as long: 700 names take three
+seconds there, and a hundredth of one in the key of the user. Up to version 0.15.0, every extension, every content type
+and every identifier of a format had a name, 1269 in all, and everything began five seconds late. But a component is
+approved for all that it is registered for as soon as a single name leads to it. So `PreferDecoders` and `PreferSources`
+write one name for each component, and others only where somebody else would be asked before it: about 80 in all.
+
 **The enumeration has degrees of trust.** `MFTEnumEx` sorts decoders from the Store first when it is asked to sort.
 With `MFT_ENUM_FLAG_SORTANDFILTER_APPROVED_ONLY` it applies the rules for Store apps in every process. The stricter
 `MFT_ENUM_FLAG_SORTANDFILTER_WEB_ONLY`, for the content of web pages, still leaves our decoders out.

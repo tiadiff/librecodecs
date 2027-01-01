@@ -841,10 +841,49 @@ std::wstring SpareName(const Codec& codec)
     return ToText(SubtypesOf(codec).back().guid, true);
 }
 
+// The formats for which somebody else has registered a decoder, whether it works or not.
+std::vector<GUID> SubtypesOfOthers(const View& windows)
+{
+    std::vector<GUID> subtypes;
+    for (const MediaKind kind : {MediaKind::Video, MediaKind::Audio})
+    {
+        const std::wstring category = Join({kTransformsKey, L"Categories", ToText(CategoryOf(kind), false)});
+        const wil::unique_hkey decoders = windows.Open(category);
+        if (!decoders)
+        {
+            continue;
+        }
+        for (const auto& decoder : wil::make_range(wil::reg::key_iterator(decoders.get()), wil::reg::key_iterator()))
+        {
+            const wil::unique_hkey key = windows.Open(Join({kTransformsKey, decoder.name}));
+            DWORD size = 0;
+            if (IsSame(decoder.name, ToText(CLSID_VideoDecoder, false)) ||
+                IsSame(decoder.name, ToText(CLSID_AudioDecoder, false)) || !key ||
+                RegGetValueW(key.get(), nullptr, L"InputTypes", RRF_RT_REG_BINARY, nullptr, nullptr, &size) !=
+                    ERROR_SUCCESS)
+            {
+                continue;
+            }
+            std::vector<MFT_REGISTER_TYPE_INFO> types(size / sizeof(MFT_REGISTER_TYPE_INFO));
+            size = static_cast<DWORD>(types.size() * sizeof(MFT_REGISTER_TYPE_INFO));
+            if (RegGetValueW(key.get(), nullptr, L"InputTypes", RRF_RT_REG_BINARY, nullptr, types.data(), &size) ==
+                ERROR_SUCCESS)
+            {
+                std::ranges::transform(types, std::back_inserter(subtypes), &MFT_REGISTER_TYPE_INFO::guidSubtype);
+            }
+        }
+    }
+    return subtypes;
+}
+
+// Store apps read the whole list whenever they open a file, and that takes four times as long for twice as many names.
+// With one for each of our formats, every song began five seconds late. A single name approves a decoder for all that
+// it is registered for. The others are only needed where somebody else would be asked before it.
 void PreferDecoders(const View& view, const View& windows, Scope scope, const std::vector<Subtype>& subtypes)
 {
     const wil::unique_hkey list = view.Create(kPreferredDecodersKey);
     const wil::unique_hkey listOfWindows = windows.Open(kPreferredDecodersKey);
+    const std::vector<GUID> others = SubtypesOfOthers(windows);
     for (const Subtype& subtype : subtypes)
     {
         const Codec& codec = *subtype.codec;
@@ -854,12 +893,22 @@ void PreferDecoders(const View& view, const View& windows, Scope scope, const st
             continue; // nobody else asks for it, or the decoder of Windows stays the first choice
         }
         const std::wstring name = ToText(subtype.guid, true);
+        const auto displaced = FindText(listOfWindows.get(), name);
+        if (!displaced && std::ranges::find(others, subtype.guid) == others.end())
+        {
+            continue;
+        }
         Prefer(list.get(), name,
                ToText(codec.kind == MediaKind::Video ? CLSID_VideoDecoder : CLSID_AudioDecoder, true));
-        if (const auto displaced = FindText(listOfWindows.get(), name))
+        if (displaced)
         {
             Prefer(list.get(), SpareName(codec), *displaced);
         }
+    }
+    for (const GUID& decoder : {CLSID_VideoDecoder, CLSID_AudioDecoder})
+    {
+        const std::wstring id = ToText(decoder, true);
+        Prefer(list.get(), id, id); // no format has this name
     }
 }
 
@@ -874,6 +923,15 @@ bool IsRescued(const std::wstring& type)
     return std::ranges::any_of(RescuedTypes(), [&](const wchar_t* name) { return _wcsicmp(name, type.c_str()) == 0; });
 }
 
+// Whether somebody else is registered for a type of files too.
+bool HasOtherHandler(const View& windows, const wchar_t* type)
+{
+    return std::ranges::any_of(ValuesOf(windows, Join({kHandlersKey, type})), [](const auto& handler) {
+        return !IsSame(handler.first, ToText(CLSID_ByteStreamHandler, true));
+    });
+}
+
+// This list has to be short as well.
 void PreferSources(const View& view, const View& windows)
 {
     const wil::unique_hkey list = view.Create(kPreferredSourcesKey);
@@ -882,12 +940,15 @@ void PreferSources(const View& view, const View& windows)
     {
         for (const wchar_t* name : {container.extension, container.mimeType})
         {
-            if (!FindText(listOfWindows.get(), name)) // otherwise Windows opens it itself
+            // What is on the list of Windows, it opens itself. The others only need a name where somebody else would be
+            // asked before.
+            if (!FindText(listOfWindows.get(), name) && (IsRescued(name) || HasOtherHandler(windows, name)))
             {
                 Prefer(list.get(), name, ToText(CLSID_ByteStreamHandler, true));
             }
         }
     }
+    Prefer(list.get(), kOurMark, ToText(CLSID_ByteStreamHandler, true)); // approves it for all other types
     const std::wstring handler = ToText(kRescueHandler.clsid, true);
     const Values sourcesOfWindows = ValuesOf(listOfWindows.get());
     for (const wchar_t* name : RescuedTypes())
