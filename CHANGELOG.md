@@ -7,12 +7,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com), the versions
 
 ### Raw photos of cameras and phones
 
-- **Raw photos open in Photos and other programs, and have thumbnails in Explorer**: those of Canon (`.cr2`, `.cr3`,
+- **Raw photos can open in Photos and other programs and have thumbnails in Explorer**: those of Canon (`.cr2`, `.cr3`,
   `.crw`), Nikon (`.nef`, `.nrw`), Sony (`.arw`, `.sr2`, `.srf`), Fujifilm (`.raf`), Panasonic and Leica (`.rw2`,
   `.rwl`), Olympus and OM System (`.orf`), Pentax (`.pef`), Samsung (`.srw`), GoPro (`.gpr`), Sigma (`.x3f`), Minolta
   (`.mrw`), and the professional ones of Hasselblad, Leaf and Mamiya. Windows 11 leaves all of them to an extension from
   the Store, which many computers do not have.
-- **So do the ProRAW photos of new iPhones, and all other `.dng` files that Windows refuses.** It knows version 1.4 of
+- **This includes ProRAW photos from newer iPhones and many `.dng` files that Windows refuses.** It knows version 1.4 of
   this format. iPhones have asked for version 1.7 since they store such photos as JPEG XL, and so do the programs of
   Adobe.
 - What is shown is the finished photo that the camera has put into the file, upright and in the right colours. That is
@@ -20,11 +20,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com), the versions
 - **If that one is small, you still see every pixel.** Panasonic and many cameras of Sony only store 2 megapixels, and
   Hasselblad, Leaf and Minolta even less. LibreCodec then makes a photo of what the sensor has seen, in about a second.
   **It looks like the one of the camera**, because both are compared: how bright everything becomes, which colours the
-  maker likes, what was white, and how lines that the lens has bent and dark corners are corrected. On average, they
-  differ by 2 percent. Grain of photos that were taken in the dark becomes less.
+  maker likes, what was white, and how lines that the lens has bent and dark corners are corrected. Colours can still
+  differ, especially with DNG files. Grain of photos that were taken in the dark becomes less.
 - **GoPros, many Android phones, and some apps for iPhones only store what the sensor has seen.** These photos are
   developed the way the file says. So are those with 48 megapixels of an iPhone, because the finished photo in such a
   file only has 12.
+- The decoder reports upright pixels in the EXIF information of rotated TIFF-based photos. Different versions of
+  Photos can still show different results. With Microsoft's Raw Image Extension, some CRW and NEF files open in
+  Photos but have no thumbnail in Explorer.
 - Of 272 raw photos from about 190 cameras and phones, taken between 1996 and 2025, 259 open. The others are not
   complete, were made with unofficial software for the camera, or come from the first two cameras of Sigma.
 - **Some that Windows opens itself are no longer small.** Of the `.dng` files of many cameras and drones, Windows 11
@@ -156,6 +159,7 @@ country. Of 205 maps, 199 are shown, and the others are empty or damaged.
 **Molecules turn their best side to you.** Flat ones (`.mol`, `.sdf`, `.mol2`) are drawn as in a book, with letters only
 for what is not carbon. Others have balls and sticks, proteins and DNA from the Protein Data Bank (`.pdb`, `.cif`) are
 ribbons in the colours of the rainbow, and salts, metals and stones (`.cif`) fill one cell of their crystal.
+Large ball-and-stick models need less memory, especially when a 32-bit program asks for many thumbnails in a row.
 
 **Models look like what they are**: those for 3D printers (`.stl`, `.3mf`), those of scanners (`.ply`), and those for
 the screen (`.obj`, `.glb`, `.fbx`), which many websites give away and most programs for models exchange. They are seen
@@ -265,6 +269,8 @@ such pictures, they stay. Some files have none, because it can be switched off, 
   file does not give the coordinate precision, the thumbnail can only estimate the relative sizes of the holes.
 - Removing LibreCodec leaves the file kinds entered by other programs in Explorer alone. It also gives readers a moment
   to let go of the library so it is not left behind.
+- Updating from 0.15.0 keeps the SVG type registered by Windows and recognises the older Visio template type even
+  though it shares an extension with Targa. Setup does not try to reconstruct an unknown file association.
 
 ## [0.15.0] - 2026-12-29
 

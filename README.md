@@ -179,10 +179,13 @@ and HEIC pictures, after they have logged on again: Windows keeps that separatel
 decoders of LibreCodec instead of paid ones from the Store. They ignore transparency. If you need it, uninstall
 them in *Settings > Apps*: then LibreCodec opens the pictures alone.
 
-**Raw photos** open in Photos. What you see is the finished photo that the camera has put into the file. If that one is
-small or missing, LibreCodec makes one of what the sensor has seen, in about a second, that looks like the one of the
-camera. If the *Raw Image Extension* of Microsoft is installed, programs use that one instead, and photos look
-different. It does not know the newest `.dng` files, so LibreCodec opens those.
+**Raw photos.** LibreCodec shows the photo that the camera put in the file. If it is small or missing, LibreCodec
+can develop the sensor data in about a second. Colours can differ, especially with DNG files. The decoder tells
+viewers when it has already turned the picture upright.
+
+Photos and Explorer do not always use the same decoder. If Microsoft's *Raw Image Extension* is installed, it may
+still handle the file. Some Canon CRW and Nikon NEF photos then open in Photos but have no thumbnail in Explorer.
+A photo can also appear sideways in one version of Photos and upright in another.
 
 **The files of other programs**, like drawings of AutoCAD or documents from a Mac, only have a thumbnail. It is a small
 picture that the program has put into the file when it was saved. Whoever wants to see more needs the program.

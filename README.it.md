@@ -105,7 +105,7 @@ l'immagine che il programma ha messo nel file quando l'ha salvato: per vederlo t
 **Si aprono anche le foto RAW**: quelle di Canon, Nikon, Sony, Fujifilm, Panasonic, Olympus, Pentax, Samsung, Leica,
 Sigma e GoPro (`.cr2`, `.cr3`, `.nef`, `.arw`, `.raf`, `.rw2`, `.orf`, `.pef`, `.gpr`, …), per cui Windows 11 rimanda a
 un'estensione dello Store, e i `.dng` che rifiuta, come i ProRAW degli iPhone più recenti. Si vede la foto finita che la
-fotocamera ha messo nel file, diritta e con i suoi colori. **Se è piccola, come nelle Panasonic e in molte Sony, o
+fotocamera ha messo nel file. **Se è piccola, come nelle Panasonic e in molte Sony, o
 manca, LibreCodec sviluppa la foto dai dati del sensore**, con tutti i pixel e con l'aspetto che le avrebbe dato la
 fotocamera.
 
@@ -250,9 +250,13 @@ programmi o il file e non aggiunge dettaglio a un filmato a 8 bit.
 decoder di LibreCodec al posto di quelli a pagamento dello Store. Quelle estensioni ignorano la trasparenza: se ti
 serve, disinstallale da *Impostazioni > App* e le immagini le aprirà LibreCodec da solo.
 
-**Le foto RAW** si aprono in Foto. Quando la foto finita nel file è piccola o manca, LibreCodec impiega circa un secondo
-per svilupparla. Se è installata l'*Estensione per immagini RAW* di Microsoft, i programmi continuano a usare quella, e
-i colori sono diversi. I `.dng` più recenti non li conosce, e quelli li apre LibreCodec.
+**Foto RAW.** LibreCodec mostra la foto che la fotocamera ha salvato nel file. Se è piccola o manca, può sviluppare
+i dati del sensore in circa un secondo. I colori possono differire, soprattutto con i DNG. Il decoder segnala ai
+programmi che l'immagine è già orientata.
+
+Foto ed Esplora file non usano sempre lo stesso decoder. Se è installata l'*Estensione per immagini RAW* di Microsoft,
+può continuare a occuparsi del file. Alcune foto Canon CRW e Nikon NEF si aprono allora in Foto ma rimangono senza
+miniatura in Esplora file. Anche l'orientamento può variare tra versioni diverse di Foto.
 
 **Le immagini JPEG XL** si aprono in Foto. Gli altri nuovi tipi, come `.psd`, `.ai`, `.xcf` e `.dcm`, l'app non li
 accetta: se nessun programma se ne occupa, il doppio clic li apre nel *Visualizzatore foto di Windows*, che in Windows
