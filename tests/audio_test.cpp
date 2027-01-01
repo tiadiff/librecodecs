@@ -49,6 +49,7 @@ const SoundCase kSounds[] = {
     {"dts-51.dts", true, kSide51, 0.0644},
     {"truehd-51.mkv", true, kSide51},
     {"opus-51.mkv", true, kBack51},
+    {"opus-51.opus", true, kBack51},
     {"vorbis-51.mkv", true, kBack51, 0.237},
     {"vorbis.ogg", false, kMono},
     {"vorbis.mkv", false, kMono},

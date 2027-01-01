@@ -76,7 +76,8 @@ function Assert-Candidate([string]$state) {
 function Test-Playback([string]$file) {
     & $tool probe (Join-Path $PSScriptRoot "media\$file") | Tee-Object -Variable report
     Assert-Success "Decoding $file"
-    if ($file -in 'aac-51-side.ts', 'aac-51-side.mp4', 'flac.flac' -and "$report" -notmatch '(0\.9|1\.0)\d s of sound') {
+    $sounds = 'aac-51-side.ts', 'aac-51-side.mp4', 'flac.flac', 'opus-51.mkv', 'opus-51.opus'
+    if ($file -in $sounds -and "$report" -notmatch '(0\.9|1\.0)\d s of sound') {
         throw "Something is missing from $file."
     }
     if ($file -like 'picture-*' -or $file -like 'picture.*') {
@@ -190,7 +191,8 @@ try {
 
     Write-Host '4/7 Decode files and use the registered thumbnail providers'
     foreach ($file in 'hevc-main.mp4', 'av1-main.mkv', 'av2-main10.mp4', 'mpeg2.mpg', 'dts-51.dts',
-        'flac.flac', 'aac-51-side.ts', 'aac-51-side.mp4', 'picture.heic', 'picture-phone.dng') {
+        'flac.flac', 'aac-51-side.ts', 'aac-51-side.mp4', 'opus-51.mkv', 'opus-51.opus',
+        'picture.heic', 'picture-phone.dng') {
         Test-Playback $file
     }
     foreach ($extension in '.kicad_pcb', '.djvu', '.ipynb', '.gbr') {

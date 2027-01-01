@@ -61,11 +61,14 @@ foreach ($file in 'hevc-main.mp4', 'av1-main.mkv', 'av2-main10.mp4', 'mpeg2.mpg'
     Assert-Success "Decoding $file"
 }
 & (Join-Path $PSScriptRoot 'probe.ps1') -Tool $tool
-# Windows plays the first of these itself, and that has to stay so. With the others it is silent.
-foreach ($file in 'flac.flac', 'aac-51-side.mp4', 'aac-51-side.ts') {
+# Keep FLAC with Windows. Check surround audio separately in each container.
+foreach ($file in 'flac.flac', 'aac-51-side.mp4', 'aac-51-side.ts', 'opus-51.mkv', 'opus-51.opus') {
     & $tool probe (Join-Path $PSScriptRoot "media\$file") | Tee-Object -Variable result
     Assert-Success "Decoding $file"
     if ("$result" -notmatch '(0\.9|1\.0)\d s of sound') { throw "Something is missing from $file." }
+    if ($file -like 'opus-51.*' -and "$result" -notmatch 'Opus, 48000 Hz, 6 channels') {
+        throw "Expected six channels of Opus in $file."
+    }
 }
 foreach ($file in 'picture.heic', 'picture.jxl', 'picture.psd', 'picture.exr', 'picture-half.tga', 'picture-phone.dng',
     'picture-half-mosaic.dng', 'picture.nef', 'picture.orf', 'picture.mrw', 'picture.raf', 'picture.cr3',

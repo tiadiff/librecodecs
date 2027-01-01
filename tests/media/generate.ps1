@@ -149,6 +149,7 @@ $audio = [ordered]@{
     'dts-51.dts'       = @('surround', '-c:a', 'dca', '-strict', '-2', '-b:a', '768k')
     'truehd-51.mkv'    = @('surround', '-c:a', 'truehd', '-strict', '-2')
     'opus-51.mkv'      = @('surround', '-c:a', 'libopus', '-b:a', '256k', '-mapping_family', '1')
+    'opus-51.opus'     = @('surround', '-c:a', 'libopus', '-b:a', '256k', '-mapping_family', '1', '-fflags', '+bitexact')
     'vorbis-51.mkv'    = @('surround', '-c:a', 'libvorbis', '-q:a', '5')
     'vorbis.ogg'       = @('tone', '-c:a', 'libvorbis', '-q:a', '4')
     'vorbis.mkv'       = @('tone', '-c:a', 'libvorbis', '-q:a', '4')
