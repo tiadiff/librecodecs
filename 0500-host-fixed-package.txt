@@ -1,0 +1,4 @@
+exit code 0, 4.0 s
+['x86/librecodecs.dll', 'install.cmd', 'lcctl.exe', 'librecodecs.dll', 'LICENSE.txt', 'THIRD-PARTY-NOTICES.txt']
+HEVC, HEIC, & More LibreCodec 0.16.0 with FFmpeg 9.1
+
