@@ -1,0 +1,19 @@
+exit code 1, 4.8 s
+Traceback (most recent call last):
+  File "/home/runner/work/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/tests/desktops/run.py", line 331, in perform
+    exec(compile(content, file, "exec"), scope)
+  File "0220-host-old-version.py", line 8, in <module>
+  File "/home/runner/work/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/librecodecs-HEVC_HEIC_AV1_MPEG2_DTS/tests/desktops/checks.py", line 22, in must
+    raise RuntimeError(f"exit code {code}\n{output[-3000:]}")
+RuntimeError: exit code 1
+Remove-Item : Cannot remove item C:\Check\0.15.0\lcctl.exe: Access to the path 'C:\Check\0.15.0\lcctl.exe' is denied.
+At 
+C:\WINDOWS\system32\WindowsPowerShell\v1.0\Modules\Microsoft.PowerShell.Archive\Microsoft.PowerShell.Archive.psm1:1029 
+char:29
++ ...             Remove-Item -LiteralPath $currentArchiveEntryFileInfo.Ful ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : PermissionDenied: (C:\Check\0.15.0\lcctl.exe:FileInfo) [Remove-Item], UnauthorizedAccess 
+   Exception
+    + FullyQualifiedErrorId : RemoveFileSystemItemUnAuthorizedAccess,Microsoft.PowerShell.Commands.RemoveItemCommand
+
+
