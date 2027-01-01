@@ -573,5 +573,15 @@
     "name": "sample.dot",
     "address": "https://raw.githubusercontent.com/groupdocs-conversion/GroupDocs.Conversion-for-.NET/HEAD/Examples/GroupDocs.Conversion.Examples.CSharp/Resources/SampleFiles/sample.dot",
     "sha256": "8a763540b75fc2a5ad7ea921a4e39be439d93afa4f7d6463179a259572b24391"
+  },
+  {
+    "name": "z-canon-10d.crw",
+    "address": "https://raw.githubusercontent.com/drewnoakes/metadata-extractor-images/4d16baa6cd26d20be0df1a8617550df566c39bd1/crw/Canon%20EOS%2010D.crw",
+    "sha256": "481b38e424413c24cd6309b1bfe8b996627cd00d31b062ee355c8e02d2513be6"
+  },
+  {
+    "name": "z-nikon-d70.nef",
+    "address": "https://raw.githubusercontent.com/drewnoakes/metadata-extractor-images/4d16baa6cd26d20be0df1a8617550df566c39bd1/nef/Nikon%20D70.nef",
+    "sha256": "97e2faea5ac62040e98710b146a4f296b9570d410bcc44e14da778b5f34ced39"
   }
 ]

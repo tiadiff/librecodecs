@@ -138,20 +138,26 @@ def is_ours(line):
     return "LIBRECODECS" in upper or any(clsid in upper for clsid in OUR_CLASSES)
 
 
-def wrong_programs(results, before, after, bits=64, installed_after=None):
+def wrong_programs(results, before, after, bits=64, installed_after=None, clean=None):
     """A double click must still open the same program. An editor that only offers to edit is not a player.
     UserChoice is checked separately, also for Clipchamp. Ignore changes to translated names alone.
     """
     old = read_associations(results, before, bits)
     new = read_associations(results, after, bits)
     baseline = read_associations(results, installed_after, bits) if installed_after else {}
+    initial = read_associations(results, clean, bits) if clean else {}
     for extension, earlier in old.items():
         later = new.get(extension, {})
         previous = earlier.get("App") or earlier.get("Program") or ""
         if installed_after:
             original = baseline.get(extension, {})
             if previous == (original.get("App") or original.get("Program") or ""):
-                continue  # only look at the programs that have come after LibreCodec
+                # If the clean snapshot is available, do not exempt genuine, pre-existing programs. A default that
+                # LibreCodec just offered for a free name (e.g. .dif) may yield to a spreadsheet program later.
+                prior = initial.get(extension, {})
+                if not clean or (not (prior.get("App") or prior.get("Program")) and
+                                 previous.startswith(("Microsoft.ZuneMusic_", "Microsoft.ZuneVideo_"))):
+                    continue
         current = later.get("App") or later.get("Program") or ""
         if not previous or earlier.get("Kind") == VIEWER or previous.casefold() == current.casefold():
             continue
@@ -160,8 +166,10 @@ def wrong_programs(results, before, after, bits=64, installed_after=None):
         yield f"{extension} opened by {previous}, now {current or 'nobody'}"
 
 
-def wrong_thumbnails(results, before, after, bits=64):
-    """Also look for an older thumbnail interface hidden by a new one."""
+def wrong_thumbnails(results, before, after, bits=64, installed_after=None, clean=None):
+    """An older provider hidden by a new one counts too. Compare removal with the actual clean snapshot."""
+    initial = read_associations(results, clean, bits) if clean else {}
+    baseline = read_associations(results, installed_after, bits) if installed_after else {}
     old = read_associations(results, before, bits)
     new = read_associations(results, after, bits)
     for extension, earlier in old.items():
@@ -171,8 +179,21 @@ def wrong_thumbnails(results, before, after, bits=64):
         old_style = (earlier.get("OldThumbnails") or "").upper()
         if was == now:
             continue
+        if was == PHOTO and not now and extension in initial and extension in baseline:
+            # For names such as .apng we supply the Windows photo provider temporarily. Only excuse returning to a
+            # previously empty slot, never the disappearance of a provider that Windows or another program supplied.
+            prior = initial[extension]
+            offered = (baseline[extension].get("Thumbnails") or "").upper()
+            if offered == PHOTO and not prior.get("Thumbnails") and not prior.get("OldThumbnails") and not old_style:
+                continue
         if now == OURS and (was or old_style) in EMBEDDED | {PHOTO, "{3F30C968-480A-4C6C-862D-EFC0897BB84B}"}:
             continue
         if was == OURS or not was and (not old_style or now != OURS):
             continue
         yield f"{extension} thumbnails by {was or old_style}, now {now or 'nobody'}"
+
+
+def raw_refusals(store, baseline, failures):
+    """Only the two synthetic fixtures, with the very same refusal on a clean Windows with Microsoft's decoder."""
+    return {name for name in ("picture.crw", "picture.nef")
+            if store and baseline.get(name) == failures.get(name) == "0x80070490"}

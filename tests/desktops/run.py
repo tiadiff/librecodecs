@@ -322,6 +322,8 @@ def boot(run):
     machine.start()
     say("Installing Windows")
     end = time.monotonic() + 3600
+    retry_at = time.monotonic() + 20 * 60
+    last_boot = None
     while time.monotonic() < end:
         ready = machine.wait_for_agents(90)
         machine.photograph("boot/latest")
@@ -329,6 +331,18 @@ def boot(run):
             machine.ask("device_add", driver="usb-audio", id="sound")
             time.sleep(12)
             return
+        # Before any test runs, the firmware can occasionally stop at the logo. Only retry a stalled boot once,
+        # never reboot a trial in which either agent has started or the installer is visibly progressing.
+        frame = (RESULTS / "boot" / "latest.png").read_bytes()
+        if not machine.seen and time.monotonic() > retry_at and frame == last_boot:
+            say("No agents and unchanged boot screen, retrying firmware boot once")
+            machine.photograph("boot/stalled")
+            machine.ask("system_reset")
+            retry_at = end
+            for _ in range(45):
+                machine.press("a")
+                time.sleep(0.5)
+        last_boot = frame
     raise TimeoutError("Windows installation did not finish")
 
 

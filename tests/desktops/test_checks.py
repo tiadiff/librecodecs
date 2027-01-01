@@ -38,6 +38,42 @@ class Comparisons(unittest.TestCase):
         self.put("top", Program="A third-party viewer")
         self.assertTrue(list(checks.wrong_programs(self.folder, "top", "after", installed_after="before")))
 
+    def test_an_offer_to_play_a_video_can_yield_to_a_real_program(self):
+        player = "Microsoft.ZuneVideo_test!App"
+        self.put("clean")
+        self.put("our", App=player)
+        self.put("programs", App=player)
+        self.put("next", Program="LibreOffice Calc")
+
+        def compare():
+            return list(checks.wrong_programs(self.folder, "programs", "next", installed_after="our", clean="clean"))
+
+        self.assertFalse(compare())
+        self.put("clean", App=player)
+        self.assertTrue(compare())
+        self.put("clean")
+        self.put("programs", Program="Third party")
+        self.assertTrue(compare())
+
+    def test_a_photo_provider_we_lent_windows_has_to_go_only_if_we_added_it(self):
+        self.put("clean")
+        self.put("our", Thumbnails=checks.PHOTO)
+        self.put("programs", Thumbnails=checks.PHOTO)
+        self.put("after")
+        def compare():
+            return list(checks.wrong_thumbnails(self.folder, "programs", "after", installed_after="our", clean="clean"))
+        self.assertFalse(compare())
+        self.put("clean", Thumbnails=checks.PHOTO)
+        self.assertTrue(compare())
+        self.put("clean", OldThumbnails="Third party")
+        self.assertTrue(compare())
+        self.put("clean")
+        self.put("programs", Thumbnails="Third party")
+        self.assertTrue(compare())
+        self.put("programs", Thumbnails=checks.PHOTO)
+        self.put("our")
+        self.assertTrue(compare())
+
     def test_an_embedded_thumbnail_is_optional_but_the_provider_must_come_back(self):
         self.put("before", Thumbnails=min(checks.EMBEDDED))
         self.put("with", Thumbnails=checks.OURS)
@@ -56,6 +92,13 @@ class Comparisons(unittest.TestCase):
         self.assertTrue(checks.is_ours(checks.OURS.lower()))
         self.assertFalse(checks.is_ours(checks.PHOTO))
 
+    def test_a_new_failure_or_a_missing_real_photo_is_not_a_baseline_refusal(self):
+        missing = {"picture.crw": "0x80070490", "picture.nef": "0x80070490", "real.nef": "0x80070490"}
+        self.assertEqual(checks.raw_refusals(True, missing, missing), {"picture.crw", "picture.nef"})
+        self.assertFalse(checks.raw_refusals(False, missing, missing))
+        self.assertFalse(checks.raw_refusals(True, {}, missing))
+        self.assertFalse(checks.raw_refusals(True, missing, {"picture.crw": "0x80070005"}))
+
     def test_the_file_list_is_unambiguous(self):
         files = json.loads(Path(__file__).with_name("files.json").read_text(encoding="utf-8"))
         self.assertGreaterEqual(len(files), 100)
@@ -66,4 +109,7 @@ class Comparisons(unittest.TestCase):
             self.assertRegex(entry["sha256"], "^[a-f0-9]{64}$")
         for example in scenario.DOUBLE_CLICKS:
             path = Path(__file__).resolve().parents[1] / example.replace("\\", "/")
-            self.assertTrue(path.is_file(), str(path))
+            if path.parent.name == "real":
+                self.assertIn(path.name, {entry["name"] for entry in files})
+            else:
+                self.assertTrue(path.is_file(), str(path))

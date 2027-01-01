@@ -47,9 +47,19 @@ def known_extensions(root):
 def fetch(address, target, checksum=None, attempts=4):
     """Returns None, or what has gone wrong."""
     problem = ""
-    for _ in range(attempts):
-        done = subprocess.run(["curl", "-fsSL", "-A", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)", "--max-time", "1500", "-o",
-                               str(target), address], capture_output=True, text=True)
+    # SourceForge serves an HTML page to browsers and the installer to a download client. All mirrors must supply
+    # the same bytes; the checksum from the catalogue is mandatory on each attempt.
+    sourceforge = address.startswith("https://sourceforge.net/projects/sagethumbs/files/")
+    if sourceforge and not checksum:
+        raise ValueError("A checksum is required for this installer")
+    sources = [address]
+    if sourceforge:
+        sources += [f"https://{mirror}.sourceforge.net/project/sagethumbs/sagethumbs_2.0.0.23_setup.exe"
+                    for mirror in ("downloads", "master.dl", "pilotfiber.dl")]
+    agent = [] if sourceforge else ["-A", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"]
+    for attempt in range(attempts):
+        done = subprocess.run(["curl", "-fsSL", *agent, "--max-time", "1500", "-o", str(target),
+                               sources[attempt % len(sources)]], capture_output=True, text=True)
         if done.returncode == 0:
             with target.open("rb") as source:
                 found = hashlib.file_digest(source, "sha256").hexdigest()
@@ -248,10 +258,11 @@ cmd.exe /d /c "$($entry.UninstallString)"
     run.check("RESULT 0 False 0" in output, "removed, with its folder and its tasks")
 
 
-def look_back(run, before, after, removed=False):
+def look_back(run, before, after, removed=False, over_our_offer=False):
     """What is different for the user, and whether that is allowed."""
     for bits in (64, 32):
-        for line in checks.wrong_programs(run.results, before, after, bits):
+        offered = {"installed_after": "2-new", "clean": "0-before"} if over_our_offer else {}
+        for line in checks.wrong_programs(run.results, before, after, bits, **offered):
             run.check(False, f"{bits} bits: {line}")
         for line in checks.wrong_thumbnails(run.results, before, after, bits):
             run.check(False, f"{bits} bits: {line}")
@@ -312,9 +323,32 @@ ALL_SOUNDS = ["tone.mp3", "tone.wav", "tone.m4a", "tone.flac", "film.mp4", "film
               "prores.mov", "tone.wv", "tone.tta", "tone.dts", "around.opus"]
 
 
+def raw_baseline(run):
+    """Ask the shell before installing either version. Generated files do not come from real cameras."""
+    output = must(run.machine.run("user", LOOK + r"""
+$raw = Get-AppxPackage Microsoft.RawImageExtension
+if ($raw) { "STORE $($raw.Version)" }
+$dest = "C:\Users\$env:USERNAME\Pictures\baseline-raw"
+New-Item $dest -ItemType Directory -Force | Out-Null
+foreach ($path in 'media\picture.crw','media\picture.nef','real\z-canon-10d.crw','real\z-nikon-d70.nef') {
+    $name = Split-Path $path -Leaf
+    if (-not (Test-Path "C:\Check\$path")) { continue }
+    Copy-Item "C:\Check\$path" $dest -Force
+    $result = [Look]::Thumbnail("$dest\$name", 256, 8, "C:\Check\user\baseline-$name.png")
+    "RAW $name 0x{0:X8}" -f $result
+}
+"""))
+    print(output)
+    table = dict(re.findall(r"RAW (\S+) (0x[0-9A-F]{8})", output))
+    run.state["raw_store"] = "STORE " in output
+    run.state["raw_before"] = table
+    run.check(len(table) == 4, "four raw controls before installation")
+
+
 @step("ab")
 def before(run):
     checks.snapshot(run.machine, "0-before")
+    raw_baseline(run)
     run.state["without"] = measure_players(run, "without", ALL_SOUNDS)
     run.check(statistics.median(run.state["without"]["store tone.mp3"]) > 0, "the player starts on a clean Windows")
 
@@ -391,7 +425,13 @@ Get-Crashes $begin
     run.check(sorted(real) == sorted(run.report["files"]) and len(table) - len(real) >= 98,
               f"read the {len(real)} downloaded and {len(table) - len(real)} own files")
     if expected is not None:
-        run.check(set(missing) <= expected, f"only without a thumbnail: {missing}")
+        failures = {entry["Name"]: entry["Status"] for entry in table if entry["Status"] != "0x00000000"}
+        originals = {"z-canon-10d.crw", "z-nikon-d70.nef"}
+        run.check(originals <= {item["Name"] for item in shown}, "a real Canon CRW and Nikon NEF are shown")
+        unchanged = checks.raw_refusals(run.state["raw_store"], run.state["raw_before"], failures)
+        if unchanged:
+            print("Store RAW extension: generated files already refused before installation", sorted(unchanged))
+        run.check(set(missing) <= expected | unchanged, f"only without a thumbnail: {missing}")
     else:
         print("  without a thumbnail:", missing)
     run.check("CRASHES 0" in output, "no program has crashed " + output.split("CRASHES")[1][:400].strip())
@@ -452,6 +492,7 @@ DOUBLE_CLICKS = {
     "media\\hevc-main.mp4": 7, "media\\movie-flv.flv": 9, "media\\dts-51.dts": 8, "media\\picture.heic": 10, "media\\picture-phone.dng": 9,
     "media\\picture.nef": 9, "media\\picture.jxl": 8, "media\\picture.psd": 8, "media\\picture-half-blocks.dds": 8, "media\\picture.kra": 8,
     "media\\previews\\samples.xlsx": 12, "media\\previews\\board.kicad_pcb": 12, "media\\previews\\notes.md": 6,
+    "real\\z-canon-10d.crw": 10, "real\\z-nikon-d70.nef": 10,
 }
 
 
@@ -638,11 +679,31 @@ def other_thumbnails(run):
 
 
 @step("a")
+def clean_beside_programs(run):
+    """Measure the candidate before putting 0.15.0 on top of preferences set by third-party programs."""
+    machine = run.machine
+    checks.snapshot(machine, "4-apps")
+    must(machine.run("admin", "& 'C:\\Check\\new\\lcctl.exe' install --all-users | Out-Null"))
+    must(machine.run("user", "& 'C:\\Program Files\\LibreCodecs\\lcctl.exe' install | Out-Null"))
+    installed(run, "new", NEW)
+    checks.snapshot(machine, "4-fresh")
+    look_back(run, "4-apps", "4-fresh")
+    remove(run)
+    checks.snapshot(machine, "4-removed")
+    look_back(run, "4-apps", "4-removed", removed=True)
+    lines = (run.results / run.name / "registry-4-apps-4-removed.txt").read_text("utf-8").splitlines()
+    lost = [line for line in lines if line.startswith(("-", "~")) and
+            re.search(r"\\KindMap  \[\.|\\\.[^\\ ]+  \[(Content Type|PerceivedType)\]", line, re.I)]
+    run.check(not lost, f"kinds and content types entered by existing programs are preserved {lost[:4]}")
+
+
+@step("a")
 def beside_programs(run):
     machine = run.machine
     checks.snapshot(machine, "5-programs")
     must(machine.run("admin", "& 'C:\\Check\\old\\lcctl.exe' install --all-users | Out-Null"))
     must(machine.run("user", "& 'C:\\Program Files\\LibreCodecs\\lcctl.exe' install | Out-Null"))
+    checks.snapshot(machine, "5-legacy")
     update_by_windows(run)
     checks.snapshot(machine, "6-beside")
     look_back(run, "5-programs", "6-beside")
@@ -681,7 +742,7 @@ while ((Get-ItemProperty 'HKCU:\Software\LibreCodecs').Approved -ne '0.16.0' -an
 """))
     installed(run, "new", NEW)
     checks.snapshot(machine, "6-again")
-    look_back(run, "5-on-top", "6-again")
+    look_back(run, "5-on-top", "6-again", over_our_offer=True)
     names_in_lists(run)
 
 
@@ -691,9 +752,10 @@ def removal_with_programs_on_top(run):
     remove(run)
     checks.snapshot(machine, "7-removed")
     for bits in (64, 32):
-        for line in checks.wrong_programs(run.results, "5-on-top", "7-removed", bits, installed_after="2-new"):
+        for line in checks.wrong_programs(run.results, "5-on-top", "7-removed", bits, installed_after="2-new", clean="0-before"):
             run.check(False, f"{bits} bits, after removing LibreCodec: {line}")
-        for line in checks.wrong_thumbnails(run.results, "5-on-top", "7-removed", bits):
+        for line in checks.wrong_thumbnails(run.results, "5-on-top", "7-removed", bits,
+                                            installed_after="2-new", clean="0-before"):
             run.check(False, f"{bits} bits, after the removal: {line}")
         left = [extension for extension, entry in checks.read_associations(run.results, "7-removed", bits).items()
                 if entry["Kind"] == checks.VIEWER or (entry["Thumbnails"] or "").upper() == checks.OURS]
