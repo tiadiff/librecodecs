@@ -109,8 +109,22 @@ if (-not (Get-CimInstance Win32_Process -Filter "Name = 'dllhost.exe'" | Where-O
     throw 'The properties were not read in a process of their own.'
 }
 
-& $tool uninstall --all-users
-Assert-Success 'The removal'
+# A reader still has the second library open when the first one goes. No sharing for deletion or renaming.
+$first = Join-Path $programFolder 'librecodecs.dll'
+$readerHandle = [IO.File]::OpenRead((Join-Path $programFolder 'x86\librecodecs.dll'))
+try {
+    $removal = Start-Process $tool -ArgumentList 'uninstall', '--all-users' -PassThru -NoNewWindow
+    $removal.Handle | Out-Null
+    $limit = [Diagnostics.Stopwatch]::StartNew()
+    while ([IO.File]::Exists($first) -and !$removal.HasExited -and $limit.Elapsed.TotalSeconds -lt 60) {
+        Start-Sleep -Milliseconds 20
+    }
+    Start-Sleep -Milliseconds 150
+} finally {
+    $readerHandle.Dispose()
+}
+if (!$removal.WaitForExit(60000)) { throw 'The removal does not end.' }
+if ($removal.ExitCode -ne 0) { throw "The removal failed with exit code $($removal.ExitCode)." }
 $left = @(
     Get-Item $programFolder, $listEntry -ErrorAction Ignore
     Get-Item 'HKCU:\Software\Classes\MediaFoundation' -ErrorAction Ignore
@@ -125,5 +139,8 @@ $left = @(
     Get-Item 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\PropertySystem\PropertyHandlers\.flv' -ErrorAction Ignore
     (Get-Item 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\KindMap').GetValue('.flv')
 )
-if ($left) { throw "Still there: $($left -join ', ')" }
+if ($left) {
+    Get-ChildItem $programFolder -Recurse -Force -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_.FullName }
+    throw "Still there: $($left -join ', ')"
+}
 Write-Host 'Nothing is left.'

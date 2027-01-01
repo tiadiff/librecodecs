@@ -696,7 +696,6 @@ std::optional<std::wstring> FindText(HKEY key, const std::wstring& name)
     return key ? wil::reg::try_get_value_string(key, name.c_str()) : std::nullopt;
 }
 
-// Windows does not care about capital letters here, and uses none. That tells its entries from ours.
 constexpr wchar_t kFilm[] = L"Video";
 constexpr wchar_t kMusic[] = L"Music";
 constexpr wchar_t kPicture[] = L"Picture";
@@ -705,18 +704,46 @@ void RegisterKind(const View& view, const wchar_t* extension, const wchar_t* kin
 {
     if (!view.FindText(kKindsKey, extension))
     {
+        view.SetText(Join({kProductKey, L"Kinds"}), extension, kind);
         view.SetText(kKindsKey, extension, kind);
     }
 }
 
 void UnregisterKinds(const View& view)
 {
-    for (const wchar_t* extension : Extensions())
+    const wil::unique_hkey kinds = view.Open(kKindsKey, KEY_READ | KEY_WRITE);
+    if (!kinds)
     {
-        const std::wstring kind = view.Text(kKindsKey, extension);
-        if (kind == kFilm || kind == kMusic || kind == kPicture)
+        return;
+    }
+    if (const wil::unique_hkey list = view.Open(Join({kProductKey, L"Kinds"})))
+    {
+        for (const auto& [extension, ours] : ValuesOf(list.get()))
         {
-            RegDeleteValueW(view.Open(kKindsKey, KEY_READ | KEY_WRITE).get(), extension);
+            if (FindText(kinds.get(), extension) == ours)
+            {
+                RegDeleteValueW(kinds.get(), extension.c_str());
+            }
+        }
+    }
+    else if (view.Open(Join({kClassesKey, L"CLSID", ToText(kPropertyHandler.clsid, true)})))
+    {
+        // Up to 0.15.0 the capital letter was the only mark. Others also write "Picture". Never guess on a first
+        // installation or for files for which we only make previews.
+        for (const wchar_t* extension : PictureExtensions())
+        {
+            if (view.Text(kKindsKey, extension) == kPicture)
+            {
+                RegDeleteValueW(kinds.get(), extension);
+            }
+        }
+        for (const Container& container : Containers())
+        {
+            if (!container.isShared &&
+                view.Text(kKindsKey, container.extension) == (container.isVideo ? kFilm : kMusic))
+            {
+                RegDeleteValueW(kinds.get(), container.extension);
+            }
         }
     }
 }
@@ -761,6 +788,7 @@ void RegisterPropertyLists(const View& view, const Container& container)
 // which is protected even from administrators.
 void RegisterProperties(const View& view)
 {
+    view.Create(Join({kProductKey, L"Kinds"})); // even an empty list tells this version from an older one
     const auto takeIfFree = [&](const Role& role, const wchar_t* extension) {
         const bool isFree = !view.Open(role.place(extension));
         if (isFree)

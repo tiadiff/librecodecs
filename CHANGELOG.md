@@ -258,6 +258,9 @@ such pictures, they stay. Some files have none, because it can be switched off, 
   Windows reads the list of all that LibreCodec opens, and twice as many names take four times as long. There were more
   than 1200, and now there are about 80. On our test computers, a song starts after half a second in Windows 10 and after
   1.3 seconds in Windows 11, nearly as soon as without LibreCodec.
+- An automatic update leaves photos to the app that opens them for each user, even if Windows itself cannot see it.
+- Removing LibreCodec leaves the file kinds entered by other programs in Explorer alone. It also gives readers a moment
+  to let go of the library so it is not left behind.
 
 ## [0.15.0] - 2026-12-29
 
