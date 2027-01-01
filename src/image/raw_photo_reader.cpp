@@ -30,13 +30,17 @@ Orientation FromExif(int number) noexcept
     return number >= 1 && number <= 8 ? kOrientations[number - 1] : Orientation{};
 }
 
-FramePtr DecodeJpeg(std::span<const uint8_t> data, int reduction)
+FramePtr DecodeJpeg(std::span<const uint8_t> data, int reduction, int maxPixels = 0)
 {
     const AVCodec* codec = avcodec_find_decoder(AV_CODEC_ID_MJPEG);
     THROW_HR_IF_NULL(WINCODEC_ERR_UNSUPPORTEDOPERATION, codec);
     const CodecContextPtr context(avcodec_alloc_context3(codec));
     THROW_IF_NULL_ALLOC(context.get());
     context->thread_count = 1;
+    if (maxPixels > 0)
+    {
+        context->max_pixels = maxPixels;
+    }
     context->lowres = std::min<int>(reduction, codec->max_lowres);
     ThrowIfAvFailed(avcodec_open2(context.get(), codec, nullptr));
 
@@ -48,6 +52,61 @@ FramePtr DecodeJpeg(std::span<const uint8_t> data, int reduction)
     FramePtr frame = AllocateFrame();
     ThrowIfAvFailed(avcodec_receive_frame(context.get(), frame.get()));
     return frame;
+}
+
+// A camera file can contain a single white JPEG block with the real thumbnail in its Exif directory.
+// Use only the JPEG explicitly identified there, not other images that happen to occur inside the metadata.
+std::optional<Picture> ExifThumbnail(const EmbeddedPhoto& photo, RenderOptions options)
+{
+    constexpr uint16_t kCompression = 259;
+    constexpr uint16_t kOrientation = 274;
+    constexpr uint16_t kJpegOffset = 513;
+    constexpr uint16_t kJpegSize = 514;
+    constexpr uint16_t kLong = 4;
+    constexpr int kJpeg = 6;
+    constexpr int kMostPixels = 1024 * 1024;
+
+    const TiffFile file(photo.exif);
+    const auto main = file.ReadDirectory(file.FirstDirectory());
+    if (!main.next || main.next == file.FirstDirectory())
+    {
+        return std::nullopt;
+    }
+    const auto thumbnail = file.ReadDirectory(main.next);
+    const auto* place = thumbnail.Find(kJpegOffset);
+    const auto* size = thumbnail.Find(kJpegSize);
+    if (!place || !size || place->type != kLong || size->type != kLong || place->count != 1 || size->count != 1 ||
+        file.ReadWholeNumber(thumbnail, kCompression) != kJpeg)
+    {
+        return std::nullopt;
+    }
+    const size_t offset = file.PlaceOf(*place);
+    size_t length = file.PlaceOf(*size);
+    if (offset > photo.exif.size() || length < 4 || length > photo.exif.size() - offset)
+    {
+        return std::nullopt;
+    }
+    // Some cameras include zero padding after the end marker in JPEGInterchangeFormatLength.
+    while (length > 4 && photo.exif[offset + length - 1] == 0)
+    {
+        --length;
+    }
+    const auto bytes = std::span(photo.exif).subspan(offset, length);
+    if (bytes[0] != 0xff || bytes[1] != 0xd8 || bytes[length - 2] != 0xff || bytes[length - 1] != 0xd9)
+    {
+        return std::nullopt;
+    }
+    const FramePtr frame = DecodeJpeg(bytes, 0, kMostPixels);
+    if (frame->width <= photo.width || frame->height <= photo.height)
+    {
+        return std::nullopt;
+    }
+    const int turn = file.ReadWholeNumber(thumbnail, kOrientation);
+    if (turn >= 1 && turn <= 8)
+    {
+        options.orientation = FromExif(turn);
+    }
+    return RenderPicture(*frame, options);
 }
 
 LightPicture TurnLight(const LightPicture& source, const Orientation& orientation)
@@ -209,6 +268,20 @@ Picture RawPhotoReader::DecodeFinished(const EmbeddedPhoto& photo, int maxSize) 
     {
         options.width = m_orientation.SwapsSides() ? m_height : m_width;
         options.height = m_orientation.SwapsSides() ? m_width : m_height;
+    }
+    // Do not substitute a thumbnail for a full frame, even if the frame is a placeholder.
+    constexpr int kBlock = 8;
+    if (maxSize > kBlock && photo.coding == PhotoCoding::Jpeg && photo.width <= kBlock && photo.height <= kBlock &&
+        !photo.exif.empty() && profile.empty())
+    {
+        try
+        {
+            if (auto preview = ExifThumbnail(photo, options))
+            {
+                return std::move(*preview);
+            }
+        }
+        CATCH_LOG(); // broken thumbnail: keep the primary image
     }
     Picture picture = DecodePhoto(photo, options);
     if (!profile.empty() && m_iccProfile.empty())
