@@ -1,0 +1,20 @@
+exit code 0, 217.8 s
+hevc-main.mp4          front=explorer title=[Program Manager] new=wmplayer
+av1-main.mkv           front=explorer title=[Program Manager] new=wmplayer
+flac.flac              front=explorer title=[Program Manager] new=wmplayer
+movie-flv.flv          front=ApplicationFrameHost title=[Movies & TV] new=Video.UI
+dts-51.dts             front=ApplicationFrameHost title=[Groove Music] new=Music.UI
+picture.heic           front=explorer title=[Program Manager] new=OpenWith
+picture.jxl            front=explorer title=[Program Manager] new=OpenWith
+picture.psd            front=explorer title=[Program Manager] new=OpenWith
+picture-phone.dng      front=ApplicationFrameHost title=[Photos] new=
+picture.nef            front=ApplicationFrameHost title=[Photos] new=OpenWith
+picture.kra            front=ApplicationFrameHost title=[Photos] new=krita
+drawing.svg            front=ApplicationFrameHost title=[Photos] new=OpenWith
+samples.xlsx           front=ApplicationFrameHost title=[Photos] new=OpenWith
+paper.rtf              front=ApplicationFrameHost title=[Photos] new=OpenWith
+notes.md               front=ApplicationFrameHost title=[Photos] new=OpenWith
+invoice.xml            front=ApplicationFrameHost title=[Photos] new=OpenWith
+board.kicad_pcb        front=ApplicationFrameHost title=[Photos] new=pcbnew,SearchFilterHost,SearchProtocolHost
+message.eml            front=ApplicationFrameHost title=[Photos] new=OpenWith
+visit.ics              front=ApplicationFrameHost title=[Photos] new=OpenWith
