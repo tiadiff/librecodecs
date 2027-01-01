@@ -4,7 +4,7 @@ This branch only. The `Desktops` workflow boots a disposable Windows Enterprise 
 not the machine that runs the editor. Never run the guest scripts on a working computer. The trial account, passwords,
 installation of other programs, automatic sign-in and shutdown all belong to that temporary guest. No activation.
 
-Push to `test/desktops-4` after setting `CANDIDATE` (a manual Release run) and `REVISION` (its full commit) in
+Push to a `test/desktops-*` branch after setting `CANDIDATE` (a manual Release run) and `REVISION` (its full commit) in
 `.github/workflows/desktops.yml`. The workflow checks that run and its result before it shares the release with the
 guest. The public 0.15.0 has a pinned checksum. Both the host and guest check the new package, and the test checks the
 three installed binaries after the update. The workflow cannot publish or write to the repository. Every step is
@@ -33,7 +33,9 @@ The old Windows photo thumbnail provider can be offered by LibreCodec for free n
 to normal if the slot was empty, was filled by our installation and becomes empty again. A similar check applies to
 the Store player which can give way to a spreadsheet program for `.dif`. User choices are checked separately. Applications of Windows itself that
 arrive during the measurement only count as additions if the initial slot was completely empty and the AppX
-registration was absent in the initial registry snapshot and present in the later one.
+registration was absent in the initial registry snapshot and present in the later one. For the private extension
+of File Explorer on Windows 10 the package name is a GUID. Check the application ID and company on the new
+AppX class, not the display name. A new program path or thumbnail handler does not qualify.
 
 Compare the CRW and NEF fixtures against the unmodified Windows image. If Microsoft's Raw Image Extension is present,
 A compares all four with the clean desktop, recording identical refusals as unavailable, not as thumbnails. In B

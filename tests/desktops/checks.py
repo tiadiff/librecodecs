@@ -248,6 +248,26 @@ def raw_refusals(store, baseline, failures):
             if store and baseline.get(name) == failures.get(name) == "0x80070490"}
 
 
+def file_explorer_registration(results, stage, extension, entry):
+    # Windows 10's File Explorer registers a private extension named after the package, not Microsoft.*.
+    # The displayed name is localized. Match the association to its own class in the user registry instead.
+    package = "c5e2524a-ea46-4f67-841f-6a9465d9d515"
+    app = package + "_cw5n1h2txyewy!App"
+    if extension != "." + package or entry.get("App") != app:
+        return False
+    if any(entry.get(field) for field in ("Program", "Thumbnails", "OldThumbnails")):
+        return False
+    path = "HKCU\\Software\\Classes\\" + entry["Kind"] + "\\Application\t"
+    details = {}
+    with gzip.open(results / stage / "registry.gz", "rt", encoding="utf-8") as records:
+        for line in records:
+            if line.startswith(path):
+                parts = line.rstrip("\n").split("\t")
+                if len(parts) == 4 and parts[2] == "String":
+                    details[parts[1]] = parts[3]
+    return details.get("AppUserModelID") == app and details.get("ApplicationCompany") == "Microsoft Corporation"
+
+
 def newly_registered_apps(results, before, after, bits, changes):
     """Windows provisions its inbox apps during the first minutes of a new desktop, e.g. Outlook for .eml.
 
@@ -262,8 +282,9 @@ def newly_registered_apps(results, before, after, bits, changes):
             continue
         if any(v for k, v in old.get(extension, {}).items() if k != "Extension"):
             continue
-        app = new.get(extension, {}).get("App") or ""
-        if app.startswith(("Microsoft.", "Clipchamp.")):
+        entry = new.get(extension, {})
+        app = entry.get("App") or ""
+        if app.startswith(("Microsoft.", "Clipchamp.")) or file_explorer_registration(results, after, extension, entry):
             pending[extension] = value.lower()
     if not pending:
         return set()

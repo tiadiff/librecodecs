@@ -159,6 +159,39 @@ class Comparisons(unittest.TestCase):
         self.put("before", OldThumbnails="Some provider")
         self.assertFalse(extra())
 
+    def test_inbox_file_explorer_needs_its_own_extension_and_registry_identity(self):
+        guid = "c5e2524a-ea46-4f67-841f-6a9465d9d515"
+        app = guid + "_cw5n1h2txyewy!App"
+        kind = "AppX0123456789abcdefghijklmn"
+        path = "HKCU\\Software\\Classes\\" + kind
+
+        def additions(*, extension="." + guid, company="Microsoft Corporation", identity=app, existing=False,
+                      previous=None, **new):
+            self.put("before", Extension=extension, **(previous or {}))
+            fields = {"Extension": extension, "Kind": kind, "App": app, "Name": "File Explorer"}
+            self.put("after", **{**fields, **new})
+            with gzip.open(self.folder / "before" / "registry.gz", "wt", encoding="utf-8") as log:
+                if existing:
+                    log.write(path + "\n")
+            with gzip.open(self.folder / "after" / "registry.gz", "wt", encoding="utf-8") as log:
+                log.write(path + "\n")
+                log.write(f"{path}\\Application\tAppUserModelID\tString\t{identity}\n")
+                log.write(f"{path}\\Application\tApplicationCompany\tString\t{company}\n")
+            delta = checks.compare_associations(self.folder, "before", "after")
+            return checks.newly_registered_apps(self.folder, "before", "after", 64, delta)
+
+        self.assertEqual(additions(), {"." + guid})
+        self.assertFalse(additions(existing=True))
+        self.assertFalse(additions(extension=".svg"))
+        self.assertFalse(additions(company="Other"))
+        self.assertFalse(additions(identity=""))
+        self.assertFalse(additions(App=guid + "_other!App"))
+        self.assertFalse(additions(previous={"Program": "Editor"}))
+        self.assertFalse(additions(previous={"OldThumbnails": "Old provider"}))
+        self.assertFalse(additions(Thumbnails=checks.PHOTO))
+        self.assertFalse(additions(OldThumbnails="New provider"))
+        self.assertFalse(additions(Program="Editor"))
+
     def test_an_older_provider_may_replace_our_temporary_one_and_must_survive(self):
         self.put("clean")
         self.put("our", Thumbnails=checks.PHOTO)
