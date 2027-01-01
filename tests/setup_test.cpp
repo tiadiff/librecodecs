@@ -395,6 +395,35 @@ TEST_F(RegistrationTest, ShowsWhatIsInTheFilesOfOtherPrograms)
     EXPECT_GT(count, 30) << "or there are many programs on this computer";
 }
 
+// Before IThumbnailProvider there was IExtractImage. SageThumbs, for example, still uses that one for drawings.
+TEST_F(RegistrationTest, KeepsOlderThumbnailProvidersForPictures)
+{
+    const std::wstring type = L"Software\\Classes\\";
+    const std::wstring older = L"\\ShellEx\\{BB2E617C-0920-11D1-9A0B-00C04FC2D6C1}";
+    const std::wstring newer = L"\\ShellEx\\{E357FCCD-A995-4576-B01F-234630154E96}";
+    constexpr wchar_t kOther[] = L"{11111111-1111-1111-1111-111111111111}";
+    constexpr wchar_t kPhoto[] = L"{3F30C968-480A-4C6C-862D-EFC0897BB84B}";
+    wil::reg::set_value_string(HKEY_CURRENT_USER, (type + L".ai" + older).c_str(), nullptr, kOther);
+    wil::reg::set_value_string(HKEY_CURRENT_USER, (type + L".psd").c_str(), nullptr, L"Painting");
+    wil::reg::set_value_string(HKEY_CURRENT_USER, (type + L"Painting" + older).c_str(), nullptr, kOther);
+    wil::reg::set_value_string(HKEY_CURRENT_USER, (type + L".heic" + older).c_str(), nullptr, kPhoto);
+    wil::unique_hkey classes;
+    ASSERT_EQ(RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Classes", 0, KEY_ALL_ACCESS, &classes), ERROR_SUCCESS);
+    ASSERT_EQ(RegOverridePredefKey(HKEY_CLASSES_ROOT, classes.get()), ERROR_SUCCESS);
+    const auto restore = wil::scope_exit([] { RegOverridePredefKey(HKEY_CLASSES_ROOT, nullptr); });
+    const auto read = [&](const std::wstring& place) {
+        return wil::reg::try_get_value_string(HKEY_CURRENT_USER, (type + place).c_str(), nullptr).value_or(L"");
+    };
+    lc::Register(lc::Scope::CurrentUser, Everything());
+    EXPECT_TRUE(read(L".ai" + newer).empty());
+    EXPECT_TRUE(read(L".psd" + newer).empty());
+    EXPECT_FALSE(read(L".heic" + newer).empty()) << "the older photo provider of Windows is not a program of its own";
+    lc::Unregister(lc::Scope::CurrentUser);
+    EXPECT_EQ(read(L".ai" + older), kOther);
+    EXPECT_EQ(read(L"Painting" + older), kOther);
+    EXPECT_EQ(read(L".heic" + older), kPhoto);
+}
+
 // Windows does so itself with models for 3D printers, but only if they have a picture. It gets them back in the end.
 TEST_F(RegistrationTest, ShowsMoreModelsThanWindows)
 {
