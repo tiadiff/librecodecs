@@ -1,0 +1,7 @@
+exit code 0, 97.4 s
+HEVC, HEIC, & More LibreCodec has been removed for all users.
+
+Exit code: 0
+
+0
+
