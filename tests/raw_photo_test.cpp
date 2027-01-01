@@ -8,6 +8,7 @@
 #include "image/noise.h"
 #include "image/raw_photo_reader.h"
 #include "image/sensor_photo.h"
+#include "support/made_files.h"
 #include "support/media.h"
 
 #include <gtest/gtest.h>
@@ -575,6 +576,83 @@ TEST(RawPhoto, LooksLikeTheSmallOneOfTheCamera)
     // Whoever wants a thumbnail does not have to wait for all this.
     EXPECT_EQ(lc::RawPhotoReader(OpenMemory(file), 240).Width(), 240);
     EXPECT_EQ(lc::RawPhotoReader(OpenMemory(file), 256).Width(), 480);
+}
+
+// A small JPEG in a raw file can be a placeholder. Its Exif directory can still point to a real thumbnail.
+std::vector<uint8_t> RawWithThumbnail(bool littleEndian, int side, uint16_t turn, const std::string& miniature,
+                                      int extraBytes = 0)
+{
+    lc::TiffWriter writer(littleEndian);
+    const uint32_t first = writer.AddDirectory({writer.Short(274, 1)});
+    // Eight header bytes, then the two directories with one and four inline fields respectively.
+    constexpr uint32_t kStart = 8 + (2 + 12 + 4) + (2 + 4 * 12 + 4);
+    const uint32_t size = static_cast<uint32_t>(static_cast<int>(miniature.size()) + extraBytes);
+    const uint32_t next = writer.AddDirectory(
+        {writer.Short(259, 6), writer.Short(274, turn), writer.Link(513, kStart), writer.Link(514, size)});
+    const auto link = writer.Link(0, next);
+    std::vector<uint8_t> metadata = writer.Finish(first);
+    std::ranges::copy(link.bytes, metadata.begin() + first + 2 + 12);
+    EXPECT_EQ(metadata.size(), kStart);
+    std::string app("Exif\0\0", 6);
+    app.append(metadata.begin(), metadata.end());
+    app += miniature;
+    const auto length = static_cast<uint16_t>(app.size() + 2);
+    std::string picture = MakeJpeg(0xffffff, side, side);
+    picture.insert(2, "\xff\xe1" + Bytes(_byteswap_ushort(length)) + app);
+    std::string file = "FUJIFILMCCD-RAW ";
+    file.resize(84);
+    file += Bytes(_byteswap_ulong(148)) + Bytes(_byteswap_ulong(static_cast<uint32_t>(picture.size())));
+    file.resize(148);
+    file += picture;
+    return {file.begin(), file.end()};
+}
+
+TEST(RawPhoto, UsesTheDeclaredThumbnailInsteadOfATinyPlaceholder)
+{
+    for (bool littleEndian : {false, true})
+    {
+        std::string miniature = MakeJpeg(0x00ff00, 160, 120);
+        if (littleEndian)
+        {
+            miniature.append(9, '\0'); // as in a Fujifilm file
+        }
+        const auto data = RawWithThumbnail(littleEndian, 8, 6, miniature);
+        lc::RawPhotoReader reader(OpenMemory(data), 256);
+        const auto preview = reader.Decode(256);
+        ASSERT_EQ(preview.width, 120);
+        ASSERT_EQ(preview.height, 160);
+        EXPECT_LT(preview.pixels[0], 8);
+        EXPECT_GT(preview.pixels[1], 245);
+        EXPECT_LT(preview.pixels[2], 8);
+        const auto scaled = reader.Decode(80);
+        EXPECT_EQ(scaled.width, 60);
+        EXPECT_EQ(scaled.height, 80);
+        const auto full = reader.Decode();
+        EXPECT_EQ(full.width, 8);
+        EXPECT_EQ(full.height, 8);
+        EXPECT_GT(full.pixels[0], 245);
+    }
+}
+
+TEST(RawPhoto, ExifThumbnailMustFitAndMustNotReplaceANormalPhoto)
+{
+    const auto expectOriginal = [](const std::string& miniature, int extraBytes) {
+        const auto data = RawWithThumbnail(true, 8, 1, miniature, extraBytes);
+        const auto picture = lc::RawPhotoReader(OpenMemory(data), 128).Decode(128);
+        EXPECT_EQ(picture.width, 8);
+        EXPECT_EQ(picture.height, 8);
+        EXPECT_GT(picture.pixels[0], 245);
+    };
+    const std::string green = MakeJpeg(0x00ff00, 160, 120);
+    expectOriginal(green, -5);                         // missing the end marker
+    expectOriginal(green, 1);                          // outside the Exif segment
+    expectOriginal(green + "x", 0);                    // not padding
+    expectOriginal(MakeJpeg(0x00ff00, 1100, 1024), 0); // too large for a thumbnail
+    const auto normal = RawWithThumbnail(false, 64, 1, green);
+    const auto picture = lc::RawPhotoReader(OpenMemory(normal), 256).Decode(256);
+    EXPECT_EQ(picture.width, 64);
+    EXPECT_EQ(picture.height, 64);
+    EXPECT_GT(picture.pixels[0], 245);
 }
 
 TEST(RawPhoto, SurvivesDamage)
