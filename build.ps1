@@ -59,7 +59,8 @@ function Get-Vcpkg {
         Assert-Success 'git fetch'
         git -C $folder -c advice.detachedHead=false checkout --quiet --force FETCH_HEAD
         Assert-Success 'git checkout'
-        & "$folder\bootstrap-vcpkg.bat" -disableMetrics
+        # Its messages would become a part of what this function returns.
+        & "$folder\bootstrap-vcpkg.bat" -disableMetrics | Out-Host
         Assert-Success 'The preparation of vcpkg'
     }
     $folder

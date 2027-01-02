@@ -15,10 +15,12 @@ param(
     [Parameter(Mandatory)][string]$Folder,
 
     # The test suite, which can also play files the way a Store app does.
-    [string]$TestProgram = (Join-Path $PSScriptRoot '..\build\x64\bin\lc_tests.exe')
+    [string]$TestProgram
 )
 
 $ErrorActionPreference = 'Stop'
+# Not as the default above: $PSScriptRoot is still empty there when Windows PowerShell runs this with -File.
+if (-not $TestProgram) { $TestProgram = Join-Path $PSScriptRoot '..\build\x64\bin\lc_tests.exe' }
 
 function Assert-Success([string]$step) {
     if ($LASTEXITCODE -ne 0) { throw "$step failed with exit code $LASTEXITCODE." }
