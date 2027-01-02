@@ -79,7 +79,7 @@ def fetch(address, target, checksum=None, attempts=4):
 def share(run):
     share = run.share
     tests = run.here.parent
-    for name in ("look.ps1", "explorer.ps1", "sound.ps1"):
+    for name in ("look.ps1", "explorer.ps1", "sound.ps1", "observation.cs"):
         shutil.copy(run.here / name, share / name)
     (share / "extensions.txt").write_text("\n".join(known_extensions(tests.parent)) + "\n", "utf-8")
     for folder in ("media", "support"):
@@ -147,7 +147,7 @@ Get-AppxPackage | Where-Object Name -Match 'Photos|Zune|Raw|HEIF|HEVC|AV1|VP9|We
 foreach ($extension in '.mp4', '.mkv', '.flac', '.avi', '.tif', '.svg', '.jpg', '.pdf') {
     "  $extension $((Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\$extension\UserChoice" -ErrorAction Ignore).ProgId)"
 }
-foreach ($name in 'look.ps1', 'explorer.ps1', 'sound.ps1', 'extensions.txt') { Get-Shared $name "C:\Check\$name" }
+foreach ($name in 'look.ps1', 'explorer.ps1', 'sound.ps1', 'observation.cs', 'extensions.txt') { Get-Shared $name "C:\Check\$name" }
 Get-Shared 'support/update_test.ps1' 'C:\Check\support\update_test.ps1'
 foreach ($name in 'media', 'real', 'sounds') {
     Get-Shared "$name.zip" "C:\Check\$name.zip"
@@ -312,9 +312,13 @@ $counts = foreach ($list in 'MediaSources', 'Transforms') {
 
 def measure_players(run, label, files):
     """Milliseconds until something is heard, with the old player and with the one from the Store: the median of three."""
+    load = label in ("candidate-load", "native-load")
+    if load and (run.report.get("series") != "clock" or files != CLOCK_FILES):
+        raise ValueError("No synthetic workload in the original trials")
     output = must(run.machine.run("user", r"""
 . C:\Check\sound.ps1
 $launches = [Collections.Generic.List[object]]::new()
+[Sound]::StartObserver(LOAD_FLAG)
 Stop-Players
 foreach ($player in 'wmplayer', $storePlayer) {
     foreach ($file in 'FILES' -split ',') {
@@ -328,8 +332,12 @@ foreach ($player in 'wmplayer', $storePlayer) {
         "TIME $(if ($player -eq 'wmplayer') { 'old' } else { 'store' }) $file $($times -join ' ')"
     }
 }
-foreach ($launch in $launches) { 'TRACE ' + ($launch | ConvertTo-Json -Compress) }
-""".replace("FILES", ",".join(files)), 1500))
+[Sound]::StopObserver()
+foreach ($launch in $launches) {
+    [Sound]::Annotate($launch)
+    'TRACE ' + ($launch | ConvertTo-Json -Depth 4 -Compress)
+}
+""".replace("FILES", ",".join(files)).replace("LOAD_FLAG", "$true" if load else "$false"), 1500))
     table = {}
     for line in output.splitlines():
         if line.startswith("TIME "):
@@ -665,6 +673,25 @@ def after_removal(run):
         raise ValueError("Unverified removal: not a native control")
     table = measure_players(run, "removed", ALL_SOUNDS)
     run.check(statistics.median(table["store tone.mp3"]) > 0, "native MP3 is audible after removal")
+
+
+# Secondary experiment only. Identical files in identical order, first in the updated guest,
+# then after verified removal. Never replace a failed original duration by a witness result.
+CLOCK_FILES = ["tone.mp3", "tone.flac", "film.mp4", "prores.mov", "tone.dts"]
+
+
+def clock_candidate(run):
+    if not any(step["name"] == "update" and step["passed"] for step in run.steps):
+        raise ValueError("Unverified update: not a candidate control")
+    for phase in ("quiet", "load", "recovery"):
+        measure_players(run, "candidate-" + phase, CLOCK_FILES)
+
+
+def clock_native(run):
+    if not run.steps[-2]["passed"] or run.steps[-2]["name"] != "removal":
+        raise ValueError("Unverified removal: not a native control")
+    for phase in ("quiet", "load", "recovery"):
+        measure_players(run, "native-" + phase, CLOCK_FILES)
 
 
 @step("a")

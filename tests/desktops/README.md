@@ -104,3 +104,27 @@ correspondence to every recorded duration. It writes the traces after the series
 the Opus checks, measure the grouped series a second time (`repeat`), then measure it once more after verified
 removal (`removed`). The second measurement uses the same original baseline. The post-removal series is an observation,
 not a source of replacement limits. A later state of the VM is not a time-matched counterfactual.
+
+## Independent signal observation (test/desktops-signal-clock-a805884)
+
+Only one additional disposable Windows 11 A. In the original matrix some observations already had a signal at the
+very first poll, so a delay opening the meter could be mistaken for a silent player. Keep the original synchronous
+meter, its timers and all decisions. On a second thread open the *same* endpoint meter before launching the app.
+Also inspect only the virtual render stream with WASAPI loopback (no microphone, no audio saved by the observer).
+No observer starts are allowed outside the test desktop. Neither observer can turn a failed accuracy or time check
+into a pass. The extra audio client can itself affect performance; this is not a replacement for the primary matrix.
+
+`Origin100ns` aligns the original stopwatch to WASAPI QPC timestamps after taking the original result. `AlignmentMs`
+is the width of the bracket, not device latency. `Witness.MeterMs` is when the already open parallel meter first
+sees the same peak threshold. Inspect `LastQuietMs`, `MaxGapMs` and `PreActive`: positive readings during the 200 ms
+pre-roll or a wide sampling gap make attribution less certain. The observation extends at most 200 ms past the original
+end and the original 800 ms pause stays. `ToneMs` is the start of the longest clean contiguous 440 Hz packet run,
+not necessarily the first sample. `ToneSpanMs` is its duration. Only render packets of at least 5 ms with a peak
+above 0.0005 and at least 70% of the left channel energy at 440 Hz qualify. Ignore silent, discontinuous and
+uncertain packets. Keep the discontinuity and timestamp-error counts. A missing observation is not a fast start.
+
+After the grouped sequence, repeat MP3, FLAC, MP4, ProRes and DTS three times each in the same order in each of
+three blocks: without extra work, with competing synthetic audio analysis, and without it again. Repeat the three
+blocks after verified removal. `quiet` and `recovery` mean no added workload, not that the VM must be idle. Only
+the two `-load` blocks use extra normal-priority DSP workers, bounded by 90 seconds or the end of the block. Use
+`LoadCovered` for every trial. These six blocks are sensitivity checks; report them separately from the original gate.

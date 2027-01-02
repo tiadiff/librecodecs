@@ -1,5 +1,5 @@
 # When a player begins to be heard: the time from opening a file until something comes out of the sound card.
-Add-Type -TypeDefinition @'
+$definitions = @'
 using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
@@ -9,6 +9,9 @@ using System.Threading;
 // stopwatch. UTC and the CPU counters are context, never clocks for the gate.
 public sealed class LaunchTrace
 {
+    public long Origin100ns;
+    public double AlignmentMs;
+    public Sound.Observation Witness;
     public string File, StartedUtc;
     public int Trial, HResult, Total, Polls, MeterErrors;
     public long CallAt = -1, ReturnAt = -1, MeterAt = -1, EndAt = -1, MaxPollGap;
@@ -62,6 +65,13 @@ public sealed class LaunchTrace
     {
         EndAt = watch.ElapsedMilliseconds;
         BusyAfter = Busy();
+        // Bracket a stopwatch reading *after* the official total. Relate its origin to
+        // the same performance counter used by WASAPI, not the guest's wall clock.
+        long left = Stopwatch.GetTimestamp();
+        long elapsed = watch.ElapsedTicks;
+        long right = Stopwatch.GetTimestamp();
+        Origin100ns = (long)Math.Round(((left - elapsed) + (right - left) * 0.5) * 10000000.0 / Stopwatch.Frequency);
+        AlignmentMs = (right - left) * 1000.0 / Stopwatch.Frequency;
         StartedUtc = start.ToString("o");
         Total = total;
         if (PlayerId == 0) return;
@@ -76,7 +86,7 @@ public sealed class LaunchTrace
     }
 }
 
-public static class Sound
+public static partial class Sound
 {
     [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class DeviceEnumerator { }
 
@@ -170,6 +180,7 @@ public static class App
     }
 }
 '@
+Add-Type -TypeDefinition ($definitions + "`n" + [IO.File]::ReadAllText('C:\Check\observation.cs'))
 
 $players = 'wmplayer', 'Video.UI', 'Music.UI', 'Microsoft.Media.Player', 'setup_wm'
 
