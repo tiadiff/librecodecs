@@ -1,10 +1,10 @@
-name: Desktops
+name: Windows 11 startup order
 
-# Tries a candidate on Windows 10 and 11, with Explorer and other programs: tests/desktops/run.py installs them in a
-# virtual machine. Only on a branch of its own, because it takes hours. Nothing is published.
+# Repeat the original Windows 11 upgrade and first-sound series. Then interleave the same files in the same VM.
+# Isolated diagnostic job, never a publication or a replacement for the four-system gate.
 on:
   push:
-    branches: ['test/desktops*']
+    branches: ['test/desktops-start-order-a805884']
 
 permissions:
   contents: read
@@ -24,11 +24,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        system: [win10, win11]
-        case: [a, b]
+        system: [win11]
+        case: [a]
     name: ${{ matrix.system }}-${{ matrix.case }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 350
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
         with:
@@ -89,24 +89,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: desktop-${{ matrix.system }}-${{ matrix.case }}
+          name: order-${{ matrix.system }}-${{ matrix.case }}
           path: ${{ env.DESKTOP_WORK }}/results
           retention-days: 14
           if-no-files-found: warn
-
-  playback:
-    name: First sound (#8)
-    needs: desktop
-    if: ${{ !cancelled() }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@v8
-        with:
-          pattern: desktop-*
-          path: observations
-      - name: Compare three launches on each desktop
-        run: python3 -B tests/desktops/playback.py observations

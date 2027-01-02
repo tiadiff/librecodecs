@@ -363,9 +363,13 @@ def main():
     server.daemon_threads = True
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
-        steps = [function for cases, function in scenario.STEPS if run.case in cases]
-        if run.case == "a":
-            machine.wave = WORK / "test-output.wav"
+        import order
+        if (run.system, run.case) != ("win11", "a"):
+            raise ValueError("Only the Windows 11 upgrade is part of this additional diagnostic")
+        machine.wave = WORK / "test-output.wav"
+        steps = [scenario.share, scenario.system, scenario.before, scenario.package, scenario.old_version,
+                 scenario.update, scenario.files_alone, scenario.folders, scenario.sounds, order.interleaved,
+                 scenario.opus, scenario.removal]
         for function in steps:
             if function is scenario.system and not run.perform(boot):
                 return 1
