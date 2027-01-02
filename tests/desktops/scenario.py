@@ -317,26 +317,25 @@ $counts = foreach ($list in 'MediaSources', 'Transforms') {
 
 def measure_players(run, label, files):
     """Milliseconds until something is heard, with the old player and with the one from the Store: the median of three."""
-    load = label in ("candidate-load", "native-load")
-    if load and (run.report.get("series") != "clock" or files != CLOCK_FILES):
-        raise ValueError("No synthetic workload in the original trials")
     output = must(run.machine.run("user", r"""
 . C:\Check\sound.ps1
 $launches = [Collections.Generic.List[object]]::new()
-[Sound]::StartObserver()
-# A fresh endpoint can latch a nonzero reading indefinitely with no render packets.
-# Submit 500 ms of digital silence to winmm once per block, before the normal quiet interval.
-$quiet = [System.Media.SoundPlayer]::new('C:\Check\sounds\digital-silence.wav')
-try {
-    $quiet.Load()
-    $quiet.PlaySync()
-} finally {
-    $quiet.Dispose()
+$observe = OBSERVER_FLAG
+if ($observe) {
+    [Sound]::StartObserver()
+    # A fresh endpoint can latch a nonzero reading indefinitely with no render packets.
+    # Submit 500 ms of digital silence to winmm once per block, before the normal quiet interval.
+    $quiet = [System.Media.SoundPlayer]::new('C:\Check\sounds\digital-silence.wav')
+    try {
+        $quiet.Load()
+        $quiet.PlaySync()
+    } finally {
+        $quiet.Dispose()
+    }
 }
 Stop-Players
-"QUIET $([Sound]::Peak() -le 0.0005)"
+if ($observe) { "QUIET $([Sound]::Peak() -le 0.0005)" }
 foreach ($player in 'wmplayer', $storePlayer) {
-    if (LOAD_FLAG -and $player -eq $storePlayer) { [Sound]::StartAnalysis() }
     foreach ($file in 'FILES' -split ',') {
         if ($player -eq 'wmplayer' -and $file -notin 'tone.mp3', 'film.mp4') { continue }
         $times = foreach ($round in 1..3) {
@@ -348,12 +347,12 @@ foreach ($player in 'wmplayer', $storePlayer) {
         "TIME $(if ($player -eq 'wmplayer') { 'old' } else { 'store' }) $file $($times -join ' ')"
     }
 }
-[Sound]::StopObserver()
+if ($observe) { [Sound]::StopObserver() }
 foreach ($launch in $launches) {
-    [Sound]::Annotate($launch)
+    if ($observe) { [Sound]::Annotate($launch) }
     'TRACE ' + ($launch | ConvertTo-Json -Depth 4 -Compress)
 }
-""".replace("FILES", ",".join(files)).replace("LOAD_FLAG", "$true" if load else "$false"), 1500))
+""".replace("FILES", ",".join(files)).replace("OBSERVER_FLAG", "$true" if run.system == "win11" else "$false"), 1500))
     table = {}
     for line in output.splitlines():
         if line.startswith("TIME "):
@@ -677,37 +676,6 @@ def folders(run):
 @step("ab")
 def sounds(run):
     players(run, "with")
-
-
-# Only on a separate Windows 11 A control. Never replace the first series or its reference.
-def repeat_sounds(run):
-    players(run, "repeat")
-
-
-def after_removal(run):
-    if not run.steps[-2]["passed"] or run.steps[-2]["name"] != "removal":
-        raise ValueError("Unverified removal: not a native control")
-    table = measure_players(run, "removed", ALL_SOUNDS)
-    run.check(statistics.median(table["store tone.mp3"]) > 0, "native MP3 is audible after removal")
-
-
-# Secondary experiment only. Identical files in identical order, first in the updated guest,
-# then after verified removal. Never replace a failed original duration by a witness result.
-CLOCK_FILES = ["tone.mp3", "tone.flac", "film.mp4", "prores.mov", "tone.dts"]
-
-
-def clock_candidate(run):
-    if not any(step["name"] == "update" and step["passed"] for step in run.steps):
-        raise ValueError("Unverified update: not a candidate control")
-    for phase in ("quiet", "load", "recovery"):
-        measure_players(run, "candidate-" + phase, CLOCK_FILES)
-
-
-def clock_native(run):
-    if not run.steps[-2]["passed"] or run.steps[-2]["name"] != "removal":
-        raise ValueError("Unverified removal: not a native control")
-    for phase in ("quiet", "load", "recovery"):
-        measure_players(run, "native-" + phase, CLOCK_FILES)
 
 
 @step("a")

@@ -32,8 +32,6 @@ public static partial class Sound
         public string Error;
         public int Rate, Channels, Bits, Polls, Errors, PrePolls, PreActive, Packets, Discontinuities, TimestampErrors;
         public double MeterMs = -1, LastQuietMs = -1, MaxGapMs, ToneMs = -1, ToneSpanMs, ToneEndMs = -1;
-        public int Workers;
-        public bool LoadCovered;
     }
 
     struct Reading
@@ -57,8 +55,6 @@ public static partial class Sound
     static Thread listener;
     static string failure;
     static int rate, channels, bits;
-    static long loadEnd;
-    static Thread[] workers = new Thread[0];
 
     static long Now()
     {
@@ -160,18 +156,6 @@ public static partial class Sound
         }
     }
 
-    // Optional, fixed-duration synthetic DSP workload only in the separate stress series.
-    // Normal priority, no disk or network traffic. Stop with the series or after 90 s, whichever comes first.
-    static void BackgroundAnalysis()
-    {
-        float[] tone = new float[480];
-        for (int i = 0; i < tone.Length; i++) tone[i] = (float)Math.Sin(2 * Math.PI * 440 * i / 48000);
-        while (running && Now() < loadEnd) {
-            for (int i = 0; i < 64; i++) Has440(tone, 480, 1, 48000);
-            Thread.Yield();
-        }
-    }
-
     static void RequireTestMachine()
     {
         if (Environment.MachineName != "DESKTOP" || Environment.UserName != "Tester" ||
@@ -189,33 +173,18 @@ public static partial class Sound
         if (!ready.WaitOne(15000)) throw new TimeoutException("Virtual audio observer not ready");
     }
 
-    public static void StartAnalysis()
-    {
-        RequireTestMachine();
-        if (!running || workers.Length != 0) throw new InvalidOperationException("Expected one observed Store series");
-        workers = new Thread[Math.Min(8, 2 * Environment.ProcessorCount)];
-        loadEnd = Now() + 900000000L;
-        for (int i = 0; i < workers.Length; i++) {
-            workers[i] = new Thread(BackgroundAnalysis);
-            workers[i].IsBackground = true;
-            workers[i].Start();
-        }
-    }
-
     public static void StopObserver()
     {
         running = false;
         if (!listener.Join(10000)) throw new TimeoutException("Virtual audio observer did not finish");
-        foreach (Thread worker in workers) worker.Join(3000);
     }
 
     public static void Annotate(LaunchTrace record)
     {
-        Observation obs = new Observation {Error=failure, Rate=rate, Channels=channels, Bits=bits, Workers=workers.Length};
+        Observation obs = new Observation {Error=failure, Rate=rate, Channels=channels, Bits=bits};
         record.Witness = obs;
         long start = record.Origin100ns;
         long end = start + record.EndAt * 10000L;
-        obs.LoadCovered = workers.Length > 0 && end < loadEnd;
         long previous = start;
         foreach (Reading r in peaks) {
             if (r.Time < start - 2000000L) continue;

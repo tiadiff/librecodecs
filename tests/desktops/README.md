@@ -80,7 +80,7 @@ The Ogg source in Web Media Extensions 1.0.20875.0 on Windows 10 omits OpusHead.
 failure separately, check the nonzero exit, HRESULT and diagnostic, and fail if the updated version loses a file
 that played before. Do not count expected silence as successful playback. Matroska and stereo are positive controls.
 
-## Activation in the original series (test/desktops-activation-a805884)
+## Validated Store reference (test/desktops-signal-clock-a805884)
 
 This branch runs only on a push to its own name. It uses release build 53172011780. Keep the same grouped order,
 three starts, player shutdown, 800 ms pause, peak threshold, 15 second timeout and MP3 reference. `players-*.json`,
@@ -100,42 +100,33 @@ and `StartedUtc` are diagnostic context only. Missing counters are null. Neither
 a decoder: the app, media stack and endpoint can all be active. The probe checks the count, order, boundaries and
 correspondence to every recorded duration. It writes the traces after the series; it makes no extra player starts.
 
-`control-win11-a` is an independent VM, not one of the four desktops used by #8. Repeat the original upgrade through
-the Opus checks, measure the grouped series a second time (`repeat`), then measure it once more after verified
-removal (`removed`). The second measurement uses the same original baseline. The post-removal series is an observation,
-not a source of replacement limits. A later state of the VM is not a time-matched counterfactual.
+### Extra validity checks on Windows 11 A and B
 
-## Independent signal observation (test/desktops-signal-clock-a805884)
+Use a second, already open peak meter and read only the virtual test render endpoint via WASAPI loopback. The
+observer keeps packet timestamps and 440 Hz tone spans, not audio. There is no microphone or added CPU workload.
+Before each block, send 500 ms of digital silence with SoundPlayer. This initializes neither player, nor a decoder for
+the test files. A previous virtual device reported a nonzero peak with no audio packets for an entire native block.
+An already active meter must not count as evidence of the test tone. Require a quiet endpoint before each block,
+three valid MP3 starts in every series and a valid witness on every candidate start.
 
-Only one additional disposable Windows 11 A. In the original matrix some observations already had a signal at the
-very first poll, so a delay opening the meter could be mistaken for a silent player. Keep the original synchronous
-meter, its timers and all decisions. On a second thread open the *same* endpoint meter before launching the app.
-Also inspect only the virtual render stream with WASAPI loopback (no microphone, no audio saved by the observer).
-No observer starts are allowed outside the test desktop. Neither observer can turn a failed accuracy or time check
-into a pass. The extra audio client can itself affect performance; this is not a replacement for the primary matrix.
+The pre-open meter observes the same threshold. Verify at least 20 ms of contiguous clean packets of the known 440 Hz
+signal, without pre-roll activity, sample errors or uncertain timestamps. The observer only accepts left-channel
+packets of at least 5 ms, peak above 0.0005 and at least 70% of energy at 440 Hz. Never bridge a discontinuity.
+`Witness.ToneMs` is the start of the longest recognized contiguous span, not necessarily the first audible sample.
+`Origin100ns` correlates the original stopwatch to the packet QPC clock after the original measurement. `AlignmentMs`
+is the width of the synchronization interval, not device latency. The observation includes at most 200 ms beyond the
+original end, inside the existing quiet interval. Keep negative results, and keep every overrun. A witness cannot
+replace a failed original start, change a baseline or increase a time budget. A second audio client may change the
+load; compare within the machine, not across machines as if they shared the same clock.
 
-`Origin100ns` aligns the original stopwatch to WASAPI QPC timestamps after taking the original result. `AlignmentMs`
-is the width of the bracket, not device latency. `Witness.MeterMs` is when the already open parallel meter first
-sees the same peak threshold. Inspect `LastQuietMs`, `MaxGapMs` and `PreActive`: positive readings during the 200 ms
-pre-roll or a wide sampling gap make attribution less certain. The observation extends at most 200 ms past the original
-end and the original 800 ms pause stays. `ToneMs` is the start of the longest clean contiguous 440 Hz packet run,
-not necessarily the first sample. `ToneSpanMs` is its duration. Only render packets of at least 5 ms with a peak
-above 0.0005 and at least 70% of the left channel energy at 440 Hz qualify. Ignore silent, discontinuous and
-uncertain packets. Keep the discontinuity and timestamp-error counts. A missing observation is not a fast start.
+Windows 10 keeps the timer instrumentation, the original peak meter and the separate Opus output test. The known
+Ogg issue on that player is not counted as an audible file. There is no Windows 11 witness on Windows 10.
 
-After the grouped sequence, repeat MP3, FLAC, MP4, ProRes and DTS three times each in the same order in each of
-three blocks: without extra work, with competing synthetic audio analysis, and without it again. Repeat the three
-blocks after verified removal. `quiet` and `recovery` mean no added workload, not that the VM must be idle. Only
-the two `-load` blocks use extra normal-priority DSP workers, bounded by 90 seconds or the end of the block. Use
-`LoadCovered` for every trial. These six blocks are sensitivity checks; report them separately from the original gate.
+### Earlier data, not part of this run
 
-### Guard against an invalid reference
-
-In the first witness run (53274295412), all 48 initial Store starts had a positive peak before the launch but no
-loopback packet in their observation window. The resulting reference is unusable; do not substitute another limit.
-For the repeat, send 500 ms of PCM silence through SoundPlayer once before each block. It does not start either
-player or open a test file. Keep the original wait and require a quiet endpoint before the block. All three MP3s
-must have quiet pre-roll, a parallel observation and at least 20 ms of contiguous timestamped 440 Hz packets.
-Apply the same additional check to all candidate starts in the grouped series. These are validity checks, not
-different startup limits. The synthetic load now begins immediately before the Store player, not the classic player,
-and must cover the entire Store block. Neither load block is a release test.
+- 53265578989: original instrumented four desktops, including the Windows 11 A FLAC overrun. A separate control
+  stopped responding before any installation and was repeated in 53271406972.
+- 53274295412: extra Windows 11 signal experiment, invalid initial reference. The later diagnostic blocks do not
+  supply a new baseline.
+- 53279619132: calibrated independent Windows 11 test, including bounded sensitivity checks after the original trials.
+  That workload and the additional trials are not run in this matrix.

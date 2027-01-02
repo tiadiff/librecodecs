@@ -366,18 +366,6 @@ def main():
         steps = [function for cases, function in scenario.STEPS if run.case in cases]
         if run.case == "a":
             machine.wave = WORK / "test-output.wav"
-        if os.environ.get("DESKTOP_SERIES") == "control":
-            if (run.system, run.case) != ("win11", "a"):
-                raise ValueError("The additional control is only for the Windows 11 upgrade")
-            run.report["series"] = "control"
-            steps = steps[:steps.index(scenario.opus) + 1]
-            steps.extend([scenario.repeat_sounds, scenario.removal, scenario.after_removal])
-        if os.environ.get("DESKTOP_SERIES") == "clock":
-            if (run.system, run.case) != ("win11", "a"):
-                raise ValueError("This paired observation is for Windows 11 A")
-            run.report["series"] = "clock"
-            steps = steps[:steps.index(scenario.sounds) + 1]
-            steps.extend([scenario.clock_candidate, scenario.removal, scenario.clock_native])
         for function in steps:
             if function is scenario.system and not run.perform(boot):
                 return 1

@@ -78,3 +78,28 @@ class Startup(unittest.TestCase):
         row["Witness"] = w
         row["Total"] = -1
         self.assertFalse(startup.calibrated(row))
+
+    def test_three_calibrated_mp3s_required_without_changing_the_recorded_times(self):
+        rows = self.rows[:3]
+        for row in rows:
+            row["AlignmentMs"] = 0.001
+            row["Witness"] = dict(Error=None, Errors=0, Rate=48000, PrePolls=11, PreActive=0,
+                                  MeterMs=900, TimestampErrors=0, ToneMs=890, ToneSpanMs=50)
+        original = [row["Total"] for row in rows]
+        run = Mock()
+        startup.verify_witness(run, "without", rows, "QUIET True\n")
+        self.assertTrue(all(call.args[0] for call in run.check.call_args_list))
+        rows[1]["Witness"]["PreActive"] = 3
+        startup.verify_witness(run, "without", rows, "QUIET True\n")
+        self.assertFalse(run.check.call_args.args[0])
+        self.assertEqual(original, [row["Total"] for row in rows])
+
+    def test_a_spurious_peak_on_a_video_invalidates_the_candidate_witness(self):
+        for row in self.rows:
+            row["AlignmentMs"] = 0.0005
+            row["Witness"] = dict(Error=None, Errors=0, Rate=48000, PrePolls=12, PreActive=0,
+                                  MeterMs=900, TimestampErrors=0, ToneMs=880, ToneSpanMs=50)
+        self.rows[4]["Witness"]["ToneSpanMs"] = 0
+        run = Mock()
+        startup.verify_witness(run, "with", self.rows, "QUIET True\n")
+        self.assertEqual([call.args[0] for call in run.check.call_args_list], [True, True, True, False])

@@ -49,6 +49,12 @@ def record(run, label, files, table, output):
         run.check(False, f"{label}: invalid activation trace: {problem}")
         return
     run.check(True, f"{label}: {len(rows)} Store phase records match the original starts in order")
+    if run.system == "win11":
+        verify_witness(run, label, rows, output)
+    summarize(rows, files)
+
+
+def verify_witness(run, label, rows, output):
     observations = [row["Witness"] for row in rows]
     errors = {str(w["Error"]) for w in observations if w["Error"]}
     run.check(not errors and all(w["Rate"] > 0 for w in observations), f"{label}: observer opened: {sorted(errors)}")
@@ -59,15 +65,9 @@ def record(run, label, files, table, output):
     if label == "with":
         run.check(all(calibrated(r) for r in rows),
                   f"{label}: quiet pre-roll and a confirmed tone on {sum(calibrated(r) for r in rows)}/{len(rows)} starts")
-    if label.endswith("-load"):
-        run.check(all(w["LoadCovered"] for w in observations), f"{label}: entire Store block inside the bounded workload")
-    else:
-        run.check(all(w["Workers"] == 0 for w in observations), f"{label}: no added workload")
-    for row in rows:
-        w = row["Witness"]
-        print(label, row["File"], row["Trial"], "original", row["Total"], "return", row["ReturnAt"],
-              "meter ready", row["MeterAt"], "parallel", round(w["MeterMs"], 1), "tone", round(w["ToneMs"], 1),
-              "span", round(w["ToneSpanMs"], 1), "ms")
+
+
+def summarize(rows, files):
     print("Medians on audible trials only (ms): setup, ActivateForFile, after return, count. Not the timing gate.")
     for file in files:
         heard = [row for row in rows if row["File"] == file and row["Total"] > 0]

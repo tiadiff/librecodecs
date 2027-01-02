@@ -1,7 +1,7 @@
-name: Compare Store timing with the virtual output
+name: Desktops with a verified Windows 11 audio reference
 
-# One disposable Windows 11 A. Keep the original gates and record an independent witness.
-# Only the separate, explicitly labelled load blocks run the bounded synthetic audio workload.
+# Tries a candidate on Windows 10 and 11, with Explorer and other programs: tests/desktops/run.py installs them in a
+# virtual machine. Only on a branch of its own, because it takes hours. Nothing is published.
 on:
   push:
     branches: ['test/desktops-signal-clock-a805884']
@@ -24,9 +24,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - {system: win11, case: a, series: clock}
-    name: ${{ matrix.series }}-${{ matrix.system }}-${{ matrix.case }}
+        system: [win10, win11]
+        case: [a, b]
+    name: ${{ matrix.system }}-${{ matrix.case }}
     runs-on: ubuntu-24.04
     timeout-minutes: 350
     steps:
@@ -60,7 +60,6 @@ jobs:
       - name: Run on Windows
         env:
           GH_TOKEN: ${{ github.token }}
-          DESKTOP_SERIES: ${{ matrix.series }}
         shell: bash
         run: |
           set -euo pipefail
@@ -90,7 +89,24 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: ${{ matrix.series }}-${{ matrix.system }}-${{ matrix.case }}
+          name: desktop-${{ matrix.system }}-${{ matrix.case }}
           path: ${{ env.DESKTOP_WORK }}/results
           retention-days: 14
           if-no-files-found: warn
+
+  playback:
+    name: First sound (#8)
+    needs: desktop
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: desktop-*
+          path: observations
+      - name: Compare three launches on each desktop
+        run: python3 -B tests/desktops/playback.py observations
