@@ -19,6 +19,7 @@ import time
 
 import checks
 import fuji
+import startup
 from checks import LOOK, must
 
 OLD = "0.15.0"
@@ -313,14 +314,21 @@ def measure_players(run, label, files):
     """Milliseconds until something is heard, with the old player and with the one from the Store: the median of three."""
     output = must(run.machine.run("user", r"""
 . C:\Check\sound.ps1
+$launches = [Collections.Generic.List[object]]::new()
 Stop-Players
 foreach ($player in 'wmplayer', $storePlayer) {
     foreach ($file in 'FILES' -split ',') {
         if ($player -eq 'wmplayer' -and $file -notin 'tone.mp3', 'film.mp4') { continue }
-        $times = foreach ($round in 1..3) { Measure-Start $player "C:\Check\sounds\$file"; Stop-Players }
+        $times = foreach ($round in 1..3) {
+            $trace = if ($player -eq $storePlayer) { [LaunchTrace]::new($file, $round) }
+            Measure-Start $player "C:\Check\sounds\$file" -trace $trace
+            Stop-Players
+            if ($trace) { $launches.Add($trace) }
+        }
         "TIME $(if ($player -eq 'wmplayer') { 'old' } else { 'store' }) $file $($times -join ' ')"
     }
 }
+foreach ($launch in $launches) { 'TRACE ' + ($launch | ConvertTo-Json -Compress) }
 """.replace("FILES", ",".join(files)), 1500))
     table = {}
     for line in output.splitlines():
@@ -332,6 +340,7 @@ foreach ($player in 'wmplayer', $storePlayer) {
               f"{len(table)} player and file pairs, three attempts each")
     for name, times in table.items():
         print(f"  {name:20} {' '.join(map(str, times))} ms")
+    startup.record(run, label, files, table, output)
     return table
 
 
@@ -644,6 +653,18 @@ def folders(run):
 @step("ab")
 def sounds(run):
     players(run, "with")
+
+
+# Only on a separate Windows 11 A control. Never replace the first series or its reference.
+def repeat_sounds(run):
+    players(run, "repeat")
+
+
+def after_removal(run):
+    if not run.steps[-2]["passed"] or run.steps[-2]["name"] != "removal":
+        raise ValueError("Unverified removal: not a native control")
+    table = measure_players(run, "removed", ALL_SOUNDS)
+    run.check(statistics.median(table["store tone.mp3"]) > 0, "native MP3 is audible after removal")
 
 
 @step("a")

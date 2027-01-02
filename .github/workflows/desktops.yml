@@ -1,10 +1,10 @@
-name: Desktops
+name: Desktops and Store activation
 
 # Tries a candidate on Windows 10 and 11, with Explorer and other programs: tests/desktops/run.py installs them in a
 # virtual machine. Only on a branch of its own, because it takes hours. Nothing is published.
 on:
   push:
-    branches: ['test/desktops*']
+    branches: ['test/desktops-activation-a805884']
 
 permissions:
   contents: read
@@ -24,9 +24,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        system: [win10, win11]
-        case: [a, b]
-    name: ${{ matrix.system }}-${{ matrix.case }}
+        include:
+          - {system: win10, case: a, series: desktop}
+          - {system: win10, case: b, series: desktop}
+          - {system: win11, case: a, series: desktop}
+          - {system: win11, case: b, series: desktop}
+          # Independent repeat and native control after removal. Never downloaded by the #8 job.
+          - {system: win11, case: a, series: control}
+    name: ${{ matrix.series }}-${{ matrix.system }}-${{ matrix.case }}
     runs-on: ubuntu-24.04
     timeout-minutes: 350
     steps:
@@ -60,6 +65,7 @@ jobs:
       - name: Run on Windows
         env:
           GH_TOKEN: ${{ github.token }}
+          DESKTOP_SERIES: ${{ matrix.series }}
         shell: bash
         run: |
           set -euo pipefail
@@ -89,7 +95,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: desktop-${{ matrix.system }}-${{ matrix.case }}
+          name: ${{ matrix.series }}-${{ matrix.system }}-${{ matrix.case }}
           path: ${{ env.DESKTOP_WORK }}/results
           retention-days: 14
           if-no-files-found: warn

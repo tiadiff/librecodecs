@@ -79,3 +79,28 @@ throwaway machine's work area, not in the uploaded reports.
 The Ogg source in Web Media Extensions 1.0.20875.0 on Windows 10 omits OpusHead. In this exact case report the
 failure separately, check the nonzero exit, HRESULT and diagnostic, and fail if the updated version loses a file
 that played before. Do not count expected silence as successful playback. Matroska and stereo are positive controls.
+
+## Activation in the original series (test/desktops-activation-a805884)
+
+This branch runs only on a push to its own name. It uses release build 53172011780. Keep the same grouped order,
+three starts, player shutdown, 800 ms pause, peak threshold, 15 second timeout and MP3 reference. `players-*.json`,
+the per-file decisions and the four-desktop job for #8 use the original total, never a time corrected for activation.
+
+`startup-*.json` adds one row per Store start, even on silence or refusal. There are 48 in each full series, including
+ProRes, and 12 in the shorter 0.15.0 comparison. Times in ms on the same stopwatch:
+
+- `CallAt`: prepared shell items and activation manager, just before `ActivateForFile`.
+- `ReturnAt`: immediately after that call. This is not necessarily the end of app initialization.
+- `MeterAt`: the endpoint meter is ready. `MaxPollGap` includes time in the meter and the polling thread's sleep.
+- `Total`: the original result, including startup, rounded as before. `EndAt` is the observation boundary, not a
+  substitute for a negative result. Never subtract the return time from a timeout or a refusal.
+
+Guest CPU busy percentages before and after return are system-wide. PID creation offset (wall clock), lifetime CPU
+and `StartedUtc` are diagnostic context only. Missing counters are null. Neither CPU nor time after return identifies
+a decoder: the app, media stack and endpoint can all be active. The probe checks the count, order, boundaries and
+correspondence to every recorded duration. It writes the traces after the series; it makes no extra player starts.
+
+`control-win11-a` is an independent VM, not one of the four desktops used by #8. Repeat the original upgrade through
+the Opus checks, measure the grouped series a second time (`repeat`), then measure it once more after verified
+removal (`removed`). The second measurement uses the same original baseline. The post-removal series is an observation,
+not a source of replacement limits. A later state of the VM is not a time-matched counterfactual.
