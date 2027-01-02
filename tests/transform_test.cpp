@@ -23,13 +23,18 @@ wil::com_ptr<IMFTransform> CreateVideoDecoder()
     return CreateComponent<IMFTransform>(lc::CLSID_VideoDecoder);
 }
 
+int WindowsBuild()
+{
+    static const int build = std::stoi(wil::reg::get_value_string(
+        HKEY_LOCAL_MACHINE, L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion", L"CurrentBuildNumber"));
+    return build;
+}
+
 // What is offered first for a film with 10 bits and the colours of television before HD, like all small ones that do
 // not say anything else. The player of older versions of Windows does not know that.
 const GUID& FirstForTelevision()
 {
-    static const int build = std::stoi(wil::reg::get_value_string(
-        HKEY_LOCAL_MACHINE, L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion", L"CurrentBuildNumber"));
-    return build >= 26100 ? MFVideoFormat_P010 : MFVideoFormat_NV12;
+    return WindowsBuild() >= 26100 ? MFVideoFormat_P010 : MFVideoFormat_NV12;
 }
 
 const CompressedStream& HevcStream()
@@ -933,8 +938,41 @@ TEST(VideoTransform, OffersPhotosAsMicrosoftNeedsThem)
         ASSERT_HRESULT_SUCCEEDED(runner.Transform()->GetOutputAvailableType(0, 0, &offered));
         GUID subtype{};
         ASSERT_HRESULT_SUCCEEDED(offered->GetGUID(MF_MT_SUBTYPE, &subtype));
-        EXPECT_EQ(subtype, test.expected);
+        // The video processor of Windows 10 fails with photos in P010.
+        const bool isTooDeep = test.isPhoto && WindowsBuild() < 22000;
+        EXPECT_EQ(subtype, isTooDeep ? MFVideoFormat_NV12 : test.expected);
+        EXPECT_EQ(std::ranges::count(OfferedSubtypes(runner.Transform()), MFVideoFormat_P010), isTooDeep ? 0 : 1);
     }
+}
+
+// In NV12, the extension takes the matrix of BT.709 for photos in one piece, whatever the file says.
+TEST(VideoTransform, CorrectsTheMatrixOfPhotos)
+{
+    if (WindowsBuild() >= 22000)
+    {
+        GTEST_SKIP() << "photos are delivered in P010";
+    }
+    const auto contentsFor = [](bool isPhoto, MFVideoPrimaries primaries, MFVideoTransferMatrix matrix) {
+        const auto stream = ReadCompressed(OpenReader(MediaPath("hevc-main.mp4")).get(), kFirstVideo);
+        if (isPhoto)
+        {
+            EXPECT_HRESULT_SUCCEEDED(stream.type->DeleteItem(MF_MT_FRAME_RATE));
+        }
+        EXPECT_HRESULT_SUCCEEDED(stream.type->SetUINT32(MF_MT_VIDEO_PRIMARIES, primaries));
+        EXPECT_HRESULT_SUCCEEDED(stream.type->SetUINT32(MF_MT_TRANSFER_FUNCTION, MFVideoTransFunc_sRGB));
+        EXPECT_HRESULT_SUCCEEDED(stream.type->SetUINT32(MF_MT_YUV_MATRIX, matrix));
+        TransformRunner runner(CreateVideoDecoder(), stream.type.get(), MFVideoFormat_NV12);
+        runner.Send(stream.samples.front().get());
+        runner.Drain();
+        return Contents(runner.samples.at(0).get());
+    };
+    const auto film = contentsFor(false, MFVideoPrimaries_BT709, MFVideoTransferMatrix_BT601);
+    EXPECT_NE(contentsFor(true, MFVideoPrimaries_BT709, MFVideoTransferMatrix_BT601), film);
+    EXPECT_NE(contentsFor(true, MFVideoPrimaries_Unknown, MFVideoTransferMatrix_BT601), film);
+    EXPECT_EQ(contentsFor(true, MFVideoPrimaries_BT709, MFVideoTransferMatrix_BT709), film);
+    EXPECT_EQ(contentsFor(true, MFVideoPrimaries_DCI_P3, MFVideoTransferMatrix_BT601), film);
+    constexpr auto kDisplayP3 = static_cast<MFVideoPrimaries>(13);
+    EXPECT_EQ(contentsFor(true, kDisplayP3, MFVideoTransferMatrix_BT601), film);
 }
 
 // --- Colours --------------------------------------------------------------------------------------------------------

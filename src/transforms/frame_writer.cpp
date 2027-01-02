@@ -394,11 +394,12 @@ void FrameWriter::ConvertPicture(const AVFrame& original, uint8_t* const planes[
     const AVFrame& frame = isEven ? picture : *even;
     const auto sourceFormat = static_cast<AVPixelFormat>(frame.format);
 
-    if (ConvertTo420(frame, m_format.pixelFormat, planes, strides))
+    const bool keepsMatrix = m_matrix == AVCOL_SPC_UNSPECIFIED;
+    if (keepsMatrix && ConvertTo420(frame, m_format.pixelFormat, planes, strides))
     {
         return;
     }
-    if (sourceFormat == m_format.pixelFormat)
+    if (keepsMatrix && sourceFormat == m_format.pixelFormat)
     {
         // Not a job for swscale: when it only has to copy, its threads forget rows of chroma.
         av_image_copy2(planes, strides, frame.data, frame.linesize, sourceFormat, m_width, m_height);
@@ -456,6 +457,10 @@ void FrameWriter::ConvertPicture(const AVFrame& original, uint8_t* const planes[
     {
         target->colorspace = source->colorspace;
         target->color_range = source->color_range;
+        if (!keepsMatrix && !isRgb(source->format))
+        {
+            source->colorspace = m_matrix;
+        }
     }
     if (source->chroma_location == AVCHROMA_LOC_UNSPECIFIED)
     {

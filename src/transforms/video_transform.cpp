@@ -95,9 +95,7 @@ int DepthOf(AVPixelFormat format) noexcept
     return av_pix_fmt_desc_get(format)->comp[0].depth;
 }
 
-// The MediaPlayer of older versions fails with films that have more than 8 bits and the colours of television before
-// HD, as long as nobody has given it a place for the pictures. Seen with build 20348, but not with 26100.
-bool PlayerKnowsAllColors() noexcept
+DWORD WindowsBuild() noexcept
 {
     static const DWORD build = [] {
         using RtlGetVersion = LONG(WINAPI*)(OSVERSIONINFOW*);
@@ -106,7 +104,31 @@ bool PlayerKnowsAllColors() noexcept
         OSVERSIONINFOW version{.dwOSVersionInfoSize = sizeof(version)};
         return getVersion && getVersion(&version) == 0 ? version.dwBuildNumber : 0;
     }();
-    return build >= 26100;
+    return build;
+}
+
+// The MediaPlayer of older versions fails with films that have more than 8 bits and the colours of television before
+// HD, as long as nobody has given it a place for the pictures. Seen with build 20348, but not with 26100.
+bool PlayerKnowsAllColors() noexcept
+{
+    return WindowsBuild() >= 26100;
+}
+
+// The video processor of Windows 10 fails with 10 bits in the colours of BT.709 or sRGB when it runs in software. The
+// extension of Microsoft for HEIF needs it for every photo it gets in P010. Seen with build 19045.
+bool ExtensionKnowsDeepColor(const ColorDescription& color) noexcept
+{
+    return WindowsBuild() >= 22000 || IsHdr(color) || color.primaries == AVCOL_PRI_BT2020;
+}
+
+// Whether the extension uses the matrix of BT.709 for a photo in NV12 although the file names another one. It does so
+// with a picture in one piece, but not with the tiles that phones divide their photos into. Nothing but the size tells
+// them apart: 512 pixels in both directions are usual.
+bool ExtensionMistakesMatrix(const ColorDescription& color, int width, int height) noexcept
+{
+    const bool isTile = width == height && width <= 512 && std::has_single_bit(static_cast<unsigned>(width));
+    return !isTile && (color.primaries == AVCOL_PRI_BT709 || color.primaries == AVCOL_PRI_UNSPECIFIED) &&
+           color.matrix != AVCOL_SPC_BT709 && color.matrix != AVCOL_SPC_UNSPECIFIED;
 }
 
 } // namespace
@@ -234,9 +256,15 @@ std::vector<OutputFormat> VideoTransform::FormatsFor(const PictureFormat& pictur
     {
         // The extension of Microsoft for HEIF takes the first one. But in P010 it refuses photos without colour. And in
         // NV12 it uses the matrix of BT.709 when the primaries are those of BT.709 or sRGB, whatever the file says.
+        // Where it fails with P010, there is only NV12, and ConfigureWriter() makes up for the matrix.
         const ColorDescription& color = m_stream.color;
-        const bool isMixed = color.primaries == AVCOL_PRI_BT709 && color.transfer != AVCOL_TRC_UNSPECIFIED &&
-                             color.matrix != AVCOL_SPC_BT709 && color.matrix != AVCOL_SPC_UNSPECIFIED;
+        if (!ExtensionKnowsDeepColor(color))
+        {
+            std::erase_if(formats, [](const OutputFormat& format) { return DepthOf(format.pixelFormat) > 8; });
+        }
+        const bool isMixed = ExtensionKnowsDeepColor(color) && color.primaries == AVCOL_PRI_BT709 &&
+                             color.transfer != AVCOL_TRC_UNSPECIFIED && color.matrix != AVCOL_SPC_BT709 &&
+                             color.matrix != AVCOL_SPC_UNSPECIFIED;
         const GUID best = layout->nb_components == 1 ? MFVideoFormat_NV12
                           : isMixed                  ? MFVideoFormat_P010
                                                      : formats.front().subtype;
@@ -342,6 +370,10 @@ void VideoTransform::SelectOutputType(size_t index, IMFMediaType* type)
 void VideoTransform::ConfigureWriter()
 {
     m_writer.SetFormat(*m_selected, m_announced.width, m_announced.height, OutputStreamAttributes());
+    const ColorDescription& color = m_stream.color;
+    const bool isMistaken = m_stream.IsStillImage() && !ExtensionKnowsDeepColor(color) &&
+                            ExtensionMistakesMatrix(color, m_announced.width, m_announced.height);
+    m_writer.ConvertMatrixFrom(isMistaken ? color.matrix : AVCOL_SPC_UNSPECIFIED);
 }
 
 void VideoTransform::Decode(IMFSample* sample)

@@ -183,6 +183,39 @@ const std::pair<AVPixelFormat, GUID> kFastFormats[] = {
     {AV_PIX_FMT_Y212LE, MFVideoFormat_P010},
 };
 
+// For a component that assumes BT.709 whatever it is told. A strong red, where the two differ most.
+TEST(FrameWriter, ConvertsTheMatrix)
+{
+    constexpr double kRed = 200;
+    constexpr double kGreen = 40;
+    constexpr double kBlue = 60;
+    const auto encode = [](double red, double blue) {
+        const double y = red * kRed + (1 - red - blue) * kGreen + blue * kBlue;
+        return std::array{static_cast<int>(std::lround(y)),
+                          static_cast<int>(std::lround(128 + (kBlue - y) / (2 * (1 - blue)))),
+                          static_cast<int>(std::lround(128 + (kRed - y) / (2 * (1 - red))))};
+    };
+    const auto before = encode(0.299, 0.114);
+    const auto after = encode(0.2126, 0.0722);
+    const lc::FramePtr picture =
+        MakePicture(AV_PIX_FMT_YUV420P, 64, 48, [&](int component, int, int) { return before.at(component); });
+    picture->color_range = AVCOL_RANGE_JPEG;
+    const auto formats = lc::OutputFormatsFor(AV_PIX_FMT_YUV420P, {});
+    const auto format = std::ranges::find(formats, MFVideoFormat_NV12, &lc::OutputFormat::subtype);
+    ASSERT_NE(format, formats.end());
+    lc::FrameWriter writer;
+    writer.SetFormat(*format, 64, 48, nullptr);
+    for (const bool converts : {false, true, false})
+    {
+        writer.ConvertMatrixFrom(converts ? AVCOL_SPC_SMPTE170M : AVCOL_SPC_UNSPECIFIED);
+        const auto written = Contents(writer.Write(*picture).get());
+        const auto& expected = converts ? after : before;
+        EXPECT_NEAR(written.at(64 * 24 + 32), expected[0], 1);
+        EXPECT_NEAR(written.at(64 * 48 + 64 * 12 + 32), expected[1], 1);
+        EXPECT_NEAR(written.at(64 * 48 + 64 * 12 + 33), expected[2], 1);
+    }
+}
+
 // The brightness stays as it is. Of the colours in 4:2:2, two rows become one with the mean, rounded up.
 TEST(FrameWriter, MixesTheColorsOfTwoRows)
 {

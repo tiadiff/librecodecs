@@ -1136,6 +1136,14 @@ primaries are those of BT.709 or sRGB, although most photos have the one of BT.6
 something when the file does not say everything, and refuse photos without colour. So the first format depends on what
 they tell about the photo. They are recognised by not giving a frame rate, which all sources of films do.
 
+**In Windows 10 they cannot use P010 for most photos.** They take it whenever it is offered, even if it is not the first
+one, and have the video processor of Windows make RGB of it in software. That one fails with `E_FAIL` there for P010 in
+the colours of BT.709 or sRGB, so the whole photo does not open. HDR and the primaries of BT.2020 work. So such photos
+are only offered with 8 bits, and `FrameWriter` converts them to the matrix of BT.709 that the extensions assume. They
+do not assume it for the tiles of a photo from a phone, although they say the same about both: only the size tells them
+apart. A whole photo with 512 by 512 pixels is therefore taken for a tile, and its colours are a little off. Seen with
+build 19045 and version 1.2.70 of the extensions.
+
 **WinUI does not draw while the screen is off.** Windows opened by a test are empty then, apart from their frame. It
 looks exactly as if the registration had broken something.
 
