@@ -33,6 +33,10 @@ public:
     // to even dimensions. The attributes are the wishes of the component that receives the samples.
     void SetFormat(const OutputFormat& format, int width, int height, IMFAttributes* attributes);
 
+    // Converts pictures with this matrix to the one of BT.709, for a component that assumes it whatever the type says.
+    // Not possible for what stays on the GPU. Unspecified, which is the default: the matrix stays.
+    void ConvertMatrixFrom(AVColorSpace matrix) noexcept { m_matrix = matrix; }
+
     wil::com_ptr<IMFSample> Write(const AVFrame& frame);
 
 private:
@@ -53,6 +57,7 @@ private:
     OutputFormat m_format{};
     int m_width = 0;
     int m_height = 0;
+    AVColorSpace m_matrix = AVCOL_SPC_UNSPECIFIED;
 
     wil::com_ptr<IMFDXGIDeviceManager> m_manager;
     wil::com_ptr<ID3D11Device> m_device;

@@ -262,6 +262,8 @@ such pictures, they stay. Some files have none, because it can be switched off, 
   Windows reads the list of all that LibreCodec opens, and twice as many names take four times as long. There were more
   than 1200, and now there are about 80. On our test computers, a song starts after half a second in Windows 10 and after
   1.3 seconds in Windows 11, nearly as soon as without LibreCodec.
+- **HEIC and AVIF photos open in Windows 10 when Microsoft's *HEIF Image Extensions* are installed.** Most of them
+  failed there, because Windows 10 cannot convert what the extensions ask LibreCodec for.
 - An automatic update leaves photos to the app that opens them for each user, even if Windows itself cannot see it.
 - Programs that make thumbnails of pictures in the older way, such as SageThumbs, keep doing so. So does Paint.NET
   for DDS when Windows finds it among the programs offered for these files.

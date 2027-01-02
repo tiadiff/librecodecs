@@ -14,6 +14,9 @@ struct Pair
     uint32_t mf;
 };
 
+// Display P3, which the extension of Microsoft for HEIF uses. The headers of the SDK do not have it yet.
+constexpr auto kDisplayP3 = static_cast<MFVideoPrimaries>(13);
+
 // In each table the first row with a value wins, in both directions.
 
 constexpr Pair<AVColorPrimaries> kPrimaries[] = {
@@ -22,7 +25,7 @@ constexpr Pair<AVColorPrimaries> kPrimaries[] = {
     {AVCOL_PRI_SMPTE170M, MFVideoPrimaries_SMPTE_C},     {AVCOL_PRI_SMPTE240M, MFVideoPrimaries_SMPTE240M},
     {AVCOL_PRI_EBU3213, MFVideoPrimaries_EBU3213},       {AVCOL_PRI_BT2020, MFVideoPrimaries_BT2020},
     {AVCOL_PRI_SMPTE428, MFVideoPrimaries_XYZ},          {AVCOL_PRI_SMPTE431, MFVideoPrimaries_DCI_P3},
-    {AVCOL_PRI_SMPTE432, MFVideoPrimaries_DCI_P3},
+    {AVCOL_PRI_SMPTE432, MFVideoPrimaries_DCI_P3},       {AVCOL_PRI_SMPTE432, kDisplayP3}, // only for reading
 };
 
 constexpr Pair<AVColorTransferCharacteristic> kTransfer[] = {
