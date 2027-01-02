@@ -128,3 +128,14 @@ three blocks: without extra work, with competing synthetic audio analysis, and w
 blocks after verified removal. `quiet` and `recovery` mean no added workload, not that the VM must be idle. Only
 the two `-load` blocks use extra normal-priority DSP workers, bounded by 90 seconds or the end of the block. Use
 `LoadCovered` for every trial. These six blocks are sensitivity checks; report them separately from the original gate.
+
+### Guard against an invalid reference
+
+In the first witness run (53274295412), all 48 initial Store starts had a positive peak before the launch but no
+loopback packet in their observation window. The resulting reference is unusable; do not substitute another limit.
+For the repeat, send 500 ms of PCM silence through SoundPlayer once before each block. It does not start either
+player or open a test file. Keep the original wait and require a quiet endpoint before the block. All three MP3s
+must have quiet pre-roll, a parallel observation and at least 20 ms of contiguous timestamped 440 Hz packets.
+Apply the same additional check to all candidate starts in the grouped series. These are validity checks, not
+different startup limits. The synthetic load now begins immediately before the Store player, not the classic player,
+and must cover the entire Store block. Neither load block is a release test.

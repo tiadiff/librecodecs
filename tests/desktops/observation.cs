@@ -172,24 +172,33 @@ public static partial class Sound
         }
     }
 
-    public static void StartObserver(bool busy)
+    static void RequireTestMachine()
     {
         if (Environment.MachineName != "DESKTOP" || Environment.UserName != "Tester" ||
             !System.IO.File.Exists(@"C:\Check\sounds\tone.flac")) throw new InvalidOperationException("Not a test VM");
+    }
+
+    public static void StartObserver()
+    {
+        RequireTestMachine();
         running = true;
         listener = new Thread(Listen);
         listener.IsBackground = true;
         listener.SetApartmentState(ApartmentState.MTA);
         listener.Start();
         if (!ready.WaitOne(15000)) throw new TimeoutException("Virtual audio observer not ready");
-        if (busy) {
-            workers = new Thread[Math.Min(8, 2 * Environment.ProcessorCount)];
-            loadEnd = Now() + 900000000L;
-            for (int i = 0; i < workers.Length; i++) {
-                workers[i] = new Thread(BackgroundAnalysis);
-                workers[i].IsBackground = true;
-                workers[i].Start();
-            }
+    }
+
+    public static void StartAnalysis()
+    {
+        RequireTestMachine();
+        if (!running || workers.Length != 0) throw new InvalidOperationException("Expected one observed Store series");
+        workers = new Thread[Math.Min(8, 2 * Environment.ProcessorCount)];
+        loadEnd = Now() + 900000000L;
+        for (int i = 0; i < workers.Length; i++) {
+            workers[i] = new Thread(BackgroundAnalysis);
+            workers[i].IsBackground = true;
+            workers[i].Start();
         }
     }
 

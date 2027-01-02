@@ -63,3 +63,18 @@ class Startup(unittest.TestCase):
             self.assertFalse(run.check.call_args.args[0])
             saved = json.loads((run.results / "startup-with.json").read_text("utf-8"))
             self.assertEqual(saved, self.rows[:-1])
+
+    def test_no_early_success_on_latched_peak_or_missing_packets(self):
+        row = self.rows[0]
+        row["AlignmentMs"] = 0.001
+        w = dict(Error=None, Errors=0, PrePolls=12, PreActive=0, MeterMs=900, TimestampErrors=0, ToneMs=885, ToneSpanMs=20)
+        row["Witness"] = w
+        self.assertTrue(startup.calibrated(row))
+        for key, value in (("PreActive", 1), ("PrePolls", 0), ("MeterMs", -1), ("ToneSpanMs", 19.9),
+                           ("ToneMs", -1), ("TimestampErrors", 1), ("Errors", 1)):
+            with self.subTest(key=key):
+                row["Witness"] = {**w, key: value}
+                self.assertFalse(startup.calibrated(row))
+        row["Witness"] = w
+        row["Total"] = -1
+        self.assertFalse(startup.calibrated(row))

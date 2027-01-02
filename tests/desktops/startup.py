@@ -31,6 +31,14 @@ def validate(rows, files, table):
             raise ValueError("inconsistent signal time")
 
 
+def calibrated(row):
+    """Do not use an already active level meter as evidence for the MP3 that sets the reference."""
+    w = row["Witness"]
+    return (row["Total"] > 0 and row["AlignmentMs"] <= 1 and not w["Error"] and w["Errors"] == 0 and
+            w["PrePolls"] > 0 and w["PreActive"] == 0 and w["MeterMs"] >= 0 and w["TimestampErrors"] == 0 and
+            w["ToneMs"] >= 0 and w["ToneSpanMs"] >= 20)
+
+
 def record(run, label, files, table, output):
     try:
         rows = [json.loads(line[6:]) for line in output.splitlines() if line.startswith("TRACE ")]
@@ -44,11 +52,15 @@ def record(run, label, files, table, output):
     observations = [row["Witness"] for row in rows]
     errors = {str(w["Error"]) for w in observations if w["Error"]}
     run.check(not errors and all(w["Rate"] > 0 for w in observations), f"{label}: observer opened: {sorted(errors)}")
-    mp3 = [row["Witness"] for row in rows if row["File"] == "tone.mp3"]
-    run.check(any(w["MeterMs"] >= 0 and w["ToneSpanMs"] >= 5 for w in mp3),
-              f"{label}: parallel meter and 440 Hz calibration on at least one MP3")
+    run.check("QUIET True" in output.splitlines(), f"{label}: endpoint quiet before starting the block")
+    mp3 = [row for row in rows if row["File"] == "tone.mp3"]
+    good = sum(calibrated(r) for r in mp3)
+    run.check(len(mp3) == good == 3, f"{label}: {good}/3 MP3 starts with quiet pre-roll and a 440 Hz run of at least 20 ms")
+    if label == "with":
+        run.check(all(calibrated(r) for r in rows),
+                  f"{label}: quiet pre-roll and a confirmed tone on {sum(calibrated(r) for r in rows)}/{len(rows)} starts")
     if label.endswith("-load"):
-        print("Starts fully inside the workload:", sum(w["LoadCovered"] for w in observations), "of", len(rows))
+        run.check(all(w["LoadCovered"] for w in observations), f"{label}: entire Store block inside the bounded workload")
     else:
         run.check(all(w["Workers"] == 0 for w in observations), f"{label}: no added workload")
     for row in rows:

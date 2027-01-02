@@ -16,6 +16,7 @@ import shutil
 import statistics
 import subprocess
 import time
+import wave
 
 import checks
 import fuji
@@ -111,6 +112,10 @@ def share(run):
 
 def make_sounds(folder):
     folder.mkdir(exist_ok=True)
+    # Give the virtual endpoint a known silent last period. No Store app, file association or decoder is involved.
+    with wave.open(str(folder / "digital-silence.wav"), "wb") as quiet:
+        quiet.setparams((2, 2, 48000, 0, "NONE", "not compressed"))
+        quiet.writeframes(bytes(24000 * 4))
     tone = ["-f", "lavfi", "-i", "sine=frequency=440:duration=25:sample_rate=48000"]
     picture = ["-f", "lavfi", "-i", "testsrc2=size=1280x720:rate=30:duration=25", *tone, "-shortest"]
     strict = ["-strict", "-2"]
@@ -318,9 +323,20 @@ def measure_players(run, label, files):
     output = must(run.machine.run("user", r"""
 . C:\Check\sound.ps1
 $launches = [Collections.Generic.List[object]]::new()
-[Sound]::StartObserver(LOAD_FLAG)
+[Sound]::StartObserver()
+# A fresh endpoint can latch a nonzero reading indefinitely with no render packets.
+# Submit 500 ms of digital silence to winmm once per block, before the normal quiet interval.
+$quiet = [System.Media.SoundPlayer]::new('C:\Check\sounds\digital-silence.wav')
+try {
+    $quiet.Load()
+    $quiet.PlaySync()
+} finally {
+    $quiet.Dispose()
+}
 Stop-Players
+"QUIET $([Sound]::Peak() -le 0.0005)"
 foreach ($player in 'wmplayer', $storePlayer) {
+    if (LOAD_FLAG -and $player -eq $storePlayer) { [Sound]::StartAnalysis() }
     foreach ($file in 'FILES' -split ',') {
         if ($player -eq 'wmplayer' -and $file -notin 'tone.mp3', 'film.mp4') { continue }
         $times = foreach ($round in 1..3) {
